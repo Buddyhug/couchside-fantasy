@@ -9,7 +9,7 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Keep the WebSocket protocol in `docs/bridge-api.md` up to date in the same change that alters it.
 
 ## Platform notes
-- The tvOS and iOS apps only build on a Mac with Xcode. In a Linux or cloud session, write the Swift carefully, syntax-check it where possible, and list what David needs to build and check on the Mac.
+- The tvOS and iOS apps only build with Xcode on a Mac, and David has no Mac. Every push that touches `apps/tvos/` compiles on a GitHub Mac (`.github/workflows/tvos.yml`); read failures with `gh run view --log-failed`. Mac minutes are limited, so write the Swift carefully and push changes in batches.
 - tvOS cannot draw over other apps. Don't try; the iPhone Live Activity covers that case.
 - The Siri Remote has no free dragging. Use focus, swipes and long-press move mode (HANDOFF 4.4).
 
@@ -24,4 +24,4 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
 - Replay (Phase 1, not built yet): `npm run replay -- --file test/fixtures/sundays/<date>.jsonl --speed 5`
-- tvOS: open `apps/tvos/Couchside.xcodeproj` (or `xcodegen generate` first), target Apple TV 4K.
+- tvOS: push, and GitHub compiles it (`.github/workflows/tvos.yml`). On a Mac: `cd apps/tvos && xcodegen generate`, then open `Couchside.xcodeproj` and target Apple TV 4K. The project is generated, so change `project.yml`, not the `.xcodeproj`.
