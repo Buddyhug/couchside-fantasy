@@ -30,13 +30,20 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.buddyhug.couchside
         GENERATE_INFOPLIST_FILE: "YES"
-        # Keys the generated Info.plist can't hold; Xcode merges the two. It
-        # allows plain-HTTP loads: most IPTV servers and every Channels DVR
-        # server use HTTP, and people type in their own servers, so there's no
-        # fixed list of domains. That's the answer when App Review asks.
+        # Keys the generated Info.plist can't hold; Xcode merges the two.
+        # - Plain-HTTP loads: most IPTV servers and every Channels DVR server
+        #   use HTTP, and people type in their own servers, so there's no fixed
+        #   list of domains. That's the answer when App Review asks.
+        # - Export compliance: Couchside uses only the encryption built into
+        #   tvOS (HTTPS), so each TestFlight build skips that question. Revisit
+        #   if a library with its own encryption (VLCKit's TLS) is added.
         INFOPLIST_FILE: Config/Couchside-Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Couchside
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+        # The layered icon and Top Shelf images in Couchside/Assets.xcassets.
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+        # XcodeGen's tvOS preset names a launch image, and Couchside has none.
+        ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME: ""
         # App code runs on the main actor unless it opts out (Xcode 26 default for new apps).
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: "YES"
