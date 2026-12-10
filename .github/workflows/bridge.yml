@@ -1,0 +1,71 @@
+# Fantasy Bridge CI: type check and tests, plus the Phase 0 check that
+# `docker compose up` starts the bridge and GET /health answers.
+name: Bridge
+
+on:
+  push:
+    paths:
+      - 'bridge/**'
+      - '.github/workflows/bridge.yml'
+  pull_request:
+    paths:
+      - 'bridge/**'
+      - '.github/workflows/bridge.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: bridge-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: bridge
+
+jobs:
+  test:
+    name: Type check and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: bridge/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: docker compose up answers /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the bridge with Docker Compose
+        run: |
+          cp .env.example .env
+          docker compose up --build --detach
+      - name: Wait for GET /health
+        run: |
+          for attempt in $(seq 1 30); do
+            if body=$(curl -fsS http://localhost:8787/health); then
+              echo "$body"
+              echo "$body" | grep -q '"ok":true'
+              exit $?
+            fi
+            sleep 2
+          done
+          echo "The bridge never answered /health" >&2
+          exit 1
+      - name: Show the bridge log
+        if: always()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes
