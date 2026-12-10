@@ -8,6 +8,10 @@ options:
     tvOS: "18.0"
   createIntermediateGroups: true
 
+packages:
+  CouchsideKit:
+    path: CouchsideKit
+
 settings:
   base:
     MARKETING_VERSION: "0.1.0"
@@ -20,10 +24,17 @@ targets:
     platform: tvOS
     sources:
       - path: Couchside
+    dependencies:
+      - package: CouchsideKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.buddyhug.couchside
         GENERATE_INFOPLIST_FILE: "YES"
+        # Keys the generated Info.plist can't hold; Xcode merges the two. It
+        # allows plain-HTTP loads: most IPTV servers and every Channels DVR
+        # server use HTTP, and people type in their own servers, so there's no
+        # fixed list of domains. That's the answer when App Review asks.
+        INFOPLIST_FILE: Config/Couchside-Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Couchside
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
         # App code runs on the main actor unless it opts out (Xcode 26 default for new apps).

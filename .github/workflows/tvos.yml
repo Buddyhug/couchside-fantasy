@@ -9,6 +9,9 @@ on:
   push:
     paths:
       - 'apps/tvos/**'
+      # The package's tests and the docs don't change the app.
+      - '!apps/tvos/CouchsideKit/Tests/**'
+      - '!apps/tvos/**/*.md'
       - '.github/workflows/tvos.yml'
   workflow_dispatch:
 
@@ -35,9 +38,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Show Xcode and the tvOS SDK
+      - name: Show Xcode, Swift and the tvOS SDK
         run: |
           xcodebuild -version
+          swift --version
           echo "tvOS SDK $(xcrun --sdk appletvos --show-sdk-version)"
 
       - name: Install XcodeGen ${{ env.XCODEGEN_VERSION }}
