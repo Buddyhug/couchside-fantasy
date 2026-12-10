@@ -24,4 +24,5 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
 - Replay (Phase 1, not built yet): `npm run replay -- --file test/fixtures/sundays/<date>.jsonl --speed 5`
+- CouchsideKit (the tvOS app's logic, no UI): `cd apps/tvos/CouchsideKit && swift test`. On GitHub it runs on Linux (`.github/workflows/couchsidekit.yml`), so put testable logic there rather than in the app.
 - tvOS: push, and GitHub compiles it (`.github/workflows/tvos.yml`). On a Mac: `cd apps/tvos && xcodegen generate`, then open `Couchside.xcodeproj` and target Apple TV 4K. The project is generated, so change `project.yml`, not the `.xcodeproj`.
