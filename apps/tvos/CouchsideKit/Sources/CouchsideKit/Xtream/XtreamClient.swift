@@ -47,6 +47,21 @@ public struct XtreamClient: Sendable {
         return try await list(query)
     }
 
+    /// A channel's guide from `get_short_epg`: the program on now and the ones
+    /// after it, up to `limit`, in start order. A channel with no guide gives
+    /// an empty list.
+    public func shortEPG(streamID: Int, limit: Int = 4) async throws -> [GuideProgram] {
+        let data = try await get([
+            ("action", "get_short_epg"),
+            ("stream_id", String(streamID)),
+            ("limit", String(limit)),
+        ])
+        guard let response = try? JSONDecoder().decode(XtreamShortEPG.self, from: data) else {
+            throw XtreamError.unexpectedResponse
+        }
+        return response.programs
+    }
+
     private func list<Item: Decodable & Sendable>(_ query: [(String, String)]) async throws -> [Item] {
         let data = try await get(query)
         guard let items = try? JSONDecoder().decode([Lossy<Item>].self, from: data) else {
