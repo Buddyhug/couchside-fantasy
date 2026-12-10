@@ -4,12 +4,15 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-# better-sqlite3 13 ships prebuilt binaries inside the package, so no compiler is needed.
-# npm skips its default `node-gyp rebuild` install script; that is expected.
-RUN npm ci
+# Install scripts are skipped on purpose. better-sqlite3 13 ships prebuilt binaries
+# for Linux x64 and arm64 (glibc and musl) and loads them when nothing was compiled,
+# so its `node-gyp rebuild` script would only fail here for lack of a compiler.
+# If a future dependency has to compile, drop --ignore-scripts and install
+# python3, make and g++ in this stage.
+RUN npm ci --ignore-scripts
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 # --- Run ---
 FROM node:24-bookworm-slim

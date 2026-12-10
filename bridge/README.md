@@ -15,7 +15,7 @@ npm test
 npm run dev        # then open http://localhost:8787/health
 ```
 
-npm 11 warns that the install scripts for `better-sqlite3` and `esbuild` aren't approved. Leave them that way: better-sqlite3 13 ships prebuilt binaries for macOS, Windows and Linux inside the package, and esbuild's comes in its platform package.
+npm 11 warns that the install scripts for `better-sqlite3` and `esbuild` aren't approved. Leave them that way: better-sqlite3 13 ships prebuilt binaries for macOS, Windows and Linux inside the package, and esbuild's comes in its platform package. The Dockerfile installs with `--ignore-scripts` for the same reason.
 
 ## Run it with Docker (the server)
 
