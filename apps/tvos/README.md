@@ -2,7 +2,7 @@
 
 The tvOS app, rebuilt from scratch in December 2026 after the original source was lost. It's lean on purpose. Live TV from your own sources, a guide and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Xtream logins work end to end in code: add a login (typed, or read out of a pasted M3U link), browse a source's categories and channels, and play a channel in Apple's player. Sources are saved, logins included, in the Apple TV's Keychain. It compiles and the package's tests pass, but it hasn't run on an Apple TV yet; that needs TestFlight.
+**Status:** Xtream logins work end to end in code: add a login (typed, or read out of a pasted M3U link), browse a source's categories and channels, and play a channel in Apple's player. Sources are saved, logins included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
 
 Not built yet:
 - What's on now and next (the guide).
@@ -16,7 +16,8 @@ David has no Mac, so GitHub builds everything:
 | Workflow | Runs on | What it does |
 |---|---|---|
 | [couchsidekit.yml](../../.github/workflows/couchsidekit.yml) | Linux, Swift 6.3.3 | `swift test` for `CouchsideKit/`, on every push and pull request that touches it. Cheap and quick. |
-| [tvos.yml](../../.github/workflows/tvos.yml) | Mac, Xcode 26.6 | Generates the Xcode project with XcodeGen and compiles the app for Apple TV without code signing, on pushes that change the app. Expect a wait of up to 10 minutes for a free Mac. |
+| [tvos.yml](../../.github/workflows/tvos.yml) | Mac, Xcode 26.6 | On pushes that change the app: generates the Xcode project with XcodeGen, archives the app in Release without code signing (`scripts/archive.sh`), and checks the archive for the icons, Top Shelf images and Info.plist keys App Store Connect requires (`scripts/check-archive.sh`). Expect a wait of up to 10 minutes for a free Mac. |
+| [testflight.yml](../../.github/workflows/testflight.yml) | Mac, Xcode 26.6 | Started by hand. The same archive and check, then signs it with Apple's cloud signing and uploads it to TestFlight (`scripts/upload-testflight.sh`). See [TestFlight](#testflight). |
 
 To read a failure:
 
@@ -26,7 +27,60 @@ gh run view --log-failed
 
 Mac minutes use up GitHub's free allowance much faster than Linux minutes. Put logic that doesn't need a screen in `CouchsideKit` with tests, check the Swift carefully, and push app changes in batches.
 
-Putting a build on the Apple TV needs the paid Apple Developer Program and TestFlight. That comes later.
+## TestFlight
+
+TestFlight is how a build gets onto the Apple TV without a Mac. [testflight.yml](../../.github/workflows/testflight.yml) archives the app unsigned, then `xcodebuild -exportArchive` signs it with the team's cloud-managed distribution certificate and uploads it, using an App Store Connect API key. Nothing to sign with is stored anywhere, so there are no certificates to renew or lose.
+
+### One-time setup
+
+After Apple approves the Apple Developer Program membership, in a browser:
+
+1. **Register the app ID.** At [developer.apple.com/account](https://developer.apple.com/account), open Certificates, IDs & Profiles, then Identifiers, then **+**. Choose App IDs, then App. Description: `Couchside`. Bundle ID: Explicit, `com.buddyhug.couchside`. Tick no capabilities, then register it.
+2. **Create the app.** At [appstoreconnect.apple.com](https://appstoreconnect.apple.com), open Apps, then **+**, then New App. Platform: tvOS. Name: `Couchside`. App Store names are unique across all apps, so if it's taken use something like `Couchside TV`; the Home Screen still says Couchside. Primary language: English (U.S.). Bundle ID: `com.buddyhug.couchside`. SKU: `couchside`. User access: Full Access.
+3. **Create an API key.** In App Store Connect, open Users and Access, then Integrations, then App Store Connect API, Team Keys. The first time, the account holder has to request access. Generate a key named `GitHub TestFlight` with the **Admin** role: cloud signing refuses lower roles. Download the `.p8` file (Apple allows one download), and note the Key ID and the Issuer ID shown on that page.
+4. **Find the Team ID.** At [developer.apple.com/account](https://developer.apple.com/account), under Membership details. It's 10 characters.
+5. **Add four repository secrets.** On GitHub, open the repo's Settings, then Secrets and variables, then Actions, then New repository secret, once for each:
+
+   | Name | Value |
+   |---|---|
+   | `ASC_KEY_ID` | The Key ID |
+   | `ASC_ISSUER_ID` | The Issuer ID |
+   | `ASC_KEY_P8` | The whole `.p8` file opened in Notepad, including the BEGIN and END lines |
+   | `APPLE_TEAM_ID` | The Team ID |
+
+   Then put the `.p8` file in a password manager or delete it. A lost or leaked key can be revoked in App Store Connect and replaced. The key never goes in the repo, a chat or a log.
+6. **Set up internal testing.** In App Store Connect, open Couchside, then TestFlight, then Internal Testing, and add a group with yourself in it. Turn on automatic distribution, so every new build reaches the group.
+7. **On the Apple TV**, install TestFlight from the App Store, signed in with the same Apple ID. Couchside shows up in it after the first build is processed.
+
+### Uploading a build
+
+The workflow can only be started once `testflight.yml` is on `main`. Then: on GitHub, Actions, TestFlight, Run workflow, and pick the branch. Or:
+
+```sh
+gh workflow run testflight.yml --repo Buddyhug/couchside-fantasy --ref main
+```
+
+The build number is the workflow's run number, so each upload is higher than the last. Apple processes a build before it appears, usually within half an hour. TestFlight builds expire after 90 days.
+
+### If the upload fails
+
+`gh run view --log-failed` shows the step that failed. When signing or the upload fails, the run keeps Xcode's distribution logs for 7 days as the `distribution-logs` artifact. Common causes:
+
+- No app in App Store Connect for `com.buddyhug.couchside`, or the app ID isn't registered (steps 1 and 2).
+- "Cloud signing permission error": the API key's role isn't Admin.
+- An agreement waiting to be accepted in the developer account or App Store Connect.
+- A missing secret. The workflow checks for all four before it uses a Mac.
+
+### Replacing the placeholder icon
+
+The icon and Top Shelf images in `Couchside/Assets.xcassets/App Icon & Top Shelf Image.brandassets` are placeholders drawn from the mockup's brand mark. To replace them, keep the file names and sizes, or update each folder's `Contents.json`:
+
+| Asset | Sizes | Rules |
+|---|---|---|
+| Home Screen icon (`App Icon.imagestack`) | 400×240 and 800×480 | 2 to 5 layers; the back layer opaque and full size |
+| App Store icon (`App Icon - App Store.imagestack`) | 1280×768 | The same layers, larger |
+| Top Shelf image | 1920×720 and 3840×1440 | Opaque |
+| Wide Top Shelf image | 2320×720 and 4640×1440 | Opaque |
 
 ## On a Mac
 
@@ -44,7 +98,9 @@ open Couchside.xcodeproj
 | Path | What it is |
 |---|---|
 | `project.yml` | XcodeGen spec: the app target, tvOS 18 as the minimum, and the `CouchsideKit` package |
-| `Config/Couchside-Info.plist` | Info.plist keys Xcode can't generate: plain-HTTP loads, since most IPTV servers use HTTP |
+| `Config/Couchside-Info.plist` | Info.plist keys Xcode can't generate: plain-HTTP loads, since most IPTV servers use HTTP, and the export compliance answer |
+| `scripts/` | The archive, the archive check and the TestFlight upload, run by the workflows |
+| `Couchside/Assets.xcassets/` | The layered icon and the Top Shelf images (placeholders) |
 | `Couchside/App/` | Entry point, the first screen, and the Live TV and Sources tabs |
 | `Couchside/Model/` | `AppModel` (sources and loading) and `SourceStore` (the Keychain) |
 | `Couchside/Setup/` | Adding, showing and removing sources |
