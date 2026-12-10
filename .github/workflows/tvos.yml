@@ -1,8 +1,10 @@
-# Compiles the Couchside tvOS app on a GitHub Mac. David has no Mac, so this is
-# how every change under apps/tvos/ gets compiled. Mac minutes use up the free
-# allowance fastest, so this runs only on pushes that touch apps/tvos/ or this
-# file. A pull request shows the result of its branch's push, so there's no
-# second run for the pull request.
+# Builds the Couchside tvOS app on a GitHub Mac the way the TestFlight upload
+# does: a Release archive without code signing, then a check for the icons,
+# Top Shelf images and Info.plist keys App Store Connect requires. David has no
+# Mac, so this is how every change under apps/tvos/ gets compiled. Mac minutes
+# use up the free allowance fastest, so this runs only on pushes that change
+# the app. A pull request shows the result of its branch's push, so there's no
+# second run for the pull request. Uploading to TestFlight is testflight.yml.
 name: tvOS app
 
 on:
@@ -12,6 +14,7 @@ on:
       # The package's tests and the docs don't change the app.
       - '!apps/tvos/CouchsideKit/Tests/**'
       - '!apps/tvos/**/*.md'
+      - '.github/actions/xcodegen/**'
       - '.github/workflows/tvos.yml'
   workflow_dispatch:
 
@@ -22,14 +25,9 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  XCODEGEN_VERSION: '2.49.0'
-  # SHA-256 of that release's xcodegen.zip, as GitHub lists it on the release.
-  XCODEGEN_SHA256: 'ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53'
-
 jobs:
   build:
-    name: Compile for Apple TV
+    name: Archive for Apple TV and check it
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -44,28 +42,13 @@ jobs:
           swift --version
           echo "tvOS SDK $(xcrun --sdk appletvos --show-sdk-version)"
 
-      - name: Install XcodeGen ${{ env.XCODEGEN_VERSION }}
-        run: |
-          archive="$RUNNER_TEMP/xcodegen.zip"
-          curl -fsSL -o "$archive" \
-            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
-          echo "${XCODEGEN_SHA256}  ${archive}" | shasum -a 256 --check
-          unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen-release"
-          bin=$(find "$RUNNER_TEMP/xcodegen-release" -type f -name xcodegen -print -quit)
-          if [ -z "$bin" ]; then echo "::error::No xcodegen binary in the release zip"; exit 1; fi
-          chmod +x "$bin"
-          "$bin" --version
-          dirname "$bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/xcodegen
 
       - name: Generate the Xcode project
         run: xcodegen generate
 
-      - name: Compile (no code signing)
-        run: |
-          xcodebuild build -quiet \
-            -project Couchside.xcodeproj \
-            -scheme Couchside \
-            -configuration Debug \
-            -destination 'generic/platform=tvOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO
+      - name: Archive (Release, no code signing)
+        run: bash scripts/archive.sh "$RUNNER_TEMP/Couchside.xcarchive"
+
+      - name: Check the archive
+        run: bash scripts/check-archive.sh "$RUNNER_TEMP/Couchside.xcarchive"
