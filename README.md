@@ -8,6 +8,7 @@ A fantasy-football-first upgrade to **Couchside**, David's Apple TV live-TV play
 |---|---|
 | `HANDOFF.md` | **Start here.** The complete code handoff: scope, architecture, components, phases with checklists, open questions, risks. |
 | `docs/bridge-api.md` | Data models and the WebSocket/HTTP protocol between the bridge server and the apps. |
+| `bridge/` | The Fantasy Bridge server (TypeScript, Node 24). Phase 0 scaffold: `/health`, config, SQLite, Docker. See its README. |
 | `CLAUDE.md` | Working rules for coding sessions (Claude Code reads this automatically). |
 | `design/mockup.html` | Interactive mockup. Open it in a browser and use the keys F, I, E, C, M, P, G, A and ←/→. |
 | `design/screens/` | 1920×1080 captures: full overlay, island only, Red Zone multiview. |

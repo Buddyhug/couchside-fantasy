@@ -1,0 +1,22 @@
+# Fantasy Bridge. First run:
+#   cp .env.example .env
+#   docker compose up --build -d
+#   curl http://localhost:8787/health
+services:
+  bridge:
+    build: .
+    image: couchside-bridge
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fixed inside the container, whatever .env says. PORT comes from .env.
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+    ports:
+      - "${PORT:-8787}:${PORT:-8787}"
+    volumes:
+      - bridge-data:/data
+
+volumes:
+  # Holds bridge.db. A named volume, so the container's node user can write to it.
+  bridge-data:

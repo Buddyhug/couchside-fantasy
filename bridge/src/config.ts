@@ -1,0 +1,117 @@
+import { z } from 'zod';
+
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+const publicUrl = z
+  .string()
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname));
+  }, 'must be an https:// URL (http:// is allowed only for localhost)')
+  .transform((value) => value.replace(/\/+$/, ''));
+
+const encryptionKey = z
+  .string()
+  .refine(
+    (value) => /^[A-Za-z0-9+/]+={0,2}$/.test(value) && Buffer.from(value, 'base64').length === 32,
+    'must be 32 random bytes, base64-encoded',
+  )
+  .transform((value) => Buffer.from(value, 'base64'));
+
+const apnsKey = z
+  .string()
+  .refine(
+    (value) => Buffer.from(value, 'base64').toString('utf8').includes('-----BEGIN PRIVATE KEY-----'),
+    'must be the .p8 file, base64-encoded onto one line',
+  )
+  .transform((value) => Buffer.from(value, 'base64').toString('utf8'));
+
+/**
+ * Every environment variable the bridge reads. Keep it in step with .env.example:
+ * a test fails when the two disagree. Later-phase values are optional until their
+ * module needs them, but they are still format-checked when set.
+ */
+export const envSchema = z.object({
+  // Server (Phase 0)
+  HOST: z.string().default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(8787),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  DATA_DIR: z.string().default('./data'),
+  // Public URL, token encryption and Yahoo (Phase 1)
+  PUBLIC_URL: publicUrl.optional(),
+  TOKEN_ENCRYPTION_KEY: encryptionKey.optional(),
+  YAHOO_CLIENT_ID: z.string().optional(),
+  YAHOO_CLIENT_SECRET: z.string().optional(),
+  // Chat web page (Phase 4)
+  SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  // APNs for the iPhone Live Activity (Phase 5)
+  APNS_TEAM_ID: z.string().optional(),
+  APNS_KEY_ID: z.string().optional(),
+  APNS_KEY_P8_BASE64: apnsKey.optional(),
+  APNS_BUNDLE_ID: z.string().optional(),
+  APNS_ENV: z.enum(['development', 'production']).default('development'),
+});
+
+export type Config = {
+  host: string;
+  port: number;
+  logLevel: LogLevel;
+  dataDir: string;
+  publicUrl: string | undefined;
+  tokenEncryptionKey: Buffer | undefined;
+  yahoo: { clientId: string | undefined; clientSecret: string | undefined };
+  sessionSecret: string | undefined;
+  apns: {
+    teamId: string | undefined;
+    keyId: string | undefined;
+    keyP8: string | undefined;
+    bundleId: string | undefined;
+    env: 'development' | 'production';
+  };
+};
+
+export class ConfigError extends Error {
+  override name = 'ConfigError';
+}
+
+/**
+ * Reads the bridge's settings from environment variables. Error messages name the
+ * variable and the rule it broke, never the value, because values can be secrets.
+ */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  // A copied .env.example leaves most values empty. Treat empty as unset.
+  const input: Record<string, string> = {};
+  for (const key of Object.keys(envSchema.shape)) {
+    const value = env[key]?.trim();
+    if (value) input[key] = value;
+  }
+
+  const result = envSchema.safeParse(input);
+  if (!result.success) {
+    const problems = result.error.issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
+    throw new ConfigError(`Invalid bridge configuration (check .env):\n${problems.join('\n')}`);
+  }
+
+  const e = result.data;
+  return {
+    host: e.HOST,
+    port: e.PORT,
+    logLevel: e.LOG_LEVEL,
+    dataDir: e.DATA_DIR,
+    publicUrl: e.PUBLIC_URL,
+    tokenEncryptionKey: e.TOKEN_ENCRYPTION_KEY,
+    yahoo: { clientId: e.YAHOO_CLIENT_ID, clientSecret: e.YAHOO_CLIENT_SECRET },
+    sessionSecret: e.SESSION_SECRET,
+    apns: {
+      teamId: e.APNS_TEAM_ID,
+      keyId: e.APNS_KEY_ID,
+      keyP8: e.APNS_KEY_P8_BASE64,
+      bundleId: e.APNS_BUNDLE_ID,
+      env: e.APNS_ENV,
+    },
+  };
+}

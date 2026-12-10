@@ -20,6 +20,8 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Change roster or lineup data in Yahoo. The bridge only reads.
 
 ## Commands (fill in as they become real)
-- Bridge: `cd bridge && npm i && npm test && docker compose up`
-- Replay: `npm run replay -- --file test/fixtures/sundays/<date>.jsonl --speed 5`
+- Bridge (Node 24 LTS): `cd bridge && npm i && npm test`, then `npm run dev` for a local server at http://localhost:8787/health
+- Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
+- Bridge type check: `npm run typecheck` (also covers the tests)
+- Replay (Phase 1, not built yet): `npm run replay -- --file test/fixtures/sundays/<date>.jsonl --speed 5`
 - tvOS: open `apps/tvos/Couchside.xcodeproj` (or `xcodegen generate` first), target Apple TV 4K.

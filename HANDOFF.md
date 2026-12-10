@@ -78,7 +78,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 
 ### 4.1 Fantasy Bridge (new)
 
-**Stack (recommended):** TypeScript on Node 22, Fastify (HTTP), `ws` (WebSocket), SQLite through `better-sqlite3`, and `zod` for schemas. Ship it as one Docker image with `docker-compose.yml` and `.env.example`. Any comparable stack is fine if the protocol in `docs/bridge-api.md` is kept.
+**Stack (recommended):** TypeScript on Node 24 LTS (Node 22 reaches end of life in April 2027), Fastify (HTTP), `ws` (WebSocket), SQLite through `better-sqlite3`, and `zod` for schemas. Ship it as one Docker image with `docker-compose.yml` and `.env.example`. Any comparable stack is fine if the protocol in `docs/bridge-api.md` is kept.
 
 **Modules:**
 
