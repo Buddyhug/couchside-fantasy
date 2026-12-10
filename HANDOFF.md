@@ -1,0 +1,341 @@
+# Couchside Fantasy: Code Handoff
+
+**Owner:** David · **Written:** Dec 10, 2026 · **Status:** design approved as a mockup, no fantasy code written yet
+
+This document is everything a developer (or a Claude Code session) needs to build the fantasy-first features into Couchside. Read it top to bottom once, then work phase by phase from [Build plan](#8-build-plan).
+
+---
+
+## 1. What we're building
+
+Couchside is David's native Apple TV live-TV player (Swift/SwiftUI, built Oct 2026). This project makes it **fantasy-football-first**: while you watch, it knows where your fantasy players are, what they're scoring, and which channel to be on.
+
+| Feature | What the viewer gets |
+|---|---|
+| **Fantasy panel** | Your matchup score, projections, win chance and a lineup grouped by Playing now / Yet to play / Finished. Players in the game on screen are tagged ON SCREEN. Selecting a live player tunes to their game. |
+| **Floating island** | A small score pill that floats over the video. The remote moves it between six snap spots, and it expands to show your live players. It shows an unread chat count. |
+| **Fantasy Guide** | Every game from every source (IPTV, antenna, TV Everywhere, streaming apps), ranked by how many of your players are in it. It also shows which leaguemates are watching. |
+| **Red zone alerts** | A pop-up when your player is about to score, with a **Watch** button. **Auto-follow** switches channels by itself. |
+| **"What you need" tracker** | The points needed to pass the opponent's projection, whether you're on pace, *Counting on* / *Root against* lists, and a graph of today's win chance. |
+| **Trash Talk / watch party** | League-only chat over the video with presence (who's watching what), quick taunts, a Gloat button after you score, and emoji bursts. **Spoiler shield** holds plays until your own stream shows them. |
+| **Red Zone multiview** | A 2×2 grid of the games your players are in. Sound follows whichever game has your player closest to scoring, within your stream limit. |
+| **iPhone Live Activity** | Your score on the lock screen and in the Dynamic Island, for when you leave the TV or the game is in an app Couchside can't play. |
+
+**Visual source of truth:** `design/mockup.html`. Open it in a browser; it's laid out at 1920×1080 and scales to the window. The keys mirror the remote: `F` fantasy panel, `I` island, `E` expand island, `C` chat, `M` multiview, `P` iPhone preview, `G` guide, `A` auto-follow, `←/→` move island. Static captures are in `design/screens/`.
+
+Everything in the mockup is fake data driven by a small simulator in its `<script>`. Use it as a behavior reference too: alert timing, how the island bumps on a score, what the chat does after a TD.
+
+---
+
+## 2. What exists today
+
+**Couchside (October 2026)** is a tvOS app in Swift/SwiftUI, about 5,700 lines across 25 files. It has:
+- Xtream Codes login: live TV with now/next guide data, movies, series. It can also pull the login out of a pasted M3U link.
+- ChillLink addon sources and TMDB discovery.
+- Playback in Apple's player (AVPlayer) with automatic VLC fallback (VLCKit via Swift Package Manager). A setting can force either one.
+- Xcode project plus `project.yml` (XcodeGen).
+- Never compiled. It was written in a Linux workspace and only syntax-checked, so expect a first round of build fixes in Xcode.
+
+**The Couchside source is not in this folder.** Step 0 of the build plan is to add it under `apps/tvos/`.
+
+**Machines:** MacBook Air M4 (Xcode), Apple TV 4K (target device), and a self-hosted Docker/Proxmox setup (where the bridge server should run).
+
+---
+
+## 3. Architecture
+
+```
+                         ┌──────────────────────────── Home network ────────────────────────────┐
+                         │                                                                       │
+  ┌────────────┐  WS/HTTP │  ┌──────────────────────────┐        ┌─────────────────────────────┐  │
+  │ Apple TV   │◄────────►│  │  Fantasy Bridge (Docker) │◄──────►│ Live TV sources             │  │
+  │ Couchside  │          │  │  • Yahoo OAuth + polling │  EPG   │ • IPTV (Xtream / M3U)       │  │
+  │  + overlay │◄─────────┼──┤  • NFL game feed adapter │ (XMLTV)│ • Channels DVR (antenna,    │  │
+  └────────────┘  video   │  │  • Game↔channel matcher  │        │   TV Everywhere) → M3U/XMLTV│  │
+        ▲        streams  │  │  • Chat relay + presence │        │ • HDHomeRun (via Channels)  │  │
+        │                 │  │  • APNs pusher           │        └─────────────────────────────┘  │
+        │                 │  │  • SQLite                │                                         │
+        │                 │  └───────────▲──────────────┘                                         │
+        │                 └──────────────┼────────────────────────────────────────────────────────┘
+        │                                │ HTTPS (Tailscale or reverse proxy for away-from-home)
+        │            ┌───────────────────┼──────────────────────┬──────────────────────────┐
+        │            ▼                   ▼                      ▼                          ▼
+        │     Yahoo Fantasy API   NFL live game feed     iPhone companion          Leaguemates' phones
+        │     (OAuth 2.0)         (scores, down,         (Live Activity via APNs,  (chat web page,
+        │                          yard line, clock)      QR sign-in)               Yahoo sign-in)
+        └── Apple TV pulls video straight from the sources; the bridge never touches video.
+```
+
+**Why a bridge server at all?**
+1. Yahoo's OAuth client secret must not ship inside the TV app.
+2. Signing in on a TV is painful. The bridge lets you scan a QR code and sign in on your phone.
+3. One process can poll Yahoo and the game feed, then fan updates out to the TV, the iPhone and the chat, instead of each client polling on its own.
+4. Chat needs a server anyway.
+
+---
+
+## 4. Components
+
+### 4.1 Fantasy Bridge (new)
+
+**Stack (recommended):** TypeScript on Node 22, Fastify (HTTP), `ws` (WebSocket), SQLite through `better-sqlite3`, and `zod` for schemas. Ship it as one Docker image with `docker-compose.yml` and `.env.example`. Any comparable stack is fine if the protocol in `docs/bridge-api.md` is kept.
+
+**Modules:**
+
+| Module | Responsibility |
+|---|---|
+| `yahoo/` | OAuth 2.0 authorization-code flow and token refresh, plus league, team, roster, matchup and player-points fetches. Normalize to the models in `docs/bridge-api.md`. |
+| `feed/` | A `GameFeed` interface plus one adapter. Each game exposes: id, teams, score, quarter, clock, status, possession, down, distance, yard line, red-zone flag, kickoff time. **Prototype adapter:** an unofficial public scoreboard JSON (ESPN's is the common choice). It's unofficial and can change without warning, so keep it behind the interface so a licensed feed can replace it. |
+| `epg/` | Fetch and parse XMLTV and M3U from each configured source, refreshed hourly. |
+| `match/` | Map **player → game** (via the player's NFL team in that week's schedule) and **game → channels** (see 4.3). |
+| `calc/` | Remaining projection, "what you need", win chance and history (see 4.6). |
+| `chat/` | League-only chat, reactions, presence ("who's watching what") and spoiler-shield timestamps. |
+| `push/` | APNs Live Activity updates to the iPhone companion. |
+| `ws/` | Sends one snapshot on connect, then typed deltas (see `docs/bridge-api.md`). |
+| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. |
+
+**Polling cadence** during games:
+- Yahoo matchup and points every 20–30 seconds.
+- Game feed every 5–10 seconds.
+- EPG hourly.
+
+Back off outside game windows. Yahoo's rate limits aren't published in detail, so stay conservative and cache.
+
+**Yahoo setup (David does this):**
+1. Create an app on the Yahoo Developer Network with **Fantasy Sports: Read** permission.
+2. Sign the Fantasy Sports API access agreement and submit the confirmation form with the Client ID.
+3. Set the redirect URI to the bridge's public HTTPS URL, then put the client ID and secret in `.env`.
+
+**Pairing flow (TV sign-in):**
+1. The TV calls `POST /pair` and gets `{code, url}`, then shows the URL as a QR code plus the code.
+2. The phone opens `url`, which redirects to Yahoo sign-in, then to the callback. The bridge stores the encrypted refresh token against that device.
+3. The bridge pushes `paired` over the TV's WebSocket.
+4. The TV picks a league and team, defaulting to the only one if there's just one.
+
+### 4.2 Sources in Couchside (extend existing)
+
+Couchside currently assumes one Xtream account. Generalize to **multiple sources**, each with:
+- `kind`: `xtream`, `m3u`, or `app` (not playable, listed only)
+- channel list URL, guide (XMLTV) URL
+- display label and icon: 🌐 IPTV, 📡 Antenna, 📺 TV Everywhere, ↗ Streaming app
+- `maxStreams`: the stream limit
+- `priority`: which source wins when several carry the same game
+
+Known setups:
+- **Xtream IPTV:** existing code. `player_api.php` returns `user_info.max_connections`, which feeds `maxStreams`.
+- **Channels DVR Server:** exposes the whole lineup at `http://<dvr-ip>:8089/devices/ANY/channels.m3u` and guide data at `http://<dvr-ip>:8089/devices/ANY/guide/xmltv`. That covers antenna (HDHomeRun) and TV Everywhere channels at once. Its stream limit is the tuner count, which the user sets.
+- **Plain M3U + XMLTV:** any other lawful source.
+- **App-only games:** YouTube TV, Fubo, Peacock, Prime Video, Sunday Ticket. Copy protection keeps these streams inside their own apps. List them in the Guide with the ↗ badge. If the target app publishes a deep link, open it; otherwise show "Open it in the streaming app" and point to the iPhone Live Activity.
+
+The bridge needs read access to the same EPG URLs. The TV sends its configured source URLs to the bridge once, or both read them from a shared config.
+
+### 4.3 Game ↔ channel matching (the hard part)
+
+The input is each source's XMLTV programs. The output is `ChannelMatch {gameId, sourceId, channelId, confidence, isManual}`.
+
+1. Keep candidate programs whose time window overlaps kickoff (−30 to +240 minutes).
+2. Normalize titles. Build team aliases: `"Bengals" | "Cincinnati" | "CIN"`. Note the dataset in code.
+3. Score each candidate:
+   - **+3** both teams appear in the title or subtitle
+   - **+1** a football or NFL category/genre
+   - **+1** the channel group is a sports or NFL group
+   - **+1** the channel name contains UHD/4K, used as a quality tiebreak
+   - **−5** the title contains "pregame", "postgame", "highlights", "replay" or "classic"
+4. Accept a match at a score of 3 or more. A per-game manual override (long-press a game in the Guide → "Pick channel") is stored and always wins.
+5. When several matches exist, sort by source `priority`, then by quality. The Guide card shows the best match and the alternatives sit behind "More sources".
+
+Unit-test this with real XMLTV samples, kept under `bridge/test/fixtures/epg/` and scrubbed of credentials.
+
+### 4.4 tvOS app: overlay layer (new)
+
+Add a `Fantasy/` module to Couchside:
+
+| Type | Notes |
+|---|---|
+| `BridgeClient` | `URLSessionWebSocketTask`, reconnect with backoff, decodes the protocol in `docs/bridge-api.md`. |
+| `FantasyStore` (`@Observable`) | Matchup, roster, games, matches, chat, presence, alerts. A single source of truth for the overlay. |
+| `PlayerOverlayView` | A `ZStack` above the existing player view holding `FantasyPanel`, `IslandView`, `ChatPanel`, `ToastView`, `ScoreBug`, `FantasyGuideStrip`. |
+| `IslandView` | Six anchors (`tl tc tr bl bc br`). **Remote:** long-press the island to enter move mode, then swipe to jump between anchors, as the mockup's `←/→` keys do. Click to expand or collapse. tvOS has no free dragging. |
+| `FantasyPanel` | My Lineup / Opponent / Live Feed tabs, the "What you need" box and the win-chance graph (Swift Charts). |
+| `ChatPanel` | Quick taunt chips. The text field uses the standard tvOS keyboard, which also brings up the iPhone keyboard prompt and accepts Siri dictation. |
+| `MultiviewView` | Up to `min(4, totalStreamsAvailable)` tiles. See 4.7. |
+| `AlertCenter` | Red-zone and score toasts, plus auto-follow logic. |
+
+**Platform limit (tell the user, don't fight it):** tvOS apps cannot draw over other apps. The island and overlays only exist inside Couchside, which is what the iPhone Live Activity is for.
+
+**Remote mapping** (proposal; validate on device):
+
+| Mockup key | Siri Remote |
+|---|---|
+| F (panel) | Swipe left from the right edge, or the menu in the info panel |
+| C (chat) | Swipe right from the left edge |
+| I / E (island) | Click the island to expand; long-press for move mode |
+| M (multiview) | Play/Pause long-press, or the Guide strip action |
+| G (guide) | Swipe up |
+| Back | Closes the top-most overlay, and never leaves the player by accident |
+
+### 4.5 Spoiler shield (stream-delay alignment)
+
+Every viewer's stream runs a different amount behind real time. IPTV is often 20–60 seconds behind, antenna about 1–5 seconds. The bridge stamps every play and chat message with `wallTime`. Each client keeps a `streamDelaySec` and **holds** plays, alerts and chat messages until `wallTime + streamDelaySec`, except messages the user sent themselves.
+
+How each client estimates its delay, best first:
+1. **HLS `#EXT-X-PROGRAM-DATE-TIME`** in the playlist: delay = now − the program date-time at the playhead. Exact when the source includes it.
+2. **Per-source default** in Settings (for example "IPTV ≈ 35 s").
+3. **Calibrate button:** "Press when the ball is snapped", compared against the feed's snap time for that game.
+
+The client reports `delaySec` to the bridge in `hello` and `watching`, so presence can show "Mike · 12 s ahead of you".
+
+### 4.6 Calculations
+
+Use the same definitions as the mockup, then tune them:
+- **Remaining projection per player:** not started → full projection. Finished → 0. In progress → `max(0, proj − pts) × fractionOfGameLeft`. The game clock gives the fraction left; the mockup used a flat 0.5.
+- **Projected finals:**
+  - `myFinal = myPts + Σ remaining(mine)`
+  - `oppFinal = oppPts + Σ remaining(opp)`
+- **What you need:** `need = max(0, oppFinal − myPts)`. On pace = `Σ remaining(mine) − need`.
+- **Win chance (v1):** `Φ((myFinal − oppFinal) / σ)`, where `σ = sqrt(Σ σ_i²)` over all players with points remaining and `σ_i ≈ 0.75 × remaining_i`. Tune with real data later. Show it as a whole percent.
+- **Win chance history:** append a point on every scoring play, with a short reason ("Chase 34-yd TD").
+- **Counting on / Root against:** the top 4 remaining projections on each side.
+
+### 4.7 Red Zone multiview
+
+- **Tiles:** live games that include your players (or your opponent's), up to `min(4, streams available)`. Streams available is the sum over sources of `maxStreams` minus streams in use. Games that haven't kicked off show as placeholders that **don't use a stream**.
+- **Audio:**
+  - One tile has sound at a time.
+  - On a red-zone event for a tile's game, move the sound there and flash the tile red.
+  - Click a tile to move the sound manually; that holds for 30 seconds before auto-switching resumes.
+- **Decoding:** four 4K HDR streams is too much. Request the lowest variant at or above 1080p per tile (HLS `preferredMaximumResolution` / `preferredPeakBitRate` on each `AVPlayerItem`). VLC tiles need a lower-resolution stream from the source. **Test the number of simultaneous players on a real Apple TV 4K early** (Phase 4 spike).
+
+### 4.8 iPhone companion (new, Phase 5)
+
+- A small iOS app: QR pairing (it scans the TV's code to join the same bridge account), chat, and a **Live Activity** (ActivityKit) with compact, expanded and lock-screen layouts matching the mockup's phone preview.
+- Updates come from the bridge through **APNs push-to-update tokens**. This needs a paid Apple Developer Program membership and an APNs auth key in `.env`.
+- Leaguemates without the app use the bridge's **chat web page** (a mobile PWA, Yahoo sign-in, league check).
+
+### 4.9 Chat membership and safety
+
+- Joining requires Yahoo sign-in. The bridge checks that the person manages a team in that league.
+- Messages: 140 characters max, rate-limited (10 per 30 seconds per user), kept for 7 days.
+- Mute/hide per user. No public rooms.
+- League, team and owner names come from users: treat them as display text only and escape them everywhere.
+
+---
+
+## 5. Data and protocol
+
+Full models and WebSocket message schemas are in **`docs/bridge-api.md`**. Keep the Swift `Codable` types and the bridge's `zod` schemas generated from one source, or at least checked by a shared fixture test.
+
+---
+
+## 6. Non-functional requirements
+
+| Area | Requirement |
+|---|---|
+| **Latency** | Score change → island update in under 2 seconds after the bridge sees it. Play → alert respects the spoiler shield. |
+| **Video** | Overlays must never cause dropped frames. Keep overlay views lightweight and avoid blur stacks on 4K HDR content (check with Instruments). |
+| **Zapping** | Channel change to first frame under 1.5 seconds on HLS. Pre-warm (preroll) the channel of the player most likely to score next. |
+| **Resilience** | When the bridge is down, playback still works and the overlay shows "Fantasy offline". When the WebSocket reconnects, a fresh snapshot replaces state. |
+| **Secrets** | Yahoo secret, APNs key and token-encryption key live only in the bridge's `.env`, never in an app or the repo. `.env` stays git-ignored. |
+| **Remote access** | Prefer Tailscale for phones away from home. If the bridge is exposed publicly, use HTTPS only through a reverse proxy, with no admin endpoints exposed. |
+| **Accessibility** | Score and status never shown by color alone. The win-chance graph has a text value. Text meets tvOS legibility sizes at 10 feet. |
+| **Content** | Couchside ships with **no channels or sources**. Users add their own lawful sources, and nothing in the app should point to or rank unlicensed services. |
+
+---
+
+## 7. Phase-by-phase acceptance criteria
+
+Each phase is done when its checklist passes **in replay mode** (and on a real Sunday where noted).
+
+### Phase 0: Set up the repo
+- [ ] Couchside source added under `apps/tvos/`, builds in current Xcode for Apple TV 4K, and plays one live channel.
+- [ ] Bridge scaffold runs with `docker compose up` and answers `GET /health`.
+- [ ] Yahoo developer app created; `.env.example` lists every variable.
+
+### Phase 1: Bridge and Yahoo
+- [ ] QR pairing works end to end. Refresh tokens are stored encrypted and refresh automatically.
+- [ ] `snapshot` contains the correct matchup, rosters, projections and points for David's real league.
+- [ ] Replay mode records a live Sunday and plays it back at 5×.
+
+### Phase 2: Panel and island
+- [ ] Overlay shows the panel and island with live data. ON SCREEN tags follow the current channel.
+- [ ] The island moves between six anchors with the remote and expands and collapses.
+- [ ] Score updates reach the island in under 2 seconds in replay.
+
+### Phase 3: Guide, matching and alerts
+- [ ] Game↔channel matching is right for at least 90% of a real Sunday's games across David's sources. Manual override works.
+- [ ] The Fantasy Guide ranks games by your players and shows source badges, including app-only games.
+- [ ] Red-zone alert with Watch works, and auto-follow switches channels.
+- [ ] Multiple sources are supported (Xtream plus Channels DVR M3U/XMLTV).
+
+### Phase 4: Trash talk, spoiler shield, multiview
+- [ ] League-only chat with presence, quick taunts, Gloat and reactions. The phone web page works for leaguemates.
+- [ ] The spoiler shield holds plays and messages by the measured delay (PROGRAM-DATE-TIME when available, otherwise the per-source default).
+- [ ] Spike: the maximum number of simultaneous players on Apple TV 4K is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected.
+- [ ] "What you need" and the win-chance graph match the formulas in 4.6.
+
+### Phase 5: iPhone and extras
+- [ ] The iPhone companion pairs. The Live Activity updates within 5 seconds of a score with the app closed.
+- [ ] Backlog, in priority order: Top Shelf matchup, instant replay of your player's play, inactives alert, smart-light flashes, side bets, Monday recap, multi-league view, Sleeper support (its API is public, read-only and needs no token).
+
+---
+
+## 8. Build plan
+
+| Step | Work | Depends on |
+|---|---|---|
+| 0 | Repo setup, add Couchside, bridge scaffold, Yahoo app registration | — |
+| 1 | Bridge: Yahoo OAuth and pairing, normalized models, WebSocket snapshot/deltas, **replay mode** | 0 |
+| 2 | tvOS: `BridgeClient`, `FantasyStore`, overlay shell, panel, island | 1 |
+| 3 | Bridge: game feed adapter, EPG parsing, matcher. tvOS: multiple sources, Guide strip, alerts, auto-follow | 1, 2 |
+| 4 | Chat and presence, chat web page, spoiler shield, multiview spike then multiview, calc v1 | 3 |
+| 5 | iPhone companion and Live Activity (APNs), then the backlog | 4 |
+
+Work in small PRs, one module per PR, each with a replay-mode demo note.
+
+---
+
+## 9. Proposed repo layout
+
+```
+Couchside-Fantasy/
+├── HANDOFF.md              ← this file
+├── CLAUDE.md               ← working rules for coding sessions
+├── README.md
+├── design/
+│   ├── mockup.html         ← visual + behavior source of truth
+│   └── screens/            ← 1920×1080 captures
+├── docs/
+│   └── bridge-api.md       ← models + WebSocket/HTTP protocol
+├── apps/
+│   ├── tvos/               ← existing Couchside Xcode project (add in Phase 0)
+│   │   └── Couchside/Fantasy/…
+│   └── ios/                ← companion app + Live Activity widget extension (Phase 5)
+└── bridge/
+    ├── src/{yahoo,feed,epg,match,calc,chat,push,ws,replay,db}/
+    ├── test/fixtures/{yahoo,feed,epg}/
+    ├── Dockerfile
+    ├── docker-compose.yml
+    └── .env.example
+```
+
+---
+
+## 10. Open questions for David
+
+1. **Bridge host:** which machine runs Docker 24/7? Proxmox VM/LXC, or something else?
+2. **Away from home:** is Tailscale OK for phones outside the house, or should we expose the bridge through a reverse proxy?
+3. **Sources:** which will you use on game day: IPTV only, or also an HDHomeRun with Channels DVR, or TV Everywhere through Channels? This sets Phase 3 test fixtures.
+4. **Apple Developer Program:** needed for push (the Live Activity) and to avoid the 7-day re-sign on self-installed builds. OK to enroll?
+5. **League rollout:** just you first, or invite the league to chat in Phase 4? Do most of them use iPhone or Android? The web page covers both.
+6. **Other leagues:** only the Yahoo ½-PPR Superflex league, or more (affects the multi-league view)?
+
+## 11. Known risks
+
+| Risk | Mitigation |
+|---|---|
+| Unofficial game feed changes or blocks us | Keep it behind the `GameFeed` interface, cache, and keep a licensed feed as a swap-in. |
+| EPG titles are messy, so matches are wrong | Scoring plus aliases plus manual override; measure accuracy every Sunday from replay logs. |
+| Apple TV can't decode 4 streams | Phase 4 spike first, then lower the tile resolution or drop to 3 tiles. |
+| Yahoo throttling | 20–30 second polling, caching, backoff, one poller shared by all clients. |
+| Spoiler shield guesses wrong | PROGRAM-DATE-TIME when present, otherwise a visible calibrate button. |
+| Couchside never compiled | Budget the first session in Phase 0 for build fixes. |

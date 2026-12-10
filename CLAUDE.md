@@ -1,0 +1,25 @@
+# Working rules for coding sessions
+
+Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` when building any screen. It is the visual and behavior source of truth.
+
+## How to work
+- Build in the order of HANDOFF §8 and stop at each phase's checklist (§7). Don't start a phase before the previous checklist passes.
+- One module per PR or commit. Every change to the bridge comes with tests that use fixtures in `bridge/test/fixtures/`.
+- Build **replay mode** (HANDOFF 4.1) early and use it for every demo. Never depend on a live Sunday to test.
+- Keep the WebSocket protocol in `docs/bridge-api.md` up to date in the same change that alters it.
+
+## Platform notes
+- The tvOS and iOS apps only build on a Mac with Xcode. In a Linux or cloud session, write the Swift carefully, syntax-check it where possible, and list what David needs to build and check on the Mac.
+- tvOS cannot draw over other apps. Don't try; the iPhone Live Activity covers that case.
+- The Siri Remote has no free dragging. Use focus, swipes and long-press move mode (HANDOFF 4.4).
+
+## Never
+- Put secrets (Yahoo client secret, APNs key, IPTV credentials, M3U URLs with passwords) in code, logs, fixtures or commits. Use `.env`; `.env.example` holds placeholders only.
+- Add channels, providers or anything that points to or ranks unlicensed streaming services. Couchside ships empty, and users add their own lawful sources.
+- Show fantasy league, team or owner names unescaped. They're user-written text.
+- Change roster or lineup data in Yahoo. The bridge only reads.
+
+## Commands (fill in as they become real)
+- Bridge: `cd bridge && npm i && npm test && docker compose up`
+- Replay: `npm run replay -- --file test/fixtures/sundays/<date>.jsonl --speed 5`
+- tvOS: open `apps/tvos/Couchside.xcodeproj` (or `xcodegen generate` first), target Apple TV 4K.

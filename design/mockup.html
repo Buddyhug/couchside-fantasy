@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Couchside — Fantasy-First Live TV (Mockup)</title>
+<style>
+  :root{
+    --bg:#000; --panel:rgba(14,18,26,.78); --line:rgba(255,255,255,.08);
+    --txt:#eef2f7; --mute:#8a95a8; --dim:#5b6577;
+    --accent:#3cf0a0; --accent2:#4aa8ff; --hot:#ff4d6d; --gold:#ffd54a; --opp:#ff8fa3;
+    --r:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,sans-serif;overflow:hidden;user-select:none}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* The whole UI is laid out at Apple TV resolution (1920x1080) and scaled to fit the window */
+  #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#07090d}
+  #video{position:absolute;inset:0;width:1920px;height:1080px;display:block;transition:filter .35s}
+  .vignette{position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(180deg,rgba(0,0,0,.65) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 62%,rgba(0,0,0,.85) 100%)}
+  .mvmode .vignette{background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 12%)}
+  .switching #video{filter:blur(18px) brightness(.6);transition:filter .12s}
+
+  /* ---------- TOP BAR ---------- */
+  .topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:18px;padding:26px 36px;z-index:5}
+  .brand{font-weight:800;letter-spacing:.5px;font-size:20px;display:flex;align-items:center;gap:10px}
+  .brand .dot{width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+  .chinfo{display:flex;align-items:center;gap:12px;margin-left:16px}
+  .chnum{font-size:15px;color:var(--mute);border:1px solid var(--line);padding:4px 10px;border-radius:8px}
+  .chname{font-size:22px;font-weight:700}
+  .live{background:var(--hot);color:#fff;font-size:12px;font-weight:800;padding:4px 8px;border-radius:6px;letter-spacing:1px}
+  .badges{display:flex;gap:8px;margin-left:auto}
+  .badge{font-size:12px;font-weight:700;padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);letter-spacing:.5px}
+  .badge.uhd{border-color:var(--gold);color:var(--gold)}
+  .clock{font-size:20px;font-weight:600;margin-left:14px}
+
+  .ctl{position:absolute;top:30px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:6px}
+  .kb{font-size:12.5px;color:var(--mute);background:rgba(0,0,0,.45);backdrop-filter:blur(10px);border:1px solid var(--line);padding:6px 10px;border-radius:9px;cursor:pointer;white-space:nowrap}
+  .kb kbd{font-family:inherit;font-weight:800;color:var(--txt);border:1px solid rgba(255,255,255,.2);border-radius:5px;padding:0 5px;margin-right:6px;font-size:11px}
+  .kb.on{border-color:rgba(60,240,160,.5);color:var(--txt)}
+
+  /* ---------- STREAM HEALTH ---------- */
+  .health,.mvbar{position:absolute;top:96px;left:36px;z-index:5;display:flex;gap:14px;align-items:center;
+    background:rgba(0,0,0,.5);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:12.5px;color:var(--mute)}
+  .health b,.mvbar b{color:var(--txt);font-weight:600}
+  .bufbar{width:120px;height:6px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+  .bufbar i{display:block;height:100%;width:85%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;transition:width .6s}
+  .ok{color:var(--accent)}
+  .mvbar{display:none}
+  .mvmode .mvbar{display:flex}
+  .mvmode .health,.mvmode .guide,.mvmode .scorebug{display:none}
+  .noguide .guide,.noguide .health{display:none}
+  .noguide .scorebug{bottom:48px}
+
+  /* ---------- SCOREBUG ---------- */
+  .scorebug{position:absolute;left:36px;bottom:262px;z-index:5;display:flex;align-items:stretch;border-radius:14px;overflow:hidden;
+    background:rgba(8,10,14,.82);backdrop-filter:blur(14px);border:1px solid var(--line);font-weight:700}
+  .scorebug .t{padding:10px 16px;display:flex;gap:12px;align-items:center;font-size:20px}
+  .scorebug .t span{font-size:14px;color:var(--mute);font-weight:600}
+  .scorebug .clockbox{padding:10px 16px;background:rgba(255,255,255,.06);font-size:14px;color:var(--mute);display:flex;flex-direction:column;justify-content:center}
+  .scorebug .clockbox b{color:var(--txt);font-size:15px}
+  .onscreen{padding:10px 16px;display:flex;align-items:center;gap:10px;font-size:13px;border-left:1px solid var(--line);color:var(--accent)}
+  .onscreen .pip{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1.4s infinite}
+
+  /* ---------- FANTASY PANEL ---------- */
+  .panel{position:absolute;top:96px;right:36px;bottom:250px;width:460px;z-index:6;
+    background:var(--panel);backdrop-filter:blur(22px) saturate(140%);border:1px solid var(--line);border-radius:var(--r);
+    display:flex;flex-direction:column;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+  .panel.hidden{transform:translateX(500px);opacity:0;pointer-events:none}
+  .ph{padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+  .ph .lg{font-size:12px;color:var(--mute);letter-spacing:.8px;text-transform:uppercase;display:flex;justify-content:space-between}
+  .matchup{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+  .side{display:flex;flex-direction:column;gap:2px}
+  .side.r{align-items:flex-end;text-align:right}
+  .side .nm{font-size:14px;color:var(--mute);font-weight:600}
+  .side .sc{font-size:40px;font-weight:800;line-height:1}
+  .side .pr{font-size:12px;color:var(--dim)}
+  .me .sc{color:var(--accent)}
+  .vs{font-size:12px;color:var(--dim);font-weight:700}
+  .wp{margin-top:12px}
+  .wp .bar{height:8px;border-radius:5px;background:rgba(255,77,109,.35);overflow:hidden}
+  .wp .bar i{display:block;height:100%;background:var(--accent);transition:width .8s}
+  .wp .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+
+  /* what you need */
+  .need{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid var(--line);font-size:13px;line-height:1.45}
+  .need .big{font-size:14.5px;font-weight:700}
+  .need .big b{color:var(--accent);font-size:17px}
+  .need .pace{color:var(--mute);font-size:12.5px}
+  .need .pace b{color:var(--txt)}
+  .need .row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center}
+  .need .row em{font-style:normal;font-size:10.5px;color:var(--dim);letter-spacing:.6px;text-transform:uppercase;width:92px}
+  .need .row i{font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(60,240,160,.12);color:var(--accent)}
+  .need .row i.o{background:rgba(255,77,109,.12);color:var(--opp)}
+
+  /* win-chance sparkline */
+  .spark{margin-top:10px;position:relative}
+  .spark .sh{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
+  .spark .sh b{color:var(--txt);letter-spacing:0;text-transform:none;font-size:12px}
+  .spark svg{display:block;width:100%;height:60px;overflow:visible}
+  .sptip{position:absolute;top:2px;transform:translateX(-50%);pointer-events:none;font-size:11.5px;white-space:nowrap;
+    background:#0b0f16;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:4px 8px;opacity:0;transition:opacity .12s}
+  .sptip b{color:var(--txt)}
+  .sptip span{color:var(--mute)}
+
+  .tabs{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .tab{flex:1;text-align:center;font-size:12.5px;font-weight:700;padding:8px;border-radius:9px;color:var(--mute);cursor:pointer}
+  .tab.on{background:rgba(255,255,255,.08);color:var(--txt)}
+  .roster{flex:1;overflow-y:auto;padding:6px 10px 12px}
+  .roster::-webkit-scrollbar{width:6px}.roster::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:3px}
+  .sec{font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim);padding:12px 10px 6px;display:flex;justify-content:space-between}
+  .pl{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer;position:relative;transition:background .2s}
+  .pl:hover{background:rgba(255,255,255,.05)}
+  .pl.here{background:rgba(60,240,160,.09);box-shadow:inset 3px 0 0 var(--accent)}
+  .pos{font-size:11px;font-weight:800;text-align:center;padding:5px 0;border-radius:7px;background:rgba(255,255,255,.07);color:var(--mute)}
+  .pi .n{font-size:14.5px;font-weight:650;display:flex;align-items:center;gap:7px}
+  .pi .s{font-size:12px;color:var(--mute);margin-top:2px;display:flex;gap:6px;align-items:center}
+  .st{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+  .st.live{background:var(--accent);animation:pulse 1.4s infinite}
+  .st.rz{background:var(--hot);animation:pulse .8s infinite}
+  .st.pre{background:var(--dim)}
+  .st.done{background:var(--mute)}
+  .pts{text-align:right}
+  .pts .p{font-size:17px;font-weight:800}
+  .pts .pp{font-size:11px;color:var(--dim)}
+  .tag{font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;letter-spacing:.4px}
+  .tag.here{background:var(--accent);color:#04120b}
+  .tag.rz{background:var(--hot);color:#fff}
+  .tag.opp{background:rgba(255,77,109,.18);color:var(--opp)}
+  .flash{animation:flash 1.2s}
+  .go{font-size:11px;color:var(--accent2);font-weight:700}
+
+  /* ---------- GUIDE STRIP ---------- */
+  .guide{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:0 36px 30px}
+  .guide .hdr{display:flex;align-items:baseline;gap:14px;margin-bottom:12px}
+  .guide .hdr h3{font-size:16px;font-weight:700}
+  .guide .hdr span{font-size:12.5px;color:var(--mute)}
+  .chips{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .ch{flex:0 0 290px;min-height:170px;background:rgba(14,18,26,.78);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;transition:transform .2s,border-color .2s,background .2s}
+  .ch:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.22)}
+  .ch.active{border-color:var(--accent);background:rgba(20,40,32,.8)}
+  .ch .top{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute)}
+  .ch .gm{font-size:17px;font-weight:750;margin:6px 0 4px}
+  .ch .meta{font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
+  .ch .mine{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .ch .mine i{font-style:normal;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:6px;background:rgba(60,240,160,.14);color:var(--accent)}
+  .ch .mine i.o{background:rgba(255,77,109,.14);color:var(--opp)}
+  .ch .eyes{font-size:11px;color:var(--accent2);margin-top:7px}
+  .src{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--mute)}
+  .src.app{color:var(--gold);background:rgba(255,213,74,.1)}
+  .rel{font-weight:800;color:var(--accent)}
+
+  /* ---------- RED ZONE MULTIVIEW ---------- */
+  #mv{position:absolute;inset:0;z-index:4;display:none}
+  .mvmode #mv{display:block}
+  .tile{position:absolute;cursor:pointer;border-radius:4px;transition:box-shadow .3s}
+  .tile.audio{box-shadow:inset 0 0 0 4px var(--accent)}
+  .tile.rz{box-shadow:inset 0 0 0 5px var(--hot);animation:rzpulse 1s infinite}
+  .tl-lab{position:absolute;left:18px;bottom:16px;right:18px;display:flex;flex-direction:column;gap:7px}
+  .tl-top{display:flex;align-items:center;gap:10px;font-size:13px;color:#b7c0cf;align-self:flex-start;background:rgba(6,9,13,.8);backdrop-filter:blur(8px);padding:6px 12px 6px 6px;border-radius:10px}
+  .tl-top b{font-size:20px;color:var(--txt);font-weight:800}
+  .tl-top .spk{font-size:12px;font-weight:800;padding:3px 8px;border-radius:7px;background:var(--accent);color:#04120b}
+  .tl-top .rzb{font-size:12px;font-weight:800;padding:3px 8px;border-radius:7px;background:var(--hot);color:#fff}
+  .tl-top .mute{font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;background:rgba(0,0,0,.5);color:var(--mute)}
+  .tl-pl{display:flex;gap:5px;flex-wrap:wrap}
+  .tl-pl i{font-style:normal;font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;background:rgba(6,10,14,.8);color:var(--accent);border:1px solid rgba(60,240,160,.3)}
+  .tl-pl i.o{color:var(--opp);border-color:rgba(255,77,109,.3)}
+  .tl-pre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+  .tl-pre b{font-size:26px}
+  .tl-pre span{font-size:14px;color:var(--mute)}
+
+  /* ---------- FLOATING ISLAND ---------- */
+  #island{position:absolute;z-index:20;left:0;top:0;touch-action:none;cursor:grab;
+    background:rgba(6,8,12,.88);backdrop-filter:blur(24px) saturate(160%);border:1px solid rgba(255,255,255,.12);
+    box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.4);
+    border-radius:30px;transition:left .45s cubic-bezier(.2,.9,.25,1.15),top .45s cubic-bezier(.2,.9,.25,1.15),border-radius .35s,opacity .3s}
+  #island.dragging{transition:none;cursor:grabbing;transform:scale(1.03)}
+  #island.hide{opacity:0;pointer-events:none}
+  .isl-pill{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 12px;white-space:nowrap}
+  .isl-pill .lv{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:pulse 1.4s infinite}
+  .isl-pill .me{font-size:22px;font-weight:800;color:var(--accent)}
+  .isl-pill .op{font-size:22px;font-weight:800;color:var(--opp)}
+  .isl-pill .dash{color:var(--dim);font-weight:700}
+  .isl-pill .wpm{font-size:11.5px;color:var(--mute);font-weight:700;padding:3px 8px;border-radius:20px;background:rgba(255,255,255,.07)}
+  .isl-pill .cb{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:20px;background:var(--accent2);color:#04101f;display:none}
+  .isl-pill .cb.on{display:inline-block}
+  .isl-pill .ex{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);font-size:13px;color:var(--mute);cursor:pointer}
+  .isl-body{max-height:0;overflow:hidden;transition:max-height .4s ease}
+  #island.open{border-radius:24px}
+  #island.open .isl-body{max-height:380px}
+  #island:not(.open) .isl-body{width:0}
+  .isl-list{padding:0 12px 12px;width:350px}
+  .isl-need{font-size:12px;color:var(--mute);padding:6px 6px 8px}
+  .isl-need b{color:var(--accent)}
+  .isl-row{display:flex;align-items:center;gap:9px;padding:7px 6px;border-top:1px solid var(--line);font-size:13px}
+  .isl-row .ps{font-size:10px;font-weight:800;color:var(--mute);width:30px}
+  .isl-row .nm{flex:1;font-weight:600}
+  .isl-row .pt{font-weight:800}
+  .isl-row .pt.up{color:var(--accent)}
+  .isl-foot{font-size:11px;color:var(--dim);padding:6px 6px 0;display:flex;justify-content:space-between}
+  #island.bump{animation:bump .6s}
+  .anchors{position:absolute;inset:0;z-index:19;pointer-events:none;opacity:0;transition:opacity .2s}
+  .anchors.show{opacity:1}
+  .anchors b{position:absolute;border:2px dashed rgba(60,240,160,.45);border-radius:24px;background:rgba(60,240,160,.05)}
+
+  /* ---------- TOASTS ---------- */
+  .toast{position:absolute;left:50%;top:214px;transform:translate(-50%,-20px);z-index:30;opacity:0;pointer-events:none;
+    background:rgba(8,12,16,.94);backdrop-filter:blur(18px);border:1px solid rgba(60,240,160,.4);border-radius:16px;
+    padding:12px 18px;display:flex;align-items:center;gap:14px;transition:all .4s cubic-bezier(.2,.9,.25,1.2);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+  .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .toast .big{font-size:22px;font-weight:800;color:var(--accent)}
+  .toast.rz{border-color:rgba(255,77,109,.55)}
+  .toast.rz .big{color:var(--hot)}
+  .toast .t1{font-size:14px;font-weight:700}
+  .toast .t2{font-size:12px;color:var(--mute)}
+  .toast .btn{font-size:12px;font-weight:800;padding:7px 12px;border-radius:9px;background:var(--hot);color:#fff;cursor:pointer}
+  .toast .btn.g{background:var(--accent);color:#04120b}
+
+  /* ---------- WATCH PARTY / TRASH TALK ---------- */
+  .chat{position:absolute;left:36px;top:150px;bottom:340px;width:400px;z-index:6;display:flex;flex-direction:column;
+    background:rgba(8,10,14,.62);backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+    transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+  .chat.hidden{transform:translateX(-460px);opacity:0;pointer-events:none}
+  .chd{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .chd .ttl{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:15px}
+  .chd .ttl small{font-size:11px;color:var(--mute);font-weight:600}
+  .presence{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .who{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute);background:rgba(255,255,255,.05);padding:3px 9px 3px 3px;border-radius:20px;cursor:pointer}
+  .who:hover{background:rgba(255,255,255,.1)}
+  .who.same{color:var(--accent);background:rgba(60,240,160,.1)}
+  .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;color:#0a0d12;flex:none}
+  .shield{font-size:11px;color:var(--dim);margin-top:8px}
+  .shield b{color:var(--accent2);font-weight:700}
+  .msgs{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:9px;scrollbar-width:none}
+  .msgs::-webkit-scrollbar{display:none}
+  .msg{display:flex;gap:9px;align-items:flex-start;animation:msgIn .35s ease}
+  .msg .av{width:28px;height:28px;font-size:11px}
+  .msg .bd{flex:1;min-width:0}
+  .msg .nm{font-size:12px;font-weight:700;display:flex;gap:6px;align-items:baseline}
+  .msg .nm span{font-size:10.5px;color:var(--dim);font-weight:600}
+  .msg .tx{font-size:13.5px;line-height:1.35;margin-top:2px;color:#dfe5ee;overflow-wrap:anywhere}
+  .msg.mine .tx{color:var(--accent)}
+  .rx{display:flex;gap:4px;margin-top:4px}
+  .rx i{font-style:normal;font-size:11px;padding:1px 6px;border-radius:10px;background:rgba(255,255,255,.07);color:var(--mute)}
+  .evt{border:1px solid rgba(60,240,160,.3);background:rgba(60,240,160,.07);border-radius:12px;padding:8px 10px;font-size:12.5px;animation:msgIn .35s ease}
+  .evt.op{border-color:rgba(255,77,109,.35);background:rgba(255,77,109,.07)}
+  .evt .ep{float:right;font-weight:800;color:var(--accent)}
+  .evt.op .ep{color:var(--opp)}
+  .evt .held{display:block;font-size:10.5px;color:var(--accent2);margin-top:3px}
+  .qbar{padding:8px 12px 6px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px}
+  .q{font-size:12px;font-weight:650;padding:6px 10px;border-radius:20px;background:rgba(255,255,255,.07);cursor:pointer;transition:background .15s,transform .15s}
+  .q:hover{background:rgba(255,255,255,.14);transform:translateY(-1px)}
+  .q.em{font-size:15px;padding:3px 8px}
+  .cin{display:flex;gap:6px;padding:4px 12px 12px}
+  .cin input{flex:1;user-select:text;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--txt);font:inherit;font-size:13px;outline:none}
+  .cin input:focus{border-color:rgba(74,168,255,.5)}
+  .cin .mic{width:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.07);cursor:pointer}
+  .floaters{position:absolute;inset:0;pointer-events:none;z-index:25;overflow:hidden}
+  .floaters span{position:absolute;bottom:260px;font-size:40px;animation:rise 3s ease-out forwards}
+
+  /* ---------- IPHONE LIVE ACTIVITY PREVIEW ---------- */
+  .phoneWrap{position:absolute;right:560px;top:212px;z-index:28;display:flex;flex-direction:column;align-items:center;gap:10px;
+    transition:opacity .35s,transform .35s cubic-bezier(.2,.8,.2,1)}
+  .phoneWrap.hidden{opacity:0;transform:translateY(30px);pointer-events:none}
+  .phoneWrap .cap{font-size:12px;color:var(--mute);background:rgba(0,0,0,.6);padding:5px 12px;border-radius:20px;border:1px solid var(--line)}
+  .phoneWrap .cap b{color:var(--txt)}
+  .phone{width:300px;height:610px;border-radius:54px;border:11px solid #1b1e25;box-shadow:0 0 0 2px #3a3f4a,0 30px 80px rgba(0,0,0,.7);
+    background:radial-gradient(120% 70% at 30% 0%,#1d3557 0%,#101a2e 45%,#070b14 100%);position:relative;overflow:hidden}
+  .di{position:absolute;top:12px;left:50%;transform:translateX(-50%);height:36px;min-width:126px;border-radius:20px;background:#000;
+    display:flex;align-items:center;justify-content:space-between;gap:46px;padding:0 13px;font-size:13px;font-weight:800;transition:all .4s}
+  .di .l{color:var(--accent);display:flex;gap:5px;align-items:center}
+  .di .r{color:var(--opp)}
+  .di.pop{transform:translateX(-50%) scale(1.12)}
+  .lock{position:absolute;top:70px;left:0;right:0;text-align:center}
+  .lock .d{font-size:15px;font-weight:600;color:rgba(255,255,255,.85)}
+  .lock .t{font-size:76px;font-weight:700;letter-spacing:-2px;line-height:1;color:rgba(255,255,255,.92)}
+  .la{position:absolute;left:10px;right:10px;bottom:70px;border-radius:24px;padding:14px 16px;background:rgba(28,30,36,.72);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.08)}
+  .la .h{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);font-weight:700;letter-spacing:.5px}
+  .la .s{display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px}
+  .la .s div{display:flex;flex-direction:column}
+  .la .s small{font-size:11.5px;color:var(--mute);font-weight:600}
+  .la .s b{font-size:30px;font-weight:800;line-height:1.05}
+  .la .s .m b{color:var(--accent)}
+  .la .s .o{text-align:right;align-items:flex-end}
+  .la .s .o b{color:var(--opp)}
+  .la .bar{height:6px;border-radius:4px;background:rgba(255,77,109,.35);overflow:hidden;margin-top:10px}
+  .la .bar i{display:block;height:100%;background:var(--accent);transition:width .8s}
+  .la .f{display:flex;justify-content:space-between;white-space:nowrap;font-size:11.5px;color:var(--mute);margin-top:7px}
+  .la .f b{color:var(--txt)}
+  .la .last{font-size:12px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);color:#dfe5ee}
+  .homebar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:120px;height:5px;border-radius:3px;background:rgba(255,255,255,.7)}
+
+  @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes rise{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:1;transform:translateY(-40px) scale(1.15)}100%{opacity:0;transform:translateY(-440px) scale(1)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes rzpulse{0%,100%{box-shadow:inset 0 0 0 5px var(--hot)}50%{box-shadow:inset 0 0 0 9px rgba(255,77,109,.6)}}
+  @keyframes flash{0%{background:rgba(60,240,160,.35)}100%{background:transparent}}
+  @keyframes bump{0%{transform:scale(1)}30%{transform:scale(1.08);box-shadow:0 0 0 3px var(--accent),0 18px 50px rgba(0,0,0,.55)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="video"></canvas>
+  <div id="mv"></div>
+  <div class="vignette"></div>
+
+  <!-- top bar -->
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span>COUCHSIDE</div>
+    <div class="chinfo">
+      <span class="chnum" id="chNum">CH 204</span>
+      <span class="chname" id="chName">Sports Net 1 UHD</span>
+      <span class="live">LIVE</span>
+    </div>
+    <div class="badges">
+      <span class="badge uhd">4K UHD</span>
+      <span class="badge">HDR10+</span>
+      <span class="badge">60 FPS</span>
+      <span class="badge">5.1</span>
+    </div>
+    <div class="clock num" id="clock">1:14 PM</div>
+  </div>
+
+  <div class="ctl">
+    <div class="kb on" id="kF"><kbd>F</kbd>Fantasy</div>
+    <div class="kb on" id="kI"><kbd>I</kbd>Island</div>
+    <div class="kb on" id="kC"><kbd>C</kbd>Chat</div>
+    <div class="kb" id="kM"><kbd>M</kbd>Red Zone multiview</div>
+    <div class="kb" id="kP"><kbd>P</kbd>iPhone</div>
+    <div class="kb on" id="kG"><kbd>G</kbd>Guide</div>
+    <div class="kb" id="kA"><kbd>A</kbd>Auto-follow</div>
+  </div>
+
+  <!-- stream health -->
+  <div class="health num">
+    <span class="ok">● Stream healthy</span>
+    <span>Source <b id="srcTxt">IPTV</b></span>
+    <span>Buffer <b id="bufS">42s</b></span>
+    <div class="bufbar"><i id="bufBar"></i></div>
+    <span><b id="bitrate">24.8</b> Mbps</span>
+    <span>Dropped <b>0</b></span>
+    <span>Delay <b id="lat">3.1s</b></span>
+  </div>
+  <div class="mvbar num" id="mvbar"></div>
+
+  <!-- scorebug -->
+  <div class="scorebug num">
+    <div class="t" id="sbA">CIN <span>24</span></div>
+    <div class="t" id="sbB">BAL <span>21</span></div>
+    <div class="clockbox" id="sbClock"><b>Q3 · 6:42</b>2nd &amp; 7 · BAL 31</div>
+    <div class="onscreen"><span class="pip"></span><span id="onscreenTxt">2 of your players on screen</span></div>
+  </div>
+
+  <!-- fantasy panel -->
+  <aside class="panel" id="panel">
+    <div class="ph">
+      <div class="lg"><span>Week 15 · ½-PPR Superflex</span><span>Yahoo ● Synced</span></div>
+      <div class="matchup num">
+        <div class="side me"><span class="nm">Saquon Dis</span><span class="sc" id="myScore">0</span><span class="pr" id="myProj">Proj 0</span></div>
+        <span class="vs">VS</span>
+        <div class="side r"><span class="nm">Mahomes Alone</span><span class="sc" id="opScore">0</span><span class="pr" id="opProj">Proj 0</span></div>
+      </div>
+      <div class="wp">
+        <div class="bar"><i id="wpBar" style="width:58%"></i></div>
+        <div class="lbl num"><span>Win chance <b id="wpTxt">58%</b></span><span id="leftTxt"></span></div>
+      </div>
+      <div class="need num" id="need"></div>
+      <div class="spark">
+        <div class="sh"><span>Win chance today</span><b id="spkNow"></b></div>
+        <svg id="spk" viewBox="0 0 420 60" preserveAspectRatio="none"></svg>
+        <div class="sptip num" id="spTip"></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab on" data-t="me">My Lineup</div>
+      <div class="tab" data-t="opp">Opponent</div>
+      <div class="tab" data-t="feed">Live Feed</div>
+    </div>
+    <div class="roster" id="roster"></div>
+  </aside>
+
+  <!-- watch party / trash talk -->
+  <aside class="chat" id="chat">
+    <div class="chd">
+      <div class="ttl"><span>🔥 Trash Talk</span><small>Week 15 · league chat</small></div>
+      <div class="presence" id="presence"></div>
+      <div class="shield">🛡️ Spoiler shield: plays wait until <b>your</b> stream shows them</div>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="qbar" id="qbar"></div>
+    <div class="cin">
+      <input id="chatIn" placeholder="Talk your trash… (iPhone keyboard on TV)" maxlength="140">
+      <div class="mic" id="mic" title="Hold to dictate">🎤</div>
+    </div>
+  </aside>
+  <div class="floaters" id="floaters"></div>
+
+  <!-- guide -->
+  <div class="guide">
+    <div class="hdr"><h3>Fantasy Guide</h3><span>Every game across all your sources, ranked by how many of your players are on the field</span></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <!-- iPhone Live Activity preview -->
+  <div class="phoneWrap hidden" id="phoneWrap">
+    <div class="cap">📱 <b>On your iPhone</b> · Live Activity + Dynamic Island</div>
+    <div class="phone">
+      <div class="di num" id="di"><span class="l">🏈 <span id="diMe">0</span></span><span class="r" id="diOp">0</span></div>
+      <div class="lock"><div class="d">Sunday, December 13</div><div class="t num" id="phTime">1:27</div></div>
+      <div class="la num">
+        <div class="h"><span>COUCHSIDE · WEEK 15</span><span id="laLeft">LIVE</span></div>
+        <div class="s">
+          <div class="m"><small>Saquon Dis</small><b id="laMe">0</b></div>
+          <div class="o"><small>Mahomes Alone</small><b id="laOp">0</b></div>
+        </div>
+        <div class="bar"><i id="laBar"></i></div>
+        <div class="f"><span>Win chance <b id="laWp">0%</b></span><span id="laNeed"></span></div>
+        <div class="last" id="laLast">Waiting for scoring plays…</div>
+      </div>
+      <div class="homebar"></div>
+    </div>
+  </div>
+
+  <!-- island -->
+  <div class="anchors" id="anchors"></div>
+  <div id="island">
+    <div class="isl-pill num">
+      <span class="lv"></span>
+      <span class="me" id="iMe">0</span><span class="dash">–</span><span class="op" id="iOp">0</span>
+      <span class="wpm" id="iWp">58% WIN</span>
+      <span class="cb" id="iCb">💬 0</span>
+      <span class="ex" id="iEx" title="Expand">⌄</span>
+    </div>
+    <div class="isl-body">
+      <div class="isl-list num" id="iList"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ================= STAGE SCALING (design at 1920x1080, like the TV) ================= */
+const stage=document.getElementById('stage'); let scale=1;
+function fit(){
+  scale=Math.min(innerWidth/1920,innerHeight/1080);
+  stage.style.transform=`translate(${(innerWidth-1920*scale)/2}px,${(innerHeight-1080*scale)/2}px) scale(${scale})`;
+}
+addEventListener('resize',fit); fit();
+
+/* ================= DATA (mock — would come from Yahoo + a live game feed via the bridge server) ================= */
+// src: where the channel comes from. Couchside can play iptv / ant / tve; 'app' games live inside a locked streaming app.
+const SRC={iptv:'🌐 IPTV',ant:'📡 Antenna',tve:'📺 TV Everywhere',app:'↗ Streaming app'};
+const games = {
+  CINBAL:{id:'CINBAL',a:'CIN',b:'BAL',as:24,bs:21,q:'Q3 · 6:42',ch:204,net:'Sports Net 1 UHD',hue:132,src:'iptv'},
+  PHIDAL:{id:'PHIDAL',a:'PHI',b:'DAL',as:17,bs:10,q:'Q2 · 1:55',ch:4,  net:'Local 4 (antenna)',hue:150,src:'ant'},
+  DETGB: {id:'DETGB', a:'DET',b:'GB', as:7, bs:14,q:'Q2 · 9:03',ch:215,net:'North Sports HD',hue:118,src:'tve'},
+  SFLAR: {id:'SFLAR', a:'SF', b:'LAR',as:0, bs:0, q:'4:25 PM',  ch:2,  net:'Local 2 (antenna)',hue:140,src:'ant',pre:true},
+  KCBUF: {id:'KCBUF', a:'KC', b:'BUF',as:0, bs:0, q:'8:20 PM',  ch:null,net:'Night game (streaming app)',hue:125,src:'app',pre:true},
+  MIANYJ:{id:'MIANYJ',a:'MIA',b:'NYJ',as:31,bs:13,q:'Final',    ch:219,net:'Coastal Sports',hue:160,src:'iptv',done:true},
+};
+const chLabel=g=>g.ch?('Ch '+g.ch):'app';
+const me = [
+  {pos:'QB', n:'Joe Burrow',        tm:'CIN',g:'CINBAL',p:16.4,pj:21.2,ln:'214 yd · 2 TD'},
+  {pos:'SF', n:'Jalen Hurts',       tm:'PHI',g:'PHIDAL',p:12.8,pj:22.6,ln:'131 yd · 1 rush TD'},
+  {pos:'RB', n:'Saquon Barkley',    tm:'PHI',g:'PHIDAL',p:11.6,pj:17.9,ln:'68 rush · 3 rec'},
+  {pos:'RB', n:'Jahmyr Gibbs',      tm:'DET',g:'DETGB', p:5.2, pj:16.8,ln:'34 rush · 2 rec'},
+  {pos:'WR', n:"Ja'Marr Chase",     tm:'CIN',g:'CINBAL',p:19.5,pj:17.4,ln:'7 rec · 112 yd · 1 TD'},
+  {pos:'WR', n:'Puka Nacua',        tm:'LAR',g:'SFLAR', p:0,   pj:15.1,ln:'4:25 PM · Ch 2'},
+  {pos:'TE', n:'Sam LaPorta',       tm:'DET',g:'DETGB', p:2.9, pj:9.8, ln:'2 rec · 19 yd'},
+  {pos:'FX', n:'Christian McCaffrey',tm:'SF',g:'SFLAR', p:0,   pj:18.5,ln:'4:25 PM · Ch 2'},
+  {pos:'K',  n:'Jason Sanders',     tm:'MIA',g:'MIANYJ',p:11,  pj:8.0, ln:'Final · 3 FG · 2 XP'},
+  {pos:'DEF',n:'Bills D/ST',        tm:'BUF',g:'KCBUF', p:0,   pj:7.2, ln:'8:20 PM · streaming app'},
+];
+const bench = [
+  {pos:'BN',n:'Zay Flowers',tm:'BAL',g:'CINBAL',p:8.7,ln:'4 rec · 67 yd'},
+  {pos:'BN',n:'Rhamondre Stevenson',tm:'NE',g:null,p:0,ln:'BYE'},
+];
+const opp = [
+  {pos:'QB', n:'Lamar Jackson', tm:'BAL',g:'CINBAL',p:22.1,pj:24.0,ln:'188 yd · 1 TD · 61 rush'},
+  {pos:'SF', n:'Jared Goff',    tm:'DET',g:'DETGB', p:6.3, pj:18.1,ln:'102 yd'},
+  {pos:'RB', n:'Derrick Henry', tm:'BAL',g:'CINBAL',p:13.4,pj:15.6,ln:'74 rush · 1 TD'},
+  {pos:'RB', n:'Josh Jacobs',   tm:'GB', g:'DETGB', p:9.8, pj:14.3,ln:'52 rush · 1 TD'},
+  {pos:'WR', n:'CeeDee Lamb',   tm:'DAL',g:'PHIDAL',p:7.6, pj:16.9,ln:'4 rec · 51 yd'},
+  {pos:'WR', n:'Tyreek Hill',   tm:'MIA',g:'MIANYJ',p:18.2,pj:15.0,ln:'Final · 8 rec · 132 yd'},
+  {pos:'TE', n:'Travis Kelce',  tm:'KC', g:'KCBUF', p:0,   pj:10.4,ln:'8:20 PM · streaming app'},
+  {pos:'FX', n:'Deebo Samuel',  tm:'SF', g:'SFLAR', p:0,   pj:11.2,ln:'4:25 PM · Ch 2'},
+  {pos:'K',  n:'Harrison Butker',tm:'KC',g:'KCBUF', p:0,   pj:8.5, ln:'8:20 PM · streaming app'},
+  {pos:'DEF',n:'Ravens D/ST',   tm:'BAL',g:'CINBAL',p:2,   pj:6.6, ln:'1 sack'},
+];
+let current='CINBAL', tab='me', autoFollow=false, mvOn=false;
+const feed=[];
+const wpHist=[ // earlier today (mock); new points are added on every scoring play
+  {t:'1:00',wp:50,why:'Kickoff'},{t:'1:06',wp:47,why:'Henry TD'},{t:'1:12',wp:55,why:'Chase 41-yd catch'},
+  {t:'1:31',wp:61,why:'Burrow TD pass'},{t:'1:44',wp:56,why:'Jackson TD run'},{t:'1:58',wp:52,why:'Jacobs TD'},
+  {t:'2:10',wp:58,why:'Hurts rush TD'},
+];
+
+const status=pl=>{
+  if(!pl.g) return 'done';
+  const g=games[pl.g]; if(g.pre) return 'pre'; if(g.done) return 'done';
+  return pl.rz?'rz':'live';
+};
+const sum=a=>a.reduce((s,x)=>s+x.p,0);
+const last=n=>n.split(' ').slice(-1)[0];
+// points a player is still expected to add: full projection if not started, about half of what's left if in progress
+const rem=p=>{const s=status(p); return s==='pre'?p.pj : s==='done'?0 : Math.max(0,(p.pj-p.p))*0.5+1.2;};
+function calc(){
+  const m=sum(me), o=sum(opp);
+  const rm=me.reduce((s,p)=>s+rem(p),0), ro=opp.reduce((s,p)=>s+rem(p),0);
+  const myF=m+rm, opF=o+ro;
+  const wp=Math.round(100/(1+Math.exp(-(myF-opF)/9)));
+  return {m,o,rm,ro,myF,opF,wp,need:Math.max(0,opF-m)};
+}
+
+/* ================= RENDER ================= */
+function rowHTML(pl,isOpp){
+  const s=status(pl), here=pl.g===current && s!=='pre' && s!=='done';
+  const g=pl.g?games[pl.g]:null;
+  const tag = pl.rz?'<span class="tag rz">RED ZONE</span>': here?'<span class="tag here">ON SCREEN</span>':
+              (isOpp && s!=='done')?'<span class="tag opp">ROOT AGAINST</span>':'';
+  const sub = s==='live'||s==='rz' ? `${g.q} · ${pl.ln}` : pl.ln;
+  const go  = (s==='live'||s==='rz') && !here ? `<span class="go">${chLabel(g)} ›</span>` : '';
+  return `<div class="pl ${here?'here':''}" data-g="${pl.g||''}" data-n="${pl.n}">
+    <div class="pos">${pl.pos}</div>
+    <div class="pi"><div class="n">${pl.n} ${tag}</div>
+      <div class="s"><span class="st ${s}"></span>${pl.tm} · ${sub}</div></div>
+    <div class="pts num"><div class="p">${pl.p.toFixed(1)}</div><div class="pp">${pl.pj?('proj '+pl.pj.toFixed(1)):''} ${go}</div></div>
+  </div>`;
+}
+function renderRoster(flashName){
+  const el=document.getElementById('roster');
+  if(tab==='feed'){
+    el.innerHTML = '<div class="sec"><span>Scoring plays</span><span>newest first</span></div>' +
+      (feed.length?feed.map(f=>`<div class="pl"><div class="pos" style="color:${f.mine?'var(--accent)':'var(--opp)'}">${f.mine?'YOU':'OPP'}</div>
+        <div class="pi"><div class="n">${f.n}</div><div class="s">${f.d}</div></div>
+        <div class="pts num"><div class="p" style="color:${f.mine?'var(--accent)':'var(--opp)'}">+${f.v.toFixed(1)}</div><div class="pp">${f.t}</div></div></div>`).join('')
+      :'<div class="sec" style="text-transform:none;letter-spacing:0">Waiting for scoring plays…</div>');
+    return;
+  }
+  const isOpp=tab==='opp', list=isOpp?opp:me;
+  const groups={live:[],pre:[],done:[]};
+  list.forEach(p=>{const s=status(p);(s==='rz'||s==='live'?groups.live:groups[s]).push(p)});
+  let h='';
+  if(groups.live.length) h+=`<div class="sec"><span>Playing now</span><span>${groups.live.length}</span></div>`+groups.live.map(p=>rowHTML(p,isOpp)).join('');
+  if(groups.pre.length)  h+=`<div class="sec"><span>Yet to play</span><span>${groups.pre.length}</span></div>`+groups.pre.map(p=>rowHTML(p,isOpp)).join('');
+  if(groups.done.length) h+=`<div class="sec"><span>Finished</span><span>${groups.done.length}</span></div>`+groups.done.map(p=>rowHTML(p,isOpp)).join('');
+  if(!isOpp) h+=`<div class="sec"><span>Bench</span><span>${sum(bench).toFixed(1)} pts</span></div>`+bench.map(p=>rowHTML(p)).join('');
+  el.innerHTML=h;
+  if(flashName){const r=el.querySelector(`[data-n="${CSS.escape(flashName)}"]`); if(r) r.classList.add('flash');}
+  el.querySelectorAll('.pl[data-g]').forEach(r=>r.onclick=()=>{const g=r.dataset.g; if(g && !games[g].pre && !games[g].done) tune(g)});
+}
+function renderNeed(c){
+  const margin=c.rm-c.need;
+  const mine=me.filter(p=>status(p)!=='done'&&rem(p)>0.5).sort((a,b)=>rem(b)-rem(a)).slice(0,4);
+  const against=opp.filter(p=>status(p)!=='done'&&rem(p)>0.5).sort((a,b)=>rem(b)-rem(a)).slice(0,4);
+  document.getElementById('need').innerHTML=`
+    <div class="big">You need <b>${c.need.toFixed(1)}</b> more to pass Mahomes Alone's projected ${c.opF.toFixed(1)}</div>
+    <div class="pace">Your remaining players project <b>${c.rm.toFixed(1)}</b> → ${margin>=0?`on pace to win by <b>${margin.toFixed(1)}</b>`:`<b style="color:var(--opp)">${(-margin).toFixed(1)} short</b>`}</div>
+    <div class="row"><em>Counting on</em>${mine.map(p=>`<i>${last(p.n)} ${rem(p).toFixed(1)}</i>`).join('')}</div>
+    <div class="row"><em>Root against</em>${against.map(p=>`<i class="o">${last(p.n)} ${rem(p).toFixed(1)}</i>`).join('')}</div>`;
+}
+function renderSpark(){
+  const svg=document.getElementById('spk'), W=420,H=60,pad=6;
+  const n=wpHist.length, x=i=>pad+i*(W-pad*2)/Math.max(1,n-1), y=v=>H-4-(v/100)*(H-8);
+  const pts=wpHist.map((d,i)=>`${x(i).toFixed(1)},${y(d.wp).toFixed(1)}`).join(' ');
+  const lastP=wpHist[n-1];
+  svg.innerHTML=`
+    <line x1="0" x2="${W}" y1="${y(50)}" y2="${y(50)}" stroke="rgba(255,255,255,.18)" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+    <text x="${W}" y="${y(50)-4}" text-anchor="end" fill="#5b6577" font-size="10">50%</text>
+    <polyline points="${pts}" fill="none" stroke="#3cf0a0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${x(n-1)}" cy="${y(lastP.wp)}" r="4" fill="#3cf0a0" stroke="#0e121a" stroke-width="2"/>
+    ${wpHist.map((d,i)=>`<rect data-i="${i}" x="${x(i)-(W/n)/2}" y="0" width="${W/n}" height="${H}" fill="transparent"/>`).join('')}`;
+  document.getElementById('spkNow').textContent=lastP.wp+'%';
+  const tip=document.getElementById('spTip');
+  svg.querySelectorAll('rect').forEach(r=>{
+    r.onmouseenter=()=>{const d=wpHist[+r.dataset.i]; tip.innerHTML=`<span>${d.t}</span> · ${d.why} · <b>${d.wp}%</b>`;
+      tip.style.left=(x(+r.dataset.i)/W*100)+'%'; tip.style.opacity=1;};
+    r.onmouseleave=()=>tip.style.opacity=0;
+  });
+}
+function renderScores(){
+  const c=calc();
+  set('myScore',c.m.toFixed(1)); set('opScore',c.o.toFixed(1));
+  set('myProj','Proj '+c.myF.toFixed(1)); set('opProj','Proj '+c.opF.toFixed(1));
+  set('iMe',c.m.toFixed(1)); set('iOp',c.o.toFixed(1));
+  set('wpTxt',c.wp+'%'); set('iWp',c.wp+'% WIN');
+  document.getElementById('wpBar').style.width=c.wp+'%';
+  const playing=me.filter(p=>['live','rz'].includes(status(p))).length, yet=me.filter(p=>status(p)==='pre').length;
+  set('leftTxt',`${playing} playing · ${yet} yet to play`);
+  renderNeed(c);
+  const live=me.filter(p=>['live','rz'].includes(status(p))).sort((a,b)=>b.p-a.p);
+  document.getElementById('iList').innerHTML = `<div class="isl-need">Need <b>${c.need.toFixed(1)}</b> · your remaining players project <b>${c.rm.toFixed(1)}</b></div>`+
+    live.map(p=>`<div class="isl-row"><span class="ps">${p.pos}</span>
+    <span class="st ${status(p)}"></span><span class="nm">${p.n}</span><span style="color:var(--dim);font-size:11px">${chLabel(games[p.g])}</span>
+    <span class="pt ${p._up?'up':''}">${p.p.toFixed(1)}</span></div>`).join('') +
+    `<div class="isl-foot"><span>${yet} yet to play</span><span>Drag me · snaps to edges</span></div>`;
+  // iPhone Live Activity
+  set('diMe',c.m.toFixed(1)); set('diOp',c.o.toFixed(1)); set('laMe',c.m.toFixed(1)); set('laOp',c.o.toFixed(1));
+  set('laWp',c.wp+'%'); set('laNeed',`Need ${c.need.toFixed(1)} · ${yet} left`);
+  document.getElementById('laBar').style.width=c.wp+'%';
+}
+function renderChips(){
+  const order=Object.values(games).map(g=>{
+    const mine=me.filter(p=>p.g===g.id), op=opp.filter(p=>p.g===g.id);
+    return {g,mine,op,score:(g.pre||g.done?-10:0)+mine.length*3+op.length};
+  }).sort((a,b)=>b.score-a.score);
+  document.getElementById('chips').innerHTML=order.map(({g,mine,op})=>{
+    const w=Object.values(league).filter(u=>u.id!=='me'&&u.watch===g.id).map(u=>u.n);
+    return `<div class="ch ${g.id===current?'active':''}" data-g="${g.id}">
+      <div class="top"><span class="src ${g.src==='app'?'app':''}">${SRC[g.src]}${g.ch?' · CH '+g.ch:''}</span><span>${g.done?'FINAL':g.pre?'LATER':'<span style="color:var(--hot)">● LIVE</span>'}</span></div>
+      <div class="gm num">${g.a} ${g.pre?'':g.as} <span style="color:var(--dim)">vs</span> ${g.b} ${g.pre?'':g.bs}</div>
+      <div class="meta"><span>${g.q} · ${g.net}</span><span class="rel">${mine.length?mine.length+' yours':''}</span></div>
+      <div class="mine">${mine.map(p=>`<i>${last(p.n)}</i>`).join('')}${op.map(p=>`<i class="o">${last(p.n)}</i>`).join('')}</div>
+      ${w.length?`<div class="eyes">👀 ${w.join(', ')} watching</div>`:''}
+    </div>`;}).join('');
+  document.querySelectorAll('.ch').forEach(c=>c.onclick=()=>tune(c.dataset.g));
+}
+function renderBug(){
+  const g=games[current];
+  document.getElementById('sbA').innerHTML=`${g.a} <span>${g.pre?'':g.as}</span>`;
+  document.getElementById('sbB').innerHTML=`${g.b} <span>${g.pre?'':g.bs}</span>`;
+  const L=look(current); document.getElementById('sbClock').innerHTML=`<b>${g.q}</b>${L.empty?L.down:`${L.down} · ${g.b} ${L.los}`}`;
+  const n=me.filter(p=>p.g===current).length, o=opp.filter(p=>p.g===current).length;
+  set('onscreenTxt',`${n} of yours · ${o} of opponent's on screen`);
+  set('srcTxt',SRC[g.src].replace(/^\S+\s/,''));
+  if(mvOn){set('chNum','4 GAMES'); set('chName','Red Zone multiview');}
+  else {set('chNum',g.ch?'CH '+g.ch:'APP'); set('chName',g.net);}
+}
+const set=(id,v)=>document.getElementById(id).textContent=v;
+function renderAll(f){renderScores();renderRoster(f);renderChips();renderBug();renderPresence();renderMV();renderSpark();}
+
+/* ================= CHANNEL SWITCH ================= */
+function tune(id){
+  const g=games[id];
+  if(g.src==='app'){
+    toast('↗',`${g.a} vs ${g.b} is only in its streaming app`,'Couchside can open that app. The island can’t follow you there, but your iPhone Live Activity will.',false,null,
+      {label:'Open app',fn:()=>{toast('↗','Opening the streaming app… (mockup)','Your score keeps updating on your iPhone lock screen');}});
+    return;
+  }
+  if(mvOn){ if(mvGames.includes(id)&&!g.pre){current=id;renderAll();} else {toggleMV();tune(id);} return; }
+  if(id===current) return;
+  stage.classList.add('switching');
+  setTimeout(()=>{current=id; renderAll(); stage.classList.remove('switching');},160);
+}
+
+/* ================= BROADCAST SCENE (drawn stand-in for a live 4K game feed) ================= */
+const cv=document.getElementById('video'), cx=cv.getContext('2d');
+const Q=Math.min(1.5,devicePixelRatio||1);
+cv.width=1920*Q; cv.height=1080*Q;
+const mvGames=['CINBAL','PHIDAL','DETGB','SFLAR'];
+const GAP=8, TW=(1920-GAP)/2, TH=(1080-GAP)/2;
+const tileRect=i=>({x:(i%2)*(TW+GAP),y:Math.floor(i/2)*(TH+GAP),w:TW,h:TH});
+
+// generic uniforms only (no logos); the offense is always the first team listed for the game
+const KIT=(jersey,num,pants,helmet,stripe,sock)=>({jersey,num,pants,helmet,stripe,sock});
+const LOOK={
+  CINBAL:{off:KIT('#e8651e','#fff','#f2f2f2','#e8651e','#151515','#151515'), def:KIT('#2b1d66','#fff','#1a1a1a','#2b1d66','#c9a227','#2b1d66'),
+          los:31,togo:7,down:'2nd & 7',crowd:['#2b1d66','#2b1d66','#3a2a80','#151515','#e8651e','#f2f2f2','#6c7280','#c9a227'],sun:true},
+  PHIDAL:{off:KIT('#0d4b49','#fff','#f2f2f2','#0d4b49','#b9c1c8','#0d4b49'), def:KIT('#f4f6f8','#13294b','#a9b3bd','#a9b3bd','#13294b','#13294b'),
+          los:44,togo:10,down:'1st & 10',crowd:['#0d4b49','#0d4b49','#13294b','#f4f6f8','#151515','#6c7280','#a9b3bd'],sun:true},
+  DETGB: {off:KIT('#1f6fb2','#fff','#c3c9cf','#c3c9cf','#1f6fb2','#1f6fb2'), def:KIT('#1e3a2b','#fff','#e0b33a','#e0b33a','#1e3a2b','#1e3a2b'),
+          los:38,togo:4,down:'3rd & 4',crowd:['#1f6fb2','#1f6fb2','#c3c9cf','#1e3a2b','#e0b33a','#151515','#f2f2f2'],dome:true},
+  SFLAR: {off:KIT('#a3111d','#fff','#c9a96b','#c9a96b','#a3111d','#a3111d'), def:KIT('#1c3f8c','#fff','#f2f2f2','#1c3f8c','#e9c23b','#1c3f8c'),
+          los:25,togo:10,down:'Kickoff 4:25 PM',crowd:['#a3111d','#1c3f8c','#c9a96b','#151515','#f2f2f2'],empty:true},
+  MIANYJ:{off:KIT('#0e8f96','#fff','#f2f2f2','#f2f2f2','#f26a21','#0e8f96'), def:KIT('#f2f2f2','#125740','#f2f2f2','#125740','#f2f2f2','#125740'),
+          los:35,togo:10,down:'Final',crowd:['#0e8f96','#f26a21','#125740','#f2f2f2','#151515'],empty:true,sun:true},
+};
+LOOK.KCBUF=LOOK.SFLAR;
+const look=id=>LOOK[id]||LOOK.CINBAL;
+
+function rng(seed){let a=7;for(const ch of seed)a=(a*31+ch.charCodeAt(0))|0;
+  return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const V={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(...a);return a.map(v=>v/l);}};
+// high sideline camera, like the main broadcast angle. World units are yards: x = down the field, y = up, z = across (0 = near sideline)
+function camera(W,H,camX){
+  const eye=[camX-2,17,-30], tgt=[camX,0,33];
+  const f=V.norm(V.sub(tgt,eye)), r=V.norm(V.cross([0,1,0],f)), u=V.cross(f,r), foc=W*2.0;
+  const P=(x,y,z)=>{const d=V.sub([x,y,z],eye);const zc=V.dot(d,f);return [W/2+foc*V.dot(d,r)/zc, H/2-foc*V.dot(d,u)/zc, zc];};
+  P.foc=foc; return P;
+}
+
+function person(g,X,Y,h,kit,pose,dir,num,skin){
+  g.save(); g.translate(X,Y); g.scale(h/100,h/100);
+  const d=dir;
+  const path=pts=>{g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]);g.lineCap='round';g.lineJoin='round';};
+  const limb=(pts,w,col,edge=true)=>{path(pts);if(edge){g.lineWidth=w+3;g.strokeStyle='rgba(0,0,0,.45)';g.stroke();}g.lineWidth=w;g.strokeStyle=col;g.stroke();};
+  g.fillStyle='rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(d*5+6,1,pose==='crouch'?30:22,5,0,0,7); g.fill();
+  let hip,sh,head,legs,arms,bent=false;
+  if(pose==='crouch'){ hip=[-d*9,-37]; sh=[d*12,-49]; head=[d*24,-53]; bent=true;
+    legs=[[[-d*9-4,-37],[-d*2-5,-19],[-d*13-4,-1]],[[-d*9+4,-37],[d*3+4,-21],[d*1+4,-1]]];
+    arms=[[[d*13,-47],[d*22,-24],[d*25,-2]],[[d*10,-49],[d*5,-35],[d*11,-31]]];
+  } else if(pose==='two'){ hip=[-d*3,-45]; sh=[d*5,-72]; head=[d*8,-83]; bent=true;
+    legs=[[[-d*3-6,-45],[d*3-9,-23],[-d*2-12,-1]],[[-d*3+6,-45],[d*6+6,-23],[d*1+12,-1]]];
+    arms=[[[d*5-13,-68],[d*9-14,-56],[d*15-10,-48]],[[d*5+13,-68],[d*10+14,-56],[d*16+12,-48]]];
+  } else { const c=pose==='wr'?6:0;
+    hip=[0,-50+c]; sh=[d*2,-80+c]; head=[d*3,-91+c];
+    legs=[[[-6,-50+c],[-7+(c?d*4:0),-26],[-8,-1]],[[6,-50+c],[7+(c?d*6:0),-26],[9+(c?d*9:0),-1]]];
+    arms= pose==='qb'? [[[-15+d*2,-77],[-10+d*9,-64],[d*9,-61]],[[15+d*2,-77],[12+d*10,-65],[d*11,-62]]]
+                     : [[[-16+d*2,-77+c],[-20,-63+c],[-19,-51+c]],[[16+d*2,-77+c],[20,-63+c],[19,-51+c]]];
+  }
+  legs.forEach(L=>{ limb([L[0],L[1]],12,kit.pants); limb([L[1],L[2]],9,kit.sock);
+    g.fillStyle='#0b0b0b'; g.beginPath(); g.ellipse(L[2][0]+d*3,L[2][1],7,3,0,0,7); g.fill(); });
+  limb([hip,sh],bent?27:29,kit.jersey);
+  g.fillStyle=kit.jersey; g.beginPath(); g.ellipse(sh[0],sh[1]+3,bent?17:21,bent?14:9,0,0,7); g.fill();
+  if(kit.stripes){ g.save(); g.globalCompositeOperation='source-atop'; for(let i=-2;i<=2;i++) limb([[hip[0]+i*6,hip[1]],[sh[0]+i*6,sh[1]-6]],2.6,'#111',false); g.restore(); }
+  g.globalAlpha=.2; limb([[(hip[0]+sh[0])/2,(hip[1]+sh[1])/2+5],hip],bent?27:29,'#000',false); g.globalAlpha=1;
+  if(num!=null && !bent){ const mx=(hip[0]+sh[0])/2, my=(hip[1]+sh[1])/2-2;
+    g.font='800 19px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.lineWidth=3; g.strokeStyle='rgba(0,0,0,.3)'; g.strokeText(num,mx,my); g.fillStyle=kit.num; g.fillText(num,mx,my); }
+  arms.forEach(A=>{ limb([A[0],A[1]],9,kit.jersey); limb([A[1],A[2]],7,kit.sleeve||skin);
+    g.fillStyle=kit.glove||'#ececec'; g.beginPath(); g.arc(A[2][0],A[2][1],4,0,7); g.fill(); });
+  if(kit.cap){ g.fillStyle=skin; g.beginPath(); g.arc(head[0],head[1]+1,9,0,7); g.fill();
+    g.fillStyle=kit.cap; g.beginPath(); g.arc(head[0],head[1]-1,9.5,Math.PI,0); g.fill(); g.fillRect(head[0]+(d>0?0:-15),head[1]-2,15,3); }
+  else { g.fillStyle='rgba(0,0,0,.45)'; g.beginPath(); g.arc(head[0],head[1],12.5,0,7); g.fill();
+    g.fillStyle=kit.helmet; g.beginPath(); g.arc(head[0],head[1],11,0,7); g.fill();
+    g.strokeStyle=kit.stripe; g.lineWidth=3.2; g.beginPath(); g.arc(head[0],head[1],10,Math.PI*1.12,Math.PI*1.88); g.stroke();
+    g.fillStyle='rgba(255,255,255,.38)'; g.beginPath(); g.ellipse(head[0]-d*3,head[1]-5,4,2.4,-.5,0,7); g.fill();
+    g.strokeStyle='#cfd3d6'; g.lineWidth=2; g.beginPath(); g.moveTo(head[0]+d*6,head[1]-4); g.lineTo(head[0]+d*13,head[1]-2);
+    g.lineTo(head[0]+d*12,head[1]+6); g.lineTo(head[0]+d*5,head[1]+8); g.stroke(); }
+  g.restore();
+}
+
+const sceneCache={};
+function scene(id,W,H){
+  const key=id+'@'+W+'x'+H; if(sceneCache[key]) return sceneCache[key];
+  const L=look(id), R=rng(id);
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  const losX=110-L.los, fdX=Math.min(110,losX+L.togo), camX=losX+2.5, P=camera(W,H,camX);
+  const pt=(x,y,z)=>P(x,y,z);
+  const poly=(pts,fill)=>{g.beginPath();pts.forEach((p,i)=>{const s=pt(...p);i?g.lineTo(s[0],s[1]):g.moveTo(s[0],s[1]);});g.closePath();g.fillStyle=fill;g.fill();};
+  const quadX=(x,w,z0,z1,fill)=>poly([[x-w/2,0,z0],[x+w/2,0,z0],[x+w/2,0,z1],[x-w/2,0,z1]],fill);
+  const skins=['#f1c7a3','#d9a77f','#a8734f','#7a4e33','#4b3022','#e8b894','#5e3b26'];
+
+  // stadium backdrop + crowd (far rows first)
+  g.fillStyle=L.dome?'#15130f':'#0d1219'; g.fillRect(0,0,W,H);
+  for(let row=48;row>=0;row--){
+    const zr=64+row*1.05, yr=1.9+row*0.7, span=55+row*1.4;
+    poly([[camX-span,yr-0.02,zr+0.35],[camX+span,yr-0.02,zr+0.35],[camX+span,yr-0.72,zr-0.6],[camX-span,yr-0.72,zr-0.6]],row%2?'#1b2029':'#20252e');
+    for(let x=camX-span;x<camX+span;x+=0.62){
+      if(((Math.floor((x+400)/0.62))%24)<2) continue;            // aisles
+      if(R()<0.1) continue;                                      // empty seats
+      const s=pt(x+R()*0.14,yr+0.12,zr); if(s[2]<=0||s[0]<-12||s[0]>W+12||s[1]<-12||s[1]>H) continue;
+      const rad=0.24*P.foc/s[2];
+      g.fillStyle=L.crowd[Math.floor(R()*L.crowd.length)]; g.beginPath(); g.ellipse(s[0],s[1],rad*1.25,rad*1.1,0,0,7); g.fill();
+      g.fillStyle=skins[Math.floor(R()*skins.length)]; g.beginPath(); g.arc(s[0],s[1]-rad*1.45,rad*0.72,0,7); g.fill();
+      if(R()<0.035){ g.strokeStyle=g.fillStyle; g.lineWidth=rad*0.5; g.beginPath(); g.moveTo(s[0]+rad,s[1]-rad*.6); g.lineTo(s[0]+rad*1.6,s[1]-rad*2.8); g.stroke(); }
+    }
+  }
+  const farY=pt(camX,0,53.3)[1];
+  let sh=g.createLinearGradient(0,0,0,farY); sh.addColorStop(0,L.dome?'rgba(0,0,0,.25)':'rgba(0,0,0,.42)'); sh.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=sh; g.fillRect(0,0,W,farY);
+  if(L.dome){ g.fillStyle='rgba(255,236,190,.05)'; g.fillRect(0,0,W,farY); }
+
+  // wall + LED ribbon
+  poly([[camX-120,0,62.6],[camX+120,0,62.6],[camX+120,1.75,62.6],[camX-120,1.75,62.6]],'#0e131c');
+  for(let x=camX-120,i=0;x<camX+120;x+=7,i++){
+    const col=i%2?L.def.jersey:L.def.stripe;
+    poly([[x,1.05,62.5],[x+6.6,1.05,62.5],[x+6.6,1.62,62.5],[x,1.62,62.5]],col);
+  }
+  // sideline area + bench
+  poly([[camX-120,0,55.3],[camX+120,0,55.3],[camX+120,0,62.6],[camX-120,0,62.6]],L.dome?'#2f6a35':'#2e5f2a');
+  poly([[camX-120,0,-14],[camX+120,0,-14],[camX+120,0,-2],[camX-120,0,-2]],L.dome?'#2f6a35':'#2e5f2a');
+
+  // field: mowing bands, end zones
+  const gA=L.dome?'#3d8a43':'#3f8b3a', gB=L.dome?'#367d3c':'#377d33';
+  for(let x=-20;x<140;x+=5){
+    let col=(Math.floor((x+100)/5)%2)?gA:gB;
+    if(x>=110&&x<120) col=L.def.jersey; else if(x>=0&&x<10) col=L.off.jersey;
+    poly([[x,0,-2],[x+5,0,-2],[x+5,0,55.3],[x,0,55.3]],col);
+    if((x>=110&&x<120)||(x>=0&&x<10)) poly([[x,0,0],[x+5,0,0],[x+5,0,53.3],[x,0,53.3]],'rgba(0,0,0,.25)');
+  }
+  // grass texture
+  for(let i=0;i<14000;i++){ const x=camX-45+R()*90, z=-2+R()*57; const s=pt(x,0,z); if(s[0]<0||s[0]>W||s[1]<0||s[1]>H) continue;
+    g.fillStyle=R()<.5?'rgba(0,0,0,.07)':'rgba(255,255,255,.05)'; const sz=Math.max(1,1.6*W/1920*(60/s[2])); g.fillRect(s[0],s[1],sz*2,sz); }
+  // borders, yard lines, hashes
+  poly([[0,0,-2],[120,0,-2],[120,0,0],[0,0,0]],'#eef1ec'); poly([[0,0,53.3],[120,0,53.3],[120,0,55.3],[0,0,55.3]],'#eef1ec');
+  for(let x=10;x<=110;x+=5) quadX(x,x%50===10?0.22:0.12,0,53.3,'rgba(240,243,238,.92)');
+  for(let x=11;x<110;x++){ if(x%5===0) continue;
+    [[0.9,1.6],[23.2,23.9],[29.4,30.1],[51.7,52.4]].forEach(([a,b])=>quadX(x,0.11,a,b,'rgba(240,243,238,.88)')); }
+  // painted yard numbers (perspective-correct via an affine fit)
+  const fieldText=(txt,xw,zw,flip)=>{
+    const O=pt(xw,0,zw), A=pt(xw+1,0,zw), B=pt(xw,0,zw+1), sg=flip?-1:1, s=2/150;
+    g.save(); g.setTransform(sg*(A[0]-O[0])*s, sg*(A[1]-O[1])*s, -sg*(B[0]-O[0])*s, -sg*(B[1]-O[1])*s, O[0], O[1]);
+    g.font='bold 200px "Arial Narrow", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillStyle='rgba(242,245,240,.9)'; g.fillText(txt,0,0); g.restore();
+  };
+  for(let x=20;x<=100;x+=10){
+    const n=50-Math.abs(x-60), t=String(Math.floor(n/10)), o=String(n%10), goal=x>60?1:-1;
+    fieldText(t,x-1.55,8,false); fieldText(o,x+1.55,8,false);
+    fieldText(t,x+1.55,45.3,true); fieldText(o,x-1.55,45.3,true);
+    if(n<50){ [[8.6,false],[44.7,true]].forEach(([z])=>poly([[x+goal*2.75,0,z-0.32],[x+goal*2.75,0,z+0.32],[x+goal*3.4,0,z]],'rgba(242,245,240,.9)')); }
+  }
+  // stadium shadow across the far side (day games)
+  if(L.sun) poly([[camX-90,0,37],[camX+90,0,45],[camX+90,0,62.6],[camX-90,0,62.6]],'rgba(0,0,0,.2)');
+
+  if(!L.empty){
+    // broadcast graphics: line of scrimmage (blue) + first-down line (yellow)
+    quadX(losX,0.26,0,53.3,'rgba(60,130,255,.85)');
+    quadX(fdX,0.32,0,53.3,'rgba(255,214,0,.92)');
+  }
+
+  // people
+  const P2=[]; const add=(x,z,kit,pose,dir,num)=>P2.push({x,z,kit,pose,dir,num,skin:skins[Math.floor(R()*skins.length)]});
+  const ref={jersey:'#f4f4f4',num:'#111',pants:'#f4f4f4',sock:'#111',stripes:true,cap:'#f4f4f4',sleeve:'#f4f4f4',glove:'#f4f4f4'};
+  const coach={jersey:'#1b2230',num:'#fff',pants:'#b9a98a',sock:'#1b2230',cap:'#111827',sleeve:'#1b2230',glove:'#e0c3a8'};
+  const chainCrew={...ref,jersey:'#c8d84a',pants:'#1a1a1a',sock:'#1a1a1a',stripes:false,cap:'#111',sleeve:'#c8d84a',num:'#111'};
+  if(!L.empty){
+    const O=L.off, D=L.def, mid=26.65;
+    [[0,64],[-1.25,71],[1.25,68],[-2.5,77],[2.5,74]].forEach(([dz,n])=>add(losX-0.75,mid+dz,O,'crouch',1,n));
+    add(losX-0.9,mid+3.9,O,'crouch',1,85);
+    add(losX-5.2,mid,O,'qb',1,9); add(losX-5.5,mid+1.7,O,'two',1,28);
+    add(losX-1,11.5,O,'wr',1,1); add(losX-1,47.4,O,'wr',1,11); add(losX-1.6,19,O,'wr',1,18);
+    [[-2.9,99],[-0.8,92],[0.9,97],[3.2,90]].forEach(([dz,n])=>add(losX+0.85,mid+dz,D,'crouch',-1,n));
+    [[-4.3,32],[0.2,57],[4.4,44]].forEach(([dz,n])=>add(losX+5,mid+dz,D,'two',-1,n));
+    add(losX+6.6,6.3,D,'two',-1,24); add(losX+6.8,47.1,D,'two',-1,23); add(losX+5.2,18.3,D,'two',-1,26);
+    add(losX+12.5,20,D,'two',-1,21); add(losX+13,35,D,'two',-1,14);
+    add(losX-12.5,24.6,ref,'stand',1,null); add(losX-10.5,30.2,ref,'stand',1,null); add(losX,55.2,ref,'stand',1,null);
+    [losX,fdX-10,fdX].forEach(x=>add(x+0.4,56.6,chainCrew,'stand',-1,null));
+  }
+  // far sideline: bench players & coaches
+  for(let i=0;i<46;i++){ const x=camX-48+R()*96; if(Math.abs(x-losX)<4) continue;
+    add(x,57.6+R()*3.6,R()<.2?coach:L.def,'stand',R()<.5?1:-1,R()<.5?String(10+Math.floor(R()*89)):null); }
+  P2.sort((a,b)=>b.z-a.z).forEach(p=>{
+    const f=pt(p.x,0,p.z), hd=pt(p.x,2.02,p.z), h=f[1]-hd[1];
+    if(f[0]<-80||f[0]>W+80) return;
+    person(g,f[0],f[1],h,p.kit,p.pose,p.dir,p.num,p.skin);
+  });
+  // chain poles + ball
+  if(!L.empty){
+    [losX,fdX-10,fdX].forEach((x,i)=>{ const a=pt(x,0,56.3), b=pt(x,2.7,56.3); g.strokeStyle='#222'; g.lineWidth=Math.max(1.5,3*W/1920); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke();
+      g.fillStyle=i===0?'#ff8a1c':'#ff5a1c'; const w=0.5*P.foc/b[2]; g.fillRect(b[0]-w/2,b[1]-w*1.1,w,w*1.2); });
+    const bl=pt(losX-0.05,0.12,26.65), bs=0.22*P.foc/bl[2]; g.fillStyle='#6b3a1e'; g.beginPath(); g.ellipse(bl[0],bl[1],bs*1.6,bs,0,0,7); g.fill();
+  }
+  // lens: soft vignette + a touch of light from the stadium lights
+  const vg=g.createRadialGradient(W/2,H*0.55,H*0.35,W/2,H*0.55,H*1.05); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.38)');
+  g.fillStyle=vg; g.fillRect(0,0,W,H);
+  return sceneCache[key]=c;
+}
+
+let T=0;
+function blit(img,x,y,w,h,dim){ // slow drift, like a camera operator holding the shot
+  const z=1.03, ox=Math.sin(T*0.6)*w*0.006, oy=Math.cos(T*0.45)*h*0.004;
+  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
+  cx.drawImage(img,x-w*(z-1)/2+ox,y-h*(z-1)/2+oy,w*z,h*z);
+  if(dim){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(x,y,w,h);}
+  cx.restore();
+}
+function draw(){
+  T+=0.016; cx.setTransform(Q,0,0,Q,0,0);
+  if(mvOn){ cx.fillStyle='#000'; cx.fillRect(0,0,1920,1080);
+    mvGames.forEach((id,i)=>{const r=tileRect(i); blit(scene(id,Math.round(r.w*Q),Math.round(r.h*Q)),r.x,r.y,r.w,r.h,!!games[id].pre);}); }
+  else blit(scene(current,Math.round(1920*Q),Math.round(1080*Q)),0,0,1920,1080,false);
+  requestAnimationFrame(draw);
+}
+draw();
+
+/* ================= RED ZONE MULTIVIEW ================= */
+const STREAM_LIMIT=4; // the Xtream login reports the account's max connections
+let mvSaved=null;
+function renderMV(){
+  if(!mvOn) return;
+  const liveCount=mvGames.filter(id=>!games[id].pre&&!games[id].done).length;
+  document.getElementById('mvbar').innerHTML=`<span class="ok">▦ Red Zone multiview</span>
+    <span><b>${liveCount} of ${STREAM_LIMIT}</b> streams in use</span><span>Audio: <b>${games[current].a} vs ${games[current].b}</b></span>
+    <span>Sound jumps to whichever game has your player closest to scoring · double-click a tile for full screen</span>`;
+  document.getElementById('mv').innerHTML=mvGames.map((id,i)=>{
+    const g=games[id], r=tileRect(i);
+    const mine=me.filter(p=>p.g===id), op=opp.filter(p=>p.g===id);
+    const rz=[...mine,...op].some(p=>p.rz), audio=id===current;
+    if(g.pre) return `<div class="tile" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px">
+      <div class="tl-pre"><span>${SRC[g.src]} · CH ${g.ch}</span><b>${g.a} vs ${g.b} · ${g.q}</b>
+      <span>${mine.map(p=>last(p.n)).join(' & ')} play here · this tile goes live at kickoff<br>and doesn't use a stream until then</span></div></div>`;
+    return `<div class="tile ${rz?'rz':audio?'audio':''}" data-g="${id}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px">
+      <div class="tl-lab num">
+        <div class="tl-top">${audio?'<span class="spk">🔊 AUDIO</span>':'<span class="mute">🔇</span>'}${rz?'<span class="rzb">RED ZONE</span>':''}
+          <b>${g.a} ${g.as} – ${g.b} ${g.bs}</b><span>${g.q} · CH ${g.ch} · ${SRC[g.src]}</span></div>
+        <div class="tl-pl">${mine.map(p=>`<i>${last(p.n)} ${p.p.toFixed(1)}</i>`).join('')}${op.map(p=>`<i class="o">${last(p.n)} ${p.p.toFixed(1)}</i>`).join('')}</div>
+      </div></div>`;
+  }).join('');
+  document.querySelectorAll('.tile[data-g]').forEach(t=>{
+    t.onclick=()=>{current=t.dataset.g; renderAll();};
+    t.ondblclick=()=>{const id=t.dataset.g; toggleMV(); current=id; renderAll();};
+  });
+}
+function toggleMV(){
+  mvOn=!mvOn;
+  document.body.classList.toggle('mvmode',mvOn);
+  document.getElementById('kM').classList.toggle('on',mvOn);
+  const pnl=document.getElementById('panel');
+  if(mvOn){
+    mvSaved={panel:!pnl.classList.contains('hidden'),chat:chatOpen};
+    pnl.classList.add('hidden'); document.getElementById('kF').classList.remove('on');
+    if(chatOpen) toggleChat();
+    if(!mvGames.includes(current)||games[current].pre) current='CINBAL';
+  } else if(mvSaved){
+    pnl.classList.toggle('hidden',!mvSaved.panel); document.getElementById('kF').classList.toggle('on',mvSaved.panel);
+    if(mvSaved.chat!==chatOpen) toggleChat();
+    document.getElementById('mv').innerHTML='';
+  }
+  renderAll();
+}
+
+/* ================= STREAM HEALTH SIM ================= */
+setInterval(()=>{
+  const b=38+Math.random()*8; set('bufS',b.toFixed(0)+'s');
+  document.getElementById('bufBar').style.width=(b/50*100)+'%';
+  set('bitrate',(23.5+Math.random()*3).toFixed(1)); set('lat',(2.8+Math.random()*.6).toFixed(1)+'s');
+  const t=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  set('clock',t); set('phTime',t.replace(/\s?[AP]M$/i,''));
+},1500);
+
+/* ================= LIVE SCORING SIM ================= */
+const plays=[
+  {mine:true, n:"Ja'Marr Chase", v:6.5,d:'34-yd TD reception'},
+  {mine:true, n:'Saquon Barkley',v:2.4,d:'18-yd run'},
+  {mine:false,n:'Lamar Jackson', v:6.4,d:'26-yd rushing TD'},
+  {mine:true, n:'Joe Burrow',    v:4.8,d:'TD pass to Chase'},
+  {mine:true, n:'Jahmyr Gibbs',  v:7.2,d:'41-yd TD run', rz:true},
+  {mine:false,n:'Josh Jacobs',   v:1.6,d:'12-yd run'},
+  {mine:true, n:'Sam LaPorta',   v:1.9,d:'14-yd catch'},
+  {mine:true, n:'Jalen Hurts',   v:6.0,d:'QB sneak TD', rz:true},
+  {mine:false,n:'CeeDee Lamb',   v:3.3,d:'28-yd catch'},
+];
+let pi=0;
+function scoringTick(){
+  const pl=plays[pi++%plays.length];
+  const list=pl.mine?me:opp; const p=list.find(x=>x.n===pl.n); if(!p) return;
+  if(pl.rz){
+    p.rz=true; const g=games[p.g];
+    if(mvOn && mvGames.includes(p.g)){
+      current=p.g; renderAll();
+      toast('🔊',`Audio → ${g.a} vs ${g.b}`,`${p.n} is in the red zone`,true);
+    } else if(autoFollow && p.g!==current){
+      renderAll(); tune(p.g); toast('🔴',`Auto-followed: ${p.n} in the red zone`,`Switched to ${chLabel(g)}`,true);
+    } else { renderAll(); toast('🔴',`${p.n} is in the red zone`,`${g.a} vs ${g.b} · ${chLabel(g)}`,true, p.g!==current?p.g:null); }
+    setTimeout(()=>applyPlay(p,pl),3500);
+  } else applyPlay(p,pl);
+}
+function applyPlay(p,pl){
+  p.rz=false; p.p+=pl.v; p._up=pl.mine;
+  const g=games[p.g]; if(pl.v>=6){ if(g.a===p.tm) g.as+=7; else g.bs+=7; }
+  const t=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  feed.unshift({...pl,t});
+  wpHist.push({t:t.replace(/\s?[AP]M$/i,''),wp:calc().wp,why:`${last(p.n)} ${pl.d.replace(/^\d+-yd /,'')}`});
+  if(wpHist.length>24) wpHist.shift();
+  renderAll(p.n);
+  addEvt(p,pl);
+  set('laLast',`${pl.mine?'🟢':'🔴'} ${last(p.n)} · ${pl.d} · +${pl.v.toFixed(1)}`);
+  const di=document.getElementById('di'); di.classList.add('pop'); setTimeout(()=>di.classList.remove('pop'),600);
+  if(pl.mine){
+    toast('+'+pl.v.toFixed(1),`${p.n} · ${pl.d}`,`${g.a} vs ${g.b} · ${chLabel(g)}${p.g===current?' · on screen now':''}`,false,null,
+      {label:'Gloat 😤',fn:()=>gloat(p,pl)});
+    const isl=document.getElementById('island');isl.classList.remove('bump');void isl.offsetWidth;isl.classList.add('bump');
+    if(pl.v>=6) burst(['🔥','🔥','💪','🔥']);
+    setTimeout(()=>say('mike',pick(mikeSalty)),4200);
+  } else {
+    setTimeout(()=>say('mike',pick(mikeGloat).replace('{p}',last(p.n))),1800);
+  }
+  setTimeout(()=>{p._up=false;renderScores()},4000);
+}
+setInterval(scoringTick,7000);
+setTimeout(scoringTick,2500);
+
+let tt;
+function toast(big,t1,t2,rz,goto,action){
+  const el=document.getElementById('toast');
+  el.className='toast'+(rz?' rz':'');
+  el.innerHTML=`<div class="big num">${big}</div><div><div class="t1">${t1}</div><div class="t2">${t2}</div></div>${goto?`<div class="btn" id="tgo">Watch</div>`:''}${action?`<div class="btn g" id="tact">${action.label}</div>`:''}`;
+  requestAnimationFrame(()=>el.classList.add('show'));
+  if(goto) document.getElementById('tgo').onclick=()=>{tune(goto);el.classList.remove('show')};
+  if(action) document.getElementById('tact').onclick=()=>{el.classList.remove('show');action.fn();};
+  clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('show'),rz||action?4500:3200);
+}
+
+/* ================= FLOATING ISLAND (drag + snap) ================= */
+const isl=document.getElementById('island'), anchorsEl=document.getElementById('anchors');
+let anchor='tc';
+function anchorPts(){
+  const w=isl.offsetWidth,h=isl.offsetHeight,W=1920,H=1080,m=36,top=150,bot=262;
+  return {tl:[m,top], tc:[(W-w)/2,top], tr:[W-w-m,top], bl:[m,H-h-bot], bc:[(W-w)/2,H-h-bot], br:[W-w-m,H-h-bot]};
+}
+function place(k){anchor=k;const p=anchorPts()[k];isl.style.left=p[0]+'px';isl.style.top=p[1]+'px'}
+function drawAnchors(){
+  anchorsEl.innerHTML=Object.values(anchorPts()).map(([x,y])=>`<b style="left:${x}px;top:${y}px;width:${isl.offsetWidth}px;height:${isl.offsetHeight}px"></b>`).join('');
+}
+let drag=null;
+isl.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#iEx')) return;
+  const r=isl.getBoundingClientRect(); drag={dx:(e.clientX-r.left)/scale,dy:(e.clientY-r.top)/scale,moved:false};
+  isl.setPointerCapture(e.pointerId);
+});
+isl.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  if(!drag.moved){drag.moved=true;isl.classList.add('dragging');drawAnchors();anchorsEl.classList.add('show')}
+  const sr=stage.getBoundingClientRect();
+  isl.style.left=((e.clientX-sr.left)/scale-drag.dx)+'px'; isl.style.top=((e.clientY-sr.top)/scale-drag.dy)+'px';
+});
+isl.addEventListener('pointerup',()=>{
+  if(!drag) return;
+  const wasMoved=drag.moved; drag=null; isl.classList.remove('dragging'); anchorsEl.classList.remove('show');
+  if(!wasMoved){toggleIsland();return}
+  const cxp=isl.offsetLeft+isl.offsetWidth/2, cyp=isl.offsetTop+isl.offsetHeight/2;
+  let best='tc',bd=1e9;
+  for(const [k,[x,y]] of Object.entries(anchorPts())){const d=Math.hypot(x+isl.offsetWidth/2-cxp,y+isl.offsetHeight/2-cyp); if(d<bd){bd=d;best=k}}
+  place(best);
+});
+function toggleIsland(){isl.classList.toggle('open');set('iEx',isl.classList.contains('open')?'⌃':'⌄');setTimeout(()=>place(anchor),20);}
+document.getElementById('iEx').onclick=toggleIsland;
+
+/* ================= WATCH PARTY / TRASH TALK ================= */
+// In the real build these arrive over a WebSocket from the fantasy bridge; league members are verified through Yahoo.
+const league={
+  me:  {id:'me',  n:'You',  team:'Saquon Dis',    c:'#3cf0a0', watch:'CINBAL'},
+  mike:{id:'mike',n:'Mike', team:'Mahomes Alone', c:'#ff8fa3', watch:'CINBAL'},
+  tony:{id:'tony',n:'Tony', team:'Tua Legit',     c:'#ffd54a', watch:'PHIDAL'},
+  jess:{id:'jess',n:'Jess', team:'Waddle Waddle', c:'#b69cff', watch:'CINBAL'},
+  ray: {id:'ray', n:'Ray',  team:'Bijan Mustard', c:'#4aa8ff', watch:'DETGB'},
+};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const mikeSalty=['Garbage time stats, relax','Enjoy it while it lasts 🙄','Lamar is about to end your whole week','Lucky. Pure luck.'];
+const mikeGloat=['👋 {p} says hi','That is what a real lineup looks like','Projections don\'t play. Scoreboard does 📊','Feel that? That was {p}.'];
+const chatter={
+  tony:['Hurts sneak is unstoppable and I hate it','Whoever started CeeDee… why','I\'m 2-11 and still having the most fun here'],
+  jess:['Mike you\'re talking a lot for a guy with Kelce in a night game 💀','Popcorn ready 🍿','This matchup is better than the actual games'],
+  ray: ['My team is cooked, I\'m just here for the drama','Gibbs please do something, I\'m begging','Who\'s watching DET? Nobody? Cool cool'],
+};
+const quick=['📊 Check the scoreboard','🪑 Bench him next week','🧂 Stay salty','📞 Waiver wire is calling','🔥','😂','😤','🫡'];
+let unread=0, chatOpen=true;
+const ini=u=>u.n==='You'?'D':u.n[0];
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderPresence(){
+  league.me.watch=current;
+  document.getElementById('presence').innerHTML=Object.values(league).filter(u=>u.id!=='me').map(u=>{
+    const g=games[u.watch], same=u.watch===current;
+    return `<div class="who ${same?'same':''}" data-g="${u.watch}" title="Jump to what ${u.n} is watching">
+      <span class="av" style="background:${u.c}">${ini(u)}</span>${u.n} · ${same?'with you':chLabel(g)}</div>`;
+  }).join('');
+  document.querySelectorAll('.who').forEach(w=>w.onclick=()=>tune(w.dataset.g));
+}
+function pushEl(el){
+  const box=document.getElementById('msgs'); box.appendChild(el);
+  while(box.children.length>40) box.firstChild.remove();
+  box.scrollTop=box.scrollHeight;
+  if(!chatOpen){unread++; const b=document.getElementById('iCb'); b.textContent='💬 '+unread; b.classList.add('on');}
+}
+function say(uid,text,rx){
+  const u=league[uid], el=document.createElement('div');
+  el.className='msg'+(uid==='me'?' mine':'');
+  el.innerHTML=`<span class="av" style="background:${u.c}">${ini(u)}</span><div class="bd">
+    <div class="nm">${u.n} <span>${u.team}</span></div><div class="tx">${esc(text)}</div>
+    ${rx?`<div class="rx">${rx.map(r=>`<i>${r}</i>`).join('')}</div>`:''}</div>`;
+  pushEl(el);
+  const em=[...text].filter(ch=>/\p{Extended_Pictographic}/u.test(ch));
+  if(em.length && [...text].length<=3) burst([em[0],em[0],em[0]]);
+}
+function addEvt(p,pl){
+  const el=document.createElement('div'); const g=games[p.g];
+  el.className='evt'+(pl.mine?'':' op');
+  el.innerHTML=`<span class="ep">+${pl.v.toFixed(1)}</span><b>${p.n}</b> · ${pl.d}<br><span style="color:var(--mute)">${pl.mine?'Saquon Dis':'Mahomes Alone'} · ${g.a} vs ${g.b}</span>
+    ${p.g===current?`<span class="held">⏱ held ${(2+Math.random()*1.5).toFixed(1)}s so it lands with your stream</span>`:''}`;
+  pushEl(el);
+}
+function gloat(p,pl){
+  const l=last(p.n);
+  say('me',pick([`${l} just cooked you for ${pl.v.toFixed(1)} 🍳`,`Mike, ${l} sends his regards`,`That's ${pl.v.toFixed(1)} more reasons you're losing`]));
+  burst(['😤','🔥','😤']);
+}
+function burst(arr){
+  const f=document.getElementById('floaters');
+  arr.forEach((e,i)=>setTimeout(()=>{
+    const s=document.createElement('span'); s.textContent=e;
+    s.style.left=(42+Math.random()*16)+'%'; f.appendChild(s); setTimeout(()=>s.remove(),3100);
+  },i*180));
+}
+function toggleChat(){
+  chatOpen=!chatOpen; document.getElementById('chat').classList.toggle('hidden',!chatOpen);
+  document.getElementById('kC').classList.toggle('on',chatOpen);
+  if(chatOpen){unread=0;document.getElementById('iCb').classList.remove('on');}
+}
+document.getElementById('qbar').innerHTML=quick.map(q=>`<span class="q ${[...q].length<=2?'em':''}">${q}</span>`).join('');
+document.querySelectorAll('.q').forEach(q=>q.onclick=()=>say('me',q.textContent));
+const chatIn=document.getElementById('chatIn');
+chatIn.addEventListener('keydown',e=>{ if(e.key==='Enter' && chatIn.value.trim()){ say('me',chatIn.value.trim()); chatIn.value=''; } });
+document.getElementById('mic').onclick=()=>toast('🎤','Dictation','On Apple TV: hold the Siri button and talk your trash');
+
+/* ================= REMOTE / KEYBOARD ================= */
+function togglePanel(){const p=document.getElementById('panel');p.classList.toggle('hidden');document.getElementById('kF').classList.toggle('on',!p.classList.contains('hidden'))}
+function toggleIslVis(){isl.classList.toggle('hide');document.getElementById('kI').classList.toggle('on',!isl.classList.contains('hide'))}
+function togglePhone(){const w=document.getElementById('phoneWrap');w.classList.toggle('hidden');document.getElementById('kP').classList.toggle('on',!w.classList.contains('hidden'))}
+function toggleAuto(){autoFollow=!autoFollow;document.getElementById('kA').classList.toggle('on',autoFollow);
+  toast(autoFollow?'ON':'OFF','Auto-follow red zone',autoFollow?'Jumps to any channel where your player is about to score':'You\'ll get a prompt instead')}
+document.getElementById('kF').onclick=togglePanel;
+document.getElementById('kI').onclick=toggleIslVis;
+document.getElementById('kC').onclick=toggleChat;
+document.getElementById('kM').onclick=toggleMV;
+document.getElementById('kP').onclick=togglePhone;
+document.getElementById('kA').onclick=toggleAuto;
+function toggleGuide(){document.body.classList.toggle('noguide');document.getElementById('kG').classList.toggle('on',!document.body.classList.contains('noguide'))}
+document.getElementById('kG').onclick=toggleGuide;
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const k=e.key.toLowerCase();
+  if(k==='c')toggleChat(); if(k==='f')togglePanel(); if(k==='i')toggleIslVis(); if(k==='e')toggleIsland();
+  if(k==='a')toggleAuto(); if(k==='m')toggleMV(); if(k==='p')togglePhone(); if(k==='g')toggleGuide();
+  const order=['tl','tc','tr','br','bc','bl']; // left/right arrows move the island between snap spots, like the Siri Remote would
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const i=order.indexOf(anchor);place(order[(i+(e.key==='ArrowRight'?1:5))%6])}
+});
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');tab=t.dataset.t;renderRoster();
+});
+
+// seed chat + background chatter
+say('mike','Saquon Dis is about to get dismissed 😤',['😂 3','🧂 1']);
+say('jess','Bold words from a guy with Kelce in a night game',['💀 4']);
+say('tony','Popcorn ready 🍿');
+setInterval(()=>{
+  const uid=pick(['tony','jess','ray','mike']);
+  if(uid==='mike'){
+    const diff=sum(opp)-sum(me);
+    say('mike', diff>0?`Up ${diff.toFixed(1)} and cruising 🛳️`:pick(['Kelce and Butker haven\'t even played yet. Relax.','Night game is mine, enjoy the afternoon']));
+  } else say(uid,pick(chatter[uid]));
+  if(Math.random()<.25){ const u=pick(['tony','ray']); league[u].watch=pick(['CINBAL','PHIDAL','DETGB']); renderPresence(); renderChips(); }
+},11000);
+
+renderAll();
+requestAnimationFrame(()=>place('tc'));
+</script>
+</body>
+</html>
