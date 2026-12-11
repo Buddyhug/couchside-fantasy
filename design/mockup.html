@@ -67,7 +67,8 @@
   /* ---------- FANTASY PANEL ---------- */
   .panel{position:absolute;top:96px;right:36px;bottom:250px;width:460px;z-index:6;
     background:var(--panel);backdrop-filter:blur(22px) saturate(140%);border:1px solid var(--line);border-radius:var(--r);
-    display:flex;flex-direction:column;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+    display:flex;flex-direction:column;overflow:hidden;
+    transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s,top .35s cubic-bezier(.2,.8,.2,1),right .35s,bottom .35s,width .35s}
   .panel.hidden{transform:translateX(500px);opacity:0;pointer-events:none}
   .ph{padding:16px 20px 12px;border-bottom:1px solid var(--line)}
   .ph .lg{font-size:12px;color:var(--mute);letter-spacing:.8px;text-transform:uppercase;display:flex;justify-content:space-between}
@@ -222,7 +223,7 @@
   /* ---------- WATCH PARTY / TRASH TALK ---------- */
   .chat{position:absolute;left:36px;top:150px;bottom:340px;width:400px;z-index:6;display:flex;flex-direction:column;
     background:rgba(8,10,14,.62);backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
-    transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+    transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s,top .35s cubic-bezier(.2,.8,.2,1),left .35s,bottom .35s,width .35s}
   .chat.hidden{transform:translateX(-460px);opacity:0;pointer-events:none}
   .chd{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
   .chd .ttl{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:15px}
@@ -293,6 +294,21 @@
   .la .last{font-size:12px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);color:#dfe5ee}
   .homebar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:120px;height:5px;border-radius:3px;background:rgba(255,255,255,.7)}
 
+  /* ---------- SIDE BY SIDE (L): widgets dock into a column on each side, the whole picture sits in the middle ---------- */
+  /* The script sets the positions that depend on what's open: the picture, the island, and what sits under the picture. */
+  .guide{transition:left .35s cubic-bezier(.2,.8,.2,1),right .35s cubic-bezier(.2,.8,.2,1)}
+  .docked .vignette{display:none}
+  .docked .panel{right:36px;bottom:30px;width:380px}
+  .docked .chat{left:36px;bottom:30px;width:380px}
+  .docked .scorebug,.docked .health{bottom:auto}
+  .docked .guide{padding:0 0 30px}
+  .docked #island{border-radius:22px}
+  .docked .isl-pill .ex{margin-left:auto}
+  .docked .isl-list{width:auto}
+  .docked .toast{top:14px}
+  .docked .floaters{left:36px;right:auto;width:380px}
+  .instant,.instant *{transition:none!important}
+
   @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @keyframes rise{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:1;transform:translateY(-40px) scale(1.15)}100%{opacity:0;transform:translateY(-440px) scale(1)}}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
@@ -332,6 +348,7 @@
     <div class="kb" id="kP"><kbd>P</kbd>iPhone</div>
     <div class="kb on" id="kG"><kbd>G</kbd>Guide</div>
     <div class="kb" id="kA"><kbd>A</kbd>Auto-follow</div>
+    <div class="kb" id="kL"><kbd>L</kbd>Side by side</div>
   </div>
 
   <!-- stream health -->
@@ -450,6 +467,68 @@ function fit(){
   stage.style.transform=`translate(${(innerWidth-1920*scale)/2}px,${(innerHeight-1080*scale)/2}px) scale(${scale})`;
 }
 addEventListener('resize',fit); fit();
+
+/* ================= LAYOUT: OVERLAY OR SIDE BY SIDE (L) ================= */
+// Overlay: the widgets float over a full-screen picture. Side by side: Trash Talk docks in a column on the left,
+// the Fantasy panel in a column on the right, and the island at the top of either column. The whole picture sits
+// in a 16:9 frame in the middle with the scorebug, stream health and guide under it. Nothing is drawn over the
+// picture, and it grows into a column that closes. Multiview always uses the whole screen.
+const DOCK={m:36,col:380,gap:24,top:96,bottom:30}; // the overlay's margins, column width, gap to the middle, where the columns start and end
+let layout='overlay', dock='l';          // dock: the column the island sits at the top of
+let vr={x:0,y:0,w:1920,h:1080}, vt={...vr}; // the picture's frame now, and where it's heading
+const docked=()=>layout==='side'&&!mvOn;
+const panelEl=document.getElementById('panel'), chatEl=document.getElementById('chat');
+const bugEl=document.querySelector('.scorebug'), healthEl=document.querySelector('.health'), guideEl=document.querySelector('.guide');
+function relayout(){ if(layout==='side') applyLayout(); }
+function islandHeight(){ // once its open/close animation has finished
+  const pill=isl.querySelector('.isl-pill').offsetHeight;
+  return pill+(isl.classList.contains('open')?Math.min(380,document.getElementById('iList').scrollHeight):0)+2;
+}
+let dockedNow=false;
+function applyLayout(){ // runs again whenever something opens, closes or changes size
+  const on=docked(), W=1920, H=1080;
+  document.body.classList.toggle('docked',on);
+  document.getElementById('kL').classList.toggle('on',layout==='side');
+  if(!on){
+    if(dockedNow){ // back to the overlay: the stylesheet places everything again, and the island returns to its spot
+      dockedNow=false;
+      for(const el of [panelEl,chatEl,bugEl,healthEl,guideEl]) for(const p of ['left','right','top']) el.style[p]='';
+      isl.style.width=''; place(anchor);
+    }
+    vt={x:0,y:0,w:W,h:H}; return;
+  }
+  dockedNow=true;
+
+  const {m,col,gap,top,bottom}=DOCK;
+  // The island sits at the top of its column (unless it's being dragged), and that column's widget starts under it.
+  isl.style.width=col+'px';
+  if(!isl.classList.contains('dragging')){ isl.style.left=(dock==='l'?m:W-m-col)+'px'; isl.style.top=top+'px'; }
+  const islOn=!isl.classList.contains('hide'), below=islOn?islandHeight()+16:0;
+  const leftOn=chatOpen||(islOn&&dock==='l'), rightOn=!panelEl.classList.contains('hidden')||(islOn&&dock==='r');
+  chatEl.style.top=(top+(dock==='l'?below:0))+'px';
+  panelEl.style.top=(top+(dock==='r'?below:0))+'px';
+  // The middle is whatever the open columns leave. The picture fills its width at 16:9,
+  // unless that would push the scorebug, health and guide off the bottom.
+  const l=leftOn?m+col+gap:m, r=rightOn?W-m-col-gap:W-m;
+  guideEl.style.left=l+'px'; guideEl.style.right=(W-r)+'px';
+  const guideOn=!document.body.classList.contains('noguide');
+  const under=16+bugEl.offsetHeight+(guideOn?12+healthEl.offsetHeight:0);
+  const maxH=(guideOn?H-guideEl.offsetHeight-12:H-bottom)-top-under;
+  let w=r-l, h=w*9/16;
+  if(h>maxH){ h=maxH; w=h*16/9; }
+  w=Math.round(w); h=Math.round(h);
+  const x=Math.round(l+(r-l-w)/2);
+  vt={x,y:top,w,h};
+  bugEl.style.left=x+'px'; bugEl.style.top=(top+h+16)+'px';
+  healthEl.style.left=x+'px'; healthEl.style.top=(top+h+16+bugEl.offsetHeight+12)+'px';
+}
+function toggleLayout(){
+  layout=layout==='side'?'overlay':'side';
+  applyLayout();
+  const later=mvOn?' · once you leave multiview':'';
+  if(layout==='side') toast('▥','Side by side'+later,'The whole picture in the middle, nothing over it · ←/→ moves the island between the columns');
+  else toast('▣','Overlay'+later,'Widgets float over the full-screen picture · ←/→ moves the island between its six spots');
+}
 
 /* ================= DATA (mock — would come from Yahoo + a live game feed via the bridge server) ================= */
 // src: where the channel comes from. Couchside can play iptv / ant / tve; 'app' games live inside a locked streaming app.
@@ -631,7 +710,7 @@ function renderBug(){
   else {set('chNum',g.ch?'CH '+g.ch:'APP'); set('chName',g.net);}
 }
 const set=(id,v)=>document.getElementById(id).textContent=v;
-function renderAll(f){renderScores();renderRoster(f);renderChips();renderBug();renderPresence();renderMV();renderSpark();}
+function renderAll(f){renderScores();renderRoster(f);renderChips();renderBug();renderPresence();renderMV();renderSpark();relayout();}
 
 /* ================= CHANNEL SWITCH ================= */
 function tune(id){
@@ -843,18 +922,25 @@ function scene(id,W,H){
 }
 
 let T=0;
-function blit(img,x,y,w,h,dim){ // slow drift, like a camera operator holding the shot
+function blit(img,x,y,w,h,dim,radius){ // slow drift, like a camera operator holding the shot
   const z=1.03, ox=Math.sin(T*0.6)*w*0.006, oy=Math.cos(T*0.45)*h*0.004;
-  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
+  cx.save(); cx.beginPath(); if(radius) cx.roundRect(x,y,w,h,radius); else cx.rect(x,y,w,h); cx.clip();
   cx.drawImage(img,x-w*(z-1)/2+ox,y-h*(z-1)/2+oy,w*z,h*z);
   if(dim){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(x,y,w,h);}
   cx.restore();
+  if(radius){cx.strokeStyle='rgba(255,255,255,.1)';cx.lineWidth=1;cx.beginPath();cx.roundRect(x+.5,y+.5,w-1,h-1,radius);cx.stroke();}
 }
 function draw(){
   T+=0.016; cx.setTransform(Q,0,0,Q,0,0);
   if(mvOn){ cx.fillStyle='#000'; cx.fillRect(0,0,1920,1080);
     mvGames.forEach((id,i)=>{const r=tileRect(i); blit(scene(id,Math.round(r.w*Q),Math.round(r.h*Q)),r.x,r.y,r.w,r.h,!!games[id].pre);}); }
-  else blit(scene(current,Math.round(1920*Q),Math.round(1080*Q)),0,0,1920,1080,false);
+  else{
+    // The picture eases toward its frame: full screen in the overlay, the middle in side by side.
+    for(const k in vr){const d=vt[k]-vr[k]; vr[k]=Math.abs(d)<0.5?vt[k]:vr[k]+d*0.18;}
+    const full=vr.w>=1920&&vr.h>=1080;
+    if(!full){cx.fillStyle='#07090d';cx.fillRect(0,0,1920,1080);}
+    blit(scene(current,Math.round(1920*Q),Math.round(1080*Q)),vr.x,vr.y,vr.w,vr.h,false,full?0:18);
+  }
   requestAnimationFrame(draw);
 }
 draw();
@@ -982,9 +1068,13 @@ const isl=document.getElementById('island'), anchorsEl=document.getElementById('
 let anchor='tc';
 function anchorPts(){
   const w=isl.offsetWidth,h=isl.offsetHeight,W=1920,H=1080,m=36,top=150,bot=262;
+  if(docked()) return {l:[DOCK.m,DOCK.top], r:[W-DOCK.m-DOCK.col,DOCK.top]}; // side by side: the top of either column
   return {tl:[m,top], tc:[(W-w)/2,top], tr:[W-w-m,top], bl:[m,H-h-bot], bc:[(W-w)/2,H-h-bot], br:[W-w-m,H-h-bot]};
 }
-function place(k){anchor=k;const p=anchorPts()[k];isl.style.left=p[0]+'px';isl.style.top=p[1]+'px'}
+function place(k){
+  if(docked()){dock=k==='r'?'r':'l';applyLayout();return}
+  anchor=k;const p=anchorPts()[k];isl.style.left=p[0]+'px';isl.style.top=p[1]+'px'
+}
 function drawAnchors(){
   anchorsEl.innerHTML=Object.values(anchorPts()).map(([x,y])=>`<b style="left:${x}px;top:${y}px;width:${isl.offsetWidth}px;height:${isl.offsetHeight}px"></b>`).join('');
 }
@@ -1009,7 +1099,7 @@ isl.addEventListener('pointerup',()=>{
   for(const [k,[x,y]] of Object.entries(anchorPts())){const d=Math.hypot(x+isl.offsetWidth/2-cxp,y+isl.offsetHeight/2-cyp); if(d<bd){bd=d;best=k}}
   place(best);
 });
-function toggleIsland(){isl.classList.toggle('open');set('iEx',isl.classList.contains('open')?'⌃':'⌄');setTimeout(()=>place(anchor),20);}
+function toggleIsland(){isl.classList.toggle('open');set('iEx',isl.classList.contains('open')?'⌃':'⌄');setTimeout(()=>docked()?applyLayout():place(anchor),20);}
 document.getElementById('iEx').onclick=toggleIsland;
 
 /* ================= WATCH PARTY / TRASH TALK ================= */
@@ -1072,6 +1162,7 @@ function gloat(p,pl){
   burst(['😤','🔥','😤']);
 }
 function burst(arr){
+  if(docked()&&!chatOpen) return; // side by side: reactions rise in the chat column, never over the picture
   const f=document.getElementById('floaters');
   arr.forEach((e,i)=>setTimeout(()=>{
     const s=document.createElement('span'); s.textContent=e;
@@ -1082,6 +1173,7 @@ function toggleChat(){
   chatOpen=!chatOpen; document.getElementById('chat').classList.toggle('hidden',!chatOpen);
   document.getElementById('kC').classList.toggle('on',chatOpen);
   if(chatOpen){unread=0;document.getElementById('iCb').classList.remove('on');}
+  relayout();
 }
 document.getElementById('qbar').innerHTML=quick.map(q=>`<span class="q ${[...q].length<=2?'em':''}">${q}</span>`).join('');
 document.querySelectorAll('.q').forEach(q=>q.onclick=()=>say('me',q.textContent));
@@ -1090,8 +1182,8 @@ chatIn.addEventListener('keydown',e=>{ if(e.key==='Enter' && chatIn.value.trim()
 document.getElementById('mic').onclick=()=>toast('🎤','Dictation','On Apple TV: hold the Siri button and talk your trash');
 
 /* ================= REMOTE / KEYBOARD ================= */
-function togglePanel(){const p=document.getElementById('panel');p.classList.toggle('hidden');document.getElementById('kF').classList.toggle('on',!p.classList.contains('hidden'))}
-function toggleIslVis(){isl.classList.toggle('hide');document.getElementById('kI').classList.toggle('on',!isl.classList.contains('hide'))}
+function togglePanel(){const p=document.getElementById('panel');p.classList.toggle('hidden');document.getElementById('kF').classList.toggle('on',!p.classList.contains('hidden'));relayout()}
+function toggleIslVis(){isl.classList.toggle('hide');document.getElementById('kI').classList.toggle('on',!isl.classList.contains('hide'));relayout()}
 function togglePhone(){const w=document.getElementById('phoneWrap');w.classList.toggle('hidden');document.getElementById('kP').classList.toggle('on',!w.classList.contains('hidden'))}
 function toggleAuto(){autoFollow=!autoFollow;document.getElementById('kA').classList.toggle('on',autoFollow);
   toast(autoFollow?'ON':'OFF','Auto-follow red zone',autoFollow?'Jumps to any channel where your player is about to score':'You\'ll get a prompt instead')}
@@ -1101,15 +1193,19 @@ document.getElementById('kC').onclick=toggleChat;
 document.getElementById('kM').onclick=toggleMV;
 document.getElementById('kP').onclick=togglePhone;
 document.getElementById('kA').onclick=toggleAuto;
-function toggleGuide(){document.body.classList.toggle('noguide');document.getElementById('kG').classList.toggle('on',!document.body.classList.contains('noguide'))}
+function toggleGuide(){document.body.classList.toggle('noguide');document.getElementById('kG').classList.toggle('on',!document.body.classList.contains('noguide'));relayout()}
 document.getElementById('kG').onclick=toggleGuide;
+document.getElementById('kL').onclick=toggleLayout;
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT') return;
   const k=e.key.toLowerCase();
   if(k==='c')toggleChat(); if(k==='f')togglePanel(); if(k==='i')toggleIslVis(); if(k==='e')toggleIsland();
-  if(k==='a')toggleAuto(); if(k==='m')toggleMV(); if(k==='p')togglePhone(); if(k==='g')toggleGuide();
+  if(k==='a')toggleAuto(); if(k==='m')toggleMV(); if(k==='p')togglePhone(); if(k==='g')toggleGuide(); if(k==='l')toggleLayout();
   const order=['tl','tc','tr','br','bc','bl']; // left/right arrows move the island between snap spots, like the Siri Remote would
-  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const i=order.indexOf(anchor);place(order[(i+(e.key==='ArrowRight'?1:5))%6])}
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    if(docked()) place(e.key==='ArrowRight'?'r':'l'); // side by side: between the two columns
+    else {const i=order.indexOf(anchor);place(order[(i+(e.key==='ArrowRight'?1:5))%6])}
+  }
 });
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');tab=t.dataset.t;renderRoster();
@@ -1130,6 +1226,11 @@ setInterval(()=>{
 
 renderAll();
 requestAnimationFrame(()=>place('tc'));
+// mockup.html#side opens straight into side by side, without the switching animation
+if(location.hash==='#side'){
+  document.body.classList.add('instant'); layout='side';
+  requestAnimationFrame(()=>{ applyLayout(); vr={...vt}; requestAnimationFrame(()=>document.body.classList.remove('instant')); });
+}
 </script>
 </body>
 </html>
