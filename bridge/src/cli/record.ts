@@ -71,8 +71,9 @@ console.log(`Recording ESPN's NFL scoreboard to ${path}`);
 const letSleep = values['no-keep-awake'] ? null : await keepAwake();
 if (letSleep) {
   console.log('This PC will stay awake until the recording ends. The screen can still turn off.');
-  // Windows ignores the keep-awake request when the lid closes (seen on 10 Dec 2026).
-  console.log('On a laptop, leave the lid open: closing it can still put the PC to sleep.');
+  // Windows ignores the keep-awake request when the lid closes (seen on 10 Dec 2026),
+  // and on battery once standby's drain budget runs out (11 Dec 2026).
+  console.log('On a laptop, plug it in and leave the lid open: otherwise Windows can still put it to sleep.');
 } else if (process.platform === 'win32' && !values['no-keep-awake']) {
   console.log("Couldn't keep this PC awake. Set Sleep to Never in Settings > System > Power while it records.");
 }
