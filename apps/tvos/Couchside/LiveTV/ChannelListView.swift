@@ -1,7 +1,8 @@
 import CouchsideKit
 import SwiftUI
 
-/// The channels in one category. Selecting one plays it full screen.
+/// The channels in one category, with what's on now and next. Selecting one
+/// plays it full screen.
 struct ChannelListView: View {
     let source: SourceConfig
     let category: XtreamCategory
@@ -28,7 +29,7 @@ struct ChannelListView: View {
                     Button {
                         play(stream)
                     } label: {
-                        ChannelRow(stream: stream)
+                        ChannelRow(source: source, stream: stream)
                     }
                 }
             } else {
@@ -71,8 +72,13 @@ private struct Playback: Identifiable {
     let url: URL
 }
 
+/// A channel: its logo, number and name, and what's on now and next.
 private struct ChannelRow: View {
+    let source: SourceConfig
     let stream: XtreamLiveStream
+
+    @Environment(AppModel.self) private var model
+    @State private var guide: ChannelGuide?
 
     var body: some View {
         HStack(spacing: 30) {
@@ -92,7 +98,63 @@ private struct ChannelRow: View {
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 60, alignment: .trailing)
             }
-            Text(stream.name)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(stream.name)
+                if let guide {
+                    TimelineView(.everyMinute) { context in
+                        GuideLines(nowNext: guide.nowNext(at: context.date), date: context.date)
+                    }
+                }
+            }
         }
+        .task(id: stream.id) {
+            await followGuide()
+        }
+    }
+
+    /// Loads the channel's guide, then loads it again each time it goes stale,
+    /// for as long as the row is on screen. Guides are cached for every list,
+    /// so a row that scrolls back into view doesn't ask the server again.
+    private func followGuide() async {
+        while let latest = try? await model.guide(for: stream, in: source) {
+            guide = latest
+            do {
+                try await Task.sleep(for: .seconds(max(60, latest.refreshAt.timeIntervalSinceNow)))
+            } catch {
+                return
+            }
+        }
+    }
+}
+
+/// What's on now, with how far along it is, and what's on next.
+private struct GuideLines: View {
+    let nowNext: NowNext
+    let date: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let now = nowNext.now {
+                HStack(spacing: 16) {
+                    Text(now.title)
+                        .lineLimit(1)
+                    ProgressView(value: now.progress(at: date))
+                        .tint(.couchsideAccent)
+                        .frame(width: 140)
+                }
+            }
+            if let next = nowNext.next {
+                HStack(spacing: 12) {
+                    Text("Next")
+                        .fontWeight(.semibold)
+                    Text(next.start, format: .dateTime.hour().minute())
+                        .monospacedDigit()
+                    Text(next.title)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }

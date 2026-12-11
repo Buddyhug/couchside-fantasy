@@ -11,6 +11,8 @@ final class AppModel {
     private(set) var storeProblem: String?
 
     private let store = SourceStore()
+    /// Every channel's guide, shared by all the channel lists.
+    private let guides = GuideCache<GuideKey>()
 
     init() {
         do {
@@ -47,6 +49,17 @@ final class AppModel {
         try await client(for: source).liveStreams(categoryID: category.id)
     }
 
+    /// What's on a channel: remembered while it's fresh, otherwise fetched,
+    /// a few channels at a time. Throws only when the caller is cancelled or
+    /// the source has no login.
+    func guide(for stream: XtreamLiveStream, in source: SourceConfig) async throws -> ChannelGuide {
+        let xtream = try client(for: source)
+        let streamID = stream.id
+        return try await guides.guide(for: GuideKey(source: source.id, stream: streamID)) {
+            try await xtream.shortEPG(streamID: streamID)
+        }
+    }
+
     /// Where to play a channel from. It carries the login: don't log it.
     func streamURL(for stream: XtreamLiveStream, in source: SourceConfig) -> URL? {
         source.xtream?.liveStreamURL(streamID: stream.id)
@@ -69,4 +82,11 @@ final class AppModel {
         sources = updated
         storeProblem = nil
     }
+}
+
+/// Which channel, in which source, a guide belongs to. Nonisolated, unlike the
+/// rest of the app, because `GuideCache` uses it off the main actor.
+private nonisolated struct GuideKey: Hashable, Sendable {
+    let source: SourceConfig.ID
+    let stream: XtreamLiveStream.ID
 }

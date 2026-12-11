@@ -2,10 +2,10 @@
 
 The tvOS app, rebuilt from scratch in December 2026 after the original source was lost. It's lean on purpose. Live TV from your own sources, a guide and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Xtream logins work end to end in code: add a login (typed, or read out of a pasted M3U link), browse a source's categories and channels, and play a channel in Apple's player. Sources are saved, logins included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
+**Status:** Xtream logins work end to end in code: add a login (typed, or read out of a pasted M3U link), browse a source's categories and channels with what's on now and next, and play a channel in Apple's player. Sources are saved, logins included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
 
 Not built yet:
-- What's on now and next (the guide).
+- A full guide grid. The channel list shows only now and next.
 - The VLC fallback. Streams play as HLS (`.m3u8`), so a provider that only sends MPEG-TS won't play.
 - M3U + XMLTV sources such as Channels DVR, and app-only sources.
 
@@ -104,9 +104,20 @@ open Couchside.xcodeproj
 | `Couchside/App/` | Entry point, the first screen, and the Live TV and Sources tabs |
 | `Couchside/Model/` | `AppModel` (sources and loading) and `SourceStore` (the Keychain) |
 | `Couchside/Setup/` | Adding, showing and removing sources |
-| `Couchside/LiveTV/` | Categories, then a category's channels |
+| `Couchside/LiveTV/` | Categories, then a category's channels with what's on now and next |
 | `Couchside/Playback/` | The full-screen player |
-| `CouchsideKit/` | Swift package with no UI: sources, Xtream logins, the API client and its models. Tests use made-up fixtures in `Tests/CouchsideKitTests/Fixtures/`. |
+| `CouchsideKit/` | Swift package with no UI: sources, Xtream logins, the API client and its models, and the guide (now and next, and a cache). Tests use made-up fixtures in `Tests/CouchsideKitTests/Fixtures/`. |
+
+## Now and next
+
+Each channel row asks the source for its short guide (`get_short_epg`): the program on now and the next few. It shows the current program with a progress bar and the next one with its start time, and works both out again each minute from the programs it has.
+
+A long channel list could send the server hundreds of guide requests, so `GuideCache` in `CouchsideKit` keeps them down:
+- At most 4 guide requests run at once. A row that scrolls away before its turn doesn't send one.
+- A guide is kept until its last program starts, 30 minutes at most and 5 at least. A row that comes back into view uses the kept guide.
+- A failed request keeps the programs the row had and tries again after 5 minutes.
+
+Panels send guide text as base64 or as plain text without saying which. The whole answer is read as base64 only if every title and description in it decodes to readable text.
 
 ## Logins stay private
 
