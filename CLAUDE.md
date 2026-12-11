@@ -23,7 +23,8 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Bridge (Node 24 LTS): `cd bridge && npm i && npm test`, then `npm run dev` for a local server at http://localhost:8787/health
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
-- Replay (Phase 1, not built yet): `npm run replay -- --file test/fixtures/sundays/<date>.jsonl --speed 5`
+- Record a game day (ESPN's scoreboard; Yahoo joins in Phase 1): `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. Recordings go to `bridge/data/recordings/`.
+- Replay: `npm run replay -- <recording> --speed 5`, for example `test/fixtures/sundays/2026-12-10.jsonl.br`, a real game. `--from 16:25` jumps ahead.
 - CouchsideKit (the tvOS app's logic, no UI): `cd apps/tvos/CouchsideKit && swift test`. On GitHub it runs on Linux (`.github/workflows/couchsidekit.yml`), so put testable logic there rather than in the app.
 - TestFlight: `gh workflow run testflight.yml --ref <branch>`, once `testflight.yml` is on main and the four App Store Connect secrets are set (`apps/tvos/README.md`, TestFlight). David adds the secrets himself; never ask for the API key.
 - tvOS: push, and GitHub archives and checks it (`.github/workflows/tvos.yml`). On a Mac: `cd apps/tvos && xcodegen generate`, then open `Couchside.xcodeproj` and target Apple TV 4K. The project is generated, so change `project.yml`, not the `.xcodeproj`.

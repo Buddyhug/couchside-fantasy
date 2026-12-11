@@ -97,7 +97,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 | `chat/` | League-only chat, reactions, presence ("who's watching what") and spoiler-shield timestamps. |
 | `push/` | APNs Live Activity updates to the iPhone companion. |
 | `ws/` | Sends one snapshot on connect, then typed deltas (see `docs/bridge-api.md`). |
-| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. |
+| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. *Recording and playback of ESPN's scoreboard are built (`npm run record`, `npm run replay`; bridge/README). Still to come: Yahoo answers in the recordings, and driving the WebSocket from a replay.* |
 
 **Polling cadence** during games:
 - Yahoo matchup and points every 20–30 seconds.
@@ -308,6 +308,8 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 | 5 | iPhone companion and Live Activity (APNs), then the backlog | 4 |
 
 Work in small PRs, one module per PR, each with a replay-mode demo note.
+
+**One exception to the order:** on Dec 10, 2026 David approved building the game-day recorder (part of step 1's replay mode, with step 3's ESPN feed adapter) before Phase 0 was done. Game days can only be recorded live, and the fantasy season ends in early January.
 
 ---
 
