@@ -20,7 +20,7 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Change roster or lineup data in Yahoo. The bridge only reads.
 
 ## Commands (fill in as they become real)
-- Bridge (Node 24 LTS): `cd bridge && npm i && npm test`, then `npm run dev` for a local server at http://localhost:8787/health
+- Bridge (Node 24 LTS): `cd bridge && npm ci --ignore-scripts && npm test`, then `npm run dev` for a local server at http://localhost:8787/health
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
 - Record a game day (ESPN's scoreboard; Yahoo joins in Phase 1): `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. Recordings go to `bridge/data/recordings/`.
