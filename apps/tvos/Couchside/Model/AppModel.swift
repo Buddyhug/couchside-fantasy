@@ -11,8 +11,13 @@ final class AppModel {
     private(set) var storeProblem: String?
 
     private let store = SourceStore()
-    /// Every channel's guide, shared by all the channel lists.
+    /// Xtream channels' guides, shared by all the channel lists.
     private let guides = GuideCache<GuideKey>()
+    /// Each M3U source's playlist, for a few minutes after it loads, so
+    /// opening one group after another doesn't fetch it every time.
+    @ObservationIgnored private var playlists: [SourceConfig.ID: (playlist: M3UPlaylist, loadedAt: Date)] = [:]
+    /// Each M3U source's whole XMLTV guide, loaded once for all its channels.
+    @ObservationIgnored private var xmltvGuides: [SourceConfig.ID: SharedValue<XMLTVGuide>] = [:]
 
     init() {
         do {
@@ -30,46 +35,138 @@ final class AppModel {
             kind: .xtream,
             label: credentials.host,
             maxStreams: account.maxConnections,
-            priority: (sources.map(\.priority).max() ?? -1) + 1,
+            priority: nextPriority,
             xtream: credentials
         )
         try save(sources + [source])
     }
 
-    /// Forgets a source and its login.
+    /// Checks an M3U playlist with its server, and the guide given with it or
+    /// one it finds, then saves it as a new source.
+    func addM3USource(name: String, playlist: String, guide: String, maxStreams: Int?) async throws {
+        let typed = try M3UAddress(playlist: playlist, guide: guide)
+        let address = try await M3UClient(address: typed).checkNewSource()
+        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = SourceConfig(
+            kind: .m3u,
+            label: label.isEmpty ? address.host : label,
+            maxStreams: maxStreams,
+            priority: nextPriority,
+            m3u: address
+        )
+        try save(sources + [source])
+    }
+
+    /// Forgets a source and its login or addresses.
     func remove(_ source: SourceConfig) throws {
         try save(sources.filter { $0.id != source.id })
+        playlists[source.id] = nil
+        xmltvGuides[source.id] = nil
     }
 
-    func liveCategories(in source: SourceConfig) async throws -> [XtreamCategory] {
-        try await client(for: source).liveCategories()
-    }
-
-    func liveStreams(in source: SourceConfig, category: XtreamCategory) async throws -> [XtreamLiveStream] {
-        try await client(for: source).liveStreams(categoryID: category.id)
-    }
-
-    /// What's on a channel: remembered while it's fresh, otherwise fetched,
-    /// a few channels at a time. Throws only when the caller is cancelled or
-    /// the source has no login.
-    func guide(for stream: XtreamLiveStream, in source: SourceConfig) async throws -> ChannelGuide {
-        let xtream = try client(for: source)
-        let streamID = stream.id
-        return try await guides.guide(for: GuideKey(source: source.id, stream: streamID)) {
-            try await xtream.shortEPG(streamID: streamID)
+    /// A source's folders: Xtream categories, or the playlist's groups.
+    func folders(in source: SourceConfig) async throws -> [ChannelFolder] {
+        switch source.kind {
+        case .xtream:
+            let categories = try await xtreamClient(for: source).liveCategories()
+            return categories.map { ChannelFolder(id: $0.id, name: $0.name) }
+        case .m3u:
+            let groups = try await playlist(for: source).groups
+            return groups.map { ChannelFolder(id: $0.id, name: $0.name) }
+        case .app:
+            return []
         }
     }
 
-    /// Where to play a channel from. It carries the login: don't log it.
-    func streamURL(for stream: XtreamLiveStream, in source: SourceConfig) -> URL? {
-        source.xtream?.liveStreamURL(streamID: stream.id)
+    /// The channels in one of a source's folders.
+    func channels(in source: SourceConfig, folder: ChannelFolder) async throws -> [LiveChannel] {
+        switch source.kind {
+        case .xtream:
+            let streams = try await xtreamClient(for: source).liveStreams(categoryID: folder.id)
+            return streams.map { LiveChannel(origin: .xtream($0)) }
+        case .m3u:
+            let groups = try await playlist(for: source).groups
+            let group = groups.first(where: { $0.id == folder.id })
+            return (group?.channels ?? []).map { LiveChannel(origin: .m3u($0)) }
+        case .app:
+            return []
+        }
     }
 
-    private func client(for source: SourceConfig) throws -> XtreamClient {
+    /// What's on a channel. Xtream guides are remembered while they're fresh
+    /// and fetched a few channels at a time; an M3U source's guide is one
+    /// download for all its channels. Throws when the caller is cancelled,
+    /// or when the source has no login or no guide.
+    func guide(for channel: LiveChannel, in source: SourceConfig) async throws -> ChannelGuide {
+        switch channel.origin {
+        case .xtream(let stream):
+            let xtream = try xtreamClient(for: source)
+            let streamID = stream.id
+            return try await guides.guide(for: GuideKey(source: source.id, stream: streamID)) {
+                try await xtream.shortEPG(streamID: streamID)
+            }
+        case .m3u(let m3uChannel):
+            guard let shared = xmltvGuide(for: source) else {
+                throw M3UError.noGuide
+            }
+            let guide = await shared.value()
+            try Task.checkCancellation()
+            // The shared guide reloads by itself every two hours. Ask it again
+            // in half an hour, or in five minutes if it hasn't loaded yet.
+            let refreshAt = Date().addingTimeInterval(guide == nil ? 5 * 60 : 30 * 60)
+            return ChannelGuide(programs: guide?.programs(for: m3uChannel) ?? [], refreshAt: refreshAt)
+        }
+    }
+
+    /// Where to play a channel from. It can carry a login: don't log it.
+    func streamURL(for channel: LiveChannel, in source: SourceConfig) -> URL? {
+        switch channel.origin {
+        case .xtream(let stream):
+            return source.xtream?.liveStreamURL(streamID: stream.id)
+        case .m3u(let m3uChannel):
+            return m3uChannel.url
+        }
+    }
+
+    private var nextPriority: Int {
+        (sources.map(\.priority).max() ?? -1) + 1
+    }
+
+    private func xtreamClient(for source: SourceConfig) throws -> XtreamClient {
         guard let credentials = source.xtream else {
             throw XtreamError.missingLogin
         }
         return XtreamClient(credentials: credentials)
+    }
+
+    private func playlist(for source: SourceConfig) async throws -> M3UPlaylist {
+        guard let address = source.m3u else {
+            throw M3UError.invalidPlaylistAddress
+        }
+        if let cached = playlists[source.id], Date().timeIntervalSince(cached.loadedAt) < 10 * 60 {
+            return cached.playlist
+        }
+        let playlist = try await M3UClient(address: address).playlist()
+        playlists[source.id] = (playlist: playlist, loadedAt: Date())
+        return playlist
+    }
+
+    /// The source's shared guide, made the first time it's needed. Nil when
+    /// the source has no guide address.
+    private func xmltvGuide(for source: SourceConfig) -> SharedValue<XMLTVGuide>? {
+        guard let address = source.m3u, address.guide != nil else {
+            return nil
+        }
+        if let shared = xmltvGuides[source.id] {
+            return shared
+        }
+        let client = M3UClient(address: address)
+        // Twelve hours of programs from when it loads, reloaded every two hours.
+        let shared = SharedValue<XMLTVGuide>(maxAge: 2 * 60 * 60, retryAfter: 5 * 60) {
+            try await client.guide(window: DateInterval(start: Date(), duration: 12 * 60 * 60))
+        }
+        xmltvGuides[source.id] = shared
+        return shared
     }
 
     private func save(_ updated: [SourceConfig]) throws {
@@ -84,8 +181,8 @@ final class AppModel {
     }
 }
 
-/// Which channel, in which source, a guide belongs to. Nonisolated, unlike the
-/// rest of the app, because `GuideCache` uses it off the main actor.
+/// Which Xtream channel, in which source, a guide belongs to. Nonisolated,
+/// unlike the rest of the app, because `GuideCache` uses it off the main actor.
 private nonisolated struct GuideKey: Hashable, Sendable {
     let source: SourceConfig.ID
     let stream: XtreamLiveStream.ID

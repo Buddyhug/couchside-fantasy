@@ -2,12 +2,12 @@
 
 The tvOS app, rebuilt from scratch in December 2026 after the original source was lost. It's lean on purpose. Live TV from your own sources, a guide and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Xtream logins work end to end in code: add a login (typed, or read out of a pasted M3U link), browse a source's categories and channels with what's on now and next, and play a channel in Apple's player. Sources are saved, logins included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
+**Status:** Live TV works end to end in code from two kinds of source: an Xtream login (typed, or read out of a pasted M3U link), and an M3U playlist with an XMLTV guide, such as Channels DVR ([M3U playlists](#m3u-playlists)). Browse a source's categories or groups and their channels with what's on now and next, and play a channel in Apple's player. Sources are saved, logins and addresses included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
 
 Not built yet:
 - A full guide grid. The channel list shows only now and next.
 - The VLC fallback. Streams play as HLS (`.m3u8`), so a provider that only sends MPEG-TS won't play.
-- M3U + XMLTV sources such as Channels DVR, and app-only sources.
+- Compressed (`.gz`) XMLTV guides, and app-only sources.
 
 ## Building without a Mac
 
@@ -102,17 +102,31 @@ open Couchside.xcodeproj
 | `scripts/` | The archive, the archive check and the TestFlight upload, run by the workflows |
 | `Couchside/Assets.xcassets/` | The layered icon and the Top Shelf images (placeholders) |
 | `Couchside/App/` | Entry point, the first screen, and the Live TV and Sources tabs |
-| `Couchside/Model/` | `AppModel` (sources and loading) and `SourceStore` (the Keychain) |
-| `Couchside/Setup/` | Adding, showing and removing sources |
-| `Couchside/LiveTV/` | Categories, then a category's channels with what's on now and next |
+| `Couchside/Model/` | `AppModel` (sources and loading), `LiveChannel` (folders and channels from either kind of source) and `SourceStore` (the Keychain) |
+| `Couchside/Setup/` | Adding an Xtream login or an M3U playlist, and showing and removing sources |
+| `Couchside/LiveTV/` | A source's categories or groups, then their channels with what's on now and next |
 | `Couchside/Playback/` | The full-screen player |
-| `CouchsideKit/` | Swift package with no UI: sources, Xtream logins, the API client and its models, and the guide (now and next, and a cache). Tests use made-up fixtures in `Tests/CouchsideKitTests/Fixtures/`. |
+| `CouchsideKit/` | Swift package with no UI: sources, Xtream logins and their API client, M3U playlists and XMLTV guides, and the guide (now and next, and the caches). Tests use made-up fixtures in `Tests/CouchsideKitTests/Fixtures/`. |
+
+## M3U playlists
+
+Adding an M3U source checks it with its server before saving it (`M3UClient.checkNewSource`):
+- The playlist needs channels with http or https streams. Others, such as rtmp, are left out.
+- A Channels DVR playlist (`/devices/<device>/channels.m3u`) is asked for `format=hls`: otherwise its streams are MPEG-TS, which Apple's player can't play.
+- A guide address typed in has to read as XMLTV and list at least one of the playlist's channels. With none typed, Couchside tries the guide the playlist names in its header (`url-tvg`, `x-tvg-url` or `tvg-url`), then Channels DVR's own (`/devices/<device>/guide/xmltv`), and keeps the first that lists some of the channels. A source can have no guide.
+- Streams at a time is the user's to set: for Channels DVR, how many tuners it has.
+
+A playlist's groups (`group-title`, or `#EXTGRP`) are its folders, in the order they first appear. Channels without a group come last, as Other channels, or as All channels when nothing has a group. Channel numbers come from `tvg-chno` or `channel-number`.
+
+A channel finds its programs in the guide by `tvg-id`, then by `tvg-id` in any case, then by name (`tvg-name`, then the name shown), ignoring case, spaces, punctuation and a trailing HD, FHD, UHD, SD or 4K. Guide times without a time zone are UTC.
 
 ## Now and next
 
-Each channel row asks the source for its short guide (`get_short_epg`): the program on now and the next few. It shows the current program with a progress bar and the next one with its start time, and works both out again each minute from the programs it has.
+Each channel row shows the program on now with a progress bar and the next one with its start time, and works both out again each minute from the programs it has. Where the programs come from depends on the source.
 
-A long channel list could send the server hundreds of guide requests, so `GuideCache` in `CouchsideKit` keeps them down:
+An M3U source's guide is one XMLTV file for all its channels, so `SharedValue` in `CouchsideKit` downloads it once for every row. It keeps 12 hours of programs from when it loads, and loads it again 2 hours later. A failed load keeps the programs it had and is tried again after 5 minutes.
+
+An Xtream channel row asks its server for the channel's short guide (`get_short_epg`): the program on now and the next few. A long channel list could send the server hundreds of guide requests, so `GuideCache` in `CouchsideKit` keeps them down:
 - At most 4 guide requests run at once. A row that scrolls away before its turn doesn't send one.
 - A guide is kept until its last program starts, 30 minutes at most and 5 at least. A row that comes back into view uses the kept guide.
 - A failed request keeps the programs the row had and tries again after 5 minutes.
@@ -122,3 +136,5 @@ Panels send guide text as base64 or as plain text without saying which. The whol
 ## Logins stay private
 
 A login is only ever in the Keychain and in requests to its own server. `XtreamCredentials` hides the username and password from `description` and `dump`. API and stream URLs carry both, so never log a URL, and keep real logins, M3U links and channel lists out of fixtures and commits.
+
+M3U addresses can carry a login too, in the query. `M3UAddress` shows only its hosts in `description` and `dump`, and `M3UChannel` only its id and name, never its stream address.

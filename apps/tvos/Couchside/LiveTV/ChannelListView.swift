@@ -1,14 +1,14 @@
 import CouchsideKit
 import SwiftUI
 
-/// The channels in one category, with what's on now and next. Selecting one
+/// The channels in one folder, with what's on now and next. Selecting one
 /// plays it full screen.
 struct ChannelListView: View {
     let source: SourceConfig
-    let category: XtreamCategory
+    let folder: ChannelFolder
 
     @Environment(AppModel.self) private var model
-    @State private var streams: [XtreamLiveStream]?
+    @State private var channels: [LiveChannel]?
     @State private var problem: String?
     @State private var playing: Playback?
 
@@ -20,25 +20,25 @@ struct ChannelListView: View {
                 Button("Try again") {
                     Task { await load() }
                 }
-            } else if let streams {
-                if streams.isEmpty {
-                    Text("No channels in this category.")
+            } else if let channels {
+                if channels.isEmpty {
+                    Text("No channels here.")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(streams) { stream in
+                ForEach(channels) { channel in
                     Button {
-                        play(stream)
+                        play(channel)
                     } label: {
-                        ChannelRow(source: source, stream: stream)
+                        ChannelRow(source: source, channel: channel)
                     }
                 }
             } else {
                 ProgressView()
             }
         }
-        .navigationTitle(category.name)
+        .navigationTitle(folder.name)
         .task {
-            if streams == nil {
+            if channels == nil {
                 await load()
             }
         }
@@ -51,38 +51,38 @@ struct ChannelListView: View {
     private func load() async {
         problem = nil
         do {
-            streams = try await model.liveStreams(in: source, category: category)
+            channels = try await model.channels(in: source, folder: folder)
         } catch {
             problem = error.localizedDescription
         }
     }
 
-    private func play(_ stream: XtreamLiveStream) {
-        guard let url = model.streamURL(for: stream, in: source) else {
+    private func play(_ channel: LiveChannel) {
+        guard let url = model.streamURL(for: channel, in: source) else {
             problem = "Couldn't make a stream address for this channel."
             return
         }
-        playing = Playback(id: stream.id, url: url)
+        playing = Playback(id: channel.id, url: url)
     }
 }
 
-/// A channel being played. Its URL carries the login: don't log it.
+/// A channel being played. Its URL can carry a login: don't log it.
 private struct Playback: Identifiable {
-    let id: Int
+    let id: String
     let url: URL
 }
 
 /// A channel: its logo, number and name, and what's on now and next.
 private struct ChannelRow: View {
     let source: SourceConfig
-    let stream: XtreamLiveStream
+    let channel: LiveChannel
 
     @Environment(AppModel.self) private var model
     @State private var guide: ChannelGuide?
 
     var body: some View {
         HStack(spacing: 30) {
-            AsyncImage(url: stream.iconURL) { image in
+            AsyncImage(url: channel.iconURL) { image in
                 image
                     .resizable()
                     .scaledToFit()
@@ -92,14 +92,14 @@ private struct ChannelRow: View {
             }
             .frame(width: 96, height: 64)
 
-            if let number = stream.number {
-                Text(verbatim: String(number))
+            if let number = channel.number {
+                Text(verbatim: number)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 60, alignment: .trailing)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text(stream.name)
+                Text(channel.name)
                 if let guide {
                     TimelineView(.everyMinute) { context in
                         GuideLines(nowNext: guide.nowNext(at: context.date), date: context.date)
@@ -107,16 +107,17 @@ private struct ChannelRow: View {
                 }
             }
         }
-        .task(id: stream.id) {
+        .task(id: channel.id) {
             await followGuide()
         }
     }
 
     /// Loads the channel's guide, then loads it again each time it goes stale,
     /// for as long as the row is on screen. Guides are cached for every list,
-    /// so a row that scrolls back into view doesn't ask the server again.
+    /// so a row that scrolls back into view doesn't ask the server again. A
+    /// source without a guide throws, which ends the loop.
     private func followGuide() async {
-        while let latest = try? await model.guide(for: stream, in: source) {
+        while let latest = try? await model.guide(for: channel, in: source) {
             guide = latest
             do {
                 try await Task.sleep(for: .seconds(max(60, latest.refreshAt.timeIntervalSinceNow)))
