@@ -40,6 +40,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 **That source is lost** (Dec 10, 2026). It isn't on David's PC, on his GitHub or in his Claude Code sessions. Couchside is being rebuilt lean in `apps/tvos/`, with only what the fantasy features need:
 - Sources: Xtream login, plus M3U and XMLTV, which also covers Channels DVR. Several sources from the start (4.2) instead of one Xtream account.
 - A channel list with what's on now and next.
+- A channel editor: hide, rename, renumber, reorder and move folders and channels, favorites, and another guide when a match is wrong. Edits stay on the Apple TV, per source ([apps/tvos/README.md](apps/tvos/README.md#editing-channels)).
 - Playback in AVPlayer. The VLC fallback comes back when a stream that AVPlayer can't play turns up.
 - Left out for now: movies, series, ChillLink addons and TMDB discovery.
 

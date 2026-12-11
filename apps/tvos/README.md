@@ -2,7 +2,7 @@
 
 The tvOS app, rebuilt from scratch in December 2026 after the original source was lost. It's lean on purpose. Live TV from your own sources, a guide and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Live TV works end to end in code from two kinds of source: an Xtream login (typed, or read out of a pasted M3U link), and an M3U playlist with an XMLTV guide, such as Channels DVR ([M3U playlists](#m3u-playlists)). Browse a source's categories or groups and their channels with what's on now and next, and play a channel in Apple's player. Sources are saved, logins and addresses included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
+**Status:** Live TV works end to end in code from two kinds of source: an Xtream login (typed, or read out of a pasted M3U link), and an M3U playlist with an XMLTV guide, such as Channels DVR ([M3U playlists](#m3u-playlists)). Browse a source's categories or groups and their channels with what's on now and next, and play a channel in Apple's player. Each source's folders and channels can be hidden, renamed, renumbered, put in order, moved between folders, made favorites or given another guide, and the edits stay on the Apple TV ([Editing channels](#editing-channels)). Sources are saved, logins and addresses included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
 
 Not built yet:
 - A full guide grid. The channel list shows only now and next.
@@ -102,11 +102,11 @@ open Couchside.xcodeproj
 | `scripts/` | The archive, the archive check and the TestFlight upload, run by the workflows |
 | `Couchside/Assets.xcassets/` | The layered icon and the Top Shelf images (placeholders) |
 | `Couchside/App/` | Entry point, the first screen, and the Live TV and Sources tabs |
-| `Couchside/Model/` | `AppModel` (sources and loading), `LiveChannel` (folders and channels from either kind of source) and `SourceStore` (the Keychain) |
+| `Couchside/Model/` | `AppModel` (sources, loading and channel edits), `LiveChannel` (channels from either kind of source), `ChannelEditStore` (edits in the app's settings) and `SourceStore` (the Keychain) |
 | `Couchside/Setup/` | Adding an Xtream login or an M3U playlist, and showing and removing sources |
-| `Couchside/LiveTV/` | A source's categories or groups, then their channels with what's on now and next |
+| `Couchside/LiveTV/` | A source's favorites and folders, then their channels with what's on now and next. `Editor/` holds the channel editor. |
 | `Couchside/Playback/` | The full-screen player |
-| `CouchsideKit/` | Swift package with no UI: sources, Xtream logins and their API client, M3U playlists and XMLTV guides, and the guide (now and next, and the caches). Tests use made-up fixtures in `Tests/CouchsideKitTests/Fixtures/`. |
+| `CouchsideKit/` | Swift package with no UI: sources, Xtream logins and their API client, M3U playlists and XMLTV guides, the guide (now and next, and the caches), and channel lists with their edits (`Channels/`). Tests use made-up fixtures in `Tests/CouchsideKitTests/Fixtures/`. |
 
 ## M3U playlists
 
@@ -132,6 +132,29 @@ An Xtream channel row asks its server for the channel's short guide (`get_short_
 - A failed request keeps the programs the row had and tries again after 5 minutes.
 
 Panels send guide text as base64 or as plain text without saying which. The whole answer is read as base64 only if every title and description in it decodes to readable text.
+
+## Editing channels
+
+A source's channel list can be edited on the Apple TV without changing the source. In Live TV, **Edit folders and channels** under a source opens the editor. Holding down a folder or channel in Live TV offers the quick changes: hide it, add it to Favorites, or edit it.
+
+- **Folders** (Xtream categories, M3U groups): show or hide, rename, put in order.
+- **Channels:** show or hide, rename, renumber, put in order, move to another folder, add to Favorites. A folder's shown channels can be numbered in order from a starting number.
+- **Guide**, when a channel's match is wrong: another channel's guide (Xtream), another channel in the source's XMLTV guide (M3U), or none.
+- **Undo:** for a channel, a folder, or every change to a source.
+
+To move a folder or channel, hold it down and choose Move, then swipe up or down and it follows. Click to put it down, or press Menu to put it back. The Siri Remote can't drag, so this works like moving apps on the Home Screen ([HANDOFF.md §4.4](../../HANDOFF.md)). `MoveMode` in `CouchsideKit` keeps the order while it moves. Other controls are off until it's put down.
+
+How edits apply (`EditedChannelList`):
+- An order set in Couchside comes first. Folders and channels the source adds later follow, in the source's order.
+- A channel moved into a folder comes after the folder's own channels until the folder is put in order. If the source drops the folder it moved to, it shows in its own folder again.
+- Favorites come first in Live TV, in their own order, even from hidden folders. Hidden channels are left out of them.
+
+Edits name channels by a key, never by their stream addresses, which can carry a login (`ChannelKey`):
+- Xtream: the stream id.
+- M3U: `u` and a 64-bit FNV-1a hash of the stream address's path. When channels share a path, the query is added, then `#2`, `#3` and so on. A provider that changes its stream addresses gives those channels new keys, and their edits stop applying.
+- Folders go by their Xtream category id or their M3U group name.
+
+Edits are kept per source in the app's settings on the Apple TV (`UserDefaults`, key `channelEdits.<source id>`), as JSON. tvOS can clear an app's files when space runs low, but not its settings. Settings are small on tvOS: it warns an app past 512 KB and stops it at 1 MB. So one source's edits are capped at 256 KB, and every source's together at 400 KB. Hiding a folder takes far less room than hiding its channels one by one. Removing a source removes its edits. They aren't synced or backed up, so deleting the app loses them.
 
 ## Logins stay private
 
