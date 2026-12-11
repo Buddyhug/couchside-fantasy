@@ -57,6 +57,33 @@ describe('normalizeEspnScoreboard on real answers', () => {
     });
   });
 
+  it('reads a drive in the red zone', () => {
+    const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-redzone.json'));
+    expect(games[0]).toEqual({
+      ...minAtNe,
+      status: 'live',
+      quarter: 3,
+      clock: '9:06',
+      offense: 'away',
+      down: 1,
+      distance: 10,
+      yardLine: 'NE 15',
+      redZone: true,
+      homeScore: 3,
+      awayScore: 0,
+    });
+  });
+
+  it('reads halftime without a clock, a ball or a down', () => {
+    const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-half.json'));
+    expect(games[0]).toEqual({ ...minAtNe, status: 'half', quarter: 2, redZone: false, homeScore: 3, awayScore: 0 });
+  });
+
+  it('reads the final score', () => {
+    const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-final.json'));
+    expect(games[0]).toEqual({ ...minAtNe, status: 'final', quarter: 4, redZone: false, homeScore: 9, awayScore: 10 });
+  });
+
   it('reads a scheduled game as teams and kickoff only', () => {
     const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-live.json'));
     expect(games[1]).toEqual({

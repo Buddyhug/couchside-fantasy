@@ -1,7 +1,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describeChanges } from '../src/feed/changes.js';
 import type { Game } from '../src/feed/types.js';
 import { Replay } from '../src/replay/player.js';
 import { openRecording, RECORDING_VERSION, RecordingWriter, type RecordingEntry } from '../src/replay/recording.js';
@@ -99,5 +101,30 @@ describe('Replay', () => {
 
   it('refuses a speed of zero', async () => {
     await expect(replayOf(day, { speed: 0 })).rejects.toThrow(RangeError);
+  });
+});
+
+describe('Replay of a real recording', () => {
+  it("plays Thursday's MIN @ NE from the second quarter to the final", async () => {
+    // Recorded by npm run record on 10 Dec 2026. The laptop slept for most of the fourth
+    // quarter, so the replay jumps from 7-3 to 10-6, then to the final.
+    const path = fileURLToPath(new URL('./fixtures/sundays/2026-12-10.jsonl.br', import.meta.url));
+    const clock = fakeClock(0);
+    const replay = new Replay(await openRecording(path), { speed: 10, now: clock.now, sleep: clock.sleep });
+    const lines: string[] = [];
+    const summary = await replay.run((games, at, previous) => {
+      for (const line of describeChanges(previous, games)) lines.push(`${new Date(at).toISOString().slice(11, 16)} ${line}`);
+    });
+    expect(lines).toEqual([
+      '02:11 MIN 0 @ NE 3 · score, Q2 2:41',
+      '02:30 MIN 0 @ NE 3 · halftime',
+      '02:45 MIN 0 @ NE 3 · second half under way',
+      '03:05 MIN 0 @ NE 3 · MIN in the red zone, 1st & 10 at NE 15',
+      '03:08 MIN 6 @ NE 3 · score, Q3 6:56',
+      '03:09 MIN 7 @ NE 3 · score, Q3 6:09',
+      '03:45 MIN 10 @ NE 6 · score, Q4 11:03',
+      '04:23 MIN 10 @ NE 9 · final',
+    ]);
+    expect(summary).toEqual({ entries: 298, endedAt: Date.parse('2026-12-11T04:23:25.294Z'), stopped: false });
   });
 });

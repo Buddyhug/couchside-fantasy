@@ -1,0 +1,2 @@
+# Game-day recordings are brotli-compressed. Git must never touch their line endings.
+*.br binary
