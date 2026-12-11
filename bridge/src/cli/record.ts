@@ -7,7 +7,19 @@ import type { Game } from '../feed/types.js';
 import { recordGameDay, type Poll, type StopReason } from '../replay/recorder.js';
 import { RECORDING_VERSION, RecordingWriter } from '../replay/recording.js';
 import { VERSION } from '../version.js';
-import { count, dayAndTime, fail, fileSize, log, nextKickoff, readConfig, summary } from './common.js';
+import {
+  clock,
+  count,
+  dayAndTime,
+  duration,
+  fail,
+  fileSize,
+  log,
+  nextKickoff,
+  readConfig,
+  sleptThrough,
+  summary,
+} from './common.js';
 import { keepAwake } from './keep-awake.js';
 
 const HELP = `Records ESPN's NFL scoreboard through a game day, for replay mode.
@@ -57,8 +69,11 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 
 console.log(`Recording ESPN's NFL scoreboard to ${path}`);
 const letSleep = values['no-keep-awake'] ? null : await keepAwake();
-if (letSleep) console.log('This PC will stay awake until the recording ends. The screen can still turn off.');
-else if (process.platform === 'win32' && !values['no-keep-awake']) {
+if (letSleep) {
+  console.log('This PC will stay awake until the recording ends. The screen can still turn off.');
+  // Windows ignores the keep-awake request when the lid closes (seen on 10 Dec 2026).
+  console.log('On a laptop, leave the lid open: closing it can still put the PC to sleep.');
+} else if (process.platform === 'win32' && !values['no-keep-awake']) {
   console.log("Couldn't keep this PC awake. Set Sleep to Never in Settings > System > Power while it records.");
 }
 console.log('Leave this window open. Ctrl+C stops early.\n');
@@ -68,6 +83,20 @@ let pace = '';
 let failuresInARow = 0;
 let warnedFormat = false;
 let lastBeat = Date.now();
+
+// Programs don't run while Windows sleeps, so a tick that comes late shows the PC slept
+// through that stretch, and nothing was recorded then.
+const TICK_MS = 10_000;
+let lastTick = Date.now();
+let sleptMs = 0;
+const ticks = setInterval(() => {
+  const now = Date.now();
+  const slept = sleptThrough(lastTick + TICK_MS, now);
+  lastTick = now;
+  if (!slept) return;
+  sleptMs += slept.to - slept.from;
+  log(now, `Nothing was recorded from ${clock(slept.from)} to ${clock(slept.to)}. This PC was probably asleep.`);
+}, TICK_MS);
 
 function onPoll(poll: Poll): void {
   const { at } = poll;
@@ -121,6 +150,7 @@ try {
     onPoll,
   });
 } finally {
+  clearInterval(ticks);
   await writer.close();
   letSleep?.();
 }
@@ -139,6 +169,7 @@ if (result.reason === 'too-early') {
 } else {
   const failures = result.failures ? `, plus ${count(result.failures, 'check')} ESPN didn't answer` : '';
   console.log(`Saved ${count(writer.entries, 'update')} (${fileSize(writer.bytes)})${failures} to ${path}`);
+  if (sleptMs > 0) console.log(`It has gaps: ${duration(sleptMs)} in all, while this PC was asleep.`);
 }
 process.exit(0);
 

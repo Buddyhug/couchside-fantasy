@@ -41,6 +41,25 @@ export function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** "8 min", "1 hr", "1 hr 2 min", to the nearest minute. */
+export function duration(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
+}
+
+/**
+ * The stretch the PC slept through before a check, if it did. Programs don't run while
+ * Windows sleeps, so the first check after waking starts late: it covers the time from
+ * when the check was due to when it ran. Up to two minutes late doesn't count.
+ */
+export function sleptThrough(dueAt: number | undefined, at: number): { from: number; to: number } | undefined {
+  if (dueAt === undefined || at - dueAt <= 2 * 60_000) return undefined;
+  return { from: dueAt, to: at };
+}
+
 /** Prints a line with the time in front. */
 export function log(at: number, line: string): void {
   console.log(`${clock(at).padStart(8)}  ${line}`);
