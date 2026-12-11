@@ -14,6 +14,7 @@ Couchside is David's native Apple TV live-TV player (Swift/SwiftUI, built Oct 20
 |---|---|
 | **Fantasy panel** | Your matchup score, projections, win chance and a lineup grouped by Playing now / Yet to play / Finished. Players in the game on screen are tagged ON SCREEN. Selecting a live player tunes to their game. |
 | **Floating island** | A small score pill that floats over the video. The remote moves it between six snap spots, and it expands to show your live players. It shows an unread chat count. |
+| **Two layouts** | **Overlay**: the widgets float over the full-screen video. **Side by side**: the widgets dock in a column on each side and the whole picture sits in the middle, with nothing over it. |
 | **Fantasy Guide** | Every game from every source (IPTV, antenna, TV Everywhere, streaming apps), ranked by how many of your players are in it. It also shows which leaguemates are watching. |
 | **Red zone alerts** | A pop-up when your player is about to score, with a **Watch** button. **Auto-follow** switches channels by itself. |
 | **"What you need" tracker** | The points needed to pass the opponent's projection, whether you're on pace, *Counting on* / *Root against* lists, and a graph of today's win chance. |
@@ -21,7 +22,7 @@ Couchside is David's native Apple TV live-TV player (Swift/SwiftUI, built Oct 20
 | **Red Zone multiview** | A 2×2 grid of the games your players are in. Sound follows whichever game has your player closest to scoring, within your stream limit. |
 | **iPhone Live Activity** | Your score on the lock screen and in the Dynamic Island, for when you leave the TV or the game is in an app Couchside can't play. |
 
-**Visual source of truth:** `design/mockup.html`. Open it in a browser; it's laid out at 1920×1080 and scales to the window. The keys mirror the remote: `F` fantasy panel, `I` island, `E` expand island, `C` chat, `M` multiview, `P` iPhone preview, `G` guide, `A` auto-follow, `←/→` move island. Static captures are in `design/screens/`.
+**Visual source of truth:** `design/mockup.html`. Open it in a browser; it's laid out at 1920×1080 and scales to the window. The keys mirror the remote: `F` fantasy panel, `I` island, `E` expand island, `C` chat, `M` multiview, `P` iPhone preview, `G` guide, `A` auto-follow, `L` overlay or side by side, `←/→` move island. `mockup.html#side` opens it in side by side. Static captures are in `design/screens/`.
 
 Everything in the mockup is fake data driven by a small simulator in its `<script>`. Use it as a behavior reference too: alert timing, how the island bumps on a score, what the chat does after a TD.
 
@@ -154,12 +155,21 @@ Add a `Fantasy/` module to Couchside:
 |---|---|
 | `BridgeClient` | `URLSessionWebSocketTask`, reconnect with backoff, decodes the protocol in `docs/bridge-api.md`. |
 | `FantasyStore` (`@Observable`) | Matchup, roster, games, matches, chat, presence, alerts. A single source of truth for the overlay. |
-| `PlayerOverlayView` | A `ZStack` above the existing player view holding `FantasyPanel`, `IslandView`, `ChatPanel`, `ToastView`, `ScoreBug`, `FantasyGuideStrip`. |
-| `IslandView` | Six anchors (`tl tc tr bl bc br`). **Remote:** long-press the island to enter move mode, then swipe to jump between anchors, as the mockup's `←/→` keys do. Click to expand or collapse. tvOS has no free dragging. |
+| `PlayerOverlayView` | A `ZStack` above the existing player view holding `FantasyPanel`, `IslandView`, `ChatPanel`, `ToastView`, `ScoreBug`, `FantasyGuideStrip`. It has two layouts; see below. |
+| `IslandView` | Six anchors (`tl tc tr bl bc br`), or in side by side the top of the left or right column. **Remote:** long-press the island to enter move mode, then swipe to jump between anchors, as the mockup's `←/→` keys do. Click to expand or collapse. tvOS has no free dragging. |
 | `FantasyPanel` | My Lineup / Opponent / Live Feed tabs, the "What you need" box and the win-chance graph (Swift Charts). |
 | `ChatPanel` | Quick taunt chips. The text field uses the standard tvOS keyboard, which also brings up the iPhone keyboard prompt and accepts Siri dictation. |
 | `MultiviewView` | Up to `min(4, totalStreamsAvailable)` tiles. See 4.7. |
 | `AlertCenter` | Red-zone and score toasts, plus auto-follow logic. |
+
+**Layouts** (the mockup's `L` key). Remember the choice on the device.
+- **Overlay**, the default: the widgets float over the full-screen picture.
+- **Side by side**: Trash Talk docks in a column on the left and the Fantasy panel in a column on the right. The island sits at the top of either column, and the widget in that column moves down below it. In move mode, swipes move it between the two columns. The whole picture sits in a 16:9 frame in the middle with nothing drawn over it, and the scorebug, stream health and Guide strip sit under it.
+  - At 1920×1080 the columns are 380 pt wide with the overlay's 36 pt margins and a 24 pt gap, so with both columns open the picture is 1040×585.
+  - When a column is empty, the picture grows into the space, as far as the rows under it allow.
+  - Score toasts drop into the top bar instead of over the picture, and emoji bursts rise in the chat column.
+  - Multiview always uses the whole screen.
+- **Switching must not restart the stream.** Keep the player at the same place in the view tree in both layouts (the first layer of one `ZStack`) and change only its frame. An `if`/`else` between two view trees would rebuild the player and re-buffer. A custom SwiftUI `Layout` that computes the same rectangles as the mockup's `applyLayout()` does this and animates with `withAnimation`. The video keeps its aspect ratio (`.resizeAspect`) in the smaller frame.
 
 **Platform limit (tell the user, don't fight it):** tvOS apps cannot draw over other apps. The island and overlays only exist inside Couchside, which is what the iPhone Live Activity is for.
 
@@ -172,6 +182,7 @@ Add a `Fantasy/` module to Couchside:
 | I / E (island) | Click the island to expand; long-press for move mode |
 | M (multiview) | Play/Pause long-press, or the Guide strip action |
 | G (guide) | Swipe up |
+| L (layout) | A Layout item (Overlay / Side by side) in the info panel's menu |
 | Back | Closes the top-most overlay, and never leaves the player by accident |
 
 ### 4.5 Spoiler shield (stream-delay alignment)
@@ -259,6 +270,7 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 ### Phase 2: Panel and island
 - [ ] Overlay shows the panel and island with live data. ON SCREEN tags follow the current channel.
 - [ ] The island moves between six anchors with the remote and expands and collapses.
+- [ ] Side by side (the mockup's `L`) docks the panel and island in columns beside the whole 16:9 picture, with nothing over it. Switching layouts doesn't restart the stream. Widgets from later phases dock as the mockup shows.
 - [ ] Score updates reach the island in under 2 seconds in replay.
 
 ### Phase 3: Guide, matching and alerts
