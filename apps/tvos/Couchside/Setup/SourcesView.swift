@@ -19,6 +19,9 @@ struct SourcesView: View {
                     NavigationLink("Add an Xtream login") {
                         AddXtreamSourceView()
                     }
+                    NavigationLink("Add an M3U playlist") {
+                        AddM3USourceView()
+                    }
                 }
             }
             .navigationTitle("Sources")
@@ -42,7 +45,15 @@ private struct SourceRow: View {
     }
 
     private var summary: String {
-        var parts = ["IPTV (Xtream)"]
+        var parts: [String]
+        switch source.kind {
+        case .xtream:
+            parts = ["IPTV (Xtream)"]
+        case .m3u:
+            parts = [source.m3u?.guide == nil ? "M3U playlist, no guide" : "M3U playlist with a guide"]
+        case .app:
+            parts = ["Streaming app"]
+        }
         if let maxStreams = source.maxStreams {
             parts.append(maxStreams == 1 ? "1 stream at a time" : "\(maxStreams) streams at a time")
         }
@@ -61,7 +72,12 @@ private struct SourceDetailView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("Server", value: source.xtream?.host ?? source.label)
+                if let m3u = source.m3u {
+                    LabeledContent("Playlist server", value: m3u.host)
+                    LabeledContent("Guide server", value: m3u.guideHost ?? "No guide")
+                } else {
+                    LabeledContent("Server", value: source.xtream?.host ?? source.label)
+                }
                 if let maxStreams = source.maxStreams {
                     LabeledContent("Streams at a time", value: String(maxStreams))
                 }
@@ -82,8 +98,13 @@ private struct SourceDetailView: View {
                 remove()
             }
         } message: {
-            Text("Couchside forgets this login. You can add it again later.")
+            Text(removalMessage)
         }
+    }
+
+    private var removalMessage: String {
+        let what = source.kind == .xtream ? "login" : "playlist"
+        return "Couchside forgets this \(what). You can add it again later."
     }
 
     private func remove() {

@@ -40,6 +40,9 @@ private struct WelcomeView: View {
             NavigationLink("Add your IPTV login") {
                 AddXtreamSourceView()
             }
+            NavigationLink("Add an M3U playlist, such as Channels DVR") {
+                AddM3USourceView()
+            }
             Text("Version \(AppVersion.current)")
                 .font(.caption)
                 .foregroundStyle(.tertiary)

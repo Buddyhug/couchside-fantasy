@@ -128,7 +128,7 @@ The original Couchside assumed one Xtream account. The rebuild supports **multip
 
 Known setups:
 - **Xtream IPTV:** `player_api.php` returns `user_info.max_connections`, which feeds `maxStreams`.
-- **Channels DVR Server:** exposes the whole lineup at `http://<dvr-ip>:8089/devices/ANY/channels.m3u` and guide data at `http://<dvr-ip>:8089/devices/ANY/guide/xmltv`. That covers antenna (HDHomeRun) and TV Everywhere channels at once. Its stream limit is the tuner count, which the user sets.
+- **Channels DVR Server:** exposes the whole lineup at `http://<dvr-ip>:8089/devices/ANY/channels.m3u` and guide data at `http://<dvr-ip>:8089/devices/ANY/guide/xmltv`. That covers antenna (HDHomeRun) and TV Everywhere channels at once. Its stream limit is the tuner count, which the user sets. Couchside asks for the playlist with `?format=hls`: its streams are MPEG-TS otherwise, which AVPlayer can't play. Given only the playlist, Couchside finds the guide by itself.
 - **Plain M3U + XMLTV:** any other lawful source.
 - **App-only games:** YouTube TV, Fubo, Peacock, Prime Video, Sunday Ticket. Copy protection keeps these streams inside their own apps. List them in the Guide with the ↗ badge. If the target app publishes a deep link, open it; otherwise show "Open it in the streaming app" and point to the iPhone Live Activity.
 

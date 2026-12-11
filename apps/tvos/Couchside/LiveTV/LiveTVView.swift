@@ -1,10 +1,11 @@
 import CouchsideKit
 import SwiftUI
 
-/// Live TV: each source's categories. Selecting one opens its channels.
+/// Live TV: each source's folders, which are Xtream categories or M3U groups.
+/// Selecting one opens its channels.
 struct LiveTVView: View {
     @Environment(AppModel.self) private var model
-    @State private var categories: [SourceConfig.ID: [XtreamCategory]] = [:]
+    @State private var folders: [SourceConfig.ID: [ChannelFolder]] = [:]
     @State private var problems: [SourceConfig.ID: String] = [:]
 
     var body: some View {
@@ -17,16 +18,16 @@ struct LiveTVView: View {
                                 .foregroundStyle(.secondary)
                             Button("Try again") {
                                 problems[source.id] = nil
-                                Task { await loadCategories() }
+                                Task { await loadFolders() }
                             }
-                        } else if let list = categories[source.id] {
+                        } else if let list = folders[source.id] {
                             if list.isEmpty {
-                                Text("This source has no live TV categories.")
+                                Text("This source has no live TV channels.")
                                     .foregroundStyle(.secondary)
                             }
-                            ForEach(list) { category in
-                                NavigationLink(category.name) {
-                                    ChannelListView(source: source, category: category)
+                            ForEach(list) { folder in
+                                NavigationLink(folder.name) {
+                                    ChannelListView(source: source, folder: folder)
                                 }
                             }
                         } else {
@@ -37,16 +38,16 @@ struct LiveTVView: View {
             }
             .navigationTitle("Live TV")
             .task(id: model.sources.map(\.id)) {
-                await loadCategories()
+                await loadFolders()
             }
         }
     }
 
-    /// Loads categories for each source that has none yet.
-    private func loadCategories() async {
-        for source in model.sources where categories[source.id] == nil {
+    /// Loads folders for each source that has none yet.
+    private func loadFolders() async {
+        for source in model.sources where folders[source.id] == nil {
             do {
-                categories[source.id] = try await model.liveCategories(in: source)
+                folders[source.id] = try await model.folders(in: source)
                 problems[source.id] = nil
             } catch {
                 problems[source.id] = error.localizedDescription

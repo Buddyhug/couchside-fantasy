@@ -4,6 +4,21 @@ import Foundation
 public protocol HTTPGetting: Sendable {
     /// Returns the response body and its HTTP status code.
     func get(_ url: URL) async throws -> (body: Data, status: Int)
+
+    /// Saves the response body to a new temporary file, for answers too big
+    /// to hold in memory, and returns the file and the HTTP status code. The
+    /// caller deletes the file.
+    func download(_ url: URL) async throws -> (file: URL, status: Int)
+}
+
+extension HTTPGetting {
+    /// Gets the body in memory, then writes it to the file.
+    public func download(_ url: URL) async throws -> (file: URL, status: Int) {
+        let (body, status) = try await get(url)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try body.write(to: file)
+        return (file, status)
+    }
 }
 
 #if canImport(Darwin)
@@ -20,6 +35,17 @@ public struct URLSessionHTTP: HTTPGetting {
         request.timeoutInterval = 30
         let (data, response) = try await session.data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    public func download(_ url: URL) async throws -> (file: URL, status: Int) {
+        var request = URLRequest(url: url)
+        // Seconds without data before giving up, not for the whole download.
+        request.timeoutInterval = 60
+        let (downloaded, response) = try await session.download(for: request)
+        // URLSession may delete its own file once this returns, so move it.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.moveItem(at: downloaded, to: file)
+        return (file, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }
 #endif
