@@ -22,7 +22,7 @@ Couchside is David's native Apple TV live-TV player (Swift/SwiftUI, built Oct 20
 | **Red Zone multiview** | A 2×2 grid of the games your players are in. Sound follows whichever game has your player closest to scoring, within your stream limit. |
 | **iPhone Live Activity** | Your score on the lock screen and in the Dynamic Island, for when you leave the TV or the game is in an app Couchside can't play. |
 
-**Visual source of truth:** `design/mockup.html`. Open it in a browser; it's laid out at 1920×1080 and scales to the window. The keys mirror the remote: `F` fantasy panel, `I` island, `E` expand island, `C` chat, `M` multiview, `P` iPhone preview, `G` guide, `A` auto-follow, `L` overlay or side by side, `←/→` move island. `mockup.html#side` opens it in side by side. Static captures are in `design/screens/`.
+**Visual source of truth:** `design/mockup.html`. Open it in a browser; it's laid out at 1920×1080 and scales to the window. The keys mirror the remote: `F` fantasy panel, `I` island, `E` expand island, `C` chat, `M` multiview, `P` iPhone preview, `G` guide, `A` auto-follow, `L` overlay or side by side, `T` the league theme, `←/→` move island. `mockup.html#side` opens it in side by side, `#ddc` with the league theme on, and `#side,ddc` both. Static captures are in `design/screens/`.
 
 Everything in the mockup is fake data driven by a small simulator in its `<script>`. Use it as a behavior reference too: alert timing, how the island bumps on a score, what the chat does after a TD.
 
@@ -175,6 +175,12 @@ Add a `Fantasy/` module to Couchside:
   - Multiview always uses the whole screen.
 - **Switching must not restart the stream.** Keep the player at the same place in the view tree in both layouts (the first layer of one `ZStack`) and change only its frame. An `if`/`else` between two view trees would rebuild the player and re-buffer. A custom SwiftUI `Layout` that computes the same rectangles as the mockup's `applyLayout()` does this and animates with `withAnimation`. The video keeps its aspect ratio (`.resizeAspect`) in the smaller frame.
 
+**Theme** (the mockup's `T`). An optional look for David's Yahoo league, Doo Doo & Chuckles. It's off by default, is turned on in Settings, and the choice is remembered on the device.
+- Gold for you and your chuckles, brown for your opponent's doo doo, on dark chocolate glass. The red zone stays red and stream health stays green, so status reads the same in both looks.
+- The league's name takes COUCHSIDE's place in the top bar as a two-line wordmark after 💩😂, and leads the Live Activity's header. The name comes from Yahoo, so it's plain text like all league text.
+- 😂 marks your side and 💩 your opponent's in the panel and the island. The Gloat button reads Chuckle 😂, your touchdowns burst 😂🤣 instead of 🔥, and an opponent's touchdown floats up a single 💩.
+- Nothing moves: every widget keeps its size and place. Keep the colors in one palette that every view reads (for example a theme value in the SwiftUI environment), rather than checks for the theme spread through the views.
+
 **Platform limit (tell the user, don't fight it):** tvOS apps cannot draw over other apps. The island and overlays only exist inside Couchside, which is what the iPhone Live Activity is for.
 
 **Remote mapping** (proposal; validate on device):
@@ -187,6 +193,7 @@ Add a `Fantasy/` module to Couchside:
 | M (multiview) | Play/Pause long-press, or the Guide strip action |
 | G (guide) | Swipe up |
 | L (layout) | A Layout item (Overlay / Side by side) in the info panel's menu |
+| T (theme) | A Theme setting (Standard / Doo Doo & Chuckles) in Settings |
 | Back | Closes the top-most overlay, and never leaves the player by accident |
 
 ### 4.5 Spoiler shield (stream-delay alignment)
@@ -276,6 +283,7 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 - [ ] Overlay shows the panel and island with live data. ON SCREEN tags follow the current channel.
 - [ ] The island moves between six anchors with the remote and expands and collapses.
 - [ ] Side by side (the mockup's `L`) docks the panel and island in columns beside the whole 16:9 picture, with nothing over it. Switching layouts doesn't restart the stream. Widgets from later phases dock as the mockup shows.
+- [ ] The Doo Doo & Chuckles theme (the mockup's `T`) recolors the panel, island and top bar and switches back, with nothing moving. Widgets from later phases follow it as the mockup shows.
 - [ ] Score updates reach the island in under 2 seconds in replay.
 
 ### Phase 3: Guide, matching and alerts

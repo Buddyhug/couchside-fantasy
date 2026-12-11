@@ -9,6 +9,7 @@
     --bg:#000; --panel:rgba(14,18,26,.78); --line:rgba(255,255,255,.08);
     --txt:#eef2f7; --mute:#8a95a8; --dim:#5b6577;
     --accent:#3cf0a0; --accent2:#4aa8ff; --hot:#ff4d6d; --gold:#ffd54a; --opp:#ff8fa3;
+    --accent-rgb:60,240,160; --opp-rgb:255,77,109; --hot-rgb:255,77,109;
     --r:18px;
   }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -36,10 +37,11 @@
   .badge.uhd{border-color:var(--gold);color:var(--gold)}
   .clock{font-size:20px;font-weight:600;margin-left:14px}
 
-  .ctl{position:absolute;top:30px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:6px}
+  /* Right-aligned beside the badges, so the hints leave the channel name as much room as they can */
+  .ctl{position:absolute;top:30px;right:428px;z-index:7;display:flex;gap:6px}
   .kb{font-size:12.5px;color:var(--mute);background:rgba(0,0,0,.45);backdrop-filter:blur(10px);border:1px solid var(--line);padding:6px 10px;border-radius:9px;cursor:pointer;white-space:nowrap}
   .kb kbd{font-family:inherit;font-weight:800;color:var(--txt);border:1px solid rgba(255,255,255,.2);border-radius:5px;padding:0 5px;margin-right:6px;font-size:11px}
-  .kb.on{border-color:rgba(60,240,160,.5);color:var(--txt)}
+  .kb.on{border-color:rgba(var(--accent-rgb),.5);color:var(--txt)}
 
   /* ---------- STREAM HEALTH ---------- */
   .health,.mvbar{position:absolute;top:96px;left:36px;z-index:5;display:flex;gap:14px;align-items:center;
@@ -81,7 +83,7 @@
   .me .sc{color:var(--accent)}
   .vs{font-size:12px;color:var(--dim);font-weight:700}
   .wp{margin-top:12px}
-  .wp .bar{height:8px;border-radius:5px;background:rgba(255,77,109,.35);overflow:hidden}
+  .wp .bar{height:8px;border-radius:5px;background:rgba(var(--opp-rgb),.35);overflow:hidden}
   .wp .bar i{display:block;height:100%;background:var(--accent);transition:width .8s}
   .wp .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
 
@@ -93,8 +95,8 @@
   .need .pace b{color:var(--txt)}
   .need .row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center}
   .need .row em{font-style:normal;font-size:10.5px;color:var(--dim);letter-spacing:.6px;text-transform:uppercase;width:92px}
-  .need .row i{font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(60,240,160,.12);color:var(--accent)}
-  .need .row i.o{background:rgba(255,77,109,.12);color:var(--opp)}
+  .need .row i{font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(var(--accent-rgb),.12);color:var(--accent)}
+  .need .row i.o{background:rgba(var(--opp-rgb),.12);color:var(--opp)}
 
   /* win-chance sparkline */
   .spark{margin-top:10px;position:relative}
@@ -114,7 +116,7 @@
   .sec{font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim);padding:12px 10px 6px;display:flex;justify-content:space-between}
   .pl{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer;position:relative;transition:background .2s}
   .pl:hover{background:rgba(255,255,255,.05)}
-  .pl.here{background:rgba(60,240,160,.09);box-shadow:inset 3px 0 0 var(--accent)}
+  .pl.here{background:rgba(var(--accent-rgb),.09);box-shadow:inset 3px 0 0 var(--accent)}
   .pos{font-size:11px;font-weight:800;text-align:center;padding:5px 0;border-radius:7px;background:rgba(255,255,255,.07);color:var(--mute)}
   .pi .n{font-size:14.5px;font-weight:650;display:flex;align-items:center;gap:7px}
   .pi .s{font-size:12px;color:var(--mute);margin-top:2px;display:flex;gap:6px;align-items:center}
@@ -129,7 +131,7 @@
   .tag{font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;letter-spacing:.4px}
   .tag.here{background:var(--accent);color:#04120b}
   .tag.rz{background:var(--hot);color:#fff}
-  .tag.opp{background:rgba(255,77,109,.18);color:var(--opp)}
+  .tag.opp{background:rgba(var(--opp-rgb),.18);color:var(--opp)}
   .flash{animation:flash 1.2s}
   .go{font-size:11px;color:var(--accent2);font-weight:700}
 
@@ -147,8 +149,8 @@
   .ch .gm{font-size:17px;font-weight:750;margin:6px 0 4px}
   .ch .meta{font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
   .ch .mine{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
-  .ch .mine i{font-style:normal;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:6px;background:rgba(60,240,160,.14);color:var(--accent)}
-  .ch .mine i.o{background:rgba(255,77,109,.14);color:var(--opp)}
+  .ch .mine i{font-style:normal;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:6px;background:rgba(var(--accent-rgb),.14);color:var(--accent)}
+  .ch .mine i.o{background:rgba(var(--opp-rgb),.14);color:var(--opp)}
   .ch .eyes{font-size:11px;color:var(--accent2);margin-top:7px}
   .src{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--mute)}
   .src.app{color:var(--gold);background:rgba(255,213,74,.1)}
@@ -167,8 +169,8 @@
   .tl-top .rzb{font-size:12px;font-weight:800;padding:3px 8px;border-radius:7px;background:var(--hot);color:#fff}
   .tl-top .mute{font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;background:rgba(0,0,0,.5);color:var(--mute)}
   .tl-pl{display:flex;gap:5px;flex-wrap:wrap}
-  .tl-pl i{font-style:normal;font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;background:rgba(6,10,14,.8);color:var(--accent);border:1px solid rgba(60,240,160,.3)}
-  .tl-pl i.o{color:var(--opp);border-color:rgba(255,77,109,.3)}
+  .tl-pl i{font-style:normal;font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;background:rgba(6,10,14,.8);color:var(--accent);border:1px solid rgba(var(--accent-rgb),.3)}
+  .tl-pl i.o{color:var(--opp);border-color:rgba(var(--opp-rgb),.3)}
   .tl-pre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
   .tl-pre b{font-size:26px}
   .tl-pre span{font-size:14px;color:var(--mute)}
@@ -205,15 +207,15 @@
   #island.bump{animation:bump .6s}
   .anchors{position:absolute;inset:0;z-index:19;pointer-events:none;opacity:0;transition:opacity .2s}
   .anchors.show{opacity:1}
-  .anchors b{position:absolute;border:2px dashed rgba(60,240,160,.45);border-radius:24px;background:rgba(60,240,160,.05)}
+  .anchors b{position:absolute;border:2px dashed rgba(var(--accent-rgb),.45);border-radius:24px;background:rgba(var(--accent-rgb),.05)}
 
   /* ---------- TOASTS ---------- */
   .toast{position:absolute;left:50%;top:214px;transform:translate(-50%,-20px);z-index:30;opacity:0;pointer-events:none;
-    background:rgba(8,12,16,.94);backdrop-filter:blur(18px);border:1px solid rgba(60,240,160,.4);border-radius:16px;
+    background:rgba(8,12,16,.94);backdrop-filter:blur(18px);border:1px solid rgba(var(--accent-rgb),.4);border-radius:16px;
     padding:12px 18px;display:flex;align-items:center;gap:14px;transition:all .4s cubic-bezier(.2,.9,.25,1.2);box-shadow:0 14px 40px rgba(0,0,0,.5)}
   .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
   .toast .big{font-size:22px;font-weight:800;color:var(--accent)}
-  .toast.rz{border-color:rgba(255,77,109,.55)}
+  .toast.rz{border-color:rgba(var(--hot-rgb),.55)}
   .toast.rz .big{color:var(--hot)}
   .toast .t1{font-size:14px;font-weight:700}
   .toast .t2{font-size:12px;color:var(--mute)}
@@ -231,7 +233,7 @@
   .presence{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
   .who{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute);background:rgba(255,255,255,.05);padding:3px 9px 3px 3px;border-radius:20px;cursor:pointer}
   .who:hover{background:rgba(255,255,255,.1)}
-  .who.same{color:var(--accent);background:rgba(60,240,160,.1)}
+  .who.same{color:var(--accent);background:rgba(var(--accent-rgb),.1)}
   .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;color:#0a0d12;flex:none}
   .shield{font-size:11px;color:var(--dim);margin-top:8px}
   .shield b{color:var(--accent2);font-weight:700}
@@ -246,8 +248,8 @@
   .msg.mine .tx{color:var(--accent)}
   .rx{display:flex;gap:4px;margin-top:4px}
   .rx i{font-style:normal;font-size:11px;padding:1px 6px;border-radius:10px;background:rgba(255,255,255,.07);color:var(--mute)}
-  .evt{border:1px solid rgba(60,240,160,.3);background:rgba(60,240,160,.07);border-radius:12px;padding:8px 10px;font-size:12.5px;animation:msgIn .35s ease}
-  .evt.op{border-color:rgba(255,77,109,.35);background:rgba(255,77,109,.07)}
+  .evt{border:1px solid rgba(var(--accent-rgb),.3);background:rgba(var(--accent-rgb),.07);border-radius:12px;padding:8px 10px;font-size:12.5px;animation:msgIn .35s ease}
+  .evt.op{border-color:rgba(var(--opp-rgb),.35);background:rgba(var(--opp-rgb),.07)}
   .evt .ep{float:right;font-weight:800;color:var(--accent)}
   .evt.op .ep{color:var(--opp)}
   .evt .held{display:block;font-size:10.5px;color:var(--accent2);margin-top:3px}
@@ -287,7 +289,7 @@
   .la .s .m b{color:var(--accent)}
   .la .s .o{text-align:right;align-items:flex-end}
   .la .s .o b{color:var(--opp)}
-  .la .bar{height:6px;border-radius:4px;background:rgba(255,77,109,.35);overflow:hidden;margin-top:10px}
+  .la .bar{height:6px;border-radius:4px;background:rgba(var(--opp-rgb),.35);overflow:hidden;margin-top:10px}
   .la .bar i{display:block;height:100%;background:var(--accent);transition:width .8s}
   .la .f{display:flex;justify-content:space-between;white-space:nowrap;font-size:11.5px;color:var(--mute);margin-top:7px}
   .la .f b{color:var(--txt)}
@@ -309,11 +311,30 @@
   .docked .floaters{left:36px;right:auto;width:380px}
   .instant,.instant *{transition:none!important}
 
+  /* ---------- THEME (T): Doo Doo & Chuckles, David's Yahoo league. Off by default ---------- */
+  /* Gold for you and your chuckles, brown for your opponent's doo doo, on dark chocolate glass.
+     The red zone stays red and stream health stays green, so they read the same as always. */
+  body.ddc{
+    --panel:rgba(32,21,13,.8); --line:rgba(255,226,186,.1);
+    --txt:#fff6e6; --mute:#c9ae92; --dim:#8d7462;
+    --accent:#ffc93c; --accent-rgb:255,201,60; --accent2:#ff9f45;
+    --opp:#c98b5c; --opp-rgb:201,139,92;
+  }
+  body.ddc .ch.active{background:rgba(58,40,20,.85)}
+  body.ddc .health .ok{color:#3cf0a0}
+  body.ddc .bufbar i{background:linear-gradient(90deg,#3cf0a0,#4aa8ff)}
+  .brand .mark,.tm{display:none}
+  body.ddc .brand .dot{display:none}
+  body.ddc .brand .mark,body.ddc .tm{display:inline}
+  .brand .mark{font-size:22px;letter-spacing:-4px}
+  /* The league's name stacks on two lines in COUCHSIDE's space, so nothing else in the top bar moves */
+  body.ddc #brandName{font-size:14px;line-height:1.05;max-width:100px;text-wrap:balance}
+
   @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @keyframes rise{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:1;transform:translateY(-40px) scale(1.15)}100%{opacity:0;transform:translateY(-440px) scale(1)}}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-  @keyframes rzpulse{0%,100%{box-shadow:inset 0 0 0 5px var(--hot)}50%{box-shadow:inset 0 0 0 9px rgba(255,77,109,.6)}}
-  @keyframes flash{0%{background:rgba(60,240,160,.35)}100%{background:transparent}}
+  @keyframes rzpulse{0%,100%{box-shadow:inset 0 0 0 5px var(--hot)}50%{box-shadow:inset 0 0 0 9px rgba(var(--hot-rgb),.6)}}
+  @keyframes flash{0%{background:rgba(var(--accent-rgb),.35)}100%{background:transparent}}
   @keyframes bump{0%{transform:scale(1)}30%{transform:scale(1.08);box-shadow:0 0 0 3px var(--accent),0 18px 50px rgba(0,0,0,.55)}100%{transform:scale(1)}}
 </style>
 </head>
@@ -325,7 +346,7 @@
 
   <!-- top bar -->
   <div class="topbar">
-    <div class="brand"><span class="dot"></span>COUCHSIDE</div>
+    <div class="brand"><span class="dot"></span><span class="mark">💩😂</span><span id="brandName">COUCHSIDE</span></div>
     <div class="chinfo">
       <span class="chnum" id="chNum">CH 204</span>
       <span class="chname" id="chName">Sports Net 1 UHD</span>
@@ -349,6 +370,7 @@
     <div class="kb on" id="kG"><kbd>G</kbd>Guide</div>
     <div class="kb" id="kA"><kbd>A</kbd>Auto-follow</div>
     <div class="kb" id="kL"><kbd>L</kbd>Side by side</div>
+    <div class="kb" id="kT"><kbd>T</kbd>Theme</div>
   </div>
 
   <!-- stream health -->
@@ -376,9 +398,9 @@
     <div class="ph">
       <div class="lg"><span>Week 15 · ½-PPR Superflex</span><span>Yahoo ● Synced</span></div>
       <div class="matchup num">
-        <div class="side me"><span class="nm">Saquon Dis</span><span class="sc" id="myScore">0</span><span class="pr" id="myProj">Proj 0</span></div>
+        <div class="side me"><span class="nm"><span class="tm">😂 </span>Saquon Dis</span><span class="sc" id="myScore">0</span><span class="pr" id="myProj">Proj 0</span></div>
         <span class="vs">VS</span>
-        <div class="side r"><span class="nm">Mahomes Alone</span><span class="sc" id="opScore">0</span><span class="pr" id="opProj">Proj 0</span></div>
+        <div class="side r"><span class="nm"><span class="tm">💩 </span>Mahomes Alone</span><span class="sc" id="opScore">0</span><span class="pr" id="opProj">Proj 0</span></div>
       </div>
       <div class="wp">
         <div class="bar"><i id="wpBar" style="width:58%"></i></div>
@@ -428,7 +450,7 @@
       <div class="di num" id="di"><span class="l">🏈 <span id="diMe">0</span></span><span class="r" id="diOp">0</span></div>
       <div class="lock"><div class="d">Sunday, December 13</div><div class="t num" id="phTime">1:27</div></div>
       <div class="la num">
-        <div class="h"><span>COUCHSIDE · WEEK 15</span><span id="laLeft">LIVE</span></div>
+        <div class="h"><span><span id="laBrand">COUCHSIDE</span> · WEEK 15</span><span id="laLeft">LIVE</span></div>
         <div class="s">
           <div class="m"><small>Saquon Dis</small><b id="laMe">0</b></div>
           <div class="o"><small>Mahomes Alone</small><b id="laOp">0</b></div>
@@ -446,7 +468,7 @@
   <div id="island">
     <div class="isl-pill num">
       <span class="lv"></span>
-      <span class="me" id="iMe">0</span><span class="dash">–</span><span class="op" id="iOp">0</span>
+      <span class="tm">😂</span><span class="me" id="iMe">0</span><span class="dash">–</span><span class="op" id="iOp">0</span><span class="tm">💩</span>
       <span class="wpm" id="iWp">58% WIN</span>
       <span class="cb" id="iCb">💬 0</span>
       <span class="ex" id="iEx" title="Expand">⌄</span>
@@ -650,8 +672,8 @@ function renderSpark(){
   svg.innerHTML=`
     <line x1="0" x2="${W}" y1="${y(50)}" y2="${y(50)}" stroke="rgba(255,255,255,.18)" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
     <text x="${W}" y="${y(50)-4}" text-anchor="end" fill="#5b6577" font-size="10">50%</text>
-    <polyline points="${pts}" fill="none" stroke="#3cf0a0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-    <circle cx="${x(n-1)}" cy="${y(lastP.wp)}" r="4" fill="#3cf0a0" stroke="#0e121a" stroke-width="2"/>
+    <polyline points="${pts}" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${x(n-1)}" cy="${y(lastP.wp)}" r="4" style="fill:var(--accent)" stroke="#0e121a" stroke-width="2"/>
     ${wpHist.map((d,i)=>`<rect data-i="${i}" x="${x(i)-(W/n)/2}" y="0" width="${W/n}" height="${H}" fill="transparent"/>`).join('')}`;
   document.getElementById('spkNow').textContent=lastP.wp+'%';
   const tip=document.getElementById('spTip');
@@ -1040,11 +1062,12 @@ function applyPlay(p,pl){
   const di=document.getElementById('di'); di.classList.add('pop'); setTimeout(()=>di.classList.remove('pop'),600);
   if(pl.mine){
     toast('+'+pl.v.toFixed(1),`${p.n} · ${pl.d}`,`${g.a} vs ${g.b} · ${chLabel(g)}${p.g===current?' · on screen now':''}`,false,null,
-      {label:'Gloat 😤',fn:()=>gloat(p,pl)});
+      {label:themed()?'Chuckle 😂':'Gloat 😤',fn:()=>gloat(p,pl)});
     const isl=document.getElementById('island');isl.classList.remove('bump');void isl.offsetWidth;isl.classList.add('bump');
-    if(pl.v>=6) burst(['🔥','🔥','💪','🔥']);
+    if(pl.v>=6) burst(themed()?['😂','🤣','😂','🤣']:['🔥','🔥','💪','🔥']);
     setTimeout(()=>say('mike',pick(mikeSalty)),4200);
   } else {
+    if(themed() && pl.v>=6) burst(['💩']); // their touchdown: one doo doo floats up
     setTimeout(()=>say('mike',pick(mikeGloat).replace('{p}',last(p.n))),1800);
   }
   setTimeout(()=>{p._up=false;renderScores()},4000);
@@ -1105,8 +1128,8 @@ document.getElementById('iEx').onclick=toggleIsland;
 /* ================= WATCH PARTY / TRASH TALK ================= */
 // In the real build these arrive over a WebSocket from the fantasy bridge; league members are verified through Yahoo.
 const league={
-  me:  {id:'me',  n:'You',  team:'Saquon Dis',    c:'#3cf0a0', watch:'CINBAL'},
-  mike:{id:'mike',n:'Mike', team:'Mahomes Alone', c:'#ff8fa3', watch:'CINBAL'},
+  me:  {id:'me',  n:'You',  team:'Saquon Dis',    c:'var(--accent)', watch:'CINBAL'},
+  mike:{id:'mike',n:'Mike', team:'Mahomes Alone', c:'var(--opp)', watch:'CINBAL'},
   tony:{id:'tony',n:'Tony', team:'Tua Legit',     c:'#ffd54a', watch:'PHIDAL'},
   jess:{id:'jess',n:'Jess', team:'Waddle Waddle', c:'#b69cff', watch:'CINBAL'},
   ray: {id:'ray', n:'Ray',  team:'Bijan Mustard', c:'#4aa8ff', watch:'DETGB'},
@@ -1158,8 +1181,10 @@ function addEvt(p,pl){
 }
 function gloat(p,pl){
   const l=last(p.n);
-  say('me',pick([`${l} just cooked you for ${pl.v.toFixed(1)} 🍳`,`Mike, ${l} sends his regards`,`That's ${pl.v.toFixed(1)} more reasons you're losing`]));
-  burst(['😤','🔥','😤']);
+  say('me',pick(themed()
+    ?[`${l} just dropped ${pl.v.toFixed(1)} on you 😂`,`That's ${pl.v.toFixed(1)} more chuckles for me`,`Mike, your lineup is doo doo 💩`]
+    :[`${l} just cooked you for ${pl.v.toFixed(1)} 🍳`,`Mike, ${l} sends his regards`,`That's ${pl.v.toFixed(1)} more reasons you're losing`]));
+  burst(themed()?['😂','💩','😂']:['😤','🔥','😤']);
 }
 function burst(arr){
   if(docked()&&!chatOpen) return; // side by side: reactions rise in the chat column, never over the picture
@@ -1196,11 +1221,26 @@ document.getElementById('kA').onclick=toggleAuto;
 function toggleGuide(){document.body.classList.toggle('noguide');document.getElementById('kG').classList.toggle('on',!document.body.classList.contains('noguide'));relayout()}
 document.getElementById('kG').onclick=toggleGuide;
 document.getElementById('kL').onclick=toggleLayout;
+/* Optional theme (T): Doo Doo & Chuckles, David's Yahoo league. In the app the name is the
+   league's own from Yahoo, so it's escaped like all league text; set() uses textContent. */
+const LEAGUE='Doo Doo & Chuckles';
+function themed(){return document.body.classList.contains('ddc')}
+function toggleTheme(quiet){
+  const on=document.body.classList.toggle('ddc');
+  document.getElementById('kT').classList.toggle('on',on);
+  set('brandName',on?LEAGUE.toUpperCase():'COUCHSIDE');
+  set('laBrand',on?LEAGUE.toUpperCase():'COUCHSIDE');
+  if(quiet===true) return;
+  if(on) toast('💩😂',esc(LEAGUE),'Gold for your chuckles, brown for their doo doo · T switches back');
+  else toast('▣','Couchside','The standard look · T brings the league back');
+}
+document.getElementById('kT').onclick=()=>toggleTheme();
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT') return;
   const k=e.key.toLowerCase();
   if(k==='c')toggleChat(); if(k==='f')togglePanel(); if(k==='i')toggleIslVis(); if(k==='e')toggleIsland();
   if(k==='a')toggleAuto(); if(k==='m')toggleMV(); if(k==='p')togglePhone(); if(k==='g')toggleGuide(); if(k==='l')toggleLayout();
+  if(k==='t')toggleTheme();
   const order=['tl','tc','tr','br','bc','bl']; // left/right arrows move the island between snap spots, like the Siri Remote would
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
     if(docked()) place(e.key==='ArrowRight'?'r':'l'); // side by side: between the two columns
@@ -1226,8 +1266,11 @@ setInterval(()=>{
 
 renderAll();
 requestAnimationFrame(()=>place('tc'));
-// mockup.html#side opens straight into side by side, without the switching animation
-if(location.hash==='#side'){
+// mockup.html#side opens straight into side by side, without the switching animation, and
+// #ddc opens with the Doo Doo & Chuckles theme on. #side,ddc does both.
+const opts=location.hash.slice(1).split(',');
+if(opts.includes('ddc')) toggleTheme(true);
+if(opts.includes('side')){
   document.body.classList.add('instant'); layout='side';
   requestAnimationFrame(()=>{ applyLayout(); vr={...vt}; requestAnimationFrame(()=>document.body.classList.remove('instant')); });
 }
