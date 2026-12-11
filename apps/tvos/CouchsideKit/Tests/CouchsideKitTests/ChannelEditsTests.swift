@@ -186,11 +186,11 @@ struct ChannelEditsTests {
     func moveMode() {
         var mode = MoveMode(picking: "b", from: ["a", "b", "c", "d"])
         #expect(mode.hasMoved == false)
-        #expect(mode.move(toPlaceOf: "c"))
+        #expect(mode.move(toPlaceOf: "c") == true)
         #expect(mode.order == ["a", "c", "b", "d"])
-        #expect(mode.move(toPlaceOf: "d"))
+        #expect(mode.move(toPlaceOf: "d") == true)
         #expect(mode.order == ["a", "c", "d", "b"])
-        #expect(mode.move(toPlaceOf: "a"))
+        #expect(mode.move(toPlaceOf: "a") == true)
         #expect(mode.order == ["b", "a", "c", "d"])
         #expect(mode.move(toPlaceOf: "b") == false)
         #expect(mode.move(toPlaceOf: "missing") == false)
@@ -203,9 +203,9 @@ struct ChannelEditsTests {
         let rows = ["a", "b", "c", "d", "new"].map { Row(id: $0) }
         #expect(mode.arranged(rows).map(\.id) == ["b", "a", "c", "d", "new"])
 
-        #expect(mode.move(toPlaceOf: "c"))
+        #expect(mode.move(toPlaceOf: "c") == true)
         #expect(mode.order == ["a", "c", "b", "d"])
-        #expect(mode.move(toPlaceOf: "a"))
+        #expect(mode.move(toPlaceOf: "a") == true)
         #expect(mode.move(toPlaceOf: "b") == false)
         #expect(mode.order == ["b", "a", "c", "d"])
     }
