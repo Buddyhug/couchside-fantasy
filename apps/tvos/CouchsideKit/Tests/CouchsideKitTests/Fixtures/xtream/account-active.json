@@ -1,0 +1,25 @@
+{
+  "user_info": {
+    "username": "alice",
+    "password": "not-a-real-password",
+    "message": "Welcome to Example IPTV",
+    "auth": 1,
+    "status": "Active",
+    "exp_date": "1798761600",
+    "is_trial": "0",
+    "active_cons": "0",
+    "created_at": "1767225600",
+    "max_connections": "2",
+    "allowed_output_formats": ["m3u8", "ts"]
+  },
+  "server_info": {
+    "url": "iptv.example.com",
+    "port": "8080",
+    "https_port": "8443",
+    "server_protocol": "http",
+    "rtmp_port": "8880",
+    "timezone": "America/New_York",
+    "timestamp_now": 1765400000,
+    "time_now": "2026-12-10 16:13:20"
+  }
+}

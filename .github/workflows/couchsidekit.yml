@@ -1,0 +1,41 @@
+# Tests CouchsideKit, the app's logic that doesn't need a screen, on Linux.
+# Linux minutes are cheap, so this runs on every push and pull request that
+# touches the package. The container has the same Swift as Xcode 26.6 on the
+# Mac runner (6.3.3), so both compile the package alike: change them together.
+name: CouchsideKit
+
+on:
+  push:
+    paths:
+      - 'apps/tvos/CouchsideKit/**'
+      - '.github/workflows/couchsidekit.yml'
+  pull_request:
+    paths:
+      - 'apps/tvos/CouchsideKit/**'
+      - '.github/workflows/couchsidekit.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: couchsidekit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: swift test (Linux)
+    runs-on: ubuntu-24.04
+    container: swift:6.3.3-noble
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/tvos/CouchsideKit
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show Swift
+        run: swift --version
+
+      - name: Build and test
+        run: swift test

@@ -1,0 +1,36 @@
+# Installs a pinned XcodeGen release on a macOS runner and puts it on the PATH.
+# The zip's SHA-256 is checked before anything in it runs. Used by tvos.yml and
+# testflight.yml. To update XcodeGen, change both defaults together, taking the
+# digest GitHub lists for xcodegen.zip on the release page.
+name: Install XcodeGen
+description: Download a pinned XcodeGen release, check its SHA-256, and add it to the PATH.
+
+inputs:
+  version:
+    description: XcodeGen release to install.
+    required: false
+    default: '2.49.0'
+  sha256:
+    description: SHA-256 of that release's xcodegen.zip.
+    required: false
+    default: 'ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53'
+
+runs:
+  using: composite
+  steps:
+    - name: Install XcodeGen ${{ inputs.version }}
+      shell: bash
+      env:
+        XCODEGEN_VERSION: ${{ inputs.version }}
+        XCODEGEN_SHA256: ${{ inputs.sha256 }}
+      run: |
+        archive="$RUNNER_TEMP/xcodegen.zip"
+        curl -fsSL -o "$archive" \
+          "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+        echo "${XCODEGEN_SHA256}  ${archive}" | shasum -a 256 --check
+        unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen-release"
+        bin=$(find "$RUNNER_TEMP/xcodegen-release" -type f -name xcodegen -print -quit)
+        if [ -z "$bin" ]; then echo "::error::No xcodegen binary in the release zip"; exit 1; fi
+        chmod +x "$bin"
+        "$bin" --version
+        dirname "$bin" >> "$GITHUB_PATH"

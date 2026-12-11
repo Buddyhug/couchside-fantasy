@@ -1,0 +1,99 @@
+# Builds Couchside for Apple TV and uploads it to TestFlight. Start it by hand:
+# Actions > TestFlight > Run workflow, or `gh workflow run testflight.yml`.
+# GitHub offers that only once this file is on the default branch (main);
+# after that, any branch can be picked to build from.
+#
+# The archive is built unsigned, then `xcodebuild -exportArchive` signs it with
+# Apple's cloud-managed distribution certificate and uploads it, using an App
+# Store Connect API key. No certificates or profiles are kept anywhere.
+# One-time setup, including the four secrets: apps/tvos/README.md, TestFlight.
+name: TestFlight
+
+on:
+  workflow_dispatch:
+
+# One upload at a time, and never cancel one halfway.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Archive and upload to TestFlight
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/tvos
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fail in seconds, not after a Mac build, when setup isn't finished.
+      - name: Check the App Store Connect secrets
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. See apps/tvos/README.md, TestFlight."
+            exit 1
+          fi
+
+      - name: Show Xcode, Swift and the tvOS SDK
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "tvOS SDK $(xcrun --sdk appletvos --show-sdk-version)"
+
+      - uses: ./.github/actions/xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Archive build ${{ github.run_number }} (no code signing)
+        run: bash scripts/archive.sh "$RUNNER_TEMP/Couchside.xcarchive" "$GITHUB_RUN_NUMBER"
+
+      - name: Check the archive
+        run: bash scripts/check-archive.sh "$RUNNER_TEMP/Couchside.xcarchive"
+
+      - name: Sign and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash scripts/upload-testflight.sh "$RUNNER_TEMP/Couchside.xcarchive"
+
+      - name: Delete the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+      # When signing or the upload fails, Xcode's distribution logs say why.
+      # They hold no keys.
+      - name: Collect Xcode's distribution logs
+        if: failure()
+        run: |
+          shopt -s nullglob
+          mkdir -p "$RUNNER_TEMP/distribution-logs"
+          for logs in "${TMPDIR:-/tmp}"/*.xcdistributionlogs; do
+            cp -R "$logs" "$RUNNER_TEMP/distribution-logs/"
+          done
+          ls -la "$RUNNER_TEMP/distribution-logs"
+
+      - name: Upload Xcode's distribution logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: distribution-logs
+          path: ${{ runner.temp }}/distribution-logs
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,0 +1,54 @@
+# Builds the Couchside tvOS app on a GitHub Mac the way the TestFlight upload
+# does: a Release archive without code signing, then a check for the icons,
+# Top Shelf images and Info.plist keys App Store Connect requires. David has no
+# Mac, so this is how every change under apps/tvos/ gets compiled. Mac minutes
+# use up the free allowance fastest, so this runs only on pushes that change
+# the app. A pull request shows the result of its branch's push, so there's no
+# second run for the pull request. Uploading to TestFlight is testflight.yml.
+name: tvOS app
+
+on:
+  push:
+    paths:
+      - 'apps/tvos/**'
+      # The package's tests and the docs don't change the app.
+      - '!apps/tvos/CouchsideKit/Tests/**'
+      - '!apps/tvos/**/*.md'
+      - '.github/actions/xcodegen/**'
+      - '.github/workflows/tvos.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: tvos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Archive for Apple TV and check it
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/tvos
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show Xcode, Swift and the tvOS SDK
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "tvOS SDK $(xcrun --sdk appletvos --show-sdk-version)"
+
+      - uses: ./.github/actions/xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Archive (Release, no code signing)
+        run: bash scripts/archive.sh "$RUNNER_TEMP/Couchside.xcarchive"
+
+      - name: Check the archive
+        run: bash scripts/check-archive.sh "$RUNNER_TEMP/Couchside.xcarchive"

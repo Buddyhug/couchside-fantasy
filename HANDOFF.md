@@ -30,16 +30,20 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 
 ## 2. What exists today
 
-**Couchside (October 2026)** is a tvOS app in Swift/SwiftUI, about 5,700 lines across 25 files. It has:
-- Xtream Codes login: live TV with now/next guide data, movies, series. It can also pull the login out of a pasted M3U link.
+**Couchside (October 2026)** was a tvOS app in Swift/SwiftUI, about 5,700 lines across 25 files. It had:
+- Xtream Codes login: live TV with now/next guide data, movies, series. It could also pull the login out of a pasted M3U link.
 - ChillLink addon sources and TMDB discovery.
-- Playback in Apple's player (AVPlayer) with automatic VLC fallback (VLCKit via Swift Package Manager). A setting can force either one.
+- Playback in Apple's player (AVPlayer) with automatic VLC fallback (VLCKit via Swift Package Manager). A setting could force either one.
 - Xcode project plus `project.yml` (XcodeGen).
-- Never compiled. It was written in a Linux workspace and only syntax-checked, so expect a first round of build fixes in Xcode.
+- Never compiled. It was written in a Linux workspace and only syntax-checked.
 
-**The Couchside source is not in this folder.** Step 0 of the build plan is to add it under `apps/tvos/`.
+**That source is lost** (Dec 10, 2026). It isn't on David's PC, on his GitHub or in his Claude Code sessions. Couchside is being rebuilt lean in `apps/tvos/`, with only what the fantasy features need:
+- Sources: Xtream login, plus M3U and XMLTV, which also covers Channels DVR. Several sources from the start (4.2) instead of one Xtream account.
+- A channel list with what's on now and next.
+- Playback in AVPlayer. The VLC fallback comes back when a stream that AVPlayer can't play turns up.
+- Left out for now: movies, series, ChillLink addons and TMDB discovery.
 
-**Machines:** MacBook Air M4 (Xcode), Apple TV 4K (target device), and a self-hosted Docker/Proxmox setup (where the bridge server should run).
+**Machines:** a Windows PC (no Mac since Dec 2026), Apple TV 4K (target device), and a self-hosted Docker/Proxmox setup (where the bridge server should run). GitHub's Macs compile the tvOS app on every push (`.github/workflows/tvos.yml`). Builds reach the Apple TV through TestFlight, which needs the Apple Developer Program (question 4 in §10).
 
 ---
 
@@ -113,9 +117,9 @@ Back off outside game windows. Yahoo's rate limits aren't published in detail, s
 3. The bridge pushes `paired` over the TV's WebSocket.
 4. The TV picks a league and team, defaulting to the only one if there's just one.
 
-### 4.2 Sources in Couchside (extend existing)
+### 4.2 Sources in Couchside
 
-Couchside currently assumes one Xtream account. Generalize to **multiple sources**, each with:
+The original Couchside assumed one Xtream account. The rebuild supports **multiple sources** from the start, each with:
 - `kind`: `xtream`, `m3u`, or `app` (not playable, listed only)
 - channel list URL, guide (XMLTV) URL
 - display label and icon: 🌐 IPTV, 📡 Antenna, 📺 TV Everywhere, ↗ Streaming app
@@ -123,7 +127,7 @@ Couchside currently assumes one Xtream account. Generalize to **multiple sources
 - `priority`: which source wins when several carry the same game
 
 Known setups:
-- **Xtream IPTV:** existing code. `player_api.php` returns `user_info.max_connections`, which feeds `maxStreams`.
+- **Xtream IPTV:** `player_api.php` returns `user_info.max_connections`, which feeds `maxStreams`.
 - **Channels DVR Server:** exposes the whole lineup at `http://<dvr-ip>:8089/devices/ANY/channels.m3u` and guide data at `http://<dvr-ip>:8089/devices/ANY/guide/xmltv`. That covers antenna (HDHomeRun) and TV Everywhere channels at once. Its stream limit is the tuner count, which the user sets.
 - **Plain M3U + XMLTV:** any other lawful source.
 - **App-only games:** YouTube TV, Fubo, Peacock, Prime Video, Sunday Ticket. Copy protection keeps these streams inside their own apps. List them in the Guide with the ↗ badge. If the target app publishes a deep link, open it; otherwise show "Open it in the streaming app" and point to the iPhone Live Activity.
@@ -258,7 +262,8 @@ Full models and WebSocket message schemas are in **`docs/bridge-api.md`**. Keep 
 Each phase is done when its checklist passes **in replay mode** (and on a real Sunday where noted).
 
 ### Phase 0: Set up the repo
-- [ ] Couchside source added under `apps/tvos/`, builds in current Xcode for Apple TV 4K, and plays one live channel.
+- [ ] Couchside rebuilt under `apps/tvos/` (§2) and compiling for Apple TV on every push (`.github/workflows/tvos.yml`).
+- [ ] A TestFlight build plays one live channel from one of David's own sources on the Apple TV 4K.
 - [ ] Bridge scaffold runs with `docker compose up` and answers `GET /health`.
 - [ ] Yahoo developer app created; `.env.example` lists every variable.
 
@@ -295,7 +300,7 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 
 | Step | Work | Depends on |
 |---|---|---|
-| 0 | Repo setup, add Couchside, bridge scaffold, Yahoo app registration | — |
+| 0 | Repo setup, rebuild Couchside (sources, channel list, player), bridge scaffold, Yahoo app registration | — |
 | 1 | Bridge: Yahoo OAuth and pairing, normalized models, WebSocket snapshot/deltas, **replay mode** | 0 |
 | 2 | tvOS: `BridgeClient`, `FantasyStore`, overlay shell, panel, island | 1 |
 | 3 | Bridge: game feed adapter, EPG parsing, matcher. tvOS: multiple sources, Guide strip, alerts, auto-follow | 1, 2 |
@@ -319,7 +324,7 @@ Couchside-Fantasy/
 ├── docs/
 │   └── bridge-api.md       ← models + WebSocket/HTTP protocol
 ├── apps/
-│   ├── tvos/               ← existing Couchside Xcode project (add in Phase 0)
+│   ├── tvos/               ← Couchside, rebuilt in Phase 0 (XcodeGen project.yml)
 │   │   └── Couchside/Fantasy/…
 │   └── ios/                ← companion app + Live Activity widget extension (Phase 5)
 └── bridge/
@@ -337,7 +342,7 @@ Couchside-Fantasy/
 1. **Bridge host:** which machine runs Docker 24/7? Proxmox VM/LXC, or something else?
 2. **Away from home:** is Tailscale OK for phones outside the house, or should we expose the bridge through a reverse proxy?
 3. **Sources:** which will you use on game day: IPTV only, or also an HDHomeRun with Channels DVR, or TV Everywhere through Channels? This sets Phase 3 test fixtures.
-4. **Apple Developer Program:** needed for push (the Live Activity) and to avoid the 7-day re-sign on self-installed builds. OK to enroll?
+4. **Apple Developer Program ($99 a year):** with no Mac, TestFlight is how builds get onto the Apple TV, and push (the Live Activity) needs the program too. OK to enroll?
 5. **League rollout:** just you first, or invite the league to chat in Phase 4? Do most of them use iPhone or Android? The web page covers both.
 6. **Other leagues:** only the Yahoo ½-PPR Superflex league, or more (affects the multi-league view)?
 
@@ -350,4 +355,4 @@ Couchside-Fantasy/
 | Apple TV can't decode 4 streams | Phase 4 spike first, then lower the tile resolution or drop to 3 tiles. |
 | Yahoo throttling | 20–30 second polling, caching, backoff, one poller shared by all clients. |
 | Spoiler shield guesses wrong | PROGRAM-DATE-TIME when present, otherwise a visible calibrate button. |
-| Couchside never compiled | Budget the first session in Phase 0 for build fixes. |
+| No Mac, so the Swift can't be run locally | Every push compiles on a GitHub Mac, and builds reach the Apple TV through TestFlight. Mac minutes are limited, so push changes in batches. |
