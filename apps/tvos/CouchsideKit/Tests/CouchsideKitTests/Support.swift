@@ -121,3 +121,19 @@ func waitUntil(_ condition: @Sendable () async -> Bool) async throws {
     }
     Issue.record("Timed out waiting for a condition")
 }
+
+/// Answers each URL with its own body and status, 404 for any other, and
+/// remembers the URLs asked for.
+actor RoutedHTTP: HTTPGetting {
+    private(set) var requests: [URL] = []
+    private let routes: [String: (body: Data, status: Int)]
+
+    init(_ routes: [String: (body: Data, status: Int)]) {
+        self.routes = routes
+    }
+
+    func get(_ url: URL) async throws -> (body: Data, status: Int) {
+        requests.append(url)
+        return routes[url.absoluteString] ?? (Data("Not found".utf8), 404)
+    }
+}
