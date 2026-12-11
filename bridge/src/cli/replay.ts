@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { describeChanges } from '../feed/changes.js';
 import { Replay } from '../replay/player.js';
 import { openRecording, RecordingFormatError } from '../replay/recording.js';
-import { clock, dayAndTime, fail, log, summary } from './common.js';
+import { clock, count, dayAndTime, fail, log, summary } from './common.js';
 
 const HELP = `Plays a recorded game day back, printing what happens as it happens.
 
@@ -67,9 +67,12 @@ const result = await replay.run((games, at, previous) => {
 
 console.log('');
 const ended = result.endedAt === undefined ? '' : ` at ${clock(result.endedAt)} recorded time`;
-console.log(`${result.stopped ? 'Stopped' : 'Finished'}${ended}, after ${result.entries} entries.`);
-if (recording.truncated) console.log("The recording stops mid-entry (it wasn't closed); everything before that was played.");
-if (recording.skipped) console.log(`${recording.skipped} lines weren't valid entries and were left out.`);
+console.log(`${result.stopped ? 'Stopped' : 'Finished'}${ended}, after ${count(result.entries, 'entry', 'entries')}.`);
+if (recording.truncated) {
+  console.log("The recording ends mid-entry: it's still being recorded, or it wasn't closed. Everything before that was played.");
+}
+if (recording.skipped === 1) console.log("1 line wasn't a valid entry and was left out.");
+else if (recording.skipped) console.log(`${recording.skipped} lines weren't valid entries and were left out.`);
 process.exit(0);
 
 function parseFrom(text: string, recordedAt: number): number {

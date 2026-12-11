@@ -7,7 +7,7 @@ import type { Game } from '../feed/types.js';
 import { recordGameDay, type Poll, type StopReason } from '../replay/recorder.js';
 import { RECORDING_VERSION, RecordingWriter } from '../replay/recording.js';
 import { VERSION } from '../version.js';
-import { dayAndTime, fail, log, megabytes, nextKickoff, readConfig, summary } from './common.js';
+import { count, dayAndTime, fail, fileSize, log, nextKickoff, readConfig, summary } from './common.js';
 import { keepAwake } from './keep-awake.js';
 
 const HELP = `Records ESPN's NFL scoreboard through a game day, for replay mode.
@@ -100,7 +100,7 @@ function onPoll(poll: Poll): void {
   if (Date.now() - lastBeat >= 15 * 60_000) {
     lastBeat = Date.now();
     const on = games?.filter((g) => g.status === 'live' || g.status === 'half').length ?? 0;
-    log(at, `Still recording: ${writer.entries} updates so far (${megabytes(writer.bytes)}), ${on} games on.`);
+    log(at, `Still recording: ${count(writer.entries, 'update')} so far (${fileSize(writer.bytes)}), ${count(on, 'game')} on.`);
   }
 }
 
@@ -137,8 +137,8 @@ log(Date.now(), reasons[result.reason]);
 if (result.reason === 'too-early') {
   rmSync(path, { force: true });
 } else {
-  const failures = result.failures ? `, plus ${result.failures} checks ESPN didn't answer` : '';
-  console.log(`Saved ${writer.entries} updates (${megabytes(writer.bytes)})${failures} to ${path}`);
+  const failures = result.failures ? `, plus ${count(result.failures, 'check')} ESPN didn't answer` : '';
+  console.log(`Saved ${count(writer.entries, 'update')} (${fileSize(writer.bytes)})${failures} to ${path}`);
 }
 process.exit(0);
 

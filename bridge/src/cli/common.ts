@@ -31,8 +31,14 @@ export function dayAndTime(ms: number): string {
   return new Date(ms).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
-export function megabytes(bytes: number): string {
-  return `${(bytes / 1e6).toFixed(1)} MB`;
+/** "27 KB" under a megabyte, "4.2 MB" from there. */
+export function fileSize(bytes: number): string {
+  return bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+}
+
+/** "1 game", "3 games". */
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 /** Prints a line with the time in front. */
@@ -50,7 +56,7 @@ export function nextKickoff(games: readonly Game[]): number | undefined {
 export function summary(games: readonly Game[]): string {
   const on = games.filter((g) => g.status === 'live' || g.status === 'half');
   const next = nextKickoff(games);
-  const parts = [`${games.length} games this week.`];
+  const parts = [`${count(games.length, 'game')} this week.`];
   if (on.length) parts.push(`On now: ${on.map((g) => `${g.away.abbr} @ ${g.home.abbr}`).join(', ')}.`);
   if (next !== undefined) parts.push(`Next kickoff: ${dayAndTime(next)}.`);
   return parts.join(' ');
