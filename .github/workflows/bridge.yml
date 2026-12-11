@@ -36,7 +36,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: bridge/package-lock.json
-      - run: npm ci
+      # Installed as the README and the Dockerfile do: better-sqlite3's
+      # prebuilt binary instead of compiling it.
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

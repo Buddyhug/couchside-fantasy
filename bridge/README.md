@@ -10,12 +10,12 @@ Needs Node 24 LTS.
 
 ```sh
 cp .env.example .env
-npm install
+npm ci --ignore-scripts
 npm test
 npm run dev        # then open http://localhost:8787/health
 ```
 
-npm 11 warns that the install scripts for `better-sqlite3` and `esbuild` aren't approved. Leave them that way: better-sqlite3 13 ships prebuilt binaries for macOS, Windows and Linux inside the package, and esbuild's comes in its platform package. The Dockerfile installs with `--ignore-scripts` for the same reason.
+Install with `--ignore-scripts`, as the Dockerfile and CI do. better-sqlite3 13 ships prebuilt binaries for macOS, Windows and Linux inside the package, and esbuild's comes in its platform package, so nothing needs compiling. Without the flag, npm 11.19 compiles better-sqlite3 anyway, which fails on a PC without Python and C++ build tools (seen on 11 Dec 2026).
 
 ## Run it with Docker (the server)
 
@@ -35,7 +35,7 @@ Replay mode needs real game days to play back, and they can only be recorded liv
 
 ```sh
 cd bridge
-npm install          # the first time only
+npm ci --ignore-scripts   # the first time, and after pulling changes
 npm run record
 ```
 
