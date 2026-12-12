@@ -3,10 +3,13 @@ package com.buddyhug.couchside.model
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.CheckedSource
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.TimeWindow
+import com.buddyhug.couchside.core.checkM3USource
+import com.buddyhug.couchside.core.checkXtreamSource
 import com.buddyhug.couchside.core.channels.ChannelKey
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.guide.ChannelGuide
@@ -78,42 +81,50 @@ class AppModel(
     /**
      * Checks an Xtream login with its server, then saves it as a new source.
      * When the server turns Couchside away and answers another player, the
-     * source keeps asking as that one.
+     * source keeps asking as that one. When the login was read out of the
+     * provider's [link] and the server turns away the login check, the link
+     * is tried as an M3U playlist, and saved as one when that works
+     * ([checkXtreamSource]).
      */
-    suspend fun addXtreamSource(server: String, username: String, password: String) {
+    suspend fun addXtreamSource(server: String, username: String, password: String, link: String?) {
         val credentials = XtreamCredentials.create(server, username, password)
-        val (account, player) = XtreamClient(credentials, http).checkNewSource()
-        val source = SourceConfig(
-            kind = SourceKind.XTREAM,
-            label = credentials.host,
-            maxStreams = account.maxConnections,
-            priority = nextPriority,
-            xtream = credentials,
-            liveFormat = account.preferredFormat,
-            player = player,
-        )
-        save(sources + source)
+        save(sources + newSource(checkXtreamSource(credentials, link?.takeIf { it.isNotBlank() }, http), "", null))
     }
 
     /**
      * Checks an M3U playlist with its server, and the guide given with it or
      * one it finds, then saves it as a new source. When the server turns
      * Couchside away and answers another player, the source keeps asking as
-     * that one.
+     * that one. When the server turns away the playlist and its link carries
+     * an Xtream login, the login is tried, and saved as an Xtream source when
+     * that works ([checkM3USource]).
      */
     suspend fun addM3USource(name: String, playlist: String, guide: String, maxStreams: Int?) {
-        val typed = M3UAddress.create(playlist, guide)
-        val (address, player) = M3UClient(typed, http).checkNewSource()
+        save(sources + newSource(checkM3USource(M3UAddress.create(playlist, guide), http), name, maxStreams))
+    }
+
+    /** A source to save for one its server answered, named [name] unless that's empty. */
+    private fun newSource(checked: CheckedSource, name: String, maxStreams: Int?): SourceConfig {
         val label = name.trim()
-        val source = SourceConfig(
-            kind = SourceKind.M3U,
-            label = label.ifEmpty { address.host },
-            maxStreams = maxStreams,
-            priority = nextPriority,
-            m3u = address,
-            player = player,
-        )
-        save(sources + source)
+        return when (checked) {
+            is CheckedSource.Xtream -> SourceConfig(
+                kind = SourceKind.XTREAM,
+                label = label.ifEmpty { checked.credentials.host },
+                maxStreams = maxStreams ?: checked.account.maxConnections,
+                priority = nextPriority,
+                xtream = checked.credentials,
+                liveFormat = checked.account.preferredFormat,
+                player = checked.player,
+            )
+            is CheckedSource.M3U -> SourceConfig(
+                kind = SourceKind.M3U,
+                label = label.ifEmpty { checked.address.host },
+                maxStreams = maxStreams,
+                priority = nextPriority,
+                m3u = checked.address,
+                player = checked.player,
+            )
+        }
     }
 
     /** Forgets a source, with its login or addresses. */

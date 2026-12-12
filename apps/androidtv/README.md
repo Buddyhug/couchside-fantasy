@@ -22,7 +22,7 @@ Not built yet:
 | `app/.../playback/` | `LivePlayback`: ExoPlayer for one live channel, with the retries described below. |
 | `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, adding a source, source details, typing. |
 
-The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, and it asks again as other players when a server turns Couchside away (`PlayerAgent`, below). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
+The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), and it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
 
 ## Building
 
@@ -71,6 +71,8 @@ Don't test while someone or something else is using the Shield: their keys land 
 Each field opens a typing screen. The Shield's keyboard works with the remote, but pasting from a phone is easier: with the Google TV app (or NVIDIA's Shield TV app) open, the phone shows a keyboard whenever a field is waiting for text.
 
 **Servers that answer only players they know.** Some providers turn away apps they don't recognize, often with a bare HTTP 404 that doesn't say why. When adding a source gets an answer like that (a 4xx other than 408 and 429, or a web page where the playlist or the login check should be), Couchside asks again as VLC, then as a generic Android app (OkHttp's own User-Agent), then as a web browser, and keeps the first one the server answers. The source's lists, guide and streams are then asked for the same way, and the Sources tab says so ("asks as VLC"). It doesn't ask again for a login the server read and turned down, or when the server is down (5xx), so a wrong password still costs one request. When every player is turned away, the problem says so, which points at the address or the login instead. Logos still go out as Couchside.
+
+**Either the link or the login is enough.** A provider's M3U link carries the same login as its Xtream details, but some providers answer only one way of asking: they turn playlist downloads away and answer the Xtream login check, or the other way round. So when every player is turned away, Couchside tries the other way with the same link (`checkXtreamSource`, `checkM3USource` in `NewSource.kt`), and saves the source as whichever worked: an M3U link pasted on the M3U screen can be saved as an Xtream login, and a link pasted on the Xtream screen as an M3U playlist. On the Xtream screen it only does that while the fields still hold the login the link filled in, not one typed over it. When the other way says the login is wrong or the account has run out, that's the problem shown; otherwise the first way's problem is, saying the other was tried too.
 
 ## The remote
 

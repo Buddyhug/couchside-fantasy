@@ -94,7 +94,7 @@ fun AddXtreamScreen(form: XtreamForm, model: AppModel, onEdit: (TextEntry) -> Un
         Footnote("Couchside keeps the login on this Shield, encrypted, and sends it only to that server.")
 
         ConnectButton(connection, Modifier.remembersFocus(focus, "connect")) {
-            model.addXtreamSource(form.server, form.username, form.password)
+            model.addXtreamSource(form.server, form.username, form.password, form.link)
             onAdded()
         }
         connection.problem?.let { ProblemText(it) }
