@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A TV with a live dot, inside the adaptive icon's 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M37,36 H71 A7,7 0 0 1 78,43 V63 A7,7 0 0 1 71,70 H37 A7,7 0 0 1 30,63 V43 A7,7 0 0 1 37,36 Z"
+        android:strokeWidth="4"
+        android:strokeColor="#EEF2F7" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M44,78 H64"
+        android:strokeLineCap="round"
+        android:strokeWidth="4"
+        android:strokeColor="#EEF2F7" />
+    <path
+        android:fillColor="#3CF0A0"
+        android:pathData="M47,53 A7,7 0 1 0 61,53 A7,7 0 1 0 47,53 Z" />
+</vector>

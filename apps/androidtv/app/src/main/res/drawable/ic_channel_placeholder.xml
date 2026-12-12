@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In place of a channel logo: a small TV in the middle of the logo's space. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M27,14 H45 A3,3 0 0 1 48,17 V29 A3,3 0 0 1 45,32 H27 A3,3 0 0 1 24,29 V17 A3,3 0 0 1 27,14 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#5B6577" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M31,36 H41"
+        android:strokeLineCap="round"
+        android:strokeWidth="2"
+        android:strokeColor="#5B6577" />
+</vector>
