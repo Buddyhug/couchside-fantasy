@@ -26,6 +26,12 @@ internal fun webUrl(text: String): HttpUrl? {
     return trimmed.toHttpUrlOrNull()
 }
 
+/**
+ * The host of a link someone typed or pasted, which may lack the scheme, or
+ * null when it isn't a web link. For showing a link without the login it may carry.
+ */
+fun hostOfLink(text: String): String? = webUrl(text)?.host
+
 /** The host of an address, for showing which server a source uses. */
 internal fun hostOf(url: String, fallback: String): String = url.toHttpUrlOrNull()?.host ?: fallback
 

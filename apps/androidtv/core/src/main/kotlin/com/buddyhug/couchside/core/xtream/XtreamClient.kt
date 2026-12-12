@@ -3,6 +3,8 @@ package com.buddyhug.couchside.core.xtream
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.LossyListSerializer
 import com.buddyhug.couchside.core.guide.GuideProgram
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -58,12 +60,15 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
     private suspend fun <T : Any> list(query: List<Pair<String, String>>, convert: (JsonObject) -> T?): List<T> {
         val body = get(query)
         val skip = bomLength(body)
-        return try {
-            json.decodeFromStream(LossyListSerializer(convert), ByteArrayInputStream(body, skip, body.size - skip))
-        } catch (e: SerializationException) {
-            throw XtreamException.UnexpectedResponse
-        } catch (e: IllegalArgumentException) {
-            throw XtreamException.UnexpectedResponse
+        // Off the caller's thread: a whole server's channels can take a while.
+        return withContext(Dispatchers.Default) {
+            try {
+                json.decodeFromStream(LossyListSerializer(convert), ByteArrayInputStream(body, skip, body.size - skip))
+            } catch (e: SerializationException) {
+                throw XtreamException.UnexpectedResponse
+            } catch (e: IllegalArgumentException) {
+                throw XtreamException.UnexpectedResponse
+            }
         }
     }
 

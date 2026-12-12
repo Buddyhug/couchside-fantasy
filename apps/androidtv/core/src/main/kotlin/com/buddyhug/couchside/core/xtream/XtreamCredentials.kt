@@ -7,6 +7,7 @@ import com.buddyhug.couchside.core.percentEncode
 import com.buddyhug.couchside.core.webUrl
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Objects
 
@@ -61,14 +62,24 @@ class XtreamCredentials private constructor(
         }
 
         /**
-         * Reads a login out of a link from the provider, such as
-         * `http://host:port/get.php?username=…&password=…&type=m3u_plus`.
+         * Reads a login out of a link from the provider. Most links carry it in
+         * the query, as `http://host:port/get.php?username=…&password=…&type=m3u_plus`
+         * does. Some panels hand out a short form with it in the path instead:
+         * `http://host:port/playlist/<username>/<password>/m3u_plus`.
          * Returns null unless the link carries both a username and a password.
          */
         fun fromLink(text: String): XtreamCredentials? {
             var link = text.trim()
             if (!link.contains("://")) link = "http://$link"
             val url = link.toHttpUrlOrNull() ?: return null
+            return try {
+                loginInQuery(link, url) ?: loginInPath(url)
+            } catch (e: XtreamException) {
+                null
+            }
+        }
+
+        private fun loginInQuery(link: String, url: HttpUrl): XtreamCredentials? {
             // Read by hand: a + in a password is a plus, not a space.
             val items = url.encodedQuery?.split('&')?.map { item ->
                 val equals = item.indexOf('=')
@@ -79,11 +90,18 @@ class XtreamCredentials private constructor(
                 items.firstOrNull { it.first.lowercase() == name }?.second?.takeIf { it.isNotEmpty() }
             val username = queryValue("username") ?: return null
             val password = queryValue("password") ?: return null
-            return try {
-                create(link, username, password)
-            } catch (e: XtreamException) {
-                null
-            }
+            return create(link, username, password)
+        }
+
+        /** `…/playlist/<username>/<password>`, then at most the playlist's type, such as `m3u_plus`. */
+        private fun loginInPath(url: HttpUrl): XtreamCredentials? {
+            val segments = url.encodedPathSegments.dropLastWhile { it.isEmpty() }
+            val at = segments.indexOfFirst { it.equals("playlist", ignoreCase = true) }
+            if (at < 0) return null
+            val rest = segments.drop(at + 1)
+            if (rest.size !in 2..3 || (rest.size == 3 && !rest[2].lowercase().startsWith("m3u"))) return null
+            val prefix = segments.take(at).joinToString("") { "/$it" }
+            return create("${url.scheme}://${authority(url)}$prefix", percentDecode(rest[0]), percentDecode(rest[1]))
         }
 
         internal fun normalizedServer(text: String): String? {

@@ -72,6 +72,30 @@ class XtreamCredentialsTest {
         assertEquals("p&ss+1", login.password)
     }
 
+    @Test
+    fun `a short playlist link with the login in its path gives the server and the login`() {
+        val login = checkNotNull(XtreamCredentials.fromLink("http://iptv.example.com:8080/playlist/alice/s3cret/m3u_plus?output=ts"))
+        assertEquals("http://iptv.example.com:8080", login.server)
+        assertEquals("alice", login.username)
+        assertEquals("s3cret", login.password)
+    }
+
+    @Test
+    fun `a short playlist link keeps a path prefix, needs no scheme or type, and undoes percent-encoding`() {
+        val login = checkNotNull(XtreamCredentials.fromLink("iptv.example.com/xc/Playlist/alice/p%2Fss+1/"))
+        assertEquals("http://iptv.example.com/xc", login.server)
+        assertEquals("alice", login.username)
+        assertEquals("p/ss+1", login.password)
+    }
+
+    @Test
+    fun `the hosts of links, with or without a scheme`() {
+        assertEquals("iptv.example.com", hostOfLink("http://iptv.example.com:8080/playlist/alice/s3cret/m3u"))
+        assertEquals("iptv.example.com", hostOfLink(" iptv.example.com/get.php?username=alice "))
+        assertNull(hostOfLink(""))
+        assertNull(hostOfLink("ftp://iptv.example.com/list.m3u"))
+    }
+
     @ParameterizedTest
     @ValueSource(
         strings = [
@@ -79,6 +103,9 @@ class XtreamCredentialsTest {
             "http://iptv.example.com:8080/get.php?username=alice&password=",
             "http://iptv.example.com:8080/",
             "",
+            "http://iptv.example.com:8080/playlist/alice",
+            "http://iptv.example.com:8080/playlist/alice/s3cret/guide.xml",
+            "http://iptv.example.com:8080/playlist/alice/s3cret/m3u_plus/extra",
         ],
     )
     fun `a link without both a username and a password isn't a login`(link: String) {
