@@ -2,6 +2,8 @@
 
 The tvOS app, rebuilt from scratch in December 2026 after the original source was lost. It's lean on purpose. Live TV from your own sources, a guide and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
+**Paused since December 11, 2026.** The NVIDIA Shield is the main TV now, and TV work happens first in the Android TV app ([../androidtv/README.md](../androidtv/README.md)), whose logic is a Kotlin port of `CouchsideKit` tested against the same fixtures. This app stays as it is until TestFlight can reach the Apple TV.
+
 **Status:** Live TV works end to end in code from two kinds of source: an Xtream login (typed, or read out of a pasted M3U link), and an M3U playlist with an XMLTV guide, such as Channels DVR ([M3U playlists](#m3u-playlists)). Browse a source's categories or groups and their channels with what's on now and next, and play a channel in Apple's player. Each source's folders and channels can be hidden, renamed, renumbered, put in order, moved between folders, made favorites or given another guide, and the edits stay on the Apple TV ([Editing channels](#editing-channels)). Sources are saved, logins and addresses included, in the Apple TV's Keychain. It has a placeholder icon and Top Shelf image, and every push builds it the way a TestFlight upload does. It hasn't run on an Apple TV yet: the [TestFlight](#testflight) workflow is ready, and waits on the Apple Developer account.
 
 Not built yet:

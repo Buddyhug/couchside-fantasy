@@ -1,0 +1,55 @@
+# Tests the Android TV app's logic (the :core module, against the same
+# fixtures as CouchsideKit) and builds the app, on Linux. It runs on every push
+# and pull request that touches the app. The Android build downloads the SDK
+# platform it compiles against (37.1) by itself the first time.
+name: Android TV
+
+on:
+  push:
+    paths:
+      - 'apps/androidtv/**'
+      - 'apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/**'
+      - '.github/workflows/androidtv.yml'
+  pull_request:
+    paths:
+      - 'apps/androidtv/**'
+      - 'apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/**'
+      - '.github/workflows/androidtv.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: androidtv-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: core tests and debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/androidtv
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Caches Gradle's downloads and checks that the wrapper is Gradle's own.
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Test the core and build the app
+        run: ./gradlew :core:test :app:assembleDebug --console=plain
+
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-test-reports
+          path: apps/androidtv/core/build/reports/tests/
+          retention-days: 7

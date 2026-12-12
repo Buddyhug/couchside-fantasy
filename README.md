@@ -1,6 +1,6 @@
 # Couchside Fantasy
 
-A fantasy-football-first upgrade to **Couchside**, David's Apple TV live-TV player. While you watch, it shows your fantasy matchup, a floating score island, a Guide ranked by your players, red-zone alerts, league trash talk, Red Zone multiview and an iPhone Live Activity.
+A fantasy-football-first upgrade to **Couchside**, David's live-TV player for the NVIDIA Shield and Apple TV. While you watch, it shows your fantasy matchup, a floating score island, a Guide ranked by your players, red-zone alerts, league trash talk, Red Zone multiview and an iPhone Live Activity.
 
 ## What's in this folder
 
@@ -9,7 +9,8 @@ A fantasy-football-first upgrade to **Couchside**, David's Apple TV live-TV play
 | `HANDOFF.md` | **Start here.** The complete code handoff: scope, architecture, components, phases with checklists, open questions, risks. |
 | `docs/bridge-api.md` | Data models and the WebSocket/HTTP protocol between the bridge server and the apps. |
 | `bridge/` | The Fantasy Bridge server (TypeScript, Node 24). Phase 0 scaffold: `/health`, config, SQLite, Docker. See its README. |
-| `apps/tvos/` | Couchside for Apple TV, being rebuilt after the original source was lost. GitHub's Macs compile it on every push. See its README. |
+| `apps/androidtv/` | Couchside for Android TV, for the NVIDIA Shield, the main TV since Dec 11, 2026. GitHub tests and builds it on every push. See its README. |
+| `apps/tvos/` | Couchside for Apple TV, rebuilt after the original source was lost, and paused while the Shield comes first. GitHub's Macs compile it on every push. See its README. |
 | `CLAUDE.md` | Working rules for coding sessions (Claude Code reads this automatically). |
 | `design/mockup.html` | Interactive mockup. Open it in a browser and use the keys F, I, E, C, M, P, G, A, L and ←/→. |
 | `design/screens/` | 1920×1080 captures: full overlay, island only, Red Zone multiview, side by side. |
