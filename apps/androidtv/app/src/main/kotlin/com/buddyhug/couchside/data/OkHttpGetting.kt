@@ -4,6 +4,7 @@ import com.buddyhug.couchside.core.HttpDownload
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.HttpResponse
 import com.buddyhug.couchside.core.PlayerAgent
+import com.buddyhug.couchside.core.toHttpResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -23,8 +24,9 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * The core's HTTP, through OkHttp. Big answers, such as a week of guide,
- * go to a file in [downloads] instead of memory. URLs carry logins, so
- * nothing here logs them.
+ * go to a file in [downloads] instead of memory, and an answer held in
+ * memory stops at [com.buddyhug.couchside.core.MAX_RESPONSE_BYTES]. URLs
+ * carry logins, so nothing here logs them.
  */
 class OkHttpGetting(
     private val client: OkHttpClient,
@@ -33,9 +35,7 @@ class OkHttpGetting(
     private val player: PlayerAgent? = null,
 ) : HttpGetting {
     override suspend fun get(url: String): HttpResponse = withContext(Dispatchers.IO) {
-        client.newCall(request(url)).await().use { response ->
-            HttpResponse(response.body.bytes(), response.code)
-        }
+        client.newCall(request(url)).await().use { it.toHttpResponse() }
     }
 
     override suspend fun download(url: String): HttpDownload = withContext(Dispatchers.IO) {

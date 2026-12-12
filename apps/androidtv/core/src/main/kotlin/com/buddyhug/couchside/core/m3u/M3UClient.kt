@@ -2,6 +2,7 @@ package com.buddyhug.couchside.core.m3u
 
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.PlayerAnswer
+import com.buddyhug.couchside.core.ResponseTooLargeException
 import com.buddyhug.couchside.core.TimeWindow
 import com.buddyhug.couchside.core.askAsPlayers
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
@@ -13,9 +14,17 @@ import kotlin.time.Duration.Companion.hours
 
 /** Fetches an M3U source's playlist and XMLTV guide. */
 class M3UClient(val address: M3UAddress, private val http: HttpGetting) {
-    /** The playlist. Throws [M3UException.NoChannels] when it has none Couchside can play. */
+    /**
+     * The playlist. Throws [M3UException.NoChannels] when it has none
+     * Couchside can play, and [M3UException.PlaylistTooBig] when it's too
+     * big to hold in memory.
+     */
     suspend fun playlist(): M3UPlaylist {
-        val response = http.get(address.playlist)
+        val response = try {
+            http.get(address.playlist)
+        } catch (e: ResponseTooLargeException) {
+            throw M3UException.PlaylistTooBig(e.limit)
+        }
         if (response.status !in 200..299) throw M3UException.PlaylistHttpStatus(response.status)
         val playlist = withContext(Dispatchers.Default) { M3UPlaylist.parse(response.body, address.playlist) }
         if (playlist.channels.isEmpty()) throw M3UException.NoChannels

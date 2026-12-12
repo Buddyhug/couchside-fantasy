@@ -2,6 +2,7 @@ package com.buddyhug.couchside.core
 
 import com.buddyhug.couchside.core.m3u.M3UAddress
 import com.buddyhug.couchside.core.m3u.M3UClient
+import com.buddyhug.couchside.core.m3u.M3UException
 import com.buddyhug.couchside.core.xtream.XtreamAccount
 import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
@@ -57,32 +58,42 @@ suspend fun checkXtreamSource(
 /**
  * Checks a new M3U playlist. When the playlist's link carries an Xtream
  * login, as a provider's link does, and the server turns away every player
- * asking for the playlist, the login is checked as an Xtream login instead:
- * some providers turn playlist downloads away but answer Xtream logins.
- * When that fails too, throws [BothWaysFailedException].
+ * asking for the playlist, or the playlist is too big to load
+ * ([M3UException.PlaylistTooBig]), the login is checked as an Xtream login
+ * instead. Some providers turn playlist downloads away, and a provider's
+ * playlist that lists every movie and series too can run to 100 MB, while
+ * an Xtream login loads its channels a folder at a time. When that fails
+ * too, throws [BothWaysFailedException].
  */
 suspend fun checkM3USource(address: M3UAddress, http: HttpGetting, now: Instant = Instant.now()): CheckedSource {
     try {
         val (checked, player) = M3UClient(address, http).checkNewSource(now)
         return CheckedSource.M3U(checked, player)
     } catch (e: TurnedAwayException) {
-        val login = XtreamCredentials.fromLink(address.playlist) ?: throw e
-        return otherWay(e, "the login in the link as an Xtream login") {
-            val (account, player) = XtreamClient(login, http).checkNewSource()
-            CheckedSource.Xtream(login, account, player)
-        }
+        return asXtreamLogin(address, e, http)
+    } catch (e: M3UException.PlaylistTooBig) {
+        return asXtreamLogin(address, e, http)
+    }
+}
+
+/** Checks the Xtream login in a playlist's link after [first] stopped the playlist, or throws [first] when there's none. */
+private suspend fun asXtreamLogin(address: M3UAddress, first: Exception, http: HttpGetting): CheckedSource {
+    val login = XtreamCredentials.fromLink(address.playlist) ?: throw first
+    return otherWay(first, "the login in the link as an Xtream login") {
+        val (account, player) = XtreamClient(login, http).checkNewSource()
+        CheckedSource.Xtream(login, account, player)
     }
 }
 
 /**
  * Tries the other way of asking for a new source after the first way
- * ([first]) was turned away. When the other way fails too and says the
- * login is wrong or the account isn't active, that's what to fix, so that's
+ * ([first]) didn't work. When the other way fails too and says the login
+ * is wrong or the account isn't active, that's what to fix, so that's
  * what's thrown. Otherwise the first way's problem is, saying the other
  * way was [tried].
  */
 private suspend fun otherWay(
-    first: TurnedAwayException,
+    first: Exception,
     tried: String,
     check: suspend () -> CheckedSource,
 ): CheckedSource = try {
@@ -95,12 +106,13 @@ private suspend fun otherWay(
 }
 
 /**
- * The server turned away every player asking for a new source the way it
- * was given ([first]), and asking the other way with the same link didn't
- * work either. The message is the first way's, saying the other was tried.
- * Like the core's other messages, it never holds an address.
+ * A new source didn't work the way it was given ([first]: the server turned
+ * every player away, or the playlist was too big), and asking the other
+ * way with the same link didn't work either. The message is the first
+ * way's, saying the other was tried. Like the core's other messages, it
+ * never holds an address.
  */
-class BothWaysFailedException(val first: TurnedAwayException, tried: String) : Exception(
+class BothWaysFailedException(val first: Exception, tried: String) : Exception(
     "${first.message} Trying $tried didn't work either.",
     first,
 )

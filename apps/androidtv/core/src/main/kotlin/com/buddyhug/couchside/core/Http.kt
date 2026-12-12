@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.core
 
+import okhttp3.Response
+import okio.BufferedSource
 import java.io.File
 
 /** A response body and its HTTP status code. */
@@ -13,7 +15,11 @@ class HttpDownload(val file: File, val status: Int)
  * login, so implementations never log them.
  */
 interface HttpGetting {
-    /** The response body and its HTTP status code. */
+    /**
+     * The response body and its HTTP status code. The body is held in
+     * memory, so an implementation reads at most [MAX_RESPONSE_BYTES] of it
+     * and throws [ResponseTooLargeException] past that ([readAtMost]).
+     */
     suspend fun get(url: String): HttpResponse
 
     /**
@@ -34,6 +40,40 @@ interface HttpGetting {
      */
     fun askingAs(player: PlayerAgent?): HttpGetting
 }
+
+/**
+ * The most an [HttpGetting.get] answer may hold, since it's held in memory.
+ * The Shield gives an app 256 MB, and reading a playlist takes a few times
+ * its size. A live channel list of tens of thousands of channels fits. A
+ * provider's playlist that lists every movie and series too can run to
+ * 100 MB, and doesn't: it once made the Shield run out of memory.
+ */
+const val MAX_RESPONSE_BYTES: Long = 16L * 1024 * 1024
+
+/**
+ * An answer bigger than [limit] bytes, read no further than that. It isn't
+ * an IOException, because the server did answer: the network is fine.
+ */
+class ResponseTooLargeException(val limit: Long = MAX_RESPONSE_BYTES) :
+    Exception("The answer is more than ${limit / (1024 * 1024)} MB.")
+
+/**
+ * Reads [source] to its end, or throws [ResponseTooLargeException] as soon
+ * as it holds more than [limit] bytes, without reading the rest. A
+ * [declaredLength] over the limit, such as a Content-Length, throws before
+ * anything is read; -1 means it isn't known.
+ */
+fun readAtMost(source: BufferedSource, declaredLength: Long, limit: Long = MAX_RESPONSE_BYTES): ByteArray {
+    if (declaredLength > limit || source.request(limit + 1)) throw ResponseTooLargeException(limit)
+    return source.readByteArray()
+}
+
+/**
+ * An OkHttp answer as an [HttpResponse], read with [readAtMost]. A gzip
+ * answer is counted unzipped, since that's what's held.
+ */
+fun Response.toHttpResponse(limit: Long = MAX_RESPONSE_BYTES): HttpResponse =
+    HttpResponse(readAtMost(body.source(), body.contentLength(), limit), code)
 
 /**
  * Percent-encodes everything outside RFC 3986's unreserved characters, so a

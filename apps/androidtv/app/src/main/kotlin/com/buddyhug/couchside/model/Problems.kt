@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.model
 
 import com.buddyhug.couchside.core.BothWaysFailedException
+import com.buddyhug.couchside.core.ResponseTooLargeException
 import com.buddyhug.couchside.core.TurnedAwayException
 import com.buddyhug.couchside.core.m3u.M3UException
 import com.buddyhug.couchside.core.xtream.XtreamException
@@ -18,6 +19,7 @@ import javax.net.ssl.SSLException
 fun problemText(error: Throwable): String = when (error) {
     is XtreamException, is M3UException, is TurnedAwayException, is BothWaysFailedException, is StoreException ->
         error.message ?: SOMETHING_WENT_WRONG
+    is ResponseTooLargeException -> "The server's answer is too big for the Shield to hold."
     is UnknownHostException -> "Couldn't find that server. Check the address, and that the Shield is online."
     is SocketTimeoutException -> "The server took too long to answer. Try again in a minute."
     is ConnectException -> "Couldn't connect to the server. Check the address, and that the server is on."

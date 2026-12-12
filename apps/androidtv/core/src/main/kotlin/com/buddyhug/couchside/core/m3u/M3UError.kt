@@ -28,6 +28,16 @@ sealed class M3UException(message: String) : Exception(message) {
     /** The answer wasn't an M3U playlist. */
     data object NotAPlaylist : M3UException("That address doesn't lead to an M3U playlist. Check it and try again.")
 
+    /**
+     * The playlist is bigger than Couchside holds in memory
+     * ([com.buddyhug.couchside.core.MAX_RESPONSE_BYTES]), as a provider's
+     * playlist that lists every movie and series too can be.
+     */
+    data class PlaylistTooBig(val limit: Long) : M3UException(
+        "That playlist is too big for the Shield: more than ${limit / (1024 * 1024)} MB. A provider's playlist gets " +
+            "that big when it lists every movie and series too, so add your provider's Xtream login instead.",
+    )
+
     /** The playlist has no channel with an http(s) stream. */
     data object NoChannels : M3UException(
         "The playlist has no channels Couchside can play. It needs http or https streams.",
