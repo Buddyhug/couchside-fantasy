@@ -26,6 +26,13 @@ interface HttpGetting {
         file.writeBytes(response.body)
         return HttpDownload(file, response.status)
     }
+
+    /**
+     * The same, asking as [player] instead of as Couchside, for servers that
+     * answer only players they know. Null asks as Couchside, whoever this
+     * one asks as.
+     */
+    fun askingAs(player: PlayerAgent?): HttpGetting
 }
 
 /**

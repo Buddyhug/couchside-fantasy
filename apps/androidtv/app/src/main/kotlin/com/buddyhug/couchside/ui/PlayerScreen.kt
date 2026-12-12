@@ -89,7 +89,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
         if (switched) delay(400)
         switched = true
         val url = model.streamUrl(channel, source)
-        if (url == null) playback.fail("Couldn't make a stream address for this channel.") else playback.play(url)
+        if (url == null) {
+            playback.fail("Couldn't make a stream address for this channel.")
+        } else {
+            playback.play(url, userAgent = source.player?.userAgent)
+        }
     }
 
     var bannerShows by remember { mutableIntStateOf(0) }

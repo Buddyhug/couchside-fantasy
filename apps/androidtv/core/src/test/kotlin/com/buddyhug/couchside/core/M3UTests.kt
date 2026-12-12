@@ -303,7 +303,7 @@ class M3UClientTest {
             ),
         )
         val given = address("http://epg.example.com/guide.xml")
-        assertEquals(given, M3UClient(given, http).checkNewSource(now = Sunday.at(17)))
+        assertEquals(PlayerAnswer(given, null), M3UClient(given, http).checkNewSource(now = Sunday.at(17)))
     }
 
     @Test
@@ -329,7 +329,7 @@ class M3UClientTest {
                 guideUrl to ok(Fixture.data("xmltv/channels-dvr.xml")),
             ),
         )
-        assertEquals(guideUrl, M3UClient(address(), http).checkNewSource(now = Sunday.at(17)).guide)
+        assertEquals(guideUrl, M3UClient(address(), http).checkNewSource(now = Sunday.at(17)).value.guide)
     }
 
     @Test
@@ -342,13 +342,13 @@ class M3UClientTest {
                 guideUrl to ok(Fixture.data("xmltv/channels-dvr.xml")),
             ),
         )
-        assertEquals(guideUrl, M3UClient(address(), http).checkNewSource(now = Sunday.at(17)).guide)
+        assertEquals(guideUrl, M3UClient(address(), http).checkNewSource(now = Sunday.at(17)).value.guide)
         assertEquals(listOf(playlistUrl, "http://gone.example.com/guide.xml", guideUrl), http.requests)
     }
 
     @Test
     fun `a new source with no guide to be found is saved without one`() = runTest {
         val http = RoutedHttp(mapOf(playlistUrl to ok(Fixture.data("m3u/channels-dvr.m3u"))))
-        assertNull(M3UClient(address(), http).checkNewSource().guide)
+        assertNull(M3UClient(address(), http).checkNewSource().value.guide)
     }
 }

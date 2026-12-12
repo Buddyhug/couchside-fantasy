@@ -250,7 +250,7 @@ private fun SourcesList(
     }
 }
 
-/** What kind of source it is, and how many streams it allows. */
+/** What kind of source it is, how many streams it allows, and who its server is asked as when that isn't Couchside. */
 internal fun summary(source: SourceConfig): String {
     val parts = mutableListOf(
         when (source.kind) {
@@ -260,5 +260,6 @@ internal fun summary(source: SourceConfig): String {
         },
     )
     source.maxStreams?.let { parts += if (it == 1) "1 stream at a time" else "$it streams at a time" }
+    source.player?.let { parts += "asks as ${it.label}" }
     return parts.joinToString(" · ")
 }

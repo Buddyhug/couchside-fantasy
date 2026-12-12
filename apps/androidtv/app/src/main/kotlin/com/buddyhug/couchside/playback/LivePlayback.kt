@@ -14,6 +14,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -42,10 +43,19 @@ class LivePlayback(context: Context, http: OkHttpClient) {
     var state: State by mutableStateOf(State.Loading)
         private set
 
+    /**
+     * Who the channel's server is asked as: null for Couchside, whose
+     * User-Agent the client sends. ExoPlayer's loading threads read it.
+     */
+    @Volatile
+    private var userAgent: String? = null
+
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
-                OkHttpDataSource.Factory(http),
+                ResolvingDataSource.Factory(OkHttpDataSource.Factory(http)) { spec ->
+                    userAgent?.let { spec.withAdditionalHeaders(mapOf("User-Agent" to it)) } ?: spec
+                },
                 // Many IPTV streams start between keyframes; without this they stay black until one comes.
                 DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES),
             ),
@@ -97,10 +107,11 @@ class LivePlayback(context: Context, http: OkHttpClient) {
         player.addListener(listener)
     }
 
-    /** Plays [url] from its live edge. */
-    fun play(url: String) {
+    /** Plays [url] from its live edge, asking as [userAgent], or as Couchside when it's null. */
+    fun play(url: String, userAgent: String?) {
         if (released) return
         this.url = url
+        this.userAgent = userAgent
         triedHls = false
         reconnects.clear()
         load(asHls = false)
@@ -108,7 +119,7 @@ class LivePlayback(context: Context, http: OkHttpClient) {
 
     /** Opens the channel again, such as after a problem. */
     fun retry() {
-        url?.let(::play)
+        url?.let { play(it, userAgent) }
     }
 
     /** Shows [message] in place of a channel that can't play at all. */

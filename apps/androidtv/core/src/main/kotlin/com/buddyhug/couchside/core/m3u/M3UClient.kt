@@ -1,7 +1,9 @@
 package com.buddyhug.couchside.core.m3u
 
 import com.buddyhug.couchside.core.HttpGetting
+import com.buddyhug.couchside.core.PlayerAnswer
 import com.buddyhug.couchside.core.TimeWindow
+import com.buddyhug.couchside.core.askAsPlayers
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -76,14 +78,21 @@ class M3UClient(val address: M3UAddress, private val http: HttpGetting) {
      * channels, and a guide given with it has to read and list some of them.
      * With no guide given, it looks for one ([findGuide]). Returns the
      * address to save, with the guide it found, if any.
+     *
+     * When the playlist's server turns Couchside away, it asks again as
+     * other players ([askAsPlayers]), and the guide is then asked for as the
+     * player the server answered. The answer says which one, for the source
+     * to keep asking as. Only the playlist is asked for again: when it works
+     * and the guide doesn't, the playlist isn't downloaded four times.
      */
-    suspend fun checkNewSource(now: Instant = Instant.now()): M3UAddress {
-        val playlist = playlist()
+    suspend fun checkNewSource(now: Instant = Instant.now()): PlayerAnswer<M3UAddress> {
+        val (playlist, player) = askAsPlayers(http) { M3UClient(address, it).playlist() }
+        val client = M3UClient(address, http.askingAs(player))
         val window = TimeWindow.starting(now, 1.hours)
         if (address.guide != null) {
-            checkedGuide(playlist, window)
-            return address
+            client.checkedGuide(playlist, window)
+            return PlayerAnswer(address, player)
         }
-        return address.withGuide(findGuide(playlist, window))
+        return PlayerAnswer(address.withGuide(client.findGuide(playlist, window)), player)
     }
 }

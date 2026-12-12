@@ -24,11 +24,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -214,9 +217,22 @@ fun Message(text: String, modifier: Modifier = Modifier) {
     Text(text, color = Palette.mute, fontSize = 15.sp, lineHeight = 21.sp, modifier = modifier.padding(vertical = 6.dp))
 }
 
+/**
+ * What went wrong, in the hot color. It scrolls itself into view when it
+ * appears or changes: forms show it under their button, which can sit at
+ * the bottom of the screen, and the remote can't scroll past the button.
+ */
 @Composable
 fun ProblemText(text: String, modifier: Modifier = Modifier) {
-    Text(text, color = Palette.hot, fontSize = 15.sp, lineHeight = 21.sp, modifier = modifier.padding(vertical = 6.dp))
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(text) { requester.bringIntoView() }
+    Text(
+        text,
+        color = Palette.hot,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        modifier = modifier.bringIntoViewRequester(requester).padding(vertical = 6.dp),
+    )
 }
 
 /** A box that stands out from the screen, such as a question before something that can't be undone. */

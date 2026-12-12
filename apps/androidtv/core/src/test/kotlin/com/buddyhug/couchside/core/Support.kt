@@ -27,6 +27,9 @@ class FakeHttp(private val body: ByteArray, private val status: Int = 200) : Htt
         requests += url
         return HttpResponse(body, status)
     }
+
+    /** It answers every player the same. */
+    override fun askingAs(player: PlayerAgent?): HttpGetting = this
 }
 
 /** Answers each URL with its own body and status, 404 for any other, and remembers the URLs asked for. */
@@ -38,6 +41,36 @@ class RoutedHttp(private val routes: Map<String, Pair<ByteArray, Int>>) : HttpGe
         val (body, status) = routes[url] ?: ("Not found".toByteArray() to 404)
         return HttpResponse(body, status)
     }
+
+    /** It answers every player the same. */
+    override fun askingAs(player: PlayerAgent?): HttpGetting = this
+}
+
+/**
+ * A server that answers each player its own way, as some providers do:
+ * with the server [servers] gives for it, or with a bare 404 for a player
+ * it doesn't list (null is Couchside). Remembers who asked for what.
+ */
+class PlayerHttp private constructor(
+    private val servers: Map<PlayerAgent?, HttpGetting>,
+    private val player: PlayerAgent?,
+    val requests: MutableList<Pair<PlayerAgent?, String>>,
+) : HttpGetting {
+    constructor(servers: Map<PlayerAgent?, HttpGetting>) : this(servers, null, Collections.synchronizedList(mutableListOf()))
+
+    /** Answers only [player], with [server]. */
+    constructor(player: PlayerAgent?, server: HttpGetting) : this(mapOf(player to server))
+
+    /** Who asked, in order. */
+    val askers: List<PlayerAgent?>
+        get() = requests.map { it.first }
+
+    override suspend fun get(url: String): HttpResponse {
+        requests += player to url
+        return servers[player]?.get(url) ?: HttpResponse("<html><body>404 Not Found</body></html>".toByteArray(), 404)
+    }
+
+    override fun askingAs(player: PlayerAgent?): HttpGetting = PlayerHttp(servers, player, requests)
 }
 
 /** Sunday 2026-12-13, the day the guide fixtures are set on, and a few of its programs. All times are UTC. */

@@ -160,6 +160,7 @@ class SourceConfigTest {
             maxStreams = 2,
             xtream = login,
             liveFormat = XtreamStreamFormat.HLS,
+            player = PlayerAgent.VLC,
         )
         assertEquals(source, json.decodeFromString<SourceConfig>(json.encodeToString(source)))
     }
@@ -176,6 +177,7 @@ class SourceConfigTest {
         assertEquals("alice", sources[0].xtream?.username)
         assertNull(sources[0].m3u)
         assertNull(sources[0].liveFormat)
+        assertNull(sources[0].player)
     }
 
     @Test
@@ -202,7 +204,7 @@ class XtreamClientTest {
     @Test
     fun `a turned-down login throws LoginRejected`() = runTest {
         val http = FakeHttp(Fixture.data("xtream/account-rejected.json"))
-        assertEquals(XtreamException.LoginRejected, assertFailsWith<XtreamException> { XtreamClient(login, http).account() })
+        assertEquals(XtreamException.LoginRejected(), assertFailsWith<XtreamException> { XtreamClient(login, http).account() })
     }
 
     @Test
@@ -218,7 +220,7 @@ class XtreamClientTest {
     @ValueSource(ints = [401, 403])
     fun `HTTP 401 and 403 mean the login was turned down`(status: Int) = runTest {
         val http = FakeHttp(ByteArray(0), status)
-        assertEquals(XtreamException.LoginRejected, assertFailsWith<XtreamException> { XtreamClient(login, http).account() })
+        assertEquals(XtreamException.LoginRejected(status), assertFailsWith<XtreamException> { XtreamClient(login, http).account() })
     }
 
     @Test
@@ -266,8 +268,11 @@ class XtreamClientTest {
     @Test
     fun `error messages never include the login`() {
         val errors = listOf(
-            XtreamException.InvalidServer, XtreamException.MissingLogin, XtreamException.LoginRejected,
-            XtreamException.AccountNotActive("Expired"), XtreamException.HttpStatus(500), XtreamException.UnexpectedResponse,
+            XtreamException.InvalidServer, XtreamException.MissingLogin,
+            XtreamException.LoginRejected(), XtreamException.LoginRejected(403),
+            XtreamException.AccountNotActive("Expired"),
+            XtreamException.HttpStatus(500), XtreamException.HttpStatus(404),
+            XtreamException.UnexpectedResponse,
         )
         for (error in errors) {
             val message = error.message.orEmpty()

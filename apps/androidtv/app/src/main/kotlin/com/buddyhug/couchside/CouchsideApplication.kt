@@ -17,14 +17,19 @@ import java.util.concurrent.TimeUnit
 class CouchsideApplication : Application(), SingletonImageLoader.Factory {
     /**
      * For provider APIs, guides, logos and streams alike. It has no logging:
-     * stream and API addresses carry logins.
+     * stream and API addresses carry logins. Requests go out as Couchside,
+     * unless they ask as another player (a source's [com.buddyhug.couchside.core.PlayerAgent]).
      */
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .addInterceptor { chain ->
-                chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+                val request = chain.request()
+                chain.proceed(
+                    if (request.header("User-Agent") != null) request
+                    else request.newBuilder().header("User-Agent", USER_AGENT).build(),
+                )
             }
             .build()
     }

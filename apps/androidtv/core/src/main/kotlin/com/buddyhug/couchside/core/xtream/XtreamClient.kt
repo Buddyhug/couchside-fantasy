@@ -2,6 +2,8 @@ package com.buddyhug.couchside.core.xtream
 
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.LossyListSerializer
+import com.buddyhug.couchside.core.PlayerAnswer
+import com.buddyhug.couchside.core.askAsPlayers
 import com.buddyhug.couchside.core.guide.GuideProgram
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,11 +25,20 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
     suspend fun account(): XtreamAccount {
         val root = parse(get(emptyList())) as? JsonObject ?: throw XtreamException.UnexpectedResponse
         val account = XtreamAccount.fromJson(root) ?: throw XtreamException.UnexpectedResponse
-        if (!account.isAuthorized) throw XtreamException.LoginRejected
+        if (!account.isAuthorized) throw XtreamException.LoginRejected()
         val status = account.status
         if (status != null && status.lowercase() != "active") throw XtreamException.AccountNotActive(status)
         return account
     }
+
+    /**
+     * Checks a new login before it's saved, as [account] does. When the
+     * server turns Couchside away, it asks again as other players
+     * ([askAsPlayers]), and says which one the server answered, for the
+     * source to keep asking as.
+     */
+    suspend fun checkNewSource(): PlayerAnswer<XtreamAccount> =
+        askAsPlayers(http) { XtreamClient(credentials, it).account() }
 
     /** The live TV categories, in the server's order. */
     suspend fun liveCategories(): List<XtreamCategory> =
@@ -76,7 +87,7 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
         val response = http.get(credentials.apiUrl(query))
         return when (response.status) {
             in 200..299 -> response.body
-            401, 403 -> throw XtreamException.LoginRejected
+            401, 403 -> throw XtreamException.LoginRejected(response.status)
             else -> throw XtreamException.HttpStatus(response.status)
         }
     }

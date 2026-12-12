@@ -13,8 +13,15 @@ sealed class XtreamException(message: String) : Exception(message) {
     /** The username or the password is empty. */
     data object MissingLogin : XtreamException("Enter both the username and the password.")
 
-    /** The server turned the username and password down. */
-    data object LoginRejected : XtreamException("The server turned down that username or password.")
+    /**
+     * The server turned the username and password down: it said so in its
+     * answer, or it answered with [status] 401 or 403. With a status, it may
+     * have turned away the player rather than the login (see
+     * [com.buddyhug.couchside.core.PlayerAgent]).
+     */
+    data class LoginRejected(val status: Int? = null) : XtreamException(
+        "The server turned down that username or password.",
+    )
 
     /** The login works, but the account isn't active (expired, banned, disabled). */
     data class AccountNotActive(val status: String) : XtreamException(
@@ -23,7 +30,11 @@ sealed class XtreamException(message: String) : Exception(message) {
 
     /** The server answered with an HTTP error. */
     data class HttpStatus(val code: Int) : XtreamException(
-        "The server answered with an error (HTTP $code). Try again in a minute.",
+        if (code in 500..599) {
+            "The server answered with an error (HTTP $code). Try again in a minute."
+        } else {
+            "The server turned the request down (HTTP $code). Check the server address, username and password."
+        },
     )
 
     /** The answer wasn't the JSON an Xtream server sends. */

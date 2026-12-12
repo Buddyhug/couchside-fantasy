@@ -44,4 +44,11 @@ data class SourceConfig(
      * always asks for HLS.
      */
     val liveFormat: XtreamStreamFormat? = null,
+    /**
+     * Who the source's server is asked as, for its lists, guide and streams:
+     * null for Couchside itself, or the player the server answered when it
+     * turned Couchside away as the source was added ([PlayerAgent]). Android
+     * only.
+     */
+    val player: PlayerAgent? = null,
 )

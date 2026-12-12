@@ -3,6 +3,7 @@ package com.buddyhug.couchside.data
 import com.buddyhug.couchside.core.HttpDownload
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.HttpResponse
+import com.buddyhug.couchside.core.PlayerAgent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,7 +26,12 @@ import kotlin.coroutines.resumeWithException
  * go to a file in [downloads] instead of memory. URLs carry logins, so
  * nothing here logs them.
  */
-class OkHttpGetting(private val client: OkHttpClient, private val downloads: File) : HttpGetting {
+class OkHttpGetting(
+    private val client: OkHttpClient,
+    private val downloads: File,
+    /** Who the server is asked as. Null leaves the User-Agent to the client, which sends Couchside's. */
+    private val player: PlayerAgent? = null,
+) : HttpGetting {
     override suspend fun get(url: String): HttpResponse = withContext(Dispatchers.IO) {
         client.newCall(request(url)).await().use { response ->
             HttpResponse(response.body.bytes(), response.code)
@@ -45,7 +51,12 @@ class OkHttpGetting(private val client: OkHttpClient, private val downloads: Fil
         }
     }
 
-    private fun request(url: String) = Request.Builder().url(url).build()
+    override fun askingAs(player: PlayerAgent?): HttpGetting = OkHttpGetting(client, downloads, player)
+
+    private fun request(url: String) = Request.Builder()
+        .url(url)
+        .apply { player?.let { header("User-Agent", it.userAgent) } }
+        .build()
 
     /** Copies in chunks, stopping when the caller is cancelled. */
     private suspend fun copy(input: InputStream, output: OutputStream) {

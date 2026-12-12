@@ -75,10 +75,14 @@ class AppModel(
 
     fun source(id: String): SourceConfig? = sources.firstOrNull { it.id == id }
 
-    /** Checks an Xtream login with its server, then saves it as a new source. */
+    /**
+     * Checks an Xtream login with its server, then saves it as a new source.
+     * When the server turns Couchside away and answers another player, the
+     * source keeps asking as that one.
+     */
     suspend fun addXtreamSource(server: String, username: String, password: String) {
         val credentials = XtreamCredentials.create(server, username, password)
-        val account = XtreamClient(credentials, http).account()
+        val (account, player) = XtreamClient(credentials, http).checkNewSource()
         val source = SourceConfig(
             kind = SourceKind.XTREAM,
             label = credentials.host,
@@ -86,17 +90,20 @@ class AppModel(
             priority = nextPriority,
             xtream = credentials,
             liveFormat = account.preferredFormat,
+            player = player,
         )
         save(sources + source)
     }
 
     /**
      * Checks an M3U playlist with its server, and the guide given with it or
-     * one it finds, then saves it as a new source.
+     * one it finds, then saves it as a new source. When the server turns
+     * Couchside away and answers another player, the source keeps asking as
+     * that one.
      */
     suspend fun addM3USource(name: String, playlist: String, guide: String, maxStreams: Int?) {
         val typed = M3UAddress.create(playlist, guide)
-        val address = M3UClient(typed, http).checkNewSource()
+        val (address, player) = M3UClient(typed, http).checkNewSource()
         val label = name.trim()
         val source = SourceConfig(
             kind = SourceKind.M3U,
@@ -104,6 +111,7 @@ class AppModel(
             maxStreams = maxStreams,
             priority = nextPriority,
             m3u = address,
+            player = player,
         )
         save(sources + source)
     }
@@ -180,11 +188,11 @@ class AppModel(
         get() = (sources.maxOfOrNull { it.priority } ?: -1) + 1
 
     private fun xtreamClient(source: SourceConfig): XtreamClient =
-        XtreamClient(source.xtream ?: throw XtreamException.MissingLogin, http)
+        XtreamClient(source.xtream ?: throw XtreamException.MissingLogin, http.askingAs(source.player))
 
     private suspend fun playlist(source: SourceConfig): LoadedPlaylist = playlists.get(source.id) {
         val address = source.m3u ?: throw M3UException.InvalidPlaylistAddress
-        val playlist = M3UClient(address, http).playlist()
+        val playlist = M3UClient(address, http.askingAs(source.player)).playlist()
         withContext(Dispatchers.Default) { LoadedPlaylist.of(playlist) }
     }
 
@@ -192,7 +200,7 @@ class AppModel(
     private fun xmltvGuide(source: SourceConfig): SharedValue<XMLTVGuide>? {
         val address = source.m3u?.takeIf { it.guide != null } ?: return null
         return xmltvGuides.getOrPut(source.id) {
-            val client = M3UClient(address, http)
+            val client = M3UClient(address, http.askingAs(source.player))
             // Twelve hours of programs from when it loads, reloaded every two hours.
             SharedValue(maxAge = 2.hours, retryAfter = 5.minutes, scope = scope) {
                 client.guide(TimeWindow.starting(Instant.now(), 12.hours))
