@@ -43,7 +43,7 @@ interface HttpGetting {
 
 /**
  * The most an [HttpGetting.get] answer may hold, since it's held in memory.
- * The Shield gives an app 256 MB, and reading a playlist takes a few times
+ * The Shield gives an app 192 MB, and reading a playlist takes a few times
  * its size. A live channel list of tens of thousands of channels fits. A
  * provider's playlist that lists every movie and series too can run to
  * 100 MB, and doesn't: it once made the Shield run out of memory.
