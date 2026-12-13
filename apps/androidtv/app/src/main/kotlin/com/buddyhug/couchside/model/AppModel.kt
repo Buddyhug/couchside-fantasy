@@ -31,6 +31,7 @@ import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
+import com.buddyhug.couchside.playback.TrackPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,9 @@ class AppModel(
     /** Set when channel edits couldn't be read or saved. */
     var editsProblem: String? by mutableStateOf(null)
         private set
+
+    /** The audio and captions picked last in the player, for the channels after. */
+    val trackPreferences = TrackPreferences()
 
     /** The channels played lately, the latest first, for Recent in Live TV. */
     var recent: RecentChannels by mutableStateOf(RecentChannels())

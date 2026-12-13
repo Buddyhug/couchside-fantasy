@@ -2,6 +2,7 @@ package com.buddyhug.couchside.playback
 
 import android.content.Context
 import android.os.SystemClock
+import android.view.accessibility.CaptioningManager
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -21,6 +24,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import java.util.Locale
 import okhttp3.OkHttpClient
 
 /**
@@ -31,7 +35,7 @@ import okhttp3.OkHttpClient
  * thread.
  */
 @OptIn(UnstableApi::class)
-class LivePlayback(context: Context, http: OkHttpClient) {
+class LivePlayback(context: Context, http: OkHttpClient, private val preferences: TrackPreferences) {
     sealed interface State {
         data object Loading : State
 
@@ -66,6 +70,14 @@ class LivePlayback(context: Context, http: OkHttpClient) {
         )
         .build()
 
+    /** The stream's audio tracks the Shield can play. Picking between them means two or more. */
+    var audioTracks: List<TrackChoice> by mutableStateOf(emptyList())
+        private set
+
+    /** The stream's captions and subtitles the Shield can show. */
+    var captionTracks: List<TrackChoice> by mutableStateOf(emptyList())
+        private set
+
     private var url: String? = null
     private var triedHls = false
     private var started = false
@@ -83,6 +95,11 @@ class LivePlayback(context: Context, http: OkHttpClient) {
                     if (!reconnect()) state = State.Failed("The channel stopped sending. Press OK to try again.")
                 else -> Unit
             }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            audioTracks = trackChoices(tracks, C.TRACK_TYPE_AUDIO)
+            captionTracks = trackChoices(tracks, C.TRACK_TYPE_TEXT)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -105,6 +122,37 @@ class LivePlayback(context: Context, http: OkHttpClient) {
 
     init {
         player.addListener(listener)
+        // Until the person picks in the player, captions follow the Shield's own captions setting.
+        val captioning = context.getSystemService(CaptioningManager::class.java)
+        val captionsOn = preferences.captionsOn ?: (captioning?.isEnabled == true)
+        val captionsLanguage = if (preferences.captionsOn == null) captioning?.locale?.toLanguageTag() else preferences.captionsLanguage
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(preferences.audioLanguage)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captionsOn)
+            .setPreferredTextLanguage(captionsLanguage ?: shieldLanguage())
+            .setSelectUndeterminedTextLanguage(true)
+            .build()
+    }
+
+    /** Plays [choice] for sound, and its language on the channels after when they have it. */
+    fun pickAudio(choice: TrackChoice) {
+        preferences.audioLanguage = choice.language
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(choice.language)
+            .setOverrideForType(TrackSelectionOverride(choice.group, choice.index))
+            .build()
+    }
+
+    /** Shows [choice], or no captions when it's null. The channels after follow it. */
+    fun pickCaptions(choice: TrackChoice?) {
+        preferences.captionsOn = choice != null
+        preferences.captionsLanguage = choice?.language
+        val parameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, choice == null)
+            .setPreferredTextLanguage(choice?.language ?: shieldLanguage())
+        if (choice != null) parameters.setOverrideForType(TrackSelectionOverride(choice.group, choice.index))
+        player.trackSelectionParameters = parameters.build()
     }
 
     /** Plays [url] from its live edge, asking as [userAgent], or as Couchside when it's null. */
@@ -156,6 +204,13 @@ class LivePlayback(context: Context, http: OkHttpClient) {
         player.removeListener(listener)
         player.release()
     }
+
+    /**
+     * For captions with no language of their own to go by: the Shield's. A
+     * stream's captions are often not marked as its default, and with no
+     * language to match they wouldn't come on at all.
+     */
+    private fun shieldLanguage(): String = Locale.getDefault().toLanguageTag()
 
     private fun load(asHls: Boolean) {
         val url = url ?: return

@@ -2,7 +2,7 @@
 
 The Android TV app, for the NVIDIA Shield. Since December 11, 2026 the Shield is the main TV and the Apple TV app ([../tvos/README.md](../tvos/README.md)) is paused. It's the same lean Couchside, in Kotlin: live TV from your own sources, now and next, and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Edit the channel list: hide, rename, renumber and reorder folders and channels, add favorites, and pick another guide when a match is wrong ([below](#editing-channels)). Search every source's channels and folders by name or number ([below](#searching)), and go back to the channels watched lately from Recent ([below](#recent)). Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
+**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Edit the channel list: hide, rename, renumber and reorder folders and channels, add favorites, and pick another guide when a match is wrong ([below](#editing-channels)). Search every source's channels and folders by name or number ([below](#searching)), and go back to the channels watched lately from Recent ([below](#recent)). In the player, pick a channel's audio track and captions ([below](#audio-and-captions)). Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
 
 Tried on the Shield on December 11, 2026, against a made-up test server on the PC: adding both kinds of source, folders, now and next, playing a channel, changing channels, a channel the server refuses, and removing a source. Not yet with a real provider.
 
@@ -11,6 +11,8 @@ The channel editor was tried on December 13, 2026 on the PC's Android emulator, 
 Search was tried on December 13, 2026 on the Android TV emulator (Android 11, with the Shield's 192 MB for an app), against the same test server with 1,800 more made-up channels in 30 more folders: names, numbers, accents, names typed without their spaces or punctuation, folders, a search that finds more than 200, one that finds nothing, a channel list that takes seconds to load, a server that can't be reached and Try again, playing a channel found and changing channel from there, and the hold-OK menu. Not yet on the Shield itself.
 
 Recent was tried on December 13, 2026 on the same emulator and test server: channels played from a folder and from Recent, flipping between them in the player, the order after each, focus when coming back, the hold-OK menu, a hidden folder's channel leaving Recent, and Recent kept after Couchside restarts. Not yet on the Shield itself.
+
+Audio and captions were tried on December 13, 2026 on the same emulator, with one test channel sent to Apple's public HLS example that has CC, subtitles and three audio tracks: the menu and its lists, both kinds of captions on the picture, Back, the CC button, a pick kept when the channel plays again, the system's captions setting, and a channel with nothing to pick offering no menu. The emulator can't decode the example's two Dolby tracks, so it had only one sound and the audio list didn't show; the Shield decodes them. Not yet on the Shield itself.
 
 Not built yet:
 - A full guide grid. The channel list shows only now and next.
@@ -24,10 +26,10 @@ Not built yet:
 | `app/` | The Android TV app: Jetpack Compose with TV Material, Media3 (ExoPlayer) for playback, OkHttp for the network and Coil for logos. |
 | `app/.../data/` | `SourceStore` (the encrypted sources file), `ChannelEditStore` (each source's channel edits), `RecentChannelStore` (the channels played lately) and `OkHttpGetting` (core's HTTP on OkHttp). |
 | `app/.../model/` | `AppModel`: the saved sources and their edits, and the folders, channels and guides loaded from them. |
-| `app/.../playback/` | `LivePlayback`: ExoPlayer for one live channel, with the retries described below. |
+| `app/.../playback/` | `LivePlayback`: ExoPlayer for one live channel, with the retries described below, and the audio and caption tracks to pick from (`TrackChoices`). |
 | `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, search (`SearchScreen`), Recent (`RecentRow`), adding a source, source details, typing, and the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`). |
 
-The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`), it searches channels and folders by name or number (`ChannelSearch.kt`, [below](#searching)), and it keeps the channels played lately (`RecentChannels.kt`, [below](#recent)). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
+The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`), it searches channels and folders by name or number (`ChannelSearch.kt`, [below](#searching)), it keeps the channels played lately (`RecentChannels.kt`, [below](#recent)), and it labels a stream's audio and caption tracks so no two read the same (`TrackLabels.kt`, [below](#audio-and-captions)). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
 
 ## Building
 
@@ -126,11 +128,19 @@ Recent is kept on the Shield in one small file in the app's no-backup folder (`r
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
 - **Recent:** left and right move along the cards. OK plays a channel, and holding down OK opens its menu.
 - **Search:** the keyboard comes up as Search opens. In the results, OK plays a channel or opens a folder, and holding down OK on a channel opens its menu.
-- **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK, Left, Right or Info shows the channel banner for 4 seconds. When a channel won't play, OK tries it again.
+- **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK, Left, Right or Info shows the channel banner for 4 seconds. While it shows, OK opens the menu for audio and captions, when the channel has them to pick from ([below](#audio-and-captions)). When a channel won't play, OK tries it again.
 
 ## Playback
 
 Xtream channels are asked for as MPEG-TS when the provider allows it, since ExoPlayer plays it directly (Apple's player can't). If the server answers with an HLS playlist instead, the player retries the channel as HLS. When a live stream falls behind its window, ends or drops, it reconnects, at most 3 times a minute. Problems show in plain words and never include the stream's address.
+
+## Audio and captions
+
+When a channel has more than one sound or any captions, the banner says so ("OK for audio and captions", or just one of them), and OK opens the menu. Each list opens on the track in use: pick another, or press Back to go back to the menu. The remote's menu button opens the same menu, and a remote with a CC button opens the captions straight away.
+
+Tracks go by the stream's own name for them, or else their language. When two would read the same, what tells them apart is added: audio description or commentary, then the channels (Stereo, 5.1), then the format (Dolby Digital, AAC). Captions add CC or Subtitles. That rule is in the core (`TrackLabels.kt`), with tests.
+
+Captions start off unless the Shield's own captions setting is on, in its Accessibility settings, and then they're in that setting's language. A pick in the player carries to the channels after, in the same language when they have it, until Couchside closes. Captions show when the stream says it has them: CC sent inside the picture without the stream saying so doesn't show yet.
 
 ## Logins stay private
 

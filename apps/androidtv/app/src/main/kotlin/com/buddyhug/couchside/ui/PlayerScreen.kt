@@ -58,13 +58,17 @@ import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import java.time.Instant
 
+/** The player's menus: the info panel's own, and the lists it opens. */
+private enum class PlayerMenu { OPTIONS, AUDIO, CAPTIONS }
+
 /** How long a channel reached with up or down is on before it counts as watched. */
 private const val WATCHED_AFTER_MS = 5_000L
 
 /**
  * A live channel, full screen. Up and down change the channel within the
- * list it came from; OK shows what's on, or tries again after a problem;
- * Back goes back to the list.
+ * list it came from; OK shows what's on, or tries again after a problem, and
+ * OK again while that shows opens the menu, for a stream's audio and
+ * captions. So does the remote's menu button. Back goes back to the list.
  */
 @Composable
 fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onClose: () -> Unit) {
@@ -77,7 +81,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(channels.indices)) }
     val channel = channels[index]
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context, http) }
+    val playback = remember { LivePlayback(context, http, model.trackPreferences) }
+    // The menus open, the top one last: Back closes the top one.
+    var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
+    // The menu has something in it: more than one sound, or captions.
+    val hasOptions = playback.audioTracks.size > 1 || playback.captionTracks.isNotEmpty()
     DisposableEffect(playback) {
         onDispose { playback.release() }
     }
@@ -140,8 +148,17 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
                     KeyEvent.KEYCODE_DPAD_DOWN -> step(1)
                     KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> step(1)
                     KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> step(-1)
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
-                        if (playback.state is LivePlayback.State.Failed) playback.retry() else bannerShows += 1
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> when {
+                        playback.state is LivePlayback.State.Failed -> playback.retry()
+                        bannerVisible && hasOptions -> menus = listOf(PlayerMenu.OPTIONS)
+                        else -> bannerShows += 1
+                    }
+                    KeyEvent.KEYCODE_MENU -> if (hasOptions) menus = listOf(PlayerMenu.OPTIONS) else bannerShows += 1
+                    // A remote's own CC or audio-track button goes straight to its list.
+                    KeyEvent.KEYCODE_CAPTIONS ->
+                        if (playback.captionTracks.isNotEmpty()) menus = listOf(PlayerMenu.CAPTIONS) else bannerShows += 1
+                    KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK ->
+                        if (playback.audioTracks.size > 1) menus = listOf(PlayerMenu.AUDIO) else bannerShows += 1
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_INFO -> bannerShows += 1
                     else -> return@onKeyEvent false
                 }
@@ -165,10 +182,85 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            ChannelBanner(channel, source, model, "${index + 1} of ${channels.size}")
+            ChannelBanner(channel, source, model, "${index + 1} of ${channels.size}", optionsHint(playback))
         }
     }
+
+    PlayerMenus(menus, channel, playback, onMenus = { menus = it })
 }
+
+/** What OK opens while the banner shows, if anything: "OK for audio and captions". */
+private fun optionsHint(playback: LivePlayback): String? {
+    val audio = playback.audioTracks.size > 1
+    val captions = playback.captionTracks.isNotEmpty()
+    return when {
+        audio && captions -> "OK for audio and captions"
+        audio -> "OK for audio"
+        captions -> "OK for captions"
+        else -> null
+    }
+}
+
+/**
+ * The info panel's menu, then the audio tracks or the captions to pick from.
+ * A list opens on the track in use. Back closes the top one of [menus], so
+ * from a list the menu opened it's back to the menu, on that list's line.
+ * Picking a track closes them all.
+ */
+@Composable
+private fun PlayerMenus(menus: List<PlayerMenu>, channel: LiveChannel, playback: LivePlayback, onMenus: (List<PlayerMenu>) -> Unit) {
+    val audio = playback.audioTracks
+    val captions = playback.captionTracks
+    val lists = listOfNotNull(
+        PlayerMenu.AUDIO.takeIf { audio.size > 1 },
+        PlayerMenu.CAPTIONS.takeIf { captions.isNotEmpty() },
+    )
+    var lastList by remember { mutableStateOf<PlayerMenu?>(null) }
+    val back = { onMenus(menus.dropLast(1)) }
+    // A pick runs after the list's onDismiss, so closing them all has the last word.
+    val pick = { choose: () -> Unit -> { choose(); onMenus(emptyList()) } }
+    val top = menus.lastOrNull() ?: return
+    if ((top == PlayerMenu.OPTIONS && lists.isEmpty()) || (top != PlayerMenu.OPTIONS && top !in lists)) {
+        // The stream's tracks went, such as when it dropped: nothing to pick from.
+        LaunchedEffect(Unit) { onMenus(emptyList()) }
+        return
+    }
+    when (top) {
+        PlayerMenu.OPTIONS -> {
+            ActionMenu(
+                channel.name,
+                lists.map { list ->
+                    val label = when (list) {
+                        PlayerMenu.AUDIO -> "Audio: ${audio.firstOrNull { it.isSelected }?.label ?: "Automatic"}"
+                        else -> "Captions: ${captions.firstOrNull { it.isSelected }?.label ?: "Off"}"
+                    }
+                    MenuAction(label) {
+                        lastList = list
+                        onMenus(menus + list)
+                    }
+                },
+                onDismiss = back,
+                focused = lists.indexOf(lastList),
+            )
+        }
+        PlayerMenu.AUDIO -> ActionMenu(
+            "Audio",
+            audio.map { track -> MenuAction(picked(track.label, track.isSelected), onClick = pick { playback.pickAudio(track) }) },
+            onDismiss = back,
+            focused = audio.indexOfFirst { it.isSelected },
+        )
+        PlayerMenu.CAPTIONS -> ActionMenu(
+            "Captions",
+            listOf(MenuAction(picked("Off", captions.none { it.isSelected }), onClick = pick { playback.pickCaptions(null) })) +
+                captions.map { track -> MenuAction(picked(track.label, track.isSelected), onClick = pick { playback.pickCaptions(track) }) },
+            onDismiss = back,
+            focused = captions.indexOfFirst { it.isSelected } + 1,
+        )
+    }
+}
+
+/** A menu line, ticked when it's the one in use. */
+private fun picked(label: String, selected: Boolean) = if (selected) "✓  $label" else label
 
 /** The video, with no controls of its own: the remote's keys go to the screen around it. */
 @OptIn(UnstableApi::class)
@@ -184,7 +276,7 @@ private fun playerView(context: Context, playback: LivePlayback) = PlayerView(co
 
 /** The channel and what's on, along the bottom, for a few seconds after a change. */
 @Composable
-private fun ChannelBanner(channel: LiveChannel, source: SourceConfig, model: AppModel, position: String) {
+private fun ChannelBanner(channel: LiveChannel, source: SourceConfig, model: AppModel, position: String, optionsHint: String?) {
     val guide by rememberGuide(model, source, channel)
     val clock = rememberMinuteClock()
     Box(
@@ -227,7 +319,7 @@ private fun ChannelBanner(channel: LiveChannel, source: SourceConfig, model: App
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "${source.label} · $position · Up and down change the channel",
+                    listOfNotNull(source.label, position, "Up and down change the channel", optionsHint).joinToString(" · "),
                     color = Palette.dim,
                     fontSize = 13.sp,
                     maxLines = 1,
