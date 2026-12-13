@@ -123,9 +123,6 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
     var playProblem by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<Found.Channel?>(null) }
     val focus = remember { FocusMemory(screen.focusKey) }
-    // While focus is owed to a row, such as the best match while channels still load, a row that the
-    // Shield focuses by itself, as when the row with focus goes away, doesn't count.
-    val owed = { key: String -> { !focus.pending || focus.key == key } }
     val listState = rememberLazyListState()
     val clock = rememberMinuteClock()
 
@@ -193,7 +190,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
                 "Search channels and folders",
                 query,
                 onClick = { navigator.push(Screen.EnterText(searchEntry(screen))) },
-                modifier = Modifier.remembersFocus(focus, SEARCH_FIELD, records = owed(SEARCH_FIELD)),
+                modifier = Modifier.remembersFocus(focus, SEARCH_FIELD),
             )
             playProblem?.let { ProblemText(it) }
             if (sources.isEmpty()) Message("Add a source to search its channels.")
@@ -208,7 +205,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
                         attempt += 1
                         focus.moveTo(FIRST_RESULT)
                     },
-                    modifier = Modifier.remembersFocus(focus, RETRY, records = owed(RETRY)),
+                    modifier = Modifier.remembersFocus(focus, RETRY),
                 )
             }
             when {
@@ -251,7 +248,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
                                 }
                             },
                             onLongClick = { menuFor = row },
-                            modifier = Modifier.remembersFocus(focus, row.key, records = owed(row.key)),
+                            modifier = Modifier.remembersFocus(focus, row.key),
                             detail = channelDetail(row, several),
                         )
                         is Found.Folder -> ListRow(
@@ -261,7 +258,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
                                 navigator.push(Screen.Channels(row.source.id, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))))
                             },
                             subtitle = if (several) "Folder · ${row.source.label}" else "Folder",
-                            modifier = Modifier.remembersFocus(focus, row.key, records = owed(row.key)),
+                            modifier = Modifier.remembersFocus(focus, row.key),
                         )
                     }
                 }
@@ -300,12 +297,8 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
 }
 
 /** Where a channel was found: its folder, and its source when there are several. A star marks a favorite. */
-private fun channelDetail(row: Found.Channel, several: Boolean): String {
-    val result = row.result
-    val folder = result.folder?.takeIf { !it.isHidden }?.name ?: "Favorites"
-    val place = if (several) "$folder · ${row.source.label}" else folder
-    return if (result.channel.isFavorite) "★ $place" else place
-}
+private fun channelDetail(row: Found.Channel, several: Boolean): String =
+    channelPlace(row.result.folder, row.result.channel.isFavorite, row.source, several)
 
 /** Plays a channel found, with the others found in its source for up and down. */
 private fun play(row: Found.Channel, rows: List<Found>, navigator: Navigator, screen: Screen.Search) {
@@ -318,7 +311,7 @@ private fun play(row: Found.Channel, rows: List<Found>, navigator: Navigator, sc
 }
 
 /** A channel list that shows [channelId] with focus. */
-private fun Screen.Channels.focusOn(channelId: String) = apply { focusKey.value = channelId }
+internal fun Screen.Channels.focusOn(channelId: String) = apply { focusKey.value = channelId }
 
 /**
  * Searches every source's channels and folders for [text]. Matches of each
