@@ -10,10 +10,13 @@ import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.TimeWindow
 import com.buddyhug.couchside.core.checkM3USource
 import com.buddyhug.couchside.core.checkXtreamSource
-import com.buddyhug.couchside.core.channels.ChannelKey
+import com.buddyhug.couchside.core.channels.ChannelEditException
+import com.buddyhug.couchside.core.channels.ChannelEdits
+import com.buddyhug.couchside.core.channels.GuideChoice
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.guide.ChannelGuide
 import com.buddyhug.couchside.core.guide.GuideCache
+import com.buddyhug.couchside.core.guide.GuideProgram
 import com.buddyhug.couchside.core.guide.SharedValue
 import com.buddyhug.couchside.core.m3u.M3UAddress
 import com.buddyhug.couchside.core.m3u.M3UClient
@@ -23,6 +26,7 @@ import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
 import com.buddyhug.couchside.core.xtream.XtreamException
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
+import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.SourceStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +45,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 class AppModel(
     private val store: SourceStore,
+    private val editStore: ChannelEditStore,
     private val http: HttpGetting,
     /** Where shared loads run, so a screen that closes doesn't stop them for the next. */
     private val scope: CoroutineScope,
@@ -53,6 +58,13 @@ class AppModel(
     var storeProblem: String? by mutableStateOf(null)
         private set
 
+    /** Each source's channel edits, by source id. */
+    private var channelEdits: Map<String, ChannelEdits> by mutableStateOf(emptyMap())
+
+    /** Set when channel edits couldn't be read or saved. */
+    var editsProblem: String? by mutableStateOf(null)
+        private set
+
     /** Xtream channels' guides, shared by all the channel lists. */
     private val guides = GuideCache<GuideKey>()
 
@@ -60,10 +72,13 @@ class AppModel(
     private val folders = TimedLoads<String, List<SourceFolder>>(scope, KEEP_LISTS)
 
     /** Xtream channels by source and category. Asking a category at a time keeps big providers quick. */
-    private val xtreamChannels = TimedLoads<Pair<String, String>, List<LiveChannel>>(scope, KEEP_LISTS)
+    private val xtreamFolders = TimedLoads<Pair<String, String>, LoadedChannels>(scope, KEEP_LISTS)
+
+    /** Each Xtream source's whole list, for its favorites, its editor, and channels moved between its folders. */
+    private val xtreamLists = TimedLoads<String, LoadedChannels>(scope, KEEP_LISTS)
 
     /** Each M3U source's playlist, so opening one group after another doesn't fetch it every time. */
-    private val playlists = TimedLoads<String, LoadedPlaylist>(scope, KEEP_LISTS)
+    private val playlists = TimedLoads<String, LoadedChannels>(scope, KEEP_LISTS)
 
     /** Each M3U source's whole XMLTV guide, loaded once for all its channels. */
     private val xmltvGuides = HashMap<String, SharedValue<XMLTVGuide>>()
@@ -74,6 +89,9 @@ class AppModel(
         } catch (e: Exception) {
             storeProblem = "Couldn't read your saved sources. Add them again."
         }
+        val kept = editStore.load()
+        channelEdits = kept.edits
+        if (kept.unreadable > 0) editsProblem = "Couldn't read some of your channel changes. Make them again."
     }
 
     fun source(id: String): SourceConfig? = sources.firstOrNull { it.id == id }
@@ -127,13 +145,37 @@ class AppModel(
         }
     }
 
-    /** Forgets a source, with its login or addresses. */
+    /** Forgets a source, with its login or addresses, and its channel edits. */
     suspend fun remove(source: SourceConfig) {
         save(sources.filter { it.id != source.id })
         folders.forget { it == source.id }
-        xtreamChannels.forget { it.first == source.id }
+        xtreamFolders.forget { it.first == source.id }
+        xtreamLists.forget { it == source.id }
         playlists.forget { it == source.id }
         xmltvGuides.remove(source.id)
+        if (channelEdits.containsKey(source.id)) {
+            channelEdits = channelEdits - source.id
+            editStore.save(source.id, null)
+        }
+    }
+
+    /** What the person changed about a source's channels. */
+    fun edits(source: SourceConfig): ChannelEdits = channelEdits[source.id] ?: ChannelEdits.NONE
+
+    /**
+     * Changes a source's channel edits, shows them, and saves them on the
+     * Shield. Throws [ChannelEditException] when the change can't be made,
+     * such as a number that isn't one or more changes than are kept, and
+     * changes nothing then.
+     */
+    fun edit(source: SourceConfig, change: (ChannelEdits) -> ChannelEdits) {
+        val updated = change(edits(source))
+        // Checks the size before anything changes.
+        val bytes = if (updated.isEmpty) null else updated.toStorageBytes()
+        channelEdits = if (updated.isEmpty) channelEdits - source.id else channelEdits + (source.id to updated)
+        editStore.save(source.id, bytes) { saved ->
+            editsProblem = if (saved) null else "Couldn't save your channel changes on this Shield. They'll be lost when Couchside closes."
+        }
     }
 
     /** A source's folders, if they loaded a moment ago. */
@@ -148,44 +190,108 @@ class AppModel(
         }
     }
 
-    /** A folder's channels, if they loaded a moment ago. */
-    fun cachedChannels(source: SourceConfig, folderId: String): List<LiveChannel>? = when (source.kind) {
-        SourceKind.XTREAM -> xtreamChannels.cached(source.id to folderId)
-        SourceKind.M3U -> playlists.cached(source.id)?.channels(folderId)
-        SourceKind.APP -> emptyList()
+    /**
+     * Whether a list needs every channel the source has: favorites can be
+     * in any folder, and channels can be moved into a folder from others.
+     */
+    fun needsWholeList(source: SourceConfig, content: ChannelListContent): Boolean = when (content) {
+        ChannelListContent.Favorites -> true
+        is ChannelListContent.Folder -> edits(source).channelFolders.containsValue(content.folder.id)
     }
 
-    /** A folder's channels, in the source's order. */
-    suspend fun channels(source: SourceConfig, folderId: String): List<LiveChannel> = when (source.kind) {
-        SourceKind.XTREAM -> xtreamChannels.get(source.id to folderId) {
-            xtreamClient(source).liveStreams(folderId)
-                .map { LiveChannel(ChannelKey.xtream(it), LiveChannel.Origin.Xtream(it)) }
-                .distinctBy { it.id }
-        }
-        SourceKind.M3U -> playlist(source).channels(folderId)
-        SourceKind.APP -> emptyList()
+    /** The channels a list needs, if they loaded a moment ago. */
+    fun cachedChannels(source: SourceConfig, content: ChannelListContent): LoadedChannels? = when {
+        source.kind == SourceKind.APP -> LoadedChannels.EMPTY
+        source.kind == SourceKind.M3U -> playlists.cached(source.id)
+        content is ChannelListContent.Folder && !needsWholeList(source, content) ->
+            xtreamFolders.cached(source.id to content.folder.id) ?: xtreamLists.cached(source.id)
+        else -> xtreamLists.cached(source.id)
     }
 
     /**
-     * What's on a channel. Xtream guides are remembered while they're fresh
-     * and fetched a few channels at a time; an M3U source's guide is one
-     * download for all its channels. Throws when the caller is cancelled,
-     * or when the source has no login or no guide.
+     * The channels a list needs, as the source gives them, for the person's
+     * edits to apply to: a folder's own, or every channel the source has
+     * when the list [needsWholeList].
      */
-    suspend fun guide(channel: LiveChannel, source: SourceConfig): ChannelGuide = when (val origin = channel.origin) {
-        is LiveChannel.Origin.Xtream -> {
-            val client = xtreamClient(source)
-            guides.guide(GuideKey(source.id, origin.stream.id)) { client.shortEpg(origin.stream.id) }
+    suspend fun channels(source: SourceConfig, content: ChannelListContent): LoadedChannels =
+        if (source.kind == SourceKind.XTREAM && content is ChannelListContent.Folder && !needsWholeList(source, content)) {
+            val folderId = content.folder.id
+            xtreamFolders.get(source.id to folderId) {
+                val folders = folders(source)
+                val streams = xtreamClient(source).liveStreams(folderId)
+                withContext(Dispatchers.Default) { LoadedChannels.of(folders, streams, folderId) }
+            }
+        } else {
+            wholeList(source)
         }
-        is LiveChannel.Origin.M3U -> {
-            val shared = xmltvGuide(source) ?: throw M3UException.NoGuide
-            val guide = shared.value()
-            currentCoroutineContext().ensureActive()
-            // The shared guide reloads by itself every two hours. Ask it again
-            // in half an hour, or in five minutes if it hasn't loaded yet.
-            val again = Instant.now().plus(Duration.ofMinutes(if (guide == null) 5 else 30))
-            ChannelGuide(guide?.programs(origin.channel) ?: emptyList(), again)
+
+    /**
+     * Every channel a source has. An Xtream source gives them as one big
+     * answer, so lists of one folder ask for that folder alone.
+     */
+    suspend fun wholeList(source: SourceConfig): LoadedChannels = when (source.kind) {
+        SourceKind.XTREAM -> xtreamLists.get(source.id) {
+            val folders = folders(source)
+            val streams = xtreamClient(source).liveStreams()
+            withContext(Dispatchers.Default) { LoadedChannels.of(folders, streams) }
         }
+        SourceKind.M3U -> playlist(source)
+        SourceKind.APP -> LoadedChannels.EMPTY
+    }
+
+    /** Every channel a source has, if they loaded a moment ago. */
+    fun cachedWholeList(source: SourceConfig): LoadedChannels? = when (source.kind) {
+        SourceKind.XTREAM -> xtreamLists.cached(source.id)
+        SourceKind.M3U -> playlists.cached(source.id)
+        SourceKind.APP -> LoadedChannels.EMPTY
+    }
+
+    /**
+     * An M3U source's whole XMLTV guide, for picking a channel's guide by
+     * hand. Null when the source has none, or while it hasn't loaded.
+     */
+    suspend fun fullGuide(source: SourceConfig): XMLTVGuide? = xmltvGuide(source)?.value()
+
+    /**
+     * What's on a channel: from the guide picked for it by hand, if one
+     * was, or else its own. Xtream guides are remembered while they're
+     * fresh and fetched a few channels at a time; an M3U source's guide is
+     * one download for all its channels. Throws when the caller is
+     * cancelled, or when the source has no login or no guide.
+     */
+    suspend fun guide(channel: LiveChannel, source: SourceConfig): ChannelGuide {
+        val origin = channel.origin
+        when (val choice = channel.guide) {
+            GuideChoice.NoGuide -> return ChannelGuide(emptyList(), Instant.now().plus(Duration.ofHours(1)))
+            is GuideChoice.Channel -> if (origin is LiveChannel.Origin.Xtream) {
+                choice.id.toIntOrNull()?.let { return xtreamGuide(source, it) }
+            }
+            is GuideChoice.GuideChannel -> if (origin is LiveChannel.Origin.M3U) {
+                return m3uGuide(source) { it.programs(choice.id) }
+            }
+            null -> {}
+        }
+        return when (origin) {
+            is LiveChannel.Origin.Xtream -> xtreamGuide(source, origin.stream.id)
+            is LiveChannel.Origin.M3U -> m3uGuide(source) { it.programs(origin.channel) }
+        }
+    }
+
+    /** An Xtream stream's guide, by its stream id. */
+    private suspend fun xtreamGuide(source: SourceConfig, streamId: Int): ChannelGuide {
+        val client = xtreamClient(source)
+        return guides.guide(GuideKey(source.id, streamId)) { client.shortEpg(streamId) }
+    }
+
+    /** Programs from an M3U source's shared guide. */
+    private suspend fun m3uGuide(source: SourceConfig, programs: (XMLTVGuide) -> List<GuideProgram>): ChannelGuide {
+        val shared = xmltvGuide(source) ?: throw M3UException.NoGuide
+        val guide = shared.value()
+        currentCoroutineContext().ensureActive()
+        // The shared guide reloads by itself every two hours. Ask it again
+        // in half an hour, or in five minutes if it hasn't loaded yet.
+        val again = Instant.now().plus(Duration.ofMinutes(if (guide == null) 5 else 30))
+        return ChannelGuide(guide?.let(programs) ?: emptyList(), again)
     }
 
     /** Where to play a channel from. It can carry a login: don't log it. */
@@ -201,10 +307,10 @@ class AppModel(
     private fun xtreamClient(source: SourceConfig): XtreamClient =
         XtreamClient(source.xtream ?: throw XtreamException.MissingLogin, http.askingAs(source.player))
 
-    private suspend fun playlist(source: SourceConfig): LoadedPlaylist = playlists.get(source.id) {
+    private suspend fun playlist(source: SourceConfig): LoadedChannels = playlists.get(source.id) {
         val address = source.m3u ?: throw M3UException.InvalidPlaylistAddress
         val playlist = M3UClient(address, http.askingAs(source.player)).playlist()
-        withContext(Dispatchers.Default) { LoadedPlaylist.of(playlist) }
+        withContext(Dispatchers.Default) { LoadedChannels.of(playlist) }
     }
 
     /** The source's shared guide, made the first time it's needed. Null when the source has no guide address. */

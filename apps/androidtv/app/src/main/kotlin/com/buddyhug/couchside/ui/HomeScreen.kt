@@ -20,6 +20,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,8 +36,12 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.channels.ChannelList
+import com.buddyhug.couchside.core.channels.EditedChannelList
+import com.buddyhug.couchside.core.channels.EditedFolder
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -48,7 +53,11 @@ private const val TAB_SOURCES = "tab:sources"
 private const val ADD_XTREAM = "add:xtream"
 private const val ADD_M3U = "add:m3u"
 
-private fun folderKey(source: SourceConfig, folder: SourceFolder) = "folder:${source.id}:${folder.id}"
+private fun folderKey(source: SourceConfig, folderId: String) = "folder:${source.id}:$folderId"
+
+private fun favoritesKey(source: SourceConfig) = "favorites:${source.id}"
+
+private fun editKey(source: SourceConfig) = "edit:${source.id}"
 
 private fun retryKey(source: SourceConfig) = "retry:${source.id}"
 
@@ -88,9 +97,12 @@ fun HomeScreen(model: AppModel, navigator: Navigator) {
         }
         Spacer(Modifier.height(18.dp))
         when (tab) {
-            LIVE_TV -> LiveTvList(model, focus) { source, folder ->
-                navigator.push(Screen.Channels(source.id, folder))
-            }
+            LIVE_TV -> LiveTvList(
+                model,
+                focus,
+                onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
+                onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
+            )
             else -> SourcesList(
                 model,
                 focus,
@@ -123,12 +135,19 @@ private fun TabChip(label: String, selected: Boolean, onSelect: () -> Unit, modi
 }
 
 /**
- * Each source's folders: Xtream categories, or M3U groups. Selecting one
- * opens its channels.
+ * Each source's favorites and folders, which are Xtream categories or M3U
+ * groups, as the person has edited them, and the way into the editor.
+ * Selecting a folder opens its channels. Holding OK on one offers to hide
+ * it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun LiveTvList(model: AppModel, focus: FocusMemory, onOpen: (SourceConfig, SourceFolder) -> Unit) {
+private fun LiveTvList(
+    model: AppModel,
+    focus: FocusMemory,
+    onOpen: (SourceConfig, ChannelListContent) -> Unit,
+    onEdit: (SourceConfig) -> Unit,
+) {
     // Shown at once when they loaded a moment ago, such as on the way back from a channel list.
     val folders = remember {
         mutableStateMapOf<String, List<SourceFolder>>().apply {
@@ -137,6 +156,8 @@ private fun LiveTvList(model: AppModel, focus: FocusMemory, onOpen: (SourceConfi
     }
     val problems = remember { mutableStateMapOf<String, String>() }
     var attempt by remember { mutableIntStateOf(0) }
+    var menuFor by remember { mutableStateOf<Pair<SourceConfig, EditedFolder>?>(null) }
+    var editProblem by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(model.sources, attempt) {
         for (source in model.sources) {
@@ -154,13 +175,23 @@ private fun LiveTvList(model: AppModel, focus: FocusMemory, onOpen: (SourceConfi
         }
     }
 
+    // Each source's folders with its edits: shown ones in their order, with their names.
+    val shown by remember {
+        derivedStateOf {
+            model.sources.associate { source ->
+                source.id to folders[source.id]?.let { EditedChannelList(ChannelList(it), model.edits(source)).shownFolders }
+            }
+        }
+    }
     val keys by remember {
         derivedStateOf {
             buildSet {
                 add(TAB_LIVE)
                 add(TAB_SOURCES)
                 for (source in model.sources) {
-                    folders[source.id]?.forEach { add(folderKey(source, it)) }
+                    if (model.edits(source).favorites.isNotEmpty()) add(favoritesKey(source))
+                    shown[source.id]?.forEach { add(folderKey(source, it.id)) }
+                    if (!folders[source.id].isNullOrEmpty()) add(editKey(source))
                     if (problems.containsKey(source.id)) add(retryKey(source))
                 }
             }
@@ -177,10 +208,21 @@ private fun LiveTvList(model: AppModel, focus: FocusMemory, onOpen: (SourceConfi
         contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        editProblem?.let { item(key = "edit-problem") { ProblemText(it) } }
         for (source in model.sources) {
             item(key = "header:${source.id}") { SectionHeader(source.label) }
             val problem = problems[source.id]
             val list = folders[source.id]
+            val shownFolders = shown[source.id].orEmpty()
+            if (list != null && problem == null && model.edits(source).favorites.isNotEmpty()) {
+                item(key = favoritesKey(source)) {
+                    ListRow(
+                        "★  Favorites",
+                        onClick = { onOpen(source, ChannelListContent.Favorites) },
+                        modifier = Modifier.remembersFocus(focus, favoritesKey(source)),
+                    )
+                }
+            }
             when {
                 problem != null -> {
                     item(key = "problem:${source.id}") { Message(problem) }
@@ -198,15 +240,48 @@ private fun LiveTvList(model: AppModel, focus: FocusMemory, onOpen: (SourceConfi
                 }
                 list == null -> item(key = "loading:${source.id}") { Loading("Loading channels…") }
                 list.isEmpty() -> item(key = "empty:${source.id}") { Message("This source has no live TV channels.") }
-                else -> items(list, key = { folderKey(source, it) }) { folder ->
-                    ListRow(
-                        folder.name,
-                        onClick = { onOpen(source, folder) },
-                        modifier = Modifier.remembersFocus(focus, folderKey(source, folder)),
-                    )
+                else -> {
+                    if (shownFolders.isEmpty()) {
+                        item(key = "all-hidden:${source.id}") {
+                            Message("Every folder is hidden. Edit folders and channels to show some.")
+                        }
+                    }
+                    items(shownFolders, key = { folderKey(source, it.id) }) { folder ->
+                        ListRow(
+                            folder.name,
+                            onClick = { onOpen(source, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))) },
+                            onLongClick = { menuFor = source to folder },
+                            modifier = Modifier.remembersFocus(focus, folderKey(source, folder.id)),
+                        )
+                    }
+                    item(key = editKey(source)) {
+                        ListRow(
+                            "Edit folders and channels",
+                            onClick = { onEdit(source) },
+                            titleColor = Palette.mute,
+                            modifier = Modifier.remembersFocus(focus, editKey(source)),
+                        )
+                    }
                 }
             }
         }
+    }
+
+    menuFor?.let { (source, folder) ->
+        ActionMenu(
+            folder.name,
+            listOf(
+                MenuAction("Hide this folder") {
+                    // Its row goes away: focus goes to the next one.
+                    val rows = shown[source.id].orEmpty()
+                    val position = rows.indexOfFirst { it.id == folder.id }
+                    val next = rows.getOrNull(position + 1) ?: rows.getOrNull(position - 1)
+                    focus.moveTo(next?.let { folderKey(source, it.id) } ?: editKey(source))
+                    editProblem = applyEdit(model, source) { it.withFolderHidden(folder.id, true) }
+                },
+            ),
+            onDismiss = { menuFor = null },
+        )
     }
 }
 

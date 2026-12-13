@@ -6,6 +6,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.model.AppModel
@@ -34,7 +35,10 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
             .build()
     }
 
-    val model: AppModel by lazy { AppModel(SourceStore(this), OkHttpGetting(http, cacheDir), MainScope()) }
+    val model: AppModel by lazy {
+        val scope = MainScope()
+        AppModel(SourceStore(this), ChannelEditStore(this, scope), OkHttpGetting(http, cacheDir), scope)
+    }
 
     /** Channel logos come through the same client. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =

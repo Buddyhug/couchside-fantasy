@@ -13,8 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import okhttp3.OkHttpClient
 
@@ -29,9 +30,28 @@ sealed interface Screen {
 
     class SourceDetail(val sourceId: String) : Screen
 
-    class Channels(val sourceId: String, val folder: SourceFolder) : Screen {
+    /** A folder's channels, or a source's favorites, to watch. */
+    class Channels(val sourceId: String, val content: ChannelListContent) : Screen {
         /** The channel to focus when the list shows: the one played last, or the one that had focus. */
         val focusKey: MutableState<String?> = mutableStateOf(null)
+    }
+
+    /** A source's folders, to show, hide, rename and put in order. */
+    class SourceEditor(val sourceId: String) : Screen
+
+    /** A folder's channels, or a source's favorites, to show, hide and put in order. */
+    class FolderEditor(val sourceId: String, val content: ChannelListContent) : Screen
+
+    /** One channel's edits. */
+    class ChannelEditor(val sourceId: String, val channel: SourceChannel) : Screen
+
+    /** The folder a channel shows in. */
+    class FolderPicker(val sourceId: String, val channel: SourceChannel) : Screen
+
+    /** The guide shown for a channel. */
+    class GuidePicker(val sourceId: String, val channel: SourceChannel) : Screen {
+        /** What's typed to find a guide in a long list. */
+        val search: MutableState<String> = mutableStateOf("")
     }
 
     /** Plays [channels] from [index]. Up and down move through them; [onChannel] hears each one. */
@@ -119,9 +139,15 @@ private fun ScreenContent(screen: Screen, model: AppModel, http: OkHttpClient, n
                     Screen.Player(screen.sourceId, channels, index, onChannel = { screen.focusKey.value = it }),
                 )
             },
+            onEdit = { navigator.push(Screen.ChannelEditor(screen.sourceId, it)) },
             onClose = { navigator.pop() },
         )
         is Screen.Player -> PlayerScreen(screen, model, http, onClose = { navigator.pop() })
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
+        is Screen.SourceEditor -> SourceEditorScreen(screen.sourceId, model, navigator)
+        is Screen.FolderEditor -> FolderEditorScreen(screen, model, navigator)
+        is Screen.ChannelEditor -> ChannelEditorScreen(screen, model, navigator)
+        is Screen.FolderPicker -> FolderPickerScreen(screen, model, onClose = { navigator.pop() })
+        is Screen.GuidePicker -> GuidePickerScreen(screen, model, navigator)
     }
 }

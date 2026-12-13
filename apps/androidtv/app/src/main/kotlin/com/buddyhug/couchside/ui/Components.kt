@@ -76,6 +76,8 @@ fun FocusSurface(
     color: Color = Palette.panel,
     focusedColor: Color = Palette.panelFocused,
     onFocused: (() -> Unit)? = null,
+    /** Holding OK down, which opens a row's menu, as on other TV apps. */
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -83,6 +85,7 @@ fun FocusSurface(
     val focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape)
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier.onFocusChanged {
             focused = it.isFocused
             if (it.isFocused) onFocused?.invoke()
@@ -149,8 +152,9 @@ fun ListRow(
     subtitle: String? = null,
     trailing: String? = "›",
     titleColor: Color = Palette.text,
+    onLongClick: (() -> Unit)? = null,
 ) {
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth()) { focused ->
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), onLongClick = onLongClick) { focused ->
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = titleColor, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

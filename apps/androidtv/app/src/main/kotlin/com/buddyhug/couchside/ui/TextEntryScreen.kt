@@ -35,13 +35,19 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buddyhug.couchside.core.channels.ChannelEditException
 
 /** Said wherever there's something to type: a phone keyboard is easier than the remote. */
 internal const val PHONE_KEYBOARD = "You can type or paste with the Google TV app on your phone."
 
-enum class TextKind { PLAIN, ADDRESS, PASSWORD }
+/** What's typed: [NUMBER] brings up the keyboard's digits, with a dot for numbers such as 2.1. */
+enum class TextKind { PLAIN, ADDRESS, PASSWORD, NUMBER }
 
-/** Something to type. The screen starts with [initial], and [onDone] gets what was typed. */
+/**
+ * Something to type. The screen starts with [initial], and [onDone] gets
+ * what was typed. [onDone] can throw [ChannelEditException] to say why it
+ * can't be kept: the reason shows under the field, and the screen stays.
+ */
 class TextEntry(
     val title: String,
     val initial: String,
@@ -60,13 +66,18 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
     // Not saved with the screen's state: it can be a password.
     val state = remember { TextFieldState(entry.initial) }
     var shown by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
     val field = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     // Follows focus itself: the field can take focus as the screen appears, before an interaction source hears of it.
     var focused by remember { mutableStateOf(false) }
     val done = {
-        entry.onDone(state.text.toString())
-        onClose()
+        try {
+            entry.onDone(state.text.toString())
+            onClose()
+        } catch (e: ChannelEditException) {
+            problem = e.message
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -121,7 +132,11 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
-                    keyboardType = if (entry.kind == TextKind.ADDRESS) KeyboardType.Uri else KeyboardType.Text,
+                    keyboardType = when (entry.kind) {
+                        TextKind.ADDRESS -> KeyboardType.Uri
+                        TextKind.NUMBER -> KeyboardType.Decimal
+                        else -> KeyboardType.Text
+                    },
                     imeAction = ImeAction.Done,
                 ),
                 onKeyboardAction = { done() },
@@ -131,6 +146,7 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
             )
         }
         entry.hint?.let { Footnote(it) }
+        problem?.let { ProblemText(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionButton("Done", onClick = done, primary = true)
             if (entry.kind == TextKind.PASSWORD) {

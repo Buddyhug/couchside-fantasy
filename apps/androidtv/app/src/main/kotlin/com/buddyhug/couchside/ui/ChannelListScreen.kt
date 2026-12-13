@@ -35,7 +35,12 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.R
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.channels.ChannelEditException
+import com.buddyhug.couchside.core.channels.ChannelEdits
+import com.buddyhug.couchside.core.channels.EditedChannelList
+import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
@@ -43,12 +48,17 @@ import java.time.Instant
 
 private const val RETRY = "retry"
 
-/** The channels in one folder, with what's on now and next. Selecting one plays it full screen. */
+/**
+ * The channels in one folder, or a source's favorites, as the person edited
+ * them, with what's on now and next. Selecting one plays it full screen.
+ * Holding OK on one offers to favorite, hide or edit it.
+ */
 @Composable
 fun ChannelListScreen(
     screen: Screen.Channels,
     model: AppModel,
     onPlay: (List<LiveChannel>, Int) -> Unit,
+    onEdit: (SourceChannel) -> Unit,
     onClose: () -> Unit,
 ) {
     val source = model.source(screen.sourceId)
@@ -56,19 +66,23 @@ fun ChannelListScreen(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    val folder = screen.folder
-    var channels by remember { mutableStateOf(model.cachedChannels(source, folder.id)) }
+    val content = screen.content
+    val needsWhole = model.needsWholeList(source, content)
+    var loaded by remember { mutableStateOf(model.cachedChannels(source, content)) }
     var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var playProblem by remember { mutableStateOf<String?>(null) }
+    var menuFor by remember { mutableStateOf<LiveChannel?>(null) }
     val focus = remember { FocusMemory(screen.focusKey) }
     val listState = rememberLazyListState()
     val clock = rememberMinuteClock()
 
-    LaunchedEffect(attempt) {
-        if (channels != null) return@LaunchedEffect
+    // Again when a channel is moved into the folder: only the source's whole list has it.
+    LaunchedEffect(attempt, needsWhole) {
+        val current = loaded
+        if (current != null && (current.isWhole || !needsWhole)) return@LaunchedEffect
         try {
-            channels = model.channels(source, folder.id)
+            loaded = model.channels(source, content)
             problem = null
         } catch (e: CancellationException) {
             throw e
@@ -77,7 +91,22 @@ fun ChannelListScreen(
         }
     }
 
-    val list = channels
+    val edits = model.edits(source)
+    val list = remember(loaded, edits) {
+        loaded?.let { channels ->
+            val edited = EditedChannelList(channels.list, edits)
+            channels.live(
+                when (content) {
+                    ChannelListContent.Favorites -> edited.shownFavorites
+                    is ChannelListContent.Folder -> edited.shownChannels(content.folder.id)
+                },
+            )
+        }
+    }
+    val title = when (content) {
+        ChannelListContent.Favorites -> "Favorites"
+        is ChannelListContent.Folder -> edits.folderNames[content.folder.id] ?: content.folder.name
+    }
     val shownProblem = problem
     val keys = remember(list, shownProblem) {
         buildSet {
@@ -103,7 +132,7 @@ fun ChannelListScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
-        ScreenTitle(folder.name, subtitle = source.label)
+        ScreenTitle(title, subtitle = source.label)
         playProblem?.let { ProblemText(it) }
         when {
             shownProblem != null -> {
@@ -118,7 +147,13 @@ fun ChannelListScreen(
                 )
             }
             list == null -> Loading()
-            list.isEmpty() -> Message("No channels here.")
+            list.isEmpty() -> Message(
+                if (content == ChannelListContent.Favorites) {
+                    "No favorites to show. Hold down OK on a channel to add it."
+                } else {
+                    "No channels here."
+                },
+            )
             else -> {
                 val numbered = remember(list) { list.any { it.number != null } }
                 LazyColumn(
@@ -142,6 +177,7 @@ fun ChannelListScreen(
                                     onPlay(list, index)
                                 }
                             },
+                            onLongClick = { menuFor = channel },
                             modifier = Modifier.remembersFocus(focus, channel.id),
                         )
                     }
@@ -149,6 +185,42 @@ fun ChannelListScreen(
             }
         }
     }
+
+    menuFor?.let { channel ->
+        val favorite = channel.id in edits.favorites
+        // Hiding the channel takes its row away: focus goes to the next one.
+        val shown = list.orEmpty()
+        val position = shown.indexOfFirst { it.id == channel.id }
+        val neighbor = shown.getOrNull(position + 1) ?: shown.getOrNull(position - 1)
+        ActionMenu(
+            channel.name,
+            listOfNotNull(
+                MenuAction(if (favorite) "Remove from Favorites" else "Add to Favorites") {
+                    if (favorite && content == ChannelListContent.Favorites) neighbor?.let { focus.moveTo(it.id) }
+                    playProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
+                },
+                MenuAction("Hide this channel") {
+                    neighbor?.let { focus.moveTo(it.id) }
+                    playProblem = applyEdit(model, source) { it.withChannelHidden(channel.id, true) }
+                },
+                loaded?.list?.channel(channel.id)?.let { sourceChannel ->
+                    MenuAction("Edit this channel") { onEdit(sourceChannel) }
+                },
+            ),
+            onDismiss = { menuFor = null },
+        )
+    }
+}
+
+/**
+ * Makes an edit to a source's channels. Returns why it couldn't be made, to
+ * show the person, or null when it was.
+ */
+internal fun applyEdit(model: AppModel, source: SourceConfig, change: (ChannelEdits) -> ChannelEdits): String? = try {
+    model.edit(source, change)
+    null
+} catch (e: ChannelEditException) {
+    e.message
 }
 
 /** A channel: its logo, number and name, and what's on now and next. */
@@ -160,10 +232,11 @@ private fun ChannelRow(
     clock: State<Instant>,
     numbered: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val guide by rememberGuide(model, source, channel)
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), onLongClick = onLongClick) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ChannelLogo(channel.iconUrl, Modifier.size(width = 72.dp, height = 48.dp))
             Spacer(Modifier.width(16.dp))
