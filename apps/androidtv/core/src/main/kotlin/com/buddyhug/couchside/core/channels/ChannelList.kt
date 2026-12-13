@@ -67,6 +67,12 @@ class ChannelList(folders: List<SourceFolder>, channels: List<SourceChannel> = e
     /** The channels the source puts in a folder, in order. */
     fun channels(inFolder: String): List<SourceChannel> = positionsByFolder[inFolder]?.map(channels::get) ?: emptyList()
 
+    /** Where the channel with this key is in [channels]. */
+    internal fun position(ofChannel: String): Int? = channelPositions[ofChannel]
+
+    /** Where a folder's channels are in [channels], in order. */
+    internal fun positions(inFolder: String): List<Int> = positionsByFolder[inFolder] ?: emptyList()
+
     companion object {
         /** An Xtream source's list: its live categories, and all its live streams keyed by stream id. */
         fun of(categories: List<XtreamCategory>, streams: List<XtreamLiveStream>) = ChannelList(
