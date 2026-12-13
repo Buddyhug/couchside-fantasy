@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.io.File
 import java.time.Instant
 
 class XtreamCredentialsTest {
@@ -256,6 +257,69 @@ class XtreamClientTest {
             listOf("http://iptv.example.com:8080/player_api.php?username=alice&password=s3cret&action=get_live_streams&category_id=1"),
             http.requests,
         )
+    }
+
+    @Test
+    fun `liveStreams() saves every channel to a file, reads it a channel at a time, and deletes it`() = runTest {
+        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        val http = DownloadOnlyHttp { it.writeBytes(bom + Fixture.data("xtream/live-streams.json")) }
+        val streams = XtreamClient(login, http).liveStreams()
+        assertEquals(listOf(101, 102, 201), streams.map { it.id })
+        assertEquals(
+            listOf("http://iptv.example.com:8080/player_api.php?username=alice&password=s3cret&action=get_live_streams"),
+            http.requests,
+        )
+        assertTrue(http.files.none { it.exists() })
+    }
+
+    @Test
+    fun `every channel can run past what's held in memory`() = runTest {
+        val count = 60_000
+        val http = DownloadOnlyHttp { file ->
+            file.bufferedWriter().use { out ->
+                out.write("[")
+                for (i in 1..count) {
+                    if (i > 1) out.write(",")
+                    out.write("""{"num":$i,"name":"Example Channel $i","stream_id":$i,"category_id":"${i % 300}",""")
+                    out.write(""""direct_source":"${"x".repeat(220)}"}""")
+                }
+                out.write("]")
+            }
+        }
+        val streams = XtreamClient(login, http).liveStreams()
+        assertTrue(http.sizes.single() > MAX_RESPONSE_BYTES)
+        assertEquals(count, streams.size)
+        assertEquals("Example Channel 60000", streams.last().name)
+        assertTrue(http.files.none { it.exists() })
+    }
+
+    @Test
+    fun `a turned-down login or a server error while saving every channel is reported, and the file deleted`() = runTest {
+        for ((status, error) in listOf(403 to XtreamException.LoginRejected(403), 502 to XtreamException.HttpStatus(502))) {
+            val http = DownloadOnlyHttp(status) { it.writeText("Nope") }
+            assertEquals(error, assertFailsWith<XtreamException> { XtreamClient(login, http).liveStreams() })
+            assertTrue(http.files.none { it.exists() })
+        }
+    }
+
+    /** A server whose answers only come saved to a file, as big ones do on the Shield. Asking for one in memory fails the test. */
+    private class DownloadOnlyHttp(private val status: Int = 200, private val write: (File) -> Unit) : HttpGetting {
+        val requests = mutableListOf<String>()
+        val files = mutableListOf<File>()
+        val sizes = mutableListOf<Long>()
+
+        override suspend fun get(url: String): HttpResponse = throw AssertionError("Asked to hold an answer in memory")
+
+        override suspend fun download(url: String): HttpDownload {
+            requests += url
+            val file = File.createTempFile("couchside-test", ".json")
+            write(file)
+            files += file
+            sizes += file.length()
+            return HttpDownload(file, status)
+        }
+
+        override fun askingAs(player: PlayerAgent?): HttpGetting = this
     }
 
     @Test

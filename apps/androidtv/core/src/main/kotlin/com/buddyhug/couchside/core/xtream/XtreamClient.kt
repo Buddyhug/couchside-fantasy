@@ -6,14 +6,19 @@ import com.buddyhug.couchside.core.PlayerAnswer
 import com.buddyhug.couchside.core.askAsPlayers
 import com.buddyhug.couchside.core.guide.GuideProgram
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.DecodeSequenceMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.decodeToSequence
+import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
+import java.io.File
 
 /** Talks to one Xtream Codes server through `player_api.php`. */
 class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGetting) {
@@ -46,12 +51,22 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
 
     /**
      * The live channels in one category, or all of them when [categoryId] is
-     * null. All of them can run to tens of thousands, so prefer a category.
+     * null. All of them can run to tens of thousands of channels and tens of
+     * megabytes, more than [HttpGetting.get] holds in memory, so they're
+     * saved to a file and read a channel at a time. Prefer a category when
+     * one will do.
      */
     suspend fun liveStreams(categoryId: String? = null): List<XtreamLiveStream> {
-        val query = mutableListOf("action" to "get_live_streams")
-        if (categoryId != null) query += "category_id" to categoryId
-        return list(query, XtreamLiveStream::fromJson)
+        if (categoryId != null) {
+            return list(listOf("action" to "get_live_streams", "category_id" to categoryId), XtreamLiveStream::fromJson)
+        }
+        val download = http.download(credentials.apiUrl(listOf("action" to "get_live_streams")))
+        try {
+            checkStatus(download.status)
+            return readList(download.file, XtreamLiveStream::fromJson)
+        } finally {
+            download.file.delete()
+        }
     }
 
     /**
@@ -83,13 +98,34 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
         }
     }
 
+    /**
+     * A list saved to a file, read an element at a time so a long one never
+     * sits in memory whole. Elements [convert] turns down are skipped, as
+     * [list] does.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    private suspend fun <T : Any> readList(file: File, convert: (JsonObject) -> T?): List<T> = withContext(Dispatchers.IO) {
+        BufferedInputStream(file.inputStream()).use { input ->
+            skipBom(input)
+            try {
+                val kept = ArrayList<T>()
+                for (element in json.decodeToSequence(input, JsonElement.serializer(), DecodeSequenceMode.ARRAY_WRAPPED)) {
+                    ensureActive()
+                    (element as? JsonObject)?.let(convert)?.let(kept::add)
+                }
+                kept
+            } catch (e: SerializationException) {
+                throw XtreamException.UnexpectedResponse
+            } catch (e: IllegalArgumentException) {
+                throw XtreamException.UnexpectedResponse
+            }
+        }
+    }
+
     private suspend fun get(query: List<Pair<String, String>>): ByteArray {
         val response = http.get(credentials.apiUrl(query))
-        return when (response.status) {
-            in 200..299 -> response.body
-            401, 403 -> throw XtreamException.LoginRejected(response.status)
-            else -> throw XtreamException.HttpStatus(response.status)
-        }
+        checkStatus(response.status)
+        return response.body
     }
 
     private companion object {
@@ -106,5 +142,22 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
         /** 3 when the body starts with a UTF-8 byte-order mark, which JSON readers trip over. */
         fun bomLength(body: ByteArray): Int =
             if (body.size >= 3 && body[0] == 0xEF.toByte() && body[1] == 0xBB.toByte() && body[2] == 0xBF.toByte()) 3 else 0
+
+        /** Reads past a UTF-8 byte-order mark at the start of [input], if there is one. */
+        fun skipBom(input: BufferedInputStream) {
+            input.mark(3)
+            // Byte by byte: Android 11 has no readNBytes.
+            val start = ByteArray(3) { input.read().toByte() }
+            if (bomLength(start) == 0) input.reset()
+        }
+
+        /** Turns an HTTP status other than 2xx into the error it means. */
+        fun checkStatus(status: Int) {
+            when (status) {
+                in 200..299 -> return
+                401, 403 -> throw XtreamException.LoginRejected(status)
+                else -> throw XtreamException.HttpStatus(status)
+            }
+        }
     }
 }
