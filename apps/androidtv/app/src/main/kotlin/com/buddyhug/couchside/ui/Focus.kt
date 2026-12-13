@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.first
 
 /**
  * Which row of a screen had focus last, so the screen can give it focus
@@ -39,6 +41,14 @@ class FocusMemory(private val saved: MutableState<String?>) {
         saved.value = key
         pending = true
     }
+
+    /**
+     * For [remembersFocus]: whether [key] getting focus counts as the
+     * person's choice. It doesn't while focus is on its way to another row,
+     * such as when a menu closes and the Shield gives focus to the screen's
+     * first row by itself, before the row it's going to can take it.
+     */
+    fun counts(key: String): () -> Boolean = { !pending || this.key == key }
 }
 
 /** A [FocusMemory] that starts on [initial] and is kept with the screen. */
@@ -51,15 +61,20 @@ fun rememberFocusMemory(initial: String?): FocusMemory {
 /**
  * Marks this as the row called [key] on a screen with [memory]: it takes
  * focus when it's the row to give focus back to, and it's remembered when it
- * gets focus, if [records] says so. A row that's on screen before the others
- * load can say no while focus waits for one of them: the Shield gives a new
- * screen's first row focus by itself, and that isn't the person's choice.
+ * gets focus, if [records] says so. By default it isn't while focus is on its
+ * way to another row ([FocusMemory.counts]): the Shield gives a screen's
+ * first row focus by itself, as a screen opens or a menu closes, and that
+ * isn't the person's choice.
  */
 @Composable
-fun Modifier.remembersFocus(memory: FocusMemory, key: String, records: () -> Boolean = { true }): Modifier {
+fun Modifier.remembersFocus(memory: FocusMemory, key: String, records: () -> Boolean = memory.counts(key)): Modifier {
     val requester = remember { FocusRequester() }
     if (memory.pending && memory.key == key) {
+        val window = LocalWindowInfo.current
         LaunchedEffect(Unit) {
+            // Not while a menu is still over the screen, such as one whose action took this row's
+            // place: as it closes, the Shield gives focus back to the screen, and that would win.
+            snapshotFlow { window.isWindowFocused }.first { it }
             // A frame first, so the row is laid out and can take focus.
             withFrameNanos { }
             try {
