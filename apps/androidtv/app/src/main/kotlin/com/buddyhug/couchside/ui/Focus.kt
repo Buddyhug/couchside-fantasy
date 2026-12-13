@@ -51,10 +51,12 @@ fun rememberFocusMemory(initial: String?): FocusMemory {
 /**
  * Marks this as the row called [key] on a screen with [memory]: it takes
  * focus when it's the row to give focus back to, and it's remembered when it
- * gets focus.
+ * gets focus, if [records] says so. A row that's on screen before the others
+ * load can say no while focus waits for one of them: the Shield gives a new
+ * screen's first row focus by itself, and that isn't the person's choice.
  */
 @Composable
-fun Modifier.remembersFocus(memory: FocusMemory, key: String): Modifier {
+fun Modifier.remembersFocus(memory: FocusMemory, key: String, records: () -> Boolean = { true }): Modifier {
     val requester = remember { FocusRequester() }
     if (memory.pending && memory.key == key) {
         LaunchedEffect(Unit) {
@@ -68,7 +70,7 @@ fun Modifier.remembersFocus(memory: FocusMemory, key: String): Modifier {
             memory.pending = false
         }
     }
-    return focusRequester(requester).onFocusChanged { if (it.isFocused) memory.focused(key) }
+    return focusRequester(requester).onFocusChanged { if (it.isFocused && records()) memory.focused(key) }
 }
 
 /**

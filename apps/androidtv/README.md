@@ -2,11 +2,13 @@
 
 The Android TV app, for the NVIDIA Shield. Since December 11, 2026 the Shield is the main TV and the Apple TV app ([../tvos/README.md](../tvos/README.md)) is paused. It's the same lean Couchside, in Kotlin: live TV from your own sources, now and next, and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Edit the channel list: hide, rename, renumber and reorder folders and channels, add favorites, and pick another guide when a match is wrong ([below](#editing-channels)). Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
+**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Edit the channel list: hide, rename, renumber and reorder folders and channels, add favorites, and pick another guide when a match is wrong ([below](#editing-channels)). Search every source's channels and folders by name or number ([below](#searching)). Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
 
 Tried on the Shield on December 11, 2026, against a made-up test server on the PC: adding both kinds of source, folders, now and next, playing a channel, changing channels, a channel the server refuses, and removing a source. Not yet with a real provider.
 
 The channel editor was tried on December 13, 2026 on the PC's Android emulator, with its screen set to 1920×1080, against the same test server: every kind of edit for both kinds of source, moving with the D-pad, both guide pickers, undoing, and edits kept after Couchside restarts. Not yet on the Shield itself.
+
+Search was tried on December 13, 2026 on the Android TV emulator (Android 11, with the Shield's 192 MB for an app), against the same test server with 1,800 more made-up channels in 30 more folders: names, numbers, accents, names typed without their spaces or punctuation, folders, a search that finds more than 200, one that finds nothing, a channel list that takes seconds to load, a server that can't be reached and Try again, playing a channel found and changing channel from there, and the hold-OK menu. Not yet on the Shield itself.
 
 Not built yet:
 - A full guide grid. The channel list shows only now and next.
@@ -21,9 +23,9 @@ Not built yet:
 | `app/.../data/` | `SourceStore` (the encrypted sources file), `ChannelEditStore` (each source's channel edits) and `OkHttpGetting` (core's HTTP on OkHttp). |
 | `app/.../model/` | `AppModel`: the saved sources and their edits, and the folders, channels and guides loaded from them. |
 | `app/.../playback/` | `LivePlayback`: ExoPlayer for one live channel, with the retries described below. |
-| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, adding a source, source details, typing, and the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`). |
+| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, search (`SearchScreen`), adding a source, source details, typing, and the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`). |
 
-The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), and it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
+The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`), and it searches channels and folders by name or number (`ChannelSearch.kt`, [below](#searching)). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
 
 ## Building
 
@@ -90,13 +92,26 @@ To move a folder or channel, hold down OK on it and choose Move, then press up o
 
 It's the Apple TV app's editor ([../tvos/README.md](../tvos/README.md#editing-channels)), with the same rules for how edits apply (`EditedChannelList`), the same keys for channels (`ChannelKey`) and the same JSON, and the core runs the Swift tests, ported. What's different on the Shield:
 - **Where edits are kept.** Each source's edits are a file of their own in the app's no-backup folder (`channel-edits/<source id>.json`), written off the main thread. One source's edits are still capped at 256 KB, but there's no cap on every source's together: that one comes from tvOS's small settings store, and Android doesn't clear an app's files when space runs low. Removing a source removes its file. Android backup is off, so uninstalling Couchside loses them.
-- **Loading.** The Apple TV app loads an Xtream source's whole channel list. The Shield keeps loading a folder at a time, and loads the whole list only when an edit needs it: for Favorites, for a folder with channels moved into it, and for the guide picker. A provider with thousands of channels sends that list as one answer bigger than the 16 MB limit (below), so it goes to a file and is read a channel at a time.
+- **Loading.** The Apple TV app loads an Xtream source's whole channel list. The Shield keeps loading a folder at a time, and loads the whole list only when it's needed: for Favorites, for a folder with channels moved into it, for the guide picker, and for Search. A provider with thousands of channels sends that list as one answer bigger than the 16 MB limit (below), so it goes to a file and is read a channel at a time.
 - **The remote.** Holding down OK takes the place of holding down the touch surface, and the D-pad moves a folder or channel. The editor's questions and menus open over the screen.
+
+## Searching
+
+**Search**, at the top of Live TV, finds channels by name or number, and folders by name, in every source at once. It opens with the keyboard up. A source with hundreds of folders is a long way to scroll, and this is the quick way to a channel.
+
+- **What counts.** Case, accents, spaces and punctuation don't: "tele quebec" finds Télé-Québec, "espn2" finds ESPN 2, and "ae" finds A&E. A channel is found by the name it shows, the name its source gives it when it's been renamed, or its number. A folder is found by either of its names.
+- **What's found.** What Live TV shows: channels in folders that aren't hidden, and favorites wherever they are. Hidden channels, and the channels in hidden folders, aren't.
+- **The order.** A channel whose number is what was typed comes first, then names that are what was typed, then names that start with it, then names with a word that starts with it, then names with every word typed, in any order, and last, names with it anywhere. Among equal matches, favorites come first, then channels in Live TV's order, then folders.
+- **Long lists.** The first 200 show, with how many were found. Typing more of the name finds the others.
+- **The remote.** OK on a channel plays it, and Up and Down in the player then move through the channels found in its source. Back comes back to the results, on the channel that was playing. OK on a folder opens it. Holding down OK on a channel offers to add it to Favorites or go to it in its folder.
+
+Search needs each source's whole channel list, so it starts loading the lists when Search opens, while the name is still being typed. Folders show as soon as a source's folders are in, and its channels once the whole list is. The lists are kept for 10 minutes, so a second search is instant. The rules are in the core (`ChannelSearch.kt`), with tests; CouchsideKit doesn't have them yet.
 
 ## The remote
 
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
+- **Search:** the keyboard comes up as Search opens. In the results, OK plays a channel or opens a folder, and holding down OK on a channel opens its menu.
 - **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK, Left, Right or Info shows the channel banner for 4 seconds. When a channel won't play, OK tries it again.
 
 ## Playback

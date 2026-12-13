@@ -54,6 +54,18 @@ sealed interface Screen {
         val search: MutableState<String> = mutableStateOf("")
     }
 
+    /** Channels and folders found by name or number, in every source. */
+    class Search : Screen {
+        /** What was typed to find. */
+        val query: MutableState<String> = mutableStateOf("")
+
+        /** The row to focus when the results show: the channel played last, or the one that had focus. */
+        val focusKey: MutableState<String?> = mutableStateOf(SEARCH_FIELD)
+
+        /** The last results, to show at once when the screen shows again. */
+        internal val results: MutableState<SearchResults?> = mutableStateOf(null)
+    }
+
     /** Plays [channels] from [index]. Up and down move through them; [onChannel] hears each one. */
     class Player(
         val sourceId: String,
@@ -142,6 +154,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, http: OkHttpClient, n
             onEdit = { navigator.push(Screen.ChannelEditor(screen.sourceId, it)) },
             onClose = { navigator.pop() },
         )
+        is Screen.Search -> SearchScreen(screen, model, navigator)
         is Screen.Player -> PlayerScreen(screen, model, http, onClose = { navigator.pop() })
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
         is Screen.SourceEditor -> SourceEditorScreen(screen.sourceId, model, navigator)
