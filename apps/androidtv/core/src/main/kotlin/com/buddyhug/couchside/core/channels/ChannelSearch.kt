@@ -120,7 +120,6 @@ fun EditedChannelList.search(query: SearchQuery): List<ChannelSearchResult> {
     val ordered = folders
     val folderRanks = HashMap<String, Int>(ordered.size)
     ordered.forEachIndexed { index, folder -> folderRanks[folder.id] = index }
-    val shown = ordered.filter { !it.isHidden }.mapTo(HashSet()) { it.id }
     val favoriteRanks = HashMap<String, Int>()
     edits.favorites.forEachIndexed { index, id -> favoriteRanks.putIfAbsent(id, index) }
 
@@ -130,8 +129,7 @@ fun EditedChannelList.search(query: SearchQuery): List<ChannelSearchResult> {
         val renamed = edits.channelNames[source.id]
         val byShown = query.match(renamed ?: source.name, edits.channelNumbers[source.id] ?: source.number)
         val match = best(byShown, renamed?.let { query.match(source.name) }) ?: continue
-        val channel = channel(source.id) ?: continue
-        if (channel.isHidden || !(channel.isFavorite || channel.folderId in shown)) continue
+        val channel = shownChannel(source.id) ?: continue
         found += ChannelSearchResult(channel, folder(channel.folderId), match)
     }
 
