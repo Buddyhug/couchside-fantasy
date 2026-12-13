@@ -7,13 +7,24 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | Method & path | Who | Purpose |
 |---|---|---|
 | `GET /health` | anyone | `{ok:true, version}` |
-| `POST /pair` | TV | Start pairing → `{code, url, expiresAt}`. Show `url` as a QR code. |
-| `GET /pair/:code` | phone | Redirects to Yahoo OAuth. |
+| `POST /pair` | TV | Start pairing → `{code, url, expiresAt, pairingToken}`. Show `url` as a QR code, with `code`. Then open `/ws` with the pairing token to hear how it goes ([Pairing](#pairing)). 503 `pairing_unavailable` until the bridge's .env has the Yahoo settings; 429 `rate_limited` while 20 pairings are open. |
+| `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
+| `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. |
 | `GET /oauth/yahoo/callback` | Yahoo | Stores tokens, completes pairing, notifies the TV over the WebSocket. |
 | `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]` |
 | `PUT /device/settings` | paired device | `{leagueId, teamId, sources:[Source]}` |
 | `GET /chat` | browser | Mobile chat web page (Yahoo sign-in → league check). |
-| `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>` or the chat session cookie. |
+| `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>`, the pairing token while a TV pairs, or the chat session cookie. Anything else gets a plain 401. |
+
+## Pairing
+
+1. The TV calls `POST /pair`. It shows `url` as a QR code, with `code` and `<bridge>/pair` beside it for typing the code instead. The code is 8 letters and digits, with no 0, O, 1, I or L, and works for 10 minutes.
+2. The TV opens `/ws` with `Authorization: Bearer <pairingToken>`. On this socket it hears only `paired`, or an `error`: `pairing_failed` when the phone's sign-in didn't finish (the code still works, so the TV keeps showing it), or `pairing_expired` when the 10 minutes are up, and the socket closes.
+3. The phone opens `url`, signs in to Yahoo and comes back to the callback. The bridge keeps the Yahoo tokens, encrypted, against a new device.
+4. The bridge sends `paired {deviceToken}` and closes the pairing socket. A TV that wasn't connected at that moment gets `paired` as soon as it connects with the pairing token, until the 10 minutes are up.
+5. The TV keeps the device token in its secure storage and connects to `/ws` with it from then on. That first connection finishes the pairing, and the pairing token stops working. A device that never connects with its token is dropped when the code expires.
+
+The bridge keeps device tokens and pairing tokens only as SHA-256 hashes, and Yahoo tokens sealed with AES-256-GCM under `TOKEN_ENCRYPTION_KEY`. Access tokens are renewed a minute before they run out. When Yahoo takes a sign-in back, as when the person changes their Yahoo password, the device has to pair again.
 
 ## Models
 
@@ -94,8 +105,8 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 | `chat` | `{message}` | Same shield rule when `refPlayId` is set. |
 | `react` | `{messageId, reactions}` | |
 | `presence` | `{presence: Presence[]}` | Whole list; it's small. |
-| `paired` | `{deviceToken}` | Pairing finished. |
-| `error` | `{code, message}` | e.g. `yahoo_reauth_required`, `rate_limited`. |
+| `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
+| `error` | `{code, message}` | e.g. `yahoo_reauth_required`, `rate_limited`. While pairing: `pairing_failed`, `pairing_expired`. |
 
 ### Client → server
 

@@ -24,6 +24,7 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
 - Record a game day (ESPN's scoreboard; Yahoo joins in Phase 1): `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. Recordings go to `bridge/data/recordings/`.
+- Pair a device without the TV app: with the bridge running and the four Phase 1 values in `.env`, `cd bridge && npm run pair`, then open the printed link on a phone. The device token lands in `bridge/data/device-token`; never print or commit it.
 - Replay: `npm run replay -- <recording> --speed 5`, for example `test/fixtures/sundays/2026-12-10.jsonl.br`, a real game. `--from 16:25` jumps ahead.
 - CouchsideKit (the tvOS app's logic, no UI): `cd apps/tvos/CouchsideKit && swift test`. On GitHub it runs on Linux (`.github/workflows/couchsidekit.yml`), so put testable logic there rather than in the app.
 - TestFlight: `gh workflow run testflight.yml --ref <branch>`, once `testflight.yml` is on main and the four App Store Connect secrets are set (`apps/tvos/README.md`, TestFlight). David adds the secrets himself; never ask for the API key.

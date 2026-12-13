@@ -1,10 +1,9 @@
 import type { AddressInfo } from 'node:net';
-import Database from 'better-sqlite3';
 import type { FastifyInstance } from 'fastify';
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
-import type { VerifyDeviceToken } from '../src/ws/server.js';
+import { buildApp, type AppDeps } from '../src/app.js';
+import { memoryDb } from './helpers/bridge.js';
 
 let app: FastifyInstance | undefined;
 
@@ -13,8 +12,8 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function startBridge(verifyDeviceToken?: VerifyDeviceToken): Promise<string> {
-  app = await buildApp({ config: { logLevel: 'silent' }, db: new Database(':memory:'), verifyDeviceToken });
+async function startBridge(verifyDeviceToken?: AppDeps['verifyDeviceToken']): Promise<string> {
+  app = await buildApp({ config: { logLevel: 'silent' }, db: memoryDb(), verifyDeviceToken });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const { port } = app.server.address() as AddressInfo;
   return `ws://127.0.0.1:${port}`;
@@ -39,13 +38,13 @@ describe('GET /ws', () => {
     expect(await connect(`${url}/ws`)).toBe(401);
   });
 
-  it('refuses every token until pairing exists', async () => {
+  it('refuses a token no device has', async () => {
     const url = await startBridge();
     expect(await connect(`${url}/ws`, 'made-up-token')).toBe(401);
   });
 
   it('opens for a paired device and drops it when the bridge stops', async () => {
-    const url = await startBridge((token) => (token === 'good-token' ? { deviceId: 'tv-1' } : null));
+    const url = await startBridge((token: string) => (token === 'good-token' ? { deviceId: 'tv-1' } : null));
     expect(await connect(`${url}/ws`, 'wrong-token')).toBe(401);
 
     const ws = await connect(`${url}/ws`, 'good-token');

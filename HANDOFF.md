@@ -113,9 +113,9 @@ Back off outside game windows. Yahoo's rate limits aren't published in detail, s
 3. Set the redirect URI to the bridge's public HTTPS URL, then put the client ID and secret in `.env`.
 
 **Pairing flow (TV sign-in):**
-1. The TV calls `POST /pair` and gets `{code, url}`, then shows the URL as a QR code plus the code.
+1. The TV calls `POST /pair` and gets `{code, url, pairingToken}`, then shows the URL as a QR code plus the code, and listens on the WebSocket with the pairing token.
 2. The phone opens `url`, which redirects to Yahoo sign-in, then to the callback. The bridge stores the encrypted refresh token against that device.
-3. The bridge pushes `paired` over the TV's WebSocket.
+3. The bridge pushes `paired` over the TV's WebSocket. The details are in `docs/bridge-api.md` (Pairing). *Built in the bridge, with `npm run pair` standing in for the TV until the TV app has it.*
 4. The TV picks a league and team, defaulting to the only one if there's just one.
 
 ### 4.2 Sources in Couchside
