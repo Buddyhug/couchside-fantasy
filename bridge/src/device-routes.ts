@@ -4,11 +4,14 @@ import { YahooApiError } from './yahoo/api.js';
 import { leagueKeyOf } from './yahoo/leagues.js';
 import type { YahooLeagues } from './yahoo/reader.js';
 
+/** Where the device's leagues come from: Yahoo, or a replay's recording. */
+export type LeagueLister = Pick<YahooLeagues, 'leagues'>;
+
 export type DeviceRoutesDeps = {
   /** The device whose token is in the request's Authorization header, or null. */
   authenticate: (req: FastifyRequest) => string | null;
-  /** Null until .env has the Yahoo settings. */
-  leagues: YahooLeagues | null;
+  /** Null until .env has the Yahoo settings, unless a replay stands in for Yahoo. */
+  leagues: LeagueLister | null;
   settings: DeviceSettingsStore | null;
   /** What .env still needs, while `leagues` is null. */
   missing: readonly string[];

@@ -23,10 +23,10 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Bridge (Node 24 LTS): `cd bridge && npm ci --ignore-scripts && npm test`, then `npm run dev` for a local server at http://localhost:8787/health
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
-- Record a game day (ESPN's scoreboard; Yahoo joins in Phase 1): `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. Recordings go to `bridge/data/recordings/`.
+- Record a game day: `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. It records ESPN's scoreboard, and Yahoo for each team a paired device follows once `.env` has the Yahoo values. Recordings go to `bridge/data/recordings/` and hold real league data: never commit them.
 - Pair a device without the TV app: with the bridge running and the four Phase 1 values in `.env`, `cd bridge && npm run pair`, then open the printed link on a phone. The device token lands in `bridge/data/device-token`; never print or commit it.
 - Replay: `npm run replay -- <recording> --speed 5`, for example `test/fixtures/sundays/2026-12-10.jsonl.br`, a real game. `--from 16:25` jumps ahead.
-- Bridge on a replay, for demos: `npm run dev -- --replay <recording> --speed 5` serves the recorded games over the WebSocket instead of ESPN's. Yahoo is still read live.
+- Bridge on a replay, for demos: `npm run dev -- --replay <recording> --speed 5` serves the recorded games over the WebSocket instead of ESPN's, and Yahoo's recorded answers instead of Yahoo's when the recording has them.
 - CouchsideKit (the tvOS app's logic, no UI): `cd apps/tvos/CouchsideKit && swift test`. On GitHub it runs on Linux (`.github/workflows/couchsidekit.yml`), so put testable logic there rather than in the app.
 - TestFlight: `gh workflow run testflight.yml --ref <branch>`, once `testflight.yml` is on main and the four App Store Connect secrets are set (`apps/tvos/README.md`, TestFlight). David adds the secrets himself; never ask for the API key.
 - tvOS: push, and GitHub archives and checks it (`.github/workflows/tvos.yml`). On a Mac: `cd apps/tvos && xcodegen generate`, then open `Couchside.xcodeproj` and target Apple TV 4K. The project is generated, so change `project.yml`, not the `.xcodeproj`.

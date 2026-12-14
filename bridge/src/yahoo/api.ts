@@ -43,6 +43,9 @@ export type AccessTokens = {
   forgetAccessToken(deviceId: string): void;
 };
 
+/** What reads Yahoo for the rest of the bridge: YahooApi, or a replay's recorded answers. */
+export type YahooReads = Pick<YahooApi, 'get'>;
+
 /** Reads Yahoo's Fantasy Sports API as a device's Yahoo account. It only ever reads. */
 export class YahooApi {
   constructor(private readonly deps: { tokens: AccessTokens; fetch: Fetch }) {}

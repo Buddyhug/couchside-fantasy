@@ -7,6 +7,8 @@ import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
 import type { GameFeed } from './feed/types.js';
 import { LiveHub, type Cadence } from './live/hub.js';
+import type { RecordedLeagues } from './replay/yahoo-answers.js';
+import type { Following } from './ws/messages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
 import { registerPairingRoutes } from './pairing/routes.js';
 import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
@@ -14,8 +16,9 @@ import type { ProjectionSource } from './projections/types.js';
 import { VERSION } from './version.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
-import type { Fetch, YahooApp } from './yahoo/oauth.js';
+import type { Fetch } from './yahoo/oauth.js';
 import { YahooLeagues } from './yahoo/reader.js';
+import { yahooSetup } from './yahoo/setup.js';
 import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
@@ -39,6 +42,11 @@ export type AppDeps = {
   liveNow?: () => number;
   /** How often the live data is polled. Tests slow it down and call `live.refresh()`. */
   cadence?: Partial<Cadence>;
+  /**
+   * A replay's recorded Yahoo answers, served in place of Yahoo's: GET /leagues lists
+   * the recorded leagues, and each device follows a matchup the recording has.
+   */
+  recordedYahoo?: RecordedLeagues;
 };
 
 /** The bridge's HTTP and WebSocket server. */
@@ -59,6 +67,7 @@ export async function buildBridge({
   projections,
   liveNow,
   cadence,
+  recordedYahoo,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -107,9 +116,10 @@ export async function buildBridge({
   const pairingSockets = new PairingSockets();
   registerPairingRoutes(app, { pairings, missing: yahoo.missing, sockets: pairingSockets });
 
+  const saved = (deviceId: string): Following | null => settings?.following(deviceId) ?? null;
   const live = new LiveHub({
-    yahoo: leagues,
-    following: (deviceId) => settings?.following(deviceId) ?? null,
+    yahoo: recordedYahoo ?? leagues,
+    following: recordedYahoo ? (deviceId) => replayFollowing(saved(deviceId), recordedYahoo.matchups) : saved,
     projections,
     feed,
     now: liveNow ?? now,
@@ -134,7 +144,7 @@ export async function buildBridge({
       if (device) claim(device.deviceId);
       return device?.deviceId ?? null;
     },
-    leagues,
+    leagues: recordedYahoo ?? leagues,
     settings,
     missing: yahoo.missing,
     onSettingsSaved: (deviceId) => live.settingsChanged(deviceId),
@@ -181,29 +191,11 @@ export async function buildBridge({
   return { app, live };
 }
 
-type YahooSetup =
-  | { ready: true; app: YahooApp; key: Buffer; publicUrl: string; missing: readonly string[] }
-  | { ready: false; missing: readonly string[] };
-
 /** What pairing needs from .env: all four, or the names of those missing. */
-function yahooSetup(config: AppDeps['config']): YahooSetup {
-  const { publicUrl, tokenEncryptionKey, yahoo } = config;
-  if (publicUrl && tokenEncryptionKey && yahoo?.clientId && yahoo.clientSecret) {
-    return {
-      ready: true,
-      app: { clientId: yahoo.clientId, clientSecret: yahoo.clientSecret, redirectUri: `${publicUrl}/oauth/yahoo/callback` },
-      key: tokenEncryptionKey,
-      publicUrl,
-      missing: [],
-    };
-  }
-  const missing = [
-    publicUrl ? null : 'PUBLIC_URL',
-    tokenEncryptionKey ? null : 'TOKEN_ENCRYPTION_KEY',
-    yahoo?.clientId ? null : 'YAHOO_CLIENT_ID',
-    yahoo?.clientSecret ? null : 'YAHOO_CLIENT_SECRET',
-  ].filter((name): name is string => name !== null);
-  return { ready: false, missing };
+/** In a replay, a device follows its own team when the recording has it, and otherwise the recording's first matchup. */
+function replayFollowing(saved: Following | null, recorded: readonly Following[]): Following | null {
+  if (saved && recorded.some((m) => m.leagueId === saved.leagueId && m.teamId === saved.teamId)) return saved;
+  return recorded[0] ?? saved;
 }
 
 /** The matched route's pattern, such as /pair/:code, or else the path without its query string. */

@@ -37,6 +37,14 @@ export function parseLeagues(content: JsonObject): YahooLeague[] {
   );
 }
 
+/** The league itself, from the answer to league/…/settings, which starts with the league's details. */
+export function parseLeagueOf(content: JsonObject): YahooLeague | undefined {
+  const league = resource(content.league);
+  const leagueKey = text(league.league_key);
+  const name = text(league.name);
+  return leagueKey && name ? { leagueKey, name, season: text(league.season) ?? '' } : undefined;
+}
+
 /** The account's own teams this season, by league key, from users;use_login=1/games;game_keys=nfl/teams. */
 export function parseMyTeams(content: JsonObject): Map<string, string> {
   const teams = new Map<string, string>();

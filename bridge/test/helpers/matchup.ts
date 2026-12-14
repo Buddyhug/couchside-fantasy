@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Game } from '../../src/feed/types.js';
 import type { JsonObject } from '../../src/yahoo/json.js';
 import { parseRoster, parseScoreboard, type YahooMatchup } from '../../src/yahoo/matchup.js';
-import { yahooFixture } from './bridge.js';
+import { yahooFixture, type YahooAnswer } from './bridge.js';
 
 const content = (name: string) => (yahooFixture(name) as { fantasy_content: JsonObject }).fantasy_content;
 
@@ -30,3 +30,19 @@ export function idOf(matchup: YahooMatchup, name: string): string {
 }
 
 export const MAIN_LEAGUE = { name: 'Made-up Main League', scoring: '½-PPR Superflex' };
+
+/** A Yahoo answer from a fixture, with some of its text changed: points, say. */
+export function changed(name: string, ...swaps: [string, string][]): YahooAnswer {
+  let text = JSON.stringify(yahooFixture(name), null, 2);
+  for (const [from, to] of swaps) {
+    if (text.split(from).length !== 2) throw new Error(`${from} isn't in ${name} exactly once`);
+    text = text.replace(from, to);
+  }
+  return { body: JSON.parse(text) };
+}
+
+/** Team 3 scores: Avery Stone 18.48 → 24.98, so the team 85.90 → 92.40, and Yahoo's chance 71% → 80%. */
+export const STONE_TD = {
+  scoreboard: changed('api-scoreboard', ['"total": "85.90"', '"total": "92.40"'], ['"win_probability": 0.71', '"win_probability": 0.8']),
+  roster3: changed('api-roster-3', ['"total": "18.48"', '"total": "24.98"']),
+};

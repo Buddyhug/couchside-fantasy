@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describeChanges } from '../src/feed/changes.js';
 import type { Game } from '../src/feed/types.js';
 import { Replay } from '../src/replay/player.js';
-import { openRecording, RECORDING_VERSION, RecordingWriter, type RecordingEntry } from '../src/replay/recording.js';
+import { openRecording, RECORDING_VERSION, RecordingWriter, type Recording, type RecordingEntry } from '../src/replay/recording.js';
 import { espnBoard, fakeClock, type FakeGame } from './helpers/espn.js';
 
 let dir: string;
@@ -34,7 +34,7 @@ const day: RecordingEntry[] = [
   at('21:10:00', [{ id: '1', kickoff, state: 'post', home: 7, period: 4 }]),
 ];
 
-async function replayOf(list: RecordingEntry[], options: { speed: number; from?: string; skipQuiet?: boolean; signal?: AbortSignal }) {
+async function recordingOf(list: RecordingEntry[]): Promise<Recording> {
   const path = join(dir, `day-${Math.random()}.jsonl.br`);
   const writer = await RecordingWriter.create(path, {
     recording: RECORDING_VERSION,
@@ -44,11 +44,30 @@ async function replayOf(list: RecordingEntry[], options: { speed: number; from?:
   });
   for (const entry of list) await writer.write(entry);
   await writer.close();
+  return openRecording(path);
+}
 
+/** `readMs`: the wall time reading each entry before `from` takes. */
+async function replayOf(list: RecordingEntry[], options: { speed: number; from?: string; skipQuiet?: boolean; signal?: AbortSignal; readMs?: number }) {
   const clock = fakeClock(0);
-  const replay = new Replay(await openRecording(path), {
+  const from = options.from === undefined ? undefined : Date.parse(options.from);
+  let recording = await recordingOf(list);
+  const readMs = options.readMs;
+  if (readMs !== undefined) {
+    const entries = recording.entries;
+    recording = {
+      ...recording,
+      entries: (async function* () {
+        for await (const entry of entries) {
+          if (from !== undefined && Date.parse(entry.t) < from) clock.advance(readMs);
+          yield entry;
+        }
+      })(),
+    };
+  }
+  const replay = new Replay(recording, {
     speed: options.speed,
-    from: options.from === undefined ? undefined : Date.parse(options.from),
+    from,
     skipQuiet: options.skipQuiet,
     signal: options.signal,
     now: clock.now,
@@ -76,11 +95,47 @@ describe('Replay', () => {
     expect(wall).toBe((6 * 60 + 10) * 60_000 / 5);
   });
 
-  it('starts from a chosen time, with the state recorded before it', async () => {
+  it('starts from a chosen time, handing over the state recorded before it first', async () => {
     const { seen, wall } = await replayOf(day, { speed: 2, from: '2026-12-13T18:15:00Z' });
-    expect(seen.map((s) => s.at)).toEqual(['18:30:00', '21:10:00']);
-    expect(seen[0]!.wall).toBe((15 * 60_000) / 2);
+    expect(seen.map((s) => s.at)).toEqual(['18:15:00', '18:30:00', '21:10:00']);
+    expect(seen[0]).toMatchObject({ wall: 0, games: [{ id: '1', status: 'live', homeScore: 0 }] });
+    expect(seen[1]!.wall).toBe((15 * 60_000) / 2);
     expect(wall).toBe((15 + 160) * 60_000 / 2);
+  });
+
+  it('starts its clock at the chosen time, however long reading up to it takes', async () => {
+    // A minute to read each of the four entries before 18:15.
+    const { seen } = await replayOf(day, { speed: 2, from: '2026-12-13T18:15:00Z', readMs: 60_000 });
+    expect(seen.map((s) => [s.at, s.wall])).toEqual([
+      ['18:15:00', 240_000],
+      ['18:30:00', 240_000 + (15 * 60_000) / 2],
+      ['21:10:00', 240_000 + (175 * 60_000) / 2],
+    ]);
+  });
+
+  it('hands over the day as it ended when the chosen time is after the recording', async () => {
+    const { replay, seen, summary } = await replayOf(day, { speed: 2, from: '2026-12-13T22:00:00Z' });
+    expect(seen).toEqual([{ at: '22:00:00', wall: 0, games: [expect.objectContaining({ status: 'final', homeScore: 7 })] }]);
+    expect(summary).toMatchObject({ entries: 7, stopped: false });
+    await expect(replay.started).resolves.toBeUndefined();
+  });
+
+  it('says it has started at the chosen time, before waiting for what comes after it', async () => {
+    const controller = new AbortController();
+    const replay = new Replay(await recordingOf(day), {
+      speed: 2,
+      from: Date.parse('2026-12-13T18:15:00Z'),
+      signal: controller.signal,
+      now: () => 0,
+      // Waits until stopped.
+      sleep: (_ms, signal) => new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('stopped')))),
+    });
+    const handedOver: string[] = [];
+    const running = replay.run((_games, at) => handedOver.push(new Date(at).toISOString().slice(11, 19)));
+    await replay.started;
+    expect(handedOver).toEqual(['18:15:00']);
+    controller.abort();
+    await expect(running).resolves.toMatchObject({ stopped: true });
   });
 
   it('serves the games through the GameFeed interface, on the recorded clock', async () => {
@@ -94,9 +149,10 @@ describe('Replay', () => {
   it('stops when told to', async () => {
     const controller = new AbortController();
     controller.abort();
-    const { seen, summary } = await replayOf(day, { speed: 10, signal: controller.signal });
+    const { replay, seen, summary } = await replayOf(day, { speed: 10, signal: controller.signal });
     expect(seen).toEqual([]);
     expect(summary.stopped).toBe(true);
+    await expect(replay.started).resolves.toBeUndefined();
   });
 
   it('refuses a speed of zero', async () => {

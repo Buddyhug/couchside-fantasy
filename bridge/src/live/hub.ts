@@ -95,6 +95,8 @@ type Watch = {
   /** When the timer fires, in wall-clock ms. */
   dueAt?: number;
   reading?: Promise<void>;
+  /** A read asked for while one was under way, to start when it's done. */
+  again?: Promise<void>;
 };
 
 type Connection = { peer: Peer; deviceId: string; ready: boolean; pending?: object };
@@ -161,9 +163,13 @@ export class LiveHub {
     if (newWeek) for (const conn of this.connections) if (conn.ready) void this.sendSnapshot(conn);
   }
 
-  /** Reads the feed and Yahoo for every followed matchup now, rather than when they're due. */
+  /**
+   * Reads the feed and Yahoo for every followed matchup now, rather than when they're
+   * due. A Yahoo read already under way is followed by another, so what changed before
+   * this call is in what it resolves with: a replay calls this for each answer it plays.
+   */
   async refresh(): Promise<void> {
-    const reads = [...this.watches.values()].filter((w) => this.readerFor(w)).map((w) => w.reading ?? this.read(w));
+    const reads = [...this.watches.values()].filter((w) => this.readerFor(w)).map((w) => this.readAgain(w));
     if (this.deps.feed) reads.push(this.feedReading ?? this.pollFeed());
     await Promise.all(reads);
   }
@@ -239,6 +245,16 @@ export class LiveHub {
       return Promise.resolve();
     }
     return this.readerFor(watch) ? this.read(watch) : Promise.resolve();
+  }
+
+  /** A read that starts after this call: now, or once the one under way is done. */
+  private readAgain(watch: Watch): Promise<void> {
+    if (!watch.reading) return this.read(watch);
+    watch.again ??= watch.reading.then(() => {
+      watch.again = undefined;
+      return watch.reading ?? this.read(watch);
+    });
+    return watch.again;
   }
 
   private read(watch: Watch): Promise<void> {

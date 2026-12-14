@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { count, duration, fileSize, sleptThrough, summary } from '../src/cli/common.js';
+import { count, duration, fantasyLine, fileSize, points, printable, sleptThrough, summary } from '../src/cli/common.js';
 import { normalizeEspnScoreboard } from '../src/feed/espn.js';
 import { espnBoard } from './helpers/espn.js';
+
+describe('fantasy progress lines', () => {
+  it("print team names without anything that could take over the console, and points as people write them", () => {
+    expect(printable('Taco <Tuesday> & Co')).toBe('Taco <Tuesday> & Co');
+    expect(printable('\u001b[2J\u001b[31mRed Zone\u0007')).toBe('[2J[31mRed Zone');
+    expect(printable('Couch\u202e seotatoP')).toBe('Couch seotatoP');
+    expect([points(85.9), points(101.25), points(0), points(92.40000000000001)]).toEqual(['85.9', '101.25', '0', '92.4']);
+    const team = (teamId: string, teamName: string, points: number) => ({ teamId, teamName, points, projected: 0, liveProjected: undefined, winProbability: undefined });
+    expect(
+      fantasyLine({ week: 14, status: 'live', isPlayoffs: false, me: team('t.3', 'Couch\nPotatoes', 85.9), opp: team('t.8', 'Taco <Tuesday> & Co', 79.4) }),
+    ).toBe('Fantasy, week 14: CouchPotatoes 85.9, Taco <Tuesday> & Co 79.4');
+  });
+});
 
 describe('progress lines', () => {
   it('give small recordings in KB and large ones in MB', () => {
