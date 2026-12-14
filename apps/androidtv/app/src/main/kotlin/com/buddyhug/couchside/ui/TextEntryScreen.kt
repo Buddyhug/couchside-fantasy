@@ -43,10 +43,14 @@ internal const val PHONE_KEYBOARD = "You can type or paste with the Google TV ap
 /** What's typed: [NUMBER] brings up the keyboard's digits, with a dot for numbers such as 2.1. */
 enum class TextKind { PLAIN, ADDRESS, PASSWORD, NUMBER }
 
+/** Why what was typed can't be kept, shown under the field. */
+class EntryProblem(message: String) : Exception(message)
+
 /**
  * Something to type. The screen starts with [initial], and [onDone] gets
- * what was typed. [onDone] can throw [ChannelEditException] to say why it
- * can't be kept: the reason shows under the field, and the screen stays.
+ * what was typed. [onDone] can throw [ChannelEditException] or
+ * [EntryProblem] to say why it can't be kept: the reason shows under the
+ * field, and the screen stays.
  */
 class TextEntry(
     val title: String,
@@ -76,6 +80,8 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
             entry.onDone(state.text.toString())
             onClose()
         } catch (e: ChannelEditException) {
+            problem = e.message
+        } catch (e: EntryProblem) {
             problem = e.message
         }
     }

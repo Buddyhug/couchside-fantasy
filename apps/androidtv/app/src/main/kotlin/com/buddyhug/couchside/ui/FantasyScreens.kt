@@ -1,0 +1,383 @@
+package com.buddyhug.couchside.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.fantasy.BridgeHttp
+import com.buddyhug.couchside.core.fantasy.BridgeHttpException
+import com.buddyhug.couchside.core.fantasy.BridgeLink
+import com.buddyhug.couchside.core.fantasy.FantasyState
+import com.buddyhug.couchside.core.fantasy.FantasyText
+import com.buddyhug.couchside.core.fantasy.LeagueInfo
+import com.buddyhug.couchside.core.fantasy.OverlayLayout
+import com.buddyhug.couchside.core.fantasy.PairStart
+import com.buddyhug.couchside.fantasy.FantasyModel
+import com.buddyhug.couchside.fantasy.PairingEvent
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private const val BRIDGE_ADDRESS = "fantasy:address"
+private const val PAIR = "fantasy:pair"
+private const val LEAGUE = "fantasy:league"
+private const val LAYOUT = "fantasy:layout"
+private const val LOOK = "fantasy:look"
+private const val UNPAIR = "fantasy:unpair"
+
+private val clockTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+/**
+ * The Fantasy tab: the bridge this TV uses, pairing, the league to follow,
+ * and how the overlay looks in the player.
+ */
+@Composable
+fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navigator: Navigator) {
+    val state by fantasy.store.state.collectAsState()
+    val settings = fantasy.settings
+    val bridge = fantasy.bridge
+    val paired = fantasy.paired
+    val keys = buildSet {
+        addAll(listOf("tab:live", "tab:sources", tabKey))
+        add(BRIDGE_ADDRESS)
+        if (bridge != null) add(PAIR)
+        if (paired) addAll(listOf(LEAGUE, UNPAIR))
+        addAll(listOf(LAYOUT, LOOK))
+    }
+    FocusFallback(focus, keys, tabKey)
+
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = Modifier.widthIn(max = 760.dp).focusRestorer(),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "status") { StatusCard(fantasy, state) }
+        item(key = "header:bridge") { SectionHeader("Your bridge") }
+        item(key = BRIDGE_ADDRESS) {
+            FieldRow(
+                "Address, such as http://192.168.1.20:8787",
+                settings.address ?: "Not set",
+                onClick = {
+                    navigator.push(
+                        Screen.EnterText(
+                            TextEntry("Your bridge's address", settings.address.orEmpty(), TextKind.ADDRESS, hint = "Such as http://192.168.1.20:8787") {
+                                if (!fantasy.setAddress(it)) {
+                                    throw EntryProblem("That isn't a web address. Type it like http://192.168.1.20:8787.")
+                                }
+                            },
+                        ),
+                    )
+                },
+                modifier = Modifier.remembersFocus(focus, BRIDGE_ADDRESS),
+            )
+        }
+        if (bridge != null) {
+            item(key = PAIR) {
+                ListRow(
+                    if (paired) "Pair again" else "Pair this TV",
+                    onClick = { navigator.push(Screen.Pair) },
+                    subtitle = "Scan a code with your phone and sign in to Yahoo",
+                    modifier = Modifier.remembersFocus(focus, PAIR),
+                )
+            }
+        }
+        if (paired) {
+            item(key = LEAGUE) {
+                val following = state.following
+                ListRow(
+                    "League",
+                    onClick = { navigator.push(Screen.Leagues) },
+                    subtitle = when {
+                        following == null -> "Pick the league to follow"
+                        state.matchup != null -> state.matchup!!.leagueName.ifBlank { following.leagueId }
+                        else -> following.leagueId
+                    },
+                    modifier = Modifier.remembersFocus(focus, LEAGUE),
+                )
+            }
+        }
+        item(key = "header:overlay") { SectionHeader("In the player") }
+        item(key = LAYOUT) {
+            val side = settings.layout == OverlayLayout.SideBySide
+            ListRow(
+                "Layout",
+                onClick = { fantasy.setLayout(if (side) OverlayLayout.Overlay else OverlayLayout.SideBySide) },
+                subtitle = if (side) {
+                    "Side by side: the whole picture in the middle, with nothing over it"
+                } else {
+                    "Overlay: the panel and the island float over the picture"
+                },
+                trailing = if (side) "Side by side" else "Overlay",
+                modifier = Modifier.remembersFocus(focus, LAYOUT),
+            )
+        }
+        item(key = LOOK) {
+            ListRow(
+                "Look",
+                onClick = { fantasy.setLeagueTheme(!settings.leagueTheme) },
+                subtitle = if (settings.leagueTheme) {
+                    "Doo Doo & Chuckles: gold for you and your chuckles, brown for your opponent's doo doo"
+                } else {
+                    "Standard: Couchside's own green and blue"
+                },
+                trailing = if (settings.leagueTheme) "💩😂" else "Standard",
+                modifier = Modifier.remembersFocus(focus, LOOK),
+            )
+        }
+        if (paired) {
+            item(key = UNPAIR) {
+                ListRow(
+                    "Forget this TV's sign-in",
+                    onClick = { fantasy.unpair() },
+                    subtitle = "Pair again to see your matchup",
+                    trailing = null,
+                    modifier = Modifier.remembersFocus(focus, UNPAIR),
+                )
+            }
+        }
+        item(key = "about") {
+            Footnote(
+                "Your bridge runs on your own computer or server: it reads your Yahoo league and sends the matchup here " +
+                    "(bridge/README.md). In the player, → opens the fantasy panel and ← opens the island. Hold OK to move " +
+                    "the island, and press OK twice for the layout and look.",
+            )
+        }
+    }
+}
+
+/** Where things stand, in a line or two. */
+@Composable
+private fun StatusCard(fantasy: FantasyModel, state: FantasyState) {
+    val (title, line) = status(fantasy, state)
+    Panel(Modifier.padding(top = 4.dp)) {
+        Text(title, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+        if (line != null) Text(line, color = Palette.mute, fontSize = 15.sp, lineHeight = 21.sp)
+    }
+}
+
+private fun status(fantasy: FantasyModel, state: FantasyState): Pair<String, String?> {
+    if (fantasy.bridge == null) return "No bridge yet" to "Type your bridge's address below, then pair this TV."
+    val link = state.link
+    if (link is BridgeLink.Unpaired) return "Pair this TV again" to link.reason
+    if (!fantasy.paired) return "Not paired yet" to "Pair this TV to see your matchup in the player."
+    val matchup = state.matchup
+    val problem = state.problem
+    return when {
+        link is BridgeLink.Retrying && matchup == null ->
+            "Can't reach the bridge" to "${link.reason} Trying again at ${clockTime.format(link.at.atZone(ZoneId.systemDefault()))}."
+        link == BridgeLink.Connecting && matchup == null -> "Connecting to the bridge…" to null
+        matchup != null -> {
+            val score = "${matchup.me.teamName} ${FantasyText.points(matchup.me.points)} – " +
+                "${FantasyText.points(matchup.opp.points)} ${matchup.opp.teamName}"
+            score to listOfNotNull(
+                FantasyText.header(matchup).ifBlank { null },
+                "${matchup.winChance}% win chance",
+                problem?.message,
+                (link as? BridgeLink.Retrying)?.let { "Reconnecting: ${it.reason}" },
+            ).joinToString(" · ")
+        }
+        problem != null -> "The bridge can't show your matchup" to problem.message
+        state.following == null -> "Pick your league" to "The bridge doesn't know which team is yours yet."
+        else -> "No matchup this week" to "Your team doesn't play this week."
+    }
+}
+
+/**
+ * Pairing (docs/bridge-api.md): a QR code of the bridge's link for the
+ * phone, and the code to type at the bridge's /pair page instead. It waits
+ * for the phone's Yahoo sign-in, and closes once this TV is paired.
+ */
+@Composable
+fun PairScreen(fantasy: FantasyModel, onClose: () -> Unit) {
+    var attempt by remember { mutableIntStateOf(0) }
+    var start by remember { mutableStateOf<PairStart?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var expired by remember { mutableStateOf(false) }
+
+    LaunchedEffect(attempt) {
+        start = null
+        problem = null
+        status = null
+        expired = false
+        try {
+            start = fantasy.startPairing()
+        } catch (e: BridgeHttpException) {
+            problem = e.message
+        }
+    }
+    val current = start
+    DisposableEffect(current) {
+        val job = current?.let {
+            fantasy.awaitPairing(it) { event ->
+                when (event) {
+                    PairingEvent.Paired -> onClose()
+                    is PairingEvent.Failed -> status = event.message.ifBlank { "The sign-in on your phone didn't finish. Scan the code again." }
+                    is PairingEvent.Expired -> {
+                        expired = true
+                        status = event.message
+                    }
+                    is PairingEvent.Lost -> status = "${event.reason} Trying again…"
+                }
+            }
+        }
+        onDispose { job?.cancel() }
+    }
+
+    FormColumn {
+        ScreenTitle("Pair this TV", subtitle = "Fantasy")
+        val bridge = fantasy.bridge
+        when {
+            problem != null -> {
+                ProblemText(problem!!)
+                ActionButton("Try again", onClick = { attempt++ })
+            }
+            current == null -> Loading("Asking the bridge for a code…")
+            else -> Row(verticalAlignment = Alignment.Top) {
+                QrCode(current.url, Modifier.size(230.dp))
+                Spacer(Modifier.width(32.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Message("Scan this with your phone's camera, then sign in to Yahoo.")
+                    if (bridge != null) Message("Or open ${BridgeHttp.display(bridge)}/pair on your phone and type")
+                    Text(
+                        BridgeHttp.spacedCode(current.code),
+                        color = Palette.accent,
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 4.sp,
+                    )
+                    current.expires?.let {
+                        Text(
+                            "The code works until ${clockTime.format(it.atZone(ZoneId.systemDefault()))}.",
+                            color = Palette.dim,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                    val shown = status
+                    if (shown != null) {
+                        if (expired) ProblemText(shown) else Message(shown)
+                    } else {
+                        Message("Waiting for your phone…")
+                    }
+                    ActionButton(if (expired) "Get a new code" else "New code", onClick = { attempt++ }, primary = expired)
+                }
+            }
+        }
+    }
+}
+
+/** The leagues the paired Yahoo account has a team in this season, to pick the one to follow. */
+@Composable
+fun LeaguesScreen(fantasy: FantasyModel, onClose: () -> Unit) {
+    val state by fantasy.store.state.collectAsState()
+    var attempt by remember { mutableIntStateOf(0) }
+    var leagues by remember { mutableStateOf<List<LeagueInfo>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(attempt) {
+        problem = null
+        try {
+            leagues = fantasy.leagues()
+        } catch (e: BridgeHttpException) {
+            problem = e.message
+        }
+    }
+
+    FormColumn {
+        ScreenTitle("Your league", subtitle = "Fantasy")
+        val list = leagues
+        when {
+            list == null && problem == null -> Loading("Asking the bridge for your leagues…")
+            list != null && list.isEmpty() -> Message("Your Yahoo account has no team in a league this season.")
+            list != null -> list.forEach { league ->
+                ListRow(
+                    league.name,
+                    onClick = {
+                        if (saving) return@ListRow
+                        saving = true
+                        scope.launch {
+                            try {
+                                fantasy.follow(league)
+                                onClose()
+                            } catch (e: BridgeHttpException) {
+                                problem = e.message
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    },
+                    subtitle = listOf(league.scoring, league.season).filter { it.isNotBlank() }.joinToString(" · "),
+                    trailing = if (state.following?.leagueId == league.leagueId) "✓" else "›",
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+        }
+        problem?.let {
+            ProblemText(it)
+            ActionButton("Try again", onClick = { attempt++ })
+        }
+    }
+}
+
+/** [text] as a QR code: dark squares on white, with a white edge for phones to find it by. */
+@Composable
+fun QrCode(text: String, modifier: Modifier = Modifier) {
+    val matrix = remember(text) {
+        QRCodeWriter().encode(
+            text,
+            BarcodeFormat.QR_CODE,
+            0,
+            0,
+            mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M),
+        )
+    }
+    Canvas(modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).padding(14.dp)) {
+        val cell = kotlin.math.floor(size.minDimension / matrix.width)
+        val offset = (size.minDimension - cell * matrix.width) / 2
+        for (y in 0 until matrix.height) {
+            for (x in 0 until matrix.width) {
+                if (matrix[x, y]) drawRect(Color.Black, Offset(offset + x * cell, offset + y * cell), Size(cell, cell))
+            }
+        }
+    }
+}

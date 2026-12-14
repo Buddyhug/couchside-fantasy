@@ -1,0 +1,378 @@
+package com.buddyhug.couchside.fantasy
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.fantasy.BridgeHttp
+import com.buddyhug.couchside.core.fantasy.BridgeHttpException
+import com.buddyhug.couchside.core.fantasy.BridgeLink
+import com.buddyhug.couchside.core.fantasy.BridgeProtocol
+import com.buddyhug.couchside.core.fantasy.FantasyStore
+import com.buddyhug.couchside.core.fantasy.IslandColumn
+import com.buddyhug.couchside.core.fantasy.IslandSpot
+import com.buddyhug.couchside.core.fantasy.LeagueInfo
+import com.buddyhug.couchside.core.fantasy.OverlayLayout
+import com.buddyhug.couchside.core.fantasy.PairStart
+import com.buddyhug.couchside.core.fantasy.ServerMessage
+import com.buddyhug.couchside.core.fantasy.BridgeSettings
+import com.buddyhug.couchside.data.BridgeStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+
+/** How a wait for the phone's sign-in is going (docs/bridge-api.md, Pairing). */
+sealed interface PairingEvent {
+    data object Paired : PairingEvent
+
+    /** The phone's sign-in didn't finish. The code still works. */
+    data class Failed(val message: String) : PairingEvent
+
+    /** The code ran out, or was used: get a new one. */
+    data class Expired(val message: String) : PairingEvent
+
+    /** The connection to the bridge dropped; trying again. */
+    data class Lost(val reason: String) : PairingEvent
+}
+
+/**
+ * The fantasy bridge, from this TV: its address and sign-in, the WebSocket
+ * that brings the matchup ([store]), pairing, and how the overlay looks.
+ *
+ * The socket is open only while Couchside is on screen ([start] and [stop]),
+ * since the bridge polls Yahoo only while a device is connected. It reconnects
+ * by itself, waiting longer each time up to 30 seconds, and stops when the
+ * bridge no longer knows this TV. Everything but the HTTP calls runs on the
+ * main thread. The device token is never shown or logged.
+ */
+class FantasyModel(
+    private val bridgeStore: BridgeStore,
+    private val http: OkHttpClient,
+    private val appVersion: String,
+    private val scope: CoroutineScope,
+) {
+    val store = FantasyStore()
+
+    var settings by mutableStateOf(bridgeStore.load())
+        private set
+
+    /** For sockets: no read timeout, since the bridge can be quiet for minutes, but pings to notice a dead line. */
+    private val sockets = http.newBuilder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .pingInterval(20, TimeUnit.SECONDS)
+        .build()
+
+    /** Writes the settings in order, off the main thread. */
+    private val saving = Dispatchers.IO.limitedParallelism(1)
+
+    private var visible = false
+    private var socket: WebSocket? = null
+
+    /** Bumped for each socket, so a closed one's late callbacks are ignored. */
+    private var generation = 0
+    private var retry: Job? = null
+    private var failures = 0
+
+    val bridge: HttpUrl? get() = settings.address?.let(BridgeHttp::address)
+
+    val paired: Boolean get() = bridge != null && settings.deviceToken != null
+
+    /** Couchside is on screen: connect, if paired. */
+    fun start() {
+        visible = true
+        connect()
+    }
+
+    /** Couchside is out of sight: close the socket, so the bridge stops polling Yahoo for this TV. */
+    fun stop() {
+        visible = false
+        disconnect()
+    }
+
+    /**
+     * Keeps the bridge's address, or forgets it when [text] is blank. False when
+     * it isn't an address. Another bridge means pairing again.
+     */
+    fun setAddress(text: String): Boolean {
+        val url = BridgeHttp.address(text)
+        if (text.isNotBlank() && url == null) return false
+        val sameBridge = url != null && bridge?.let { it.host == url.host && it.port == url.port } == true
+        update { it.copy(address = url?.let(BridgeHttp::display), deviceToken = if (sameBridge) it.deviceToken else null) }
+        reconnect()
+        return true
+    }
+
+    /** Forgets this TV's sign-in at the bridge. */
+    fun unpair() {
+        update { it.copy(deviceToken = null) }
+        reconnect()
+    }
+
+    fun setLayout(layout: OverlayLayout) = update { it.copy(layout = layout) }
+
+    fun setLeagueTheme(on: Boolean) = update { it.copy(leagueTheme = on) }
+
+    fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
+        update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }
+
+    private fun update(change: (BridgeSettings) -> BridgeSettings) {
+        val next = change(settings)
+        if (next == settings) return
+        settings = next
+        scope.launch(saving) {
+            try {
+                bridgeStore.save(next)
+            } catch (e: Exception) {
+                // Kept for as long as Couchside runs.
+            }
+        }
+    }
+
+    private fun reconnect() {
+        disconnect()
+        if (paired) store.clear(BridgeLink.Connecting) else store.clear(BridgeLink.Off)
+        connect()
+    }
+
+    private fun connect() {
+        if (!visible || socket != null) return
+        val bridge = bridge
+        val token = settings.deviceToken
+        if (bridge == null || token == null) {
+            store.clear(BridgeLink.Off)
+            return
+        }
+        retry?.cancel()
+        retry = null
+        val id = ++generation
+        if (store.state.value.link !is BridgeLink.Retrying) store.link(BridgeLink.Connecting)
+        val request = Request.Builder()
+            .url(BridgeHttp.endpoint(bridge, "ws"))
+            .header("Authorization", "Bearer $token")
+            .build()
+        socket = sockets.newWebSocket(request, DeviceListener(id))
+    }
+
+    private fun disconnect() {
+        retry?.cancel()
+        retry = null
+        generation++
+        socket?.close(1000, null)
+        socket = null
+    }
+
+    /** The socket dropped: try again a little later, longer each time, up to 30 seconds. */
+    private fun lost(reason: String) {
+        socket = null
+        if (!visible) return
+        failures++
+        val seconds = BACKOFF[(failures - 1).coerceAtMost(BACKOFF.lastIndex)]
+        val wait = (seconds * 1000 * (1 + Random.nextDouble(0.0, 0.2))).toLong()
+        store.link(BridgeLink.Retrying(Instant.now().plusMillis(wait), reason))
+        retry = scope.launch {
+            delay(wait)
+            retry = null
+            connect()
+        }
+    }
+
+    private fun onMain(id: Int, block: () -> Unit) {
+        scope.launch { if (id == generation) block() }
+    }
+
+    private inner class DeviceListener(private val id: Int) : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            webSocket.send(BridgeProtocol.hello(appVersion))
+            onMain(id) { failures = 0 }
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            val message = BridgeProtocol.decode(text)
+            onMain(id) { store.apply(message) }
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            onMain(id) { lost("The bridge closed the connection.") }
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            val status = response?.code
+            response?.close()
+            onMain(id) {
+                if (status == 401) {
+                    socket = null
+                    store.clear(BridgeLink.Unpaired("The bridge doesn't know this TV any more. Pair it again."))
+                } else {
+                    lost(reason(t, status))
+                }
+            }
+        }
+    }
+
+    /** Asks the bridge for a pairing code. */
+    suspend fun startPairing(): PairStart = call("pair", method = "POST", signedIn = false) { BridgeHttp.pairStart(it) }
+
+    /**
+     * Waits on the bridge for the phone's sign-in with [start]'s pairing token,
+     * and keeps the device token it brings. Cancel the job to stop waiting.
+     */
+    fun awaitPairing(start: PairStart, onEvent: (PairingEvent) -> Unit): Job = scope.launch {
+        val bridge = bridge ?: return@launch
+        var waiting: WebSocket? = null
+        try {
+            while (true) {
+                val outcome = CompletableDeferred<PairingEvent?>()
+                var deviceToken: String? = null
+                val request = Request.Builder()
+                    .url(BridgeHttp.endpoint(bridge, "ws"))
+                    .header("Authorization", "Bearer ${start.pairingToken}")
+                    .build()
+                waiting = sockets.newWebSocket(request, object : WebSocketListener() {
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        when (val message = BridgeProtocol.decode(text)) {
+                            is ServerMessage.Paired -> {
+                                deviceToken = message.deviceToken
+                                outcome.complete(PairingEvent.Paired)
+                            }
+                            // The phone's sign-in didn't finish, but the code still works and the socket stays open.
+                            is ServerMessage.Error -> if (message.code == "pairing_failed") {
+                                scope.launch { onEvent(PairingEvent.Failed(message.message)) }
+                            } else {
+                                outcome.complete(PairingEvent.Expired(message.message))
+                            }
+                            else -> Unit
+                        }
+                    }
+
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                        outcome.complete(null)
+                    }
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                        val status = response?.code
+                        response?.close()
+                        outcome.complete(
+                            if (status == 401) {
+                                PairingEvent.Expired("That code has run out or was used. Get a new one.")
+                            } else {
+                                PairingEvent.Lost(reason(t, status))
+                            },
+                        )
+                    }
+                })
+                when (val event = outcome.await()) {
+                    PairingEvent.Paired -> {
+                        deviceToken?.let(::paired)
+                        onEvent(event)
+                        return@launch
+                    }
+                    is PairingEvent.Expired -> {
+                        onEvent(event)
+                        return@launch
+                    }
+                    else -> {
+                        val expires = start.expires
+                        if (expires != null && Instant.now().isAfter(expires)) {
+                            onEvent(PairingEvent.Expired("The code ran out. Get a new one."))
+                            return@launch
+                        }
+                        if (event != null) onEvent(event)
+                        delay(2_000)
+                    }
+                }
+            }
+        } finally {
+            waiting?.close(1000, null)
+        }
+    }
+
+    private fun paired(deviceToken: String) {
+        update { it.copy(deviceToken = deviceToken) }
+        failures = 0
+        reconnect()
+    }
+
+    /** This season's leagues the paired Yahoo account has a team in. */
+    suspend fun leagues(): List<LeagueInfo> = call("leagues") { BridgeHttp.leagues(it) }
+
+    /** Follows [league]'s team of yours. The bridge sends a new snapshot for it. */
+    suspend fun follow(league: LeagueInfo) {
+        call("device/settings", method = "PUT", body = BridgeHttp.follow(league.leagueId, league.myTeamId)) { }
+    }
+
+    private suspend fun <T> call(
+        path: String,
+        method: String = "GET",
+        body: String? = null,
+        signedIn: Boolean = true,
+        read: (String) -> T,
+    ): T {
+        val bridge = bridge ?: throw BridgeHttpException(0, null, "Type your bridge's address first.")
+        val token = settings.deviceToken
+        if (signedIn && token == null) throw BridgeHttpException(401, null, "Pair this TV with the bridge first.")
+        val request = Request.Builder().url(BridgeHttp.endpoint(bridge, path)).apply {
+            if (signedIn) header("Authorization", "Bearer $token")
+            when (method) {
+                "POST" -> post((body ?: "").toRequestBody(JSON))
+                "PUT" -> put((body ?: "").toRequestBody(JSON))
+                else -> get()
+            }
+        }.build()
+        val result: Result<T> = withContext(Dispatchers.IO) {
+            try {
+                http.newCall(request).execute().use { response ->
+                    val text = response.body.string()
+                    if (response.isSuccessful) Result.success(read(text)) else Result.failure(BridgeHttp.failure(response.code, text))
+                }
+            } catch (e: IOException) {
+                Result.failure(BridgeHttpException(0, null, reason(e, null)))
+            } catch (e: IllegalArgumentException) {
+                // Not the JSON a bridge answers with.
+                Result.failure(BridgeHttpException(0, null, "That address answers, but not like a Couchside bridge."))
+            }
+        }
+        val failure = result.exceptionOrNull()
+        if (failure is BridgeHttpException && failure.unpaired && signedIn) {
+            disconnect()
+            store.clear(BridgeLink.Unpaired(failure.message ?: "Pair this TV again."))
+        }
+        return result.getOrThrow()
+    }
+
+    private companion object {
+        val JSON = "application/json; charset=utf-8".toMediaType()
+
+        /** Seconds before each try after a drop. */
+        val BACKOFF = intArrayOf(1, 2, 4, 8, 15, 30)
+
+        fun reason(t: Throwable, status: Int?): String = when {
+            status != null -> "The bridge answered HTTP $status."
+            t is UnknownHostException -> "Can't find the bridge's address."
+            t is ConnectException -> "The bridge isn't answering."
+            t is SocketTimeoutException -> "The bridge took too long to answer."
+            else -> "The connection to the bridge dropped."
+        }
+    }
+}

@@ -51,6 +51,7 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.guide.NowNext
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.playback.LivePlayback
@@ -71,7 +72,7 @@ private const val WATCHED_AFTER_MS = 5_000L
  * captions. So does the remote's menu button. Back goes back to the list.
  */
 @Composable
-fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onClose: () -> Unit) {
+fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, http: OkHttpClient, onClose: () -> Unit) {
     val source = model.source(screen.sourceId)
     val channels = screen.channels
     if (source == null || channels.isEmpty()) {

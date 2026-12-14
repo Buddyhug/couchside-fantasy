@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import com.buddyhug.couchside.core.channels.SourceChannel
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
@@ -88,6 +89,12 @@ sealed interface Screen {
     ) : Screen
 
     class EnterText(val entry: TextEntry) : Screen
+
+    /** Pairing this TV with the fantasy bridge. */
+    data object Pair : Screen
+
+    /** The leagues to follow. */
+    data object Leagues : Screen
 }
 
 /** The screens open now, the last one showing. Each keeps its saved state until it closes. */
@@ -115,7 +122,7 @@ class Navigator(private val states: SaveableStateHolder) {
 }
 
 @Composable
-fun CouchsideApp(model: AppModel, http: OkHttpClient) {
+fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val states = rememberSaveableStateHolder()
     val navigator = remember(states) { Navigator(states) }
     BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
@@ -124,14 +131,14 @@ fun CouchsideApp(model: AppModel, http: OkHttpClient) {
     Box(Modifier.fillMaxSize().background(Palette.background)) {
         key(entry.id) {
             states.SaveableStateProvider(entry.id) {
-                ScreenContent(entry.screen, model, http, navigator)
+                ScreenContent(entry.screen, model, fantasy, http, navigator)
             }
         }
     }
 }
 
 @Composable
-private fun ScreenContent(screen: Screen, model: AppModel, http: OkHttpClient, navigator: Navigator) {
+private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel, http: OkHttpClient, navigator: Navigator) {
     when (screen) {
         Screen.Home ->
             if (model.sources.isEmpty()) {
@@ -141,7 +148,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, http: OkHttpClient, n
                     onAddM3U = { navigator.push(Screen.AddM3U()) },
                 )
             } else {
-                HomeScreen(model, navigator)
+                HomeScreen(model, fantasy, navigator)
             }
         is Screen.AddXtream -> AddXtreamScreen(
             screen.form,
@@ -179,12 +186,14 @@ private fun ScreenContent(screen: Screen, model: AppModel, http: OkHttpClient, n
             onClose = { navigator.pop() },
         )
         is Screen.Search -> SearchScreen(screen, model, navigator)
-        is Screen.Player -> PlayerScreen(screen, model, http, onClose = { navigator.pop() })
+        is Screen.Player -> PlayerScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
         is Screen.SourceEditor -> SourceEditorScreen(screen.sourceId, model, navigator)
         is Screen.FolderEditor -> FolderEditorScreen(screen, model, navigator)
         is Screen.ChannelEditor -> ChannelEditorScreen(screen, model, navigator)
         is Screen.FolderPicker -> FolderPickerScreen(screen, model, onClose = { navigator.pop() })
         is Screen.GuidePicker -> GuidePickerScreen(screen, model, navigator)
+        Screen.Pair -> PairScreen(fantasy, onClose = { navigator.pop() })
+        Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
     }
 }

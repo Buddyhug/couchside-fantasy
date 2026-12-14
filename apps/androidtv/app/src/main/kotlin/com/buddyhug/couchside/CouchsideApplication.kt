@@ -6,10 +6,12 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.buddyhug.couchside.data.BridgeStore
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import kotlinx.coroutines.MainScope
 import okhttp3.OkHttpClient
@@ -39,6 +41,11 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
     val model: AppModel by lazy {
         val scope = MainScope()
         AppModel(SourceStore(this), ChannelEditStore(this, scope), RecentChannelStore(this, scope), OkHttpGetting(http, cacheDir), scope)
+    }
+
+    /** The fantasy bridge: pairing, the matchup over its WebSocket, and the overlay's settings. */
+    val fantasy: FantasyModel by lazy {
+        FantasyModel(BridgeStore(this), http, BuildConfig.VERSION_NAME, MainScope())
     }
 
     /** Channel logos come through the same client. */
