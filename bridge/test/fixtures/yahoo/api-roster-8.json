@@ -1,0 +1,1210 @@
+{
+  "fantasy_content": {
+    "xml:lang": "en-US",
+    "yahoo:uri": "/fantasy/v2/team/470.l.10001.t.8/roster;week=14/players/stats;type=week;week=14",
+    "team": [
+      [
+        {
+          "team_key": "470.l.10001.t.8"
+        },
+        {
+          "team_id": "8"
+        },
+        {
+          "name": "Taco <Tuesday> & Co"
+        },
+        [],
+        {
+          "url": "https://football.fantasysports.yahoo.com/f1/10001/8"
+        },
+        {
+          "team_logos": [
+            {
+              "team_logo": {
+                "size": "large",
+                "url": "https://example.com/made-up-logo.png"
+              }
+            }
+          ]
+        },
+        [],
+        {
+          "waiver_priority": 8
+        },
+        [],
+        {
+          "number_of_moves": "12"
+        },
+        {
+          "number_of_trades": 0
+        },
+        {
+          "roster_adds": {
+            "coverage_type": "week",
+            "coverage_value": 14,
+            "value": "1"
+          }
+        },
+        [],
+        {
+          "league_scoring_type": "head"
+        },
+        [],
+        [],
+        {
+          "has_draft_grade": 1,
+          "draft_grade": "B"
+        },
+        [],
+        [],
+        {
+          "managers": [
+            {
+              "manager": {
+                "manager_id": "8",
+                "nickname": "Made-up Manager 8",
+                "guid": "MADEUPGUID100018"
+              }
+            }
+          ]
+        }
+      ],
+      {
+        "roster": {
+          "coverage_type": "week",
+          "week": "14",
+          "is_prescoring": 0,
+          "is_editable": 0,
+          "0": {
+            "players": {
+              "0": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50001"
+                    },
+                    {
+                      "player_id": "50001"
+                    },
+                    {
+                      "name": {
+                        "full": "Blake Turner",
+                        "first": "Blake",
+                        "last": "Turner",
+                        "ascii_first": "Blake",
+                        "ascii_last": "Turner"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50001"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Dal"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "QB"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "QB"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "QB"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "QB"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "15.20"
+                    }
+                  }
+                ]
+              },
+              "1": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50002"
+                    },
+                    {
+                      "player_id": "50002"
+                    },
+                    {
+                      "name": {
+                        "full": "Emery Quinn",
+                        "first": "Emery",
+                        "last": "Quinn",
+                        "ascii_first": "Emery",
+                        "ascii_last": "Quinn"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50002"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Mia"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "WR"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "WR"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "WR"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "WR"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "13.10"
+                    }
+                  }
+                ]
+              },
+              "2": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50003"
+                    },
+                    {
+                      "player_id": "50003"
+                    },
+                    {
+                      "name": {
+                        "full": "Frankie Moss",
+                        "first": "Frankie",
+                        "last": "Moss",
+                        "ascii_first": "Frankie",
+                        "ascii_last": "Moss"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50003"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Cin"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "WR"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "WR"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "WR"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "WR"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "9.40"
+                    }
+                  }
+                ]
+              },
+              "3": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50004"
+                    },
+                    {
+                      "player_id": "50004"
+                    },
+                    {
+                      "name": {
+                        "full": "Harper Diaz",
+                        "first": "Harper",
+                        "last": "Diaz",
+                        "ascii_first": "Harper",
+                        "ascii_last": "Diaz"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50004"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Atl"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "RB"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "RB"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "RB"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "RB"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "8.90"
+                    }
+                  }
+                ]
+              },
+              "4": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50005"
+                    },
+                    {
+                      "player_id": "50005"
+                    },
+                    {
+                      "name": {
+                        "full": "Indy Shaw",
+                        "first": "Indy",
+                        "last": "Shaw",
+                        "ascii_first": "Indy",
+                        "ascii_last": "Shaw"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50005"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "GB"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "RB"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "RB"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "RB"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "RB"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "11.60"
+                    }
+                  }
+                ]
+              },
+              "5": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50006"
+                    },
+                    {
+                      "player_id": "50006"
+                    },
+                    {
+                      "name": {
+                        "full": "Jules Carter",
+                        "first": "Jules",
+                        "last": "Carter",
+                        "ascii_first": "Jules",
+                        "ascii_last": "Carter"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50006"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "LV"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "TE"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "TE"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "TE"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "TE"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "3.20"
+                    }
+                  }
+                ]
+              },
+              "6": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50007"
+                    },
+                    {
+                      "player_id": "50007"
+                    },
+                    {
+                      "name": {
+                        "full": "Kai Morgan",
+                        "first": "Kai",
+                        "last": "Morgan",
+                        "ascii_first": "Kai",
+                        "ascii_last": "Morgan"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50007"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Hou"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "RB"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "RB"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "RB"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "W/R/T"
+                      },
+                      {
+                        "is_flex": 1
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "6.00"
+                    }
+                  }
+                ]
+              },
+              "7": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50008"
+                    },
+                    {
+                      "player_id": "50008"
+                    },
+                    {
+                      "name": {
+                        "full": "Lee Foster",
+                        "first": "Lee",
+                        "last": "Foster",
+                        "ascii_first": "Lee",
+                        "ascii_last": "Foster"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50008"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Jax"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "QB"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "QB"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "QB"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "Q/W/R/T"
+                      },
+                      {
+                        "is_flex": 1
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "7.00"
+                    }
+                  }
+                ]
+              },
+              "8": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50009"
+                    },
+                    {
+                      "player_id": "50009"
+                    },
+                    {
+                      "name": {
+                        "full": "Max Rivera",
+                        "first": "Max",
+                        "last": "Rivera",
+                        "ascii_first": "Max",
+                        "ascii_last": "Rivera"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50009"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "TB"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "K"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "K"
+                    },
+                    {
+                      "primary_position": "K"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "K"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "K"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "3.00"
+                    }
+                  }
+                ]
+              },
+              "9": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.100007"
+                    },
+                    {
+                      "player_id": "100007"
+                    },
+                    {
+                      "name": {
+                        "full": "Denver",
+                        "first": "Denver",
+                        "last": "",
+                        "ascii_first": "Denver",
+                        "ascii_last": ""
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.100007"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Den"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "DEF"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "DT"
+                    },
+                    {
+                      "primary_position": "DEF"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "DEF"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "DEF"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "2.00"
+                    }
+                  }
+                ]
+              },
+              "10": {
+                "player": [
+                  [
+                    {
+                      "player_key": "470.p.50011"
+                    },
+                    {
+                      "player_id": "50011"
+                    },
+                    {
+                      "name": {
+                        "full": "Noel Grant",
+                        "first": "Noel",
+                        "last": "Grant",
+                        "ascii_first": "Noel",
+                        "ascii_last": "Grant"
+                      }
+                    },
+                    {
+                      "editorial_player_key": "nfl.p.50011"
+                    },
+                    {
+                      "editorial_team_key": "nfl.t.1"
+                    },
+                    {
+                      "editorial_team_abbr": "Car"
+                    },
+                    {
+                      "bye_weeks": {
+                        "week": "9"
+                      }
+                    },
+                    {
+                      "uniform_number": "12"
+                    },
+                    {
+                      "display_position": "WR"
+                    },
+                    {
+                      "headshot": {
+                        "url": "https://example.com/made-up-headshot.png",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "image_url": "https://example.com/made-up-headshot.png"
+                    },
+                    {
+                      "is_undroppable": "0"
+                    },
+                    {
+                      "position_type": "O"
+                    },
+                    {
+                      "primary_position": "WR"
+                    },
+                    {
+                      "eligible_positions": [
+                        {
+                          "position": "WR"
+                        }
+                      ]
+                    },
+                    {
+                      "has_player_notes": 1
+                    }
+                  ],
+                  {
+                    "selected_position": [
+                      {
+                        "coverage_type": "week",
+                        "week": "14"
+                      },
+                      {
+                        "position": "BN"
+                      },
+                      {
+                        "is_flex": 0
+                      }
+                    ]
+                  },
+                  {
+                    "player_stats": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "stats": [
+                        {
+                          "stat": {
+                            "stat_id": "4",
+                            "value": "0"
+                          }
+                        }
+                      ]
+                    },
+                    "player_points": {
+                      "coverage_type": "week",
+                      "week": "14",
+                      "total": "5.50"
+                    }
+                  }
+                ]
+              },
+              "count": 11
+            }
+          }
+        }
+      }
+    ],
+    "refresh_rate": "60"
+  }
+}

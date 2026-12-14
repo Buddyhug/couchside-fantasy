@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { ConfigError, loadConfig, type Config } from '../config.js';
 import type { Game } from '../feed/types.js';
+import type { ScoreboardMatchup } from '../yahoo/matchup.js';
 
 /** Reads bridge/.env the way the server does. Exits with the problem if a setting is invalid. */
 export function readConfig(): Config {
@@ -14,6 +15,21 @@ export function readConfig(): Config {
     }
     throw err;
   }
+}
+
+/**
+ * A replay's --from: "16:25" on the recorded day, in this computer's time zone, or a full
+ * ISO time. Undefined when it's neither.
+ */
+export function parseFrom(text: string, recordedAt: number): number | undefined {
+  const hhmm = /^(\d{1,2}):(\d{2})$/.exec(text);
+  if (hhmm) {
+    const d = new Date(recordedAt);
+    d.setHours(Number(hhmm[1]), Number(hhmm[2]), 0, 0);
+    return d.getTime();
+  }
+  const at = Date.parse(text);
+  return Number.isNaN(at) ? undefined : at;
 }
 
 export function fail(message: string): never {
@@ -37,6 +53,25 @@ export function fileSize(bytes: number): string {
 }
 
 /** "1 game", "3 games". */
+/**
+ * Text someone else wrote, such as a fantasy team's name, made safe to print: without
+ * control characters, which could move the cursor or recolor the console, or
+ * direction overrides, which could make a line read differently from what it holds.
+ */
+export function printable(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+}
+
+/** Fantasy points as people write them: 85.9, 101.25, 0. */
+export function points(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
+/** A matchup's score, for progress lines: "Fantasy, week 14: Couch Potatoes 85.9, Taco Tuesday 79.4". */
+export function fantasyLine({ week, me, opp }: ScoreboardMatchup): string {
+  return `Fantasy, week ${week}: ${printable(me.teamName)} ${points(me.points)}, ${printable(opp.teamName)} ${points(opp.points)}`;
+}
+
 export function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }

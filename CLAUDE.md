@@ -25,8 +25,10 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Bridge (Node 24 LTS): `cd bridge && npm ci --ignore-scripts && npm test`, then `npm run dev` for a local server at http://localhost:8787/health
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
-- Record a game day (ESPN's scoreboard; Yahoo joins in Phase 1): `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. Recordings go to `bridge/data/recordings/`.
+- Record a game day: `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. It records ESPN's scoreboard, and Yahoo for each team a paired device follows once `.env` has the Yahoo values. Recordings go to `bridge/data/recordings/` and hold real league data: never commit them.
+- Pair a device without the TV app: with the bridge running and the four Phase 1 values in `.env`, `cd bridge && npm run pair`, then open the printed link on a phone. The device token lands in `bridge/data/device-token`; never print or commit it.
 - Replay: `npm run replay -- <recording> --speed 5`, for example `test/fixtures/sundays/2026-12-10.jsonl.br`, a real game. `--from 16:25` jumps ahead.
+- Bridge on a replay, for demos: `npm run dev -- --replay <recording> --speed 5` serves the recorded games over the WebSocket instead of ESPN's, and Yahoo's recorded answers instead of Yahoo's when the recording has them.
 - Android TV, on David's PC in PowerShell: `cd apps\androidtv`, set `JAVA_HOME` to `C:\Program Files\Android\Android Studio\jbr` and `ANDROID_HOME` to `$env:LOCALAPPDATA\Android\Sdk`, then `.\gradlew :core:test :app:assembleDebug`. GitHub runs the same on Linux (`.github/workflows/androidtv.yml`).
 - Shield (USB debugging on, adb in `%LOCALAPPDATA%\Android\Sdk\platform-tools`): `adb install -r app\build\outputs\apk\debug\app-debug.apk`, then `adb shell am start -n com.buddyhug.couchside/.MainActivity`.
 - CouchsideKit (the tvOS app's logic, no UI): `cd apps/tvos/CouchsideKit && swift test`. On GitHub it runs on Linux (`.github/workflows/couchsidekit.yml`), so put testable logic there rather than in the app.

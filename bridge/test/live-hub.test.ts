@@ -1,0 +1,369 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DeviceSettingsStore } from '../src/device-settings.js';
+import { Devices } from '../src/devices.js';
+import type { Game, GameFeed } from '../src/feed/types.js';
+import { LiveHub, type Cadence, type LiveHubDeps, type MatchupReader, type Peer } from '../src/live/hub.js';
+import type { ProjectionRequest, ProjectionSource } from '../src/projections/types.js';
+import { YahooApi } from '../src/yahoo/api.js';
+import { YAHOO_TOKEN_URL } from '../src/yahoo/oauth.js';
+import { YahooLeagues } from '../src/yahoo/reader.js';
+import { apiPaths, fakeYahooApi, leagueRoutes, memoryDb, pairedDevice, TEST_KEY, testClock, yahooFixture, type YahooAnswer } from './helpers/bridge.js';
+import { idOf, fixtureMatchup, STONE_TD, week14Games } from './helpers/matchup.js';
+
+type Message = Record<string, any>;
+
+/** A WebSocket as the hub sees one, keeping what it was sent. */
+class FakePeer implements Peer {
+  readyState = 1;
+  readonly sent: Message[] = [];
+  private readonly onClose: (() => void)[] = [];
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Message);
+  }
+  once(_event: 'close', listener: () => void): this {
+    this.onClose.push(listener);
+    return this;
+  }
+  close(): void {
+    this.readyState = 3;
+    for (const listener of this.onClose.splice(0)) listener();
+  }
+  of(t: string): Message[] {
+    return this.sent.filter((m) => m.t === t);
+  }
+  last(t: string): Message {
+    const found = this.of(t).at(-1);
+    if (!found) throw new Error(`no ${t} message among ${this.sent.map((m) => m.t).join(', ')}`);
+    return found;
+  }
+}
+
+/** Slow enough that no timer fires during a test: the tests read with refresh(). */
+const BY_HAND: Cadence = { yahooLiveMs: 3_600_000, yahooQuietMs: 3_600_000, rostersMs: 3_600_000, feedLiveMs: 3_600_000, feedQuietMs: 3_600_000, firstReadWaitMs: 2_000 };
+
+const SCOREBOARD = 'league/470.l.10001/scoreboard';
+const ROSTER_3 = 'team/470.l.10001.t.3/roster;week=14/players/stats;type=week;week=14';
+const ROSTER_8 = 'team/470.l.10001.t.8/roster;week=14/players/stats;type=week;week=14';
+const LEAGUE_READS = ['users;use_login=1/games;game_keys=nfl/leagues', 'users;use_login=1/games;game_keys=nfl/teams', 'league/470.l.10001/settings', 'league/470.l.20002/settings'];
+
+let hubs: LiveHub[] = [];
+afterEach(() => {
+  for (const hub of hubs) hub.close();
+  hubs = [];
+  vi.useRealTimers();
+});
+
+function setup(options: { routes?: Record<string, YahooAnswer | YahooAnswer[]>; hub?: Partial<LiveHubDeps>; cadence?: Partial<Cadence> } = {}) {
+  const clock = testClock(Date.parse('2026-12-13T22:40:00.000Z'));
+  const yahoo = fakeYahooApi({ ...leagueRoutes(), ...options.routes });
+  const db = memoryDb();
+  const { deviceId, tokens } = pairedDevice(db, clock.now, yahoo.fetch);
+  const settings = new DeviceSettingsStore({ db, key: TEST_KEY, now: clock.now });
+  settings.save(deviceId, { leagueId: '470.l.10001', teamId: '470.l.10001.t.3' });
+  const warnings: string[] = [];
+  const live = new LiveHub({
+    yahoo: new YahooLeagues({ api: new YahooApi({ tokens, fetch: yahoo.fetch }), now: clock.now }),
+    following: (id) => settings.following(id),
+    now: clock.now,
+    log: { warn: (_details, message) => warnings.push(message) },
+    cadence: { ...BY_HAND, ...options.cadence },
+    ...options.hub,
+  });
+  hubs.push(live);
+  live.setGames(week14Games());
+  return { live, deviceId, yahoo, clock, settings, db, warnings };
+}
+
+async function connected(live: LiveHub, deviceId: string): Promise<FakePeer> {
+  const peer = new FakePeer();
+  await live.connect(peer, deviceId);
+  return peer;
+}
+
+describe('the snapshot', () => {
+  it("sends a device that follows nothing yet this week's games, and no matchup", async () => {
+    const { live, db, clock, yahoo } = setup();
+    const { deviceId } = new Devices(db, clock.now).add();
+    const peer = await connected(live, deviceId);
+    expect(peer.sent).toEqual([
+      { t: 'snapshot', v: 1, following: null, matchup: null, games: week14Games(), matches: [], chat: { recent: [] }, presence: [] },
+    ]);
+    expect(yahoo.calls).toHaveLength(0);
+  });
+
+  it('reads the matchup the device follows from Yahoo before sending it', async () => {
+    const { live, deviceId, yahoo } = setup();
+    const peer = await connected(live, deviceId);
+    expect(peer.sent).toHaveLength(1);
+    expect(peer.last('snapshot')).toMatchObject({
+      following: { leagueId: '470.l.10001', teamId: '470.l.10001.t.3' },
+      matchup: {
+        leagueName: 'Made-up Main League',
+        scoring: '½-PPR Superflex',
+        me: { teamName: 'Couch Potatoes', points: 85.9, projectedFinal: 97.9 },
+        opp: { teamName: 'Taco <Tuesday> & Co', points: 79.4, projectedFinal: 88.7 },
+        winChance: 71,
+        winHistory: [{ at: '2026-12-13T22:40:00.000Z', value: 71, reason: 'In progress' }],
+      },
+    });
+    expect(apiPaths(yahoo.calls).sort()).toEqual([...LEAGUE_READS, SCOREBOARD, ROSTER_3, ROSTER_8].sort());
+  });
+
+  it('reads Yahoo once for two devices following the same team', async () => {
+    const { live, deviceId, yahoo, db, clock, settings } = setup();
+    const second = pairedDevice(db, clock.now, yahoo.fetch).deviceId;
+    settings.save(second, { leagueId: '470.l.10001', teamId: '470.l.10001.t.3' });
+    await connected(live, deviceId);
+    const peer = await connected(live, second);
+    expect(peer.last('snapshot').matchup.me.points).toBe(85.9);
+    expect(apiPaths(yahoo.calls).filter((p) => p === SCOREBOARD)).toHaveLength(1);
+  });
+
+  it("starts a device over on its new team's matchup when its settings change", async () => {
+    const { live, deviceId, settings } = setup();
+    const peer = await connected(live, deviceId);
+    settings.save(deviceId, { leagueId: '470.l.10001', teamId: '470.l.10001.t.8' });
+    live.settingsChanged(deviceId);
+    await vi.waitFor(() => expect(peer.of('snapshot')).toHaveLength(2));
+    expect(peer.last('snapshot')).toMatchObject({
+      following: { teamId: '470.l.10001.t.8' },
+      matchup: { me: { teamName: 'Taco <Tuesday> & Co' }, opp: { teamName: 'Couch Potatoes' }, winChance: 29 },
+    });
+  });
+});
+
+describe('the deltas', () => {
+  it('sends each game that changes, then the matchup when it changes with it', async () => {
+    const { live, deviceId } = setup();
+    const peer = await connected(live, deviceId);
+    // KC drives into the red zone at Denver: Jordan Lane (KC) is in the red zone.
+    const games = week14Games().map((g): Game => (g.id === '990011' ? { ...g, offense: 'away', down: 1, distance: 10, yardLine: 'DEN 18', redZone: true } : g));
+    live.setGames(games);
+    expect(peer.sent.map((m) => m.t)).toEqual(['snapshot', 'game', 'matchup']);
+    expect(peer.last('game').game).toMatchObject({ id: '990011', redZone: true, yardLine: 'DEN 18' });
+    const lane = peer.last('matchup').matchup.me.roster.find((p: Message) => p.name === 'Jordan Lane');
+    expect(lane.state).toBe('redzone');
+  });
+
+  it('sends nothing when the games come back the same', async () => {
+    const { live, deviceId } = setup();
+    const peer = await connected(live, deviceId);
+    live.setGames(week14Games());
+    expect(peer.sent).toHaveLength(1);
+  });
+
+  it('reads only the scoreboard while the score holds, and both rosters once it moves', async () => {
+    const { live, deviceId, yahoo } = setup({ routes: { [SCOREBOARD]: [{ body: yahooFixture('api-scoreboard') }, { body: yahooFixture('api-scoreboard') }, STONE_TD.scoreboard], [ROSTER_3]: [{ body: yahooFixture('api-roster-3') }, STONE_TD.roster3] } });
+    const peer = await connected(live, deviceId);
+    const before = yahoo.calls.length;
+
+    await live.refresh();
+    expect(apiPaths(yahoo.calls.slice(before))).toEqual([SCOREBOARD]);
+    expect(peer.sent).toHaveLength(1);
+
+    await live.refresh();
+    expect(apiPaths(yahoo.calls.slice(before + 1)).sort()).toEqual([SCOREBOARD, ROSTER_3, ROSTER_8].sort());
+    const { matchup } = peer.last('matchup');
+    expect(matchup.me.points).toBe(92.4);
+    expect(matchup.winChance).toBe(80);
+    expect(matchup.winHistory.map((p: Message) => [p.value, p.reason])).toEqual([
+      [71, 'In progress'],
+      [80, 'Stone +6.5'],
+    ]);
+  });
+
+  it('reads the rosters again after a while even when the score holds, for the bench', async () => {
+    const { live, deviceId, yahoo, clock } = setup({ cadence: { rostersMs: 120_000 } });
+    await connected(live, deviceId);
+    clock.advance(120_000);
+    const before = yahoo.calls.length;
+    await live.refresh();
+    expect(apiPaths(yahoo.calls.slice(before)).sort()).toEqual([SCOREBOARD, ROSTER_3, ROSTER_8].sort());
+  });
+
+  it('starts every device over when the feed moves on to another week', async () => {
+    const { live, deviceId } = setup();
+    const peer = await connected(live, deviceId);
+    const nextWeek = week14Games().map((g): Game => ({ ...g, id: `${g.id}-15`, week: 15, status: 'pre', redZone: false }));
+    live.setGames(nextWeek);
+    await vi.waitFor(() => expect(peer.of('snapshot')).toHaveLength(2));
+    expect(peer.of('game')).toHaveLength(0);
+    expect(peer.last('snapshot').games[0].week).toBe(15);
+  });
+});
+
+describe('when Yahoo gives no data', () => {
+  it('tells the device to pair again when Yahoo signs it out, and sends it no more of the league', async () => {
+    const { live, deviceId, yahoo, clock } = setup({ routes: { [YAHOO_TOKEN_URL]: { status: 400, body: yahooFixture('oauth-invalid-grant') } } });
+    const peer = await connected(live, deviceId);
+    clock.advance(2 * 3_600_000); // the access token has run out, and Yahoo won't renew it
+    await live.refresh();
+    expect(peer.last('error')).toEqual({ t: 'error', v: 1, code: 'yahoo_reauth_required', message: 'Yahoo signed this device out. Pair it again.' });
+
+    const before = yahoo.calls.length;
+    await live.refresh();
+    expect(yahoo.calls).toHaveLength(before); // nobody left to read with
+    live.setGames(week14Games().map((g): Game => (g.id === '990011' ? { ...g, redZone: true, offense: 'away' } : g)));
+    expect(peer.of('matchup')).toHaveLength(0);
+
+    const again = await connected(live, deviceId);
+    expect(again.sent.map((m) => [m.t, m.t === 'error' ? m.code : m.matchup])).toEqual([
+      ['snapshot', null],
+      ['error', 'yahoo_reauth_required'],
+    ]);
+  });
+
+  it('says once that Yahoo is out, and sends the matchup again when it answers', async () => {
+    const ok = { body: yahooFixture('api-scoreboard') };
+    const { live, deviceId } = setup({ routes: { [SCOREBOARD]: [ok, { status: 503, body: {} }, { status: 503, body: {} }, ok] } });
+    const peer = await connected(live, deviceId);
+    await live.refresh();
+    await live.refresh();
+    expect(peer.of('error')).toEqual([
+      { t: 'error', v: 1, code: 'yahoo_unavailable', message: "Yahoo can't be reached right now. The matchup will catch up when it can." },
+    ]);
+    await live.refresh();
+    expect(peer.sent.map((m) => m.t)).toEqual(['snapshot', 'error', 'matchup']);
+    expect(peer.last('matchup').matchup.me.points).toBe(85.9);
+  });
+
+  it('sends the snapshot without the matchup, and says why, when the first read fails', async () => {
+    const { live, deviceId } = setup({ routes: { [SCOREBOARD]: { status: 999, body: {} } } });
+    const peer = await connected(live, deviceId);
+    expect(peer.sent.map((m) => [m.t, m.t === 'error' ? m.code : m.matchup])).toEqual([
+      ['snapshot', null],
+      ['error', 'yahoo_unavailable'],
+    ]);
+    expect(peer.last('snapshot').games).toHaveLength(12);
+  });
+});
+
+describe('polling', () => {
+  it('stops reading Yahoo once the last device following the matchup has gone', async () => {
+    const { live, deviceId, yahoo } = setup();
+    const peer = await connected(live, deviceId);
+    peer.close();
+    const before = yahoo.calls.length;
+    await live.refresh();
+    expect(yahoo.calls).toHaveLength(before);
+  });
+
+  it('polls the feed while a device is connected, at the live pace during games, and stops when none is', async () => {
+    let polls = 0;
+    let answering = false;
+    const feed: GameFeed = {
+      games: async () => {
+        polls++;
+        answering = true;
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        answering = false;
+        return week14Games();
+      },
+    };
+    const { live, db, clock } = setup({ hub: { feed }, cadence: { feedLiveMs: 5, feedQuietMs: 3_600_000 } });
+    const { deviceId } = new Devices(db, clock.now).add();
+    const peer = await connected(live, deviceId);
+    expect(polls).toBe(1);
+    await vi.waitFor(() => expect(polls).toBeGreaterThanOrEqual(4));
+    // Leave while the feed is answering: that poll must not set up another.
+    await vi.waitFor(() => expect(answering).toBe(true));
+    peer.close();
+    const after = polls;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(polls).toBe(after);
+  });
+
+  it('reads Yahoo at the live pace once a starter is playing', async () => {
+    const { live, deviceId, yahoo } = setup({ cadence: { yahooLiveMs: 15, yahooQuietMs: 3_600_000 } });
+    await connected(live, deviceId);
+    await vi.waitFor(() => expect(apiPaths(yahoo.calls).filter((p) => p === SCOREBOARD).length).toBeGreaterThanOrEqual(3));
+  });
+
+  it('goes to the live pace when a game with a starter in it kicks off', async () => {
+    const before = week14Games().map((g): Game => (g.status === 'final' ? g : { ...g, status: 'pre', redZone: false, homeScore: 0, awayScore: 0 }));
+    const { live, deviceId, yahoo } = setup({ cadence: { yahooLiveMs: 15, yahooQuietMs: 3_600_000 } });
+    live.setGames(before);
+    await connected(live, deviceId);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(apiPaths(yahoo.calls).filter((p) => p === SCOREBOARD)).toHaveLength(1);
+    live.setGames(week14Games());
+    await vi.waitFor(() => expect(apiPaths(yahoo.calls).filter((p) => p === SCOREBOARD).length).toBeGreaterThanOrEqual(3));
+  });
+
+  it('reads again when asked during a read, after it and once however many ask', async () => {
+    const yahoo = fixtureMatchup();
+    const gates: (() => void)[] = [];
+    let reads = 0;
+    const reader: MatchupReader = {
+      league: async () => ({ leagueId: '470.l.10001', name: 'Made-up Main League', season: '2026', scoring: '½-PPR Superflex', myTeamId: '470.l.10001.t.3', settings: { receptionPoints: 0.5, superflex: true } }),
+      scoreboard: async () => {
+        reads++;
+        await new Promise<void>((resolve) => gates.push(resolve));
+        return yahoo;
+      },
+      rosters: async () => yahoo,
+    };
+    const live = new LiveHub({ yahoo: reader, following: () => ({ leagueId: '470.l.10001', teamId: '470.l.10001.t.3' }), log: { warn: () => undefined }, cadence: BY_HAND });
+    hubs.push(live);
+    live.setGames(week14Games());
+    const peer = new FakePeer();
+    const connecting = live.connect(peer, 'device');
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    gates.shift()!();
+    await connecting;
+
+    const first = live.refresh();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    const second = live.refresh();
+    const third = live.refresh();
+    expect(reads).toBe(2); // the later ones wait for the read under way
+    gates.shift()!();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    expect(reads).toBe(3);
+    gates.shift()!();
+    await Promise.all([first, second, third]);
+    expect(reads).toBe(3);
+  });
+
+  it('keeps the quiet pace while no starter is playing', async () => {
+    const allOver = week14Games().map((g): Game => ({ ...g, status: 'final', quarter: 4, redZone: false }));
+    const { live, deviceId, yahoo } = setup({ cadence: { yahooLiveMs: 15, yahooQuietMs: 3_600_000 } });
+    live.setGames(allOver);
+    await connected(live, deviceId);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(apiPaths(yahoo.calls).filter((p) => p === SCOREBOARD)).toHaveLength(1);
+  });
+});
+
+describe('player projections', () => {
+  it("asks the projection source about the matchup's players, by the league's scoring, and uses what it gives", async () => {
+    const asked: ProjectionRequest[] = [];
+    const yahoo = fixtureMatchup();
+    const byName: Record<string, number> = { 'Avery Stone': 20, 'Jordan Lane': 13, 'Casey Ford': 11, 'Riley Brooks': 12, 'Blake Turner': 16, 'Lee Foster': 17, 'Max Rivera': 8, Denver: 7 };
+    const source: ProjectionSource = {
+      projections: async (request) => {
+        asked.push(request);
+        return new Map(Object.entries(byName).map(([name, points]) => [idOf(yahoo, name), points]));
+      },
+    };
+    const { live, deviceId } = setup({ hub: { projections: source } });
+    const peer = await connected(live, deviceId);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ season: '2026', week: 14, receptionPoints: 0.5 });
+    expect(asked[0]!.players).toHaveLength(24);
+    expect(asked[0]!.players[0]).toEqual({ id: '470.p.40001', name: 'Avery Stone', pos: 'QB', nflTeam: 'PHI' });
+    expect(peer.last('snapshot').matchup).toMatchObject({ playerProjections: true, me: { projectedFinal: 99.2 }, opp: { projectedFinal: 91.6 } });
+  });
+
+  it('falls back on the team projections when the source fails', async () => {
+    const source: ProjectionSource = {
+      projections: async () => {
+        throw new Error('the source is down');
+      },
+    };
+    const { live, deviceId, warnings } = setup({ hub: { projections: source } });
+    const peer = await connected(live, deviceId);
+    expect(peer.last('snapshot').matchup).toMatchObject({ playerProjections: false, me: { projectedFinal: 97.9 } });
+    expect(warnings).toContain('the projection source gave no projections');
+  });
+});

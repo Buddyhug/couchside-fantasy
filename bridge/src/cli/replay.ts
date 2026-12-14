@@ -2,7 +2,9 @@ import { parseArgs } from 'node:util';
 import { describeChanges } from '../feed/changes.js';
 import { Replay } from '../replay/player.js';
 import { openRecording, RecordingFormatError } from '../replay/recording.js';
-import { clock, count, dayAndTime, fail, log, summary } from './common.js';
+import { parseScoreboard } from '../yahoo/matchup.js';
+import { scoreboardPath } from '../yahoo/reader.js';
+import { clock, count, dayAndTime, fail, fantasyLine, log, parseFrom, summary } from './common.js';
 
 const HELP = `Plays a recorded game day back, printing what happens as it happens.
 
@@ -11,7 +13,8 @@ const HELP = `Plays a recorded game day back, printing what happens as it happen
   npm run replay -- FILE --from 16:25 Start at 4:25 PM on the recorded day (or a full ISO time).
   npm run replay -- FILE --no-skip    Don't jump over stretches where no game is on.
 
-Recordings come from npm run record, in DATA_DIR/recordings/ unless you chose otherwise.`;
+Recordings come from npm run record, in DATA_DIR/recordings/ unless you chose otherwise.
+When one holds Yahoo's answers, each fantasy matchup's score is printed as it changes.`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -38,7 +41,7 @@ const recording = await openRecording(path).catch((err: unknown) => {
   fail(`Can't open ${path}: ${(err as Error).message}`);
 });
 const started = Date.parse(recording.header.started);
-const from = values.from === undefined ? undefined : parseFrom(values.from, started);
+const from = values.from === undefined ? undefined : (parseFrom(values.from, started) ?? fail('--from takes a time like 16:25, or a full ISO time.'));
 
 const controller = new AbortController();
 process.on('SIGINT', () => {
@@ -56,14 +59,34 @@ console.log(
 
 let first = true;
 const replay = new Replay(recording, { speed, from, skipQuiet, signal: controller.signal });
-const result = await replay.run((games, at, previous) => {
-  if (first) {
-    first = false;
-    log(at, summary(games));
-    return;
-  }
-  for (const line of describeChanges(previous, games)) log(at, line);
-});
+if (replay.hasYahoo) console.log(`With Yahoo's answers for ${count(replay.matchups.length, 'fantasy team')}.\n`);
+const scores = new Map<string, string>();
+const result = await replay.run(
+  (games, at, previous) => {
+    if (first) {
+      first = false;
+      log(at, summary(games));
+      return;
+    }
+    for (const line of describeChanges(previous, games)) log(at, line);
+  },
+  (at) => {
+    for (const { leagueId, teamId } of replay.matchups) {
+      const answer = replay.yahooAnswer(scoreboardPath(leagueId));
+      let board;
+      try {
+        board = answer && parseScoreboard(answer, teamId);
+      } catch {
+        continue;
+      }
+      if (!board) continue;
+      const line = fantasyLine(board);
+      if (scores.get(teamId) === line) continue;
+      scores.set(teamId, line);
+      log(at, line);
+    }
+  },
+);
 
 console.log('');
 const ended = result.endedAt === undefined ? '' : ` at ${clock(result.endedAt)} recorded time`;
@@ -74,15 +97,3 @@ if (recording.truncated) {
 if (recording.skipped === 1) console.log("1 line wasn't a valid entry and was left out.");
 else if (recording.skipped) console.log(`${recording.skipped} lines weren't valid entries and were left out.`);
 process.exit(0);
-
-function parseFrom(text: string, recordedAt: number): number {
-  const hhmm = /^(\d{1,2}):(\d{2})$/.exec(text);
-  if (hhmm) {
-    const d = new Date(recordedAt);
-    d.setHours(Number(hhmm[1]), Number(hhmm[2]), 0, 0);
-    return d.getTime();
-  }
-  const at = Date.parse(text);
-  if (Number.isNaN(at)) fail('--from takes a time like 16:25, or a full ISO time.');
-  return at;
-}

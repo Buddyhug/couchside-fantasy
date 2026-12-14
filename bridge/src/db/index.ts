@@ -8,9 +8,63 @@ export type Migration = { id: number; name: string; sql: string };
 
 /**
  * Schema changes, applied in id order. Append only: never edit a migration that
- * has run on a real server; add a new one instead. Phase 1 adds the first tables.
+ * has run on a real server; add a new one instead.
  */
-export const MIGRATIONS: readonly Migration[] = [];
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    id: 1,
+    name: 'devices, Yahoo tokens and pairings',
+    sql: `
+      -- A TV or phone paired with the bridge. Its token is kept only as a SHA-256 hash.
+      CREATE TABLE devices (
+        id           TEXT PRIMARY KEY,
+        token_hash   TEXT NOT NULL UNIQUE,
+        created_at   TEXT NOT NULL,
+        last_seen_at TEXT
+      );
+
+      -- A device's Yahoo sign-in. Both tokens are sealed (src/secrets.ts).
+      CREATE TABLE yahoo_tokens (
+        device_id         TEXT PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+        refresh_token     TEXT NOT NULL,
+        access_token      TEXT NOT NULL,
+        access_expires_at TEXT NOT NULL,
+        yahoo_guid        TEXT,
+        needs_reauth      INTEGER NOT NULL DEFAULT 0,
+        updated_at        TEXT NOT NULL
+      );
+
+      -- A TV pairing through a phone, for ten minutes. The pairing token and the OAuth
+      -- state are kept as hashes; device_token is sealed, and kept only until the TV
+      -- connects with it.
+      CREATE TABLE pairings (
+        id           TEXT PRIMARY KEY,
+        code         TEXT NOT NULL UNIQUE,
+        token_hash   TEXT NOT NULL UNIQUE,
+        state_hash   TEXT UNIQUE,
+        device_id    TEXT REFERENCES devices (id) ON DELETE CASCADE,
+        device_token TEXT,
+        created_at   TEXT NOT NULL,
+        expires_at   TEXT NOT NULL
+      );
+    `,
+  },
+  {
+    id: 2,
+    name: 'device settings',
+    sql: `
+      -- What a device follows: a Yahoo league and team, and the sources it watches from.
+      -- The sources are sealed (src/secrets.ts), since their links can hold a login.
+      CREATE TABLE device_settings (
+        device_id  TEXT PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+        league_id  TEXT NOT NULL,
+        team_id    TEXT NOT NULL,
+        sources    TEXT,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
+];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */
 export function openDb(dataDir: string, migrations: readonly Migration[] = MIGRATIONS): Db {

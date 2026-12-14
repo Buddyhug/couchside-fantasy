@@ -7,13 +7,36 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | Method & path | Who | Purpose |
 |---|---|---|
 | `GET /health` | anyone | `{ok:true, version}` |
-| `POST /pair` | TV | Start pairing → `{code, url, expiresAt}`. Show `url` as a QR code. |
-| `GET /pair/:code` | phone | Redirects to Yahoo OAuth. |
+| `POST /pair` | TV | Start pairing → `{code, url, expiresAt, pairingToken}`. Show `url` as a QR code, with `code`. Then open `/ws` with the pairing token to hear how it goes ([Pairing](#pairing)). 503 `pairing_unavailable` until the bridge's .env has the Yahoo settings; 429 `rate_limited` while 20 pairings are open. |
+| `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
+| `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. |
 | `GET /oauth/yahoo/callback` | Yahoo | Stores tokens, completes pairing, notifies the TV over the WebSocket. |
-| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]` |
-| `PUT /device/settings` | paired device | `{leagueId, teamId, sources:[Source]}` |
+| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account has a team. IDs are Yahoo's keys, such as `470.l.10001` and `470.l.10001.t.3`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. |
+| `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. The league must be one from `GET /leagues`, and the team one of its teams. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. |
 | `GET /chat` | browser | Mobile chat web page (Yahoo sign-in → league check). |
-| `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>` or the chat session cookie. |
+| `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>`, the pairing token while a TV pairs, or the chat session cookie. Anything else gets a plain 401. |
+
+## Pairing
+
+1. The TV calls `POST /pair`. It shows `url` as a QR code, with `code` and `<bridge>/pair` beside it for typing the code instead. The code is 8 letters and digits, with no 0, O, 1, I or L, and works for 10 minutes.
+2. The TV opens `/ws` with `Authorization: Bearer <pairingToken>`. On this socket it hears only `paired`, or an `error`: `pairing_failed` when the phone's sign-in didn't finish (the code still works, so the TV keeps showing it), or `pairing_expired` when the 10 minutes are up, and the socket closes.
+3. The phone opens `url`, signs in to Yahoo and comes back to the callback. The bridge keeps the Yahoo tokens, encrypted, against a new device.
+4. The bridge sends `paired {deviceToken}` and closes the pairing socket. A TV that wasn't connected at that moment gets `paired` as soon as it connects with the pairing token, until the 10 minutes are up.
+5. The TV keeps the device token in its secure storage and connects to `/ws` with it from then on. That first connection, or the first request with the token, finishes the pairing, and the pairing token stops working. A device that never uses its token is dropped when the code expires.
+
+The bridge keeps device tokens and pairing tokens only as SHA-256 hashes, and Yahoo tokens sealed with AES-256-GCM under `TOKEN_ENCRYPTION_KEY`. Access tokens are renewed a minute before they run out. When Yahoo takes a sign-in back, as when the person changes their Yahoo password, the device has to pair again.
+
+## Requests from a paired device
+
+Send `Authorization: Bearer <deviceToken>`. Answers are JSON, never cached. A request that fails answers `{error, message}`:
+
+| Status | `error` | What the TV does |
+|---|---|---|
+| 401 | `unauthorized` | Pair. |
+| 403 | `yahoo_reauth_required` | Yahoo took the sign-in back, as when the person changed their Yahoo password: pair again. |
+| 503 | `yahoo_unavailable` | Yahoo isn't set up on the bridge, can't be reached, or asked the bridge to slow down. Try again, after `Retry-After` seconds when it's given. |
+| 502 | `yahoo_error` | Yahoo refused, or answered in a way the bridge doesn't read. Show the message. |
+| 400 | `bad_request`, `unknown_league`, `unknown_team` | `PUT /device/settings` only. The message names the field that's wrong, never its value. |
 
 ## Models
 
@@ -44,22 +67,39 @@ type ChannelMatch = {
 };
 
 type FantasyPlayer = {
-  id: string; name: string; pos: string; slot: string; // slot: QB, RB, WR, TE, FLEX, SF, K, DEF, BN
-  nflTeam: string; gameId?: string;
-  points: number; projected: number; remaining: number;
-  line?: string;               // "7 rec · 112 yd · 1 TD"
-  state: 'pre' | 'live' | 'redzone' | 'final' | 'bye';
+  id: string; name: string; pos: string; slot: string; // slot: QB, RB, WR, TE, FLEX, SF, K, DEF, BN, IR
+  nflTeam: string; gameId?: string;  // gameId: the player's game, when the feed has the week
+  points: number;
+  projected: number | null;          // null until player projections come from a source (below)
+  remaining: number | null;          // HANDOFF 4.6; null likewise
+  line?: string;                     // "7 rec · 112 yd · 1 TD"; not filled in yet
+  state: 'pre' | 'live' | 'redzone' | 'final' | 'bye'; // redzone: the player's team driving inside the 20, never a DEF
 };
 
 type Matchup = {
-  week: number; leagueName: string; scoring: string; // "½-PPR Superflex"
+  week: number; status: 'pre' | 'live' | 'final'; isPlayoffs: boolean;
+  leagueName: string; scoring: string; // "½-PPR Superflex"
   me:  { teamId: string; teamName: string; points: number; projectedFinal: number; roster: FantasyPlayer[] };
   opp: { teamId: string; teamName: string; points: number; projectedFinal: number; roster: FantasyPlayer[] };
-  winChance: number;                 // 0..100
+  winChance: number;                 // 0..100, whole
   need: number; myRemaining: number; // see HANDOFF 4.6
-  countingOn: string[]; rootAgainst: string[]; // player ids, top 4
-  winHistory: { at: string; value: number; reason: string }[];
+  playerProjections: boolean;        // false: the numbers come from Yahoo's team projections
+  countingOn: string[]; rootAgainst: string[]; // player ids, top 4; empty without player projections
+  winHistory: { at: string; value: number; reason: string }[]; // reason: "Stone +6.5"
 };
+```
+
+Rosters come in Yahoo's order: starters by slot, then the bench and IR. Team, league and player names are user-written or Yahoo's: escape them wherever they're shown.
+
+**Where the numbers come from.** Yahoo's API projects each team's week but no player's (HANDOFF §10, question 7). Its team projection is the pregame one, the sum of the starters' projections, and it doesn't move during games. So, until a source of player projections is added (`bridge/src/projections/`):
+- `projectedFinal` is Yahoo's live projected final when Yahoo sends one. Otherwise the bridge splits the pregame projection among the starters by position and applies HANDOFF 4.6 to each share: whole before kickoff, nothing once the game is over, and in between what's left of it times the share of the game still to play. Once a side has no game left, its points.
+- `winChance` is Yahoo's win probability, which Yahoo updates as games go on, or HANDOFF 4.6's formula when Yahoo gives none. Once nobody has a game left, 100, 0 or 50 by the score.
+- `need = max(0, opp.projectedFinal − me.points)` and `myRemaining = max(0, me.projectedFinal − me.points)`.
+- `projected`, `remaining`, `countingOn` and `rootAgainst` stay empty, and `playerProjections` is false.
+
+With player projections for every starter still to play, everything follows HANDOFF 4.6 player by player, and `playerProjections` is true.
+
+```ts
 
 type Play = {
   id: string; gameId: string; wallTime: string;
@@ -86,18 +126,22 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
 | `t` | Payload | Notes |
 |---|---|---|
-| `snapshot` | `{matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect. Replace all state. |
-| `matchup` | `{matchup}` | Whole object; it's small. |
-| `game` | `{game}` | Upsert one game. |
+| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. (A bridge replaying a recording with Yahoo in it sets `following` to a recorded matchup: the device's own team if the recording has it, otherwise the recording's first.) `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches`, `chat` and `presence` stay empty until Phases 3 and 4. |
+| `matchup` | `{matchup}` | Whole object; it's small. Sent whenever anything in it changes: points, a player's state, the game clock moving a projected final. Null once the team has no matchup. Clears any Yahoo `error` the TV is showing. |
+| `game` | `{game}` | Upsert one game. Sent for each game that changed, before the `matchup` it changed. |
 | `matches` | `{matches: ChannelMatch[]}` | After an EPG refresh or a manual override. |
 | `play` | `{play}` | **Clients apply the spoiler shield:** show at `wallTime + streamDelaySec`. |
 | `chat` | `{message}` | Same shield rule when `refPlayId` is set. |
 | `react` | `{messageId, reactions}` | |
 | `presence` | `{presence: Presence[]}` | Whole list; it's small. |
-| `paired` | `{deviceToken}` | Pairing finished. |
-| `error` | `{code, message}` | e.g. `yahoo_reauth_required`, `rate_limited`. |
+| `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
+| `error` | `{code, message}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. Each is sent once, not on every failed read. While pairing: `pairing_failed`, `pairing_expired`. |
+
+**Pace:** while a device following a matchup is connected, the bridge reads it from Yahoo every 25 seconds while one of its starters is playing and every 5 minutes otherwise. It reads the rosters only when the score moved or 2 minutes have passed, and the game feed every 8 seconds while a game is on or within 15 minutes of kickoff. Devices following the same team share the reads. With nobody connected, nothing is polled.
 
 ### Client → server
+
+The bridge doesn't act on these yet: it starts with the chat in Phase 4.
 
 | `t` | Payload | Notes |
 |---|---|---|

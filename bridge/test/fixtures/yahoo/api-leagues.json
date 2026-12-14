@@ -1,0 +1,135 @@
+{
+  "fantasy_content": {
+    "xml:lang": "en-US",
+    "yahoo:uri": "/fantasy/v2/users;use_login=1/games;game_keys=nfl/leagues",
+    "users": {
+      "0": {
+        "user": [
+          [
+            {
+              "guid": "MADEUPGUID1"
+            }
+          ],
+          {
+            "games": {
+              "0": {
+                "game": [
+                  {
+                    "game_key": "470",
+                    "game_id": "470",
+                    "name": "Football",
+                    "code": "nfl",
+                    "type": "full",
+                    "url": "https://football.fantasysports.yahoo.com/f1",
+                    "season": "2026",
+                    "is_registration_over": 1,
+                    "is_game_over": 0,
+                    "is_offseason": 0
+                  },
+                  {
+                    "leagues": {
+                      "0": {
+                        "league": [
+                          {
+                            "league_key": "470.l.10001",
+                            "league_id": "10001",
+                            "name": "Made-up Main League",
+                            "url": "https://football.fantasysports.yahoo.com/f1/10001",
+                            "logo_url": false,
+                            "draft_status": "postdraft",
+                            "num_teams": 10,
+                            "edit_key": "15",
+                            "weekly_deadline": "",
+                            "league_update_timestamp": "1765600000",
+                            "scoring_type": "head",
+                            "league_type": "private",
+                            "renew": "",
+                            "renewed": "",
+                            "is_pro_league": "0",
+                            "is_cash_league": "0",
+                            "current_week": 14,
+                            "start_week": "1",
+                            "start_date": "2026-09-10",
+                            "end_week": "17",
+                            "end_date": "2026-12-28",
+                            "is_finished": 0,
+                            "game_code": "nfl",
+                            "season": "2026"
+                          }
+                        ]
+                      },
+                      "1": {
+                        "league": [
+                          {
+                            "league_key": "470.l.20002",
+                            "league_id": "20002",
+                            "name": "Made-up Work League",
+                            "url": "https://football.fantasysports.yahoo.com/f1/20002",
+                            "logo_url": false,
+                            "draft_status": "postdraft",
+                            "num_teams": 12,
+                            "edit_key": "15",
+                            "weekly_deadline": "",
+                            "league_update_timestamp": "1765600000",
+                            "scoring_type": "head",
+                            "league_type": "private",
+                            "renew": "",
+                            "renewed": "",
+                            "is_pro_league": "0",
+                            "is_cash_league": "0",
+                            "current_week": 14,
+                            "start_week": "1",
+                            "start_date": "2026-09-10",
+                            "end_week": "17",
+                            "end_date": "2026-12-28",
+                            "is_finished": 0,
+                            "game_code": "nfl",
+                            "season": "2026"
+                          }
+                        ]
+                      },
+                      "2": {
+                        "league": [
+                          {
+                            "league_key": "470.l.30003",
+                            "league_id": "30003",
+                            "name": "Made-up League Without My Team",
+                            "url": "https://football.fantasysports.yahoo.com/f1/30003",
+                            "logo_url": false,
+                            "draft_status": "postdraft",
+                            "num_teams": 8,
+                            "edit_key": "15",
+                            "weekly_deadline": "",
+                            "league_update_timestamp": "1765600000",
+                            "scoring_type": "head",
+                            "league_type": "private",
+                            "renew": "",
+                            "renewed": "",
+                            "is_pro_league": "0",
+                            "is_cash_league": "0",
+                            "current_week": 14,
+                            "start_week": "1",
+                            "start_date": "2026-09-10",
+                            "end_week": "17",
+                            "end_date": "2026-12-28",
+                            "is_finished": 0,
+                            "game_code": "nfl",
+                            "season": "2026"
+                          }
+                        ]
+                      },
+                      "count": 3
+                    }
+                  }
+                ]
+              },
+              "count": 1
+            }
+          }
+        ]
+      },
+      "count": 1
+    },
+    "refresh_rate": "60"
+  }
+}

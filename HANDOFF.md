@@ -92,15 +92,15 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 
 | Module | Responsibility |
 |---|---|
-| `yahoo/` | OAuth 2.0 authorization-code flow and token refresh, plus league, team, roster, matchup and player-points fetches. Normalize to the models in `docs/bridge-api.md`. |
+| `yahoo/` | OAuth 2.0 authorization-code flow and token refresh, plus league, team, roster, matchup and player-points fetches. Normalize to the models in `docs/bridge-api.md`. *Built: sign-in and pairing, `GET /leagues`, and the week's matchup with both rosters and their points. Yahoo's API projects each team's week but not each player's (§10, question 7).* |
 | `feed/` | A `GameFeed` interface plus one adapter. Each game exposes: id, teams, score, quarter, clock, status, possession, down, distance, yard line, red-zone flag, kickoff time. **Prototype adapter:** an unofficial public scoreboard JSON (ESPN's is the common choice). It's unofficial and can change without warning, so keep it behind the interface so a licensed feed can replace it. |
 | `epg/` | Fetch and parse XMLTV and M3U from each configured source, refreshed hourly. |
-| `match/` | Map **player → game** (via the player's NFL team in that week's schedule) and **game → channels** (see 4.3). |
-| `calc/` | Remaining projection, "what you need", win chance and history (see 4.6). |
+| `match/` | Map **player → game** (via the player's NFL team in that week's schedule) and **game → channels** (see 4.3). *Player → game built.* |
+| `calc/` | Remaining projection, "what you need", win chance and history (see 4.6). *Built, working from Yahoo's team projections until a player-projection source is added (§10, question 7).* |
 | `chat/` | League-only chat, reactions, presence ("who's watching what") and spoiler-shield timestamps. |
 | `push/` | APNs Live Activity updates to the iPhone companion. |
-| `ws/` | Sends one snapshot on connect, then typed deltas (see `docs/bridge-api.md`). |
-| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. *Recording and playback of ESPN's scoreboard are built (`npm run record`, `npm run replay`; bridge/README). Still to come: Yahoo answers in the recordings, and driving the WebSocket from a replay.* |
+| `ws/` | Sends one snapshot on connect, then typed deltas (see `docs/bridge-api.md`). *Built for the matchup and games (`bridge/src/live/hub.ts`), at the pace below, polling only while a device is connected.* |
+| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. *Built: recording a game day (`npm run record`) with ESPN's scoreboard and Yahoo's answers for each team a paired device follows, playing it back (`npm run replay`), and the bridge serving a replay over the WebSocket in place of ESPN and Yahoo (`npm run dev -- --replay FILE`). See bridge/README.* |
 
 **Polling cadence** during games:
 - Yahoo matchup and points every 20–30 seconds.
@@ -115,10 +115,10 @@ Back off outside game windows. Yahoo's rate limits aren't published in detail, s
 3. Set the redirect URI to the bridge's public HTTPS URL, then put the client ID and secret in `.env`.
 
 **Pairing flow (TV sign-in):**
-1. The TV calls `POST /pair` and gets `{code, url}`, then shows the URL as a QR code plus the code.
+1. The TV calls `POST /pair` and gets `{code, url, pairingToken}`, then shows the URL as a QR code plus the code, and listens on the WebSocket with the pairing token.
 2. The phone opens `url`, which redirects to Yahoo sign-in, then to the callback. The bridge stores the encrypted refresh token against that device.
-3. The bridge pushes `paired` over the TV's WebSocket.
-4. The TV picks a league and team, defaulting to the only one if there's just one.
+3. The bridge pushes `paired` over the TV's WebSocket. The details are in `docs/bridge-api.md` (Pairing). *Built in the bridge, with `npm run pair` standing in for the TV until the TV app has it.*
+4. The TV picks a league and team, defaulting to the only one if there's just one (`GET /leagues`, then `PUT /device/settings`; both built).
 
 ### 4.2 Sources in Couchside
 
@@ -225,6 +225,7 @@ Use the same definitions as the mockup, then tune them:
 - **Win chance (v1):** `Φ((myFinal − oppFinal) / σ)`, where `σ = sqrt(Σ σ_i²)` over all players with points remaining and `σ_i ≈ 0.75 × remaining_i`. Tune with real data later. Show it as a whole percent.
 - **Win chance history:** append a point on every scoring play, with a short reason ("Chase 34-yd TD").
 - **Counting on / Root against:** the top 4 remaining projections on each side.
+- **Until player projections come from a source** (§10, question 7): Yahoo's team projection is its pregame one and doesn't move during games (seen in a real league on 13 Dec 2026). So the bridge splits it among the starters by position (QB 18, RB and WR 12, TE 9, K 8, DEF 7, nothing for a player Yahoo lists as out) and applies the remaining-projection rule above to each share. It uses Yahoo's live projected final instead when Yahoo sends one. Win chance is Yahoo's win probability, which does move during games, with the formula above as the fallback. Per-player projections, Counting on and Root against stay empty. *Built in `bridge/src/calc/`.*
 
 ### 4.7 Red Zone multiview
 
@@ -367,6 +368,8 @@ Couchside-Fantasy/
 4. **Apple Developer Program ($99 a year):** with no Mac, TestFlight is how builds get onto the Apple TV, and push (the Live Activity) needs the program too. OK to enroll? With the Shield as the main TV, this no longer holds up Phase 0. It matters again for the Apple TV app and the iPhone companion.
 5. **League rollout:** just you first, or invite the league to chat in Phase 4? Do most of them use iPhone or Android? The web page covers both.
 6. **Other leagues:** only the Yahoo ½-PPR Superflex league, or more (affects the multi-league view)?
+7. **Player projections:** Yahoo's API gives each team's weekly projection and a win probability, but not each player's projection. The panel's per-player numbers, "Counting on / Root against" and the win chance in 4.6 are built on those. Either (a) use Yahoo's team projections only for now, with players showing their points alone, or (b) add an unofficial source of player projections, such as ESPN's or Sleeper's, behind an interface as the game feed is, scored by the league's settings. Scraping Yahoo's own pages is out.
+   *Answered 13 Dec 2026: (a) for now, keeping the way open to (b). The `ProjectionSource` interface (`bridge/src/projections/`) is where a source plugs in. How the numbers are worked out meanwhile is in 4.6 and `docs/bridge-api.md`.*
 
 ## 11. Known risks
 

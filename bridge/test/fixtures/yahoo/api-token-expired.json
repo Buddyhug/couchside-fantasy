@@ -1,0 +1,8 @@
+{
+  "error": {
+    "xml:lang": "en-us",
+    "yahoo:uri": "/fantasy/v2/league/470.l.10001/scoreboard?format=json",
+    "description": "Please provide valid credentials. OAuth oauth_problem=\"token_expired\", realm=\"yahooapis.com\"",
+    "detail": ""
+  }
+}

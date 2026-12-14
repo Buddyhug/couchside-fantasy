@@ -1,0 +1,500 @@
+import { addWinPoint, firstReason, scoringReason } from '../calc/history.js';
+import { buildMatchup } from '../calc/matchup.js';
+import type { Matchup, WinPoint } from '../calc/types.js';
+import type { Game, GameFeed } from '../feed/types.js';
+import { NO_PLAYER_PROJECTIONS, type ProjectionSource } from '../projections/types.js';
+import { errorMessage, gameMessage, matchupMessage, snapshotMessage, type Following } from '../ws/messages.js';
+import { YahooApiError } from '../yahoo/api.js';
+import type { ScoreboardMatchup, YahooMatchup } from '../yahoo/matchup.js';
+import type { LeagueInfo } from '../yahoo/reader.js';
+
+/** What the hub reads from Yahoo. YahooLeagues does it; a replay of recorded answers can stand in. */
+export interface MatchupReader {
+  league(deviceId: string, leagueId: string): Promise<LeagueInfo | undefined>;
+  scoreboard(deviceId: string, leagueId: string, teamId: string): Promise<ScoreboardMatchup | null>;
+  rosters(deviceId: string, board: ScoreboardMatchup): Promise<YahooMatchup>;
+}
+
+/** A WebSocket, as much of one as the hub uses. */
+export interface Peer {
+  readonly readyState: number;
+  send(data: string): void;
+  once(event: 'close', listener: () => void): unknown;
+}
+
+const OPEN = 1;
+
+export type Cadence = {
+  /** How often Yahoo is read while a starter in the matchup is playing (HANDOFF 4.1: every 20 to 30 seconds). */
+  yahooLiveMs: number;
+  /** How often otherwise, for lineup changes and stat corrections. */
+  yahooQuietMs: number;
+  /** During games, rosters are read again at least this often even when the score holds, for the bench. */
+  rostersMs: number;
+  /** How often the game feed is polled while a game is on or about to start (HANDOFF 4.1: every 5 to 10 seconds). */
+  feedLiveMs: number;
+  feedQuietMs: number;
+  /** How long a new connection's snapshot waits for the first reads. */
+  firstReadWaitMs: number;
+};
+
+export const CADENCE: Readonly<Cadence> = {
+  yahooLiveMs: 25_000,
+  yahooQuietMs: 5 * 60_000,
+  rostersMs: 2 * 60_000,
+  feedLiveMs: 8_000,
+  feedQuietMs: 5 * 60_000,
+  firstReadWaitMs: 8_000,
+};
+
+/** The feed goes to the live pace this long before a kickoff. */
+const KICKOFF_LEAD_MS = 15 * 60_000;
+const RATE_LIMITED_MS = 60_000;
+const UNAVAILABLE_MS = 30_000;
+
+type Problem = { code: string; message: string };
+
+const SIGNED_OUT: Problem = { code: 'yahoo_reauth_required', message: 'Yahoo signed this device out. Pair it again.' };
+const NOT_SET_UP: Problem = { code: 'yahoo_unavailable', message: "Yahoo isn't set up on this bridge yet." };
+
+export type LiveHubDeps = {
+  /** Null until .env has the Yahoo settings. */
+  yahoo: MatchupReader | null;
+  /** The league and team a device follows (PUT /device/settings), or null. */
+  following: (deviceId: string) => Following | null;
+  /** Player projections. None by default (HANDOFF §10, question 7). */
+  projections?: ProjectionSource;
+  /** Polled while devices are connected. Leave it out when games are pushed with setGames, as a replay does. */
+  feed?: GameFeed;
+  /** Times on the win-chance line and kickoff windows. A replay's clock while replaying. */
+  now?: () => number;
+  log: { warn(details: object, message: string): void };
+  cadence?: Partial<Cadence>;
+};
+
+/** A followed league and team: read from Yahoo for every device following it, as long as one is connected. */
+type Watch = {
+  key: string;
+  following: Following;
+  /** Connected devices following it. */
+  devices: Set<string>;
+  /** Devices Yahoo signed out: never read with again, and sent no league data. */
+  signedOut: Set<string>;
+  league?: LeagueInfo;
+  /** Undefined until Yahoo first answers; null when the team plays nobody this week. */
+  yahoo?: YahooMatchup | null;
+  projections: ReadonlyMap<string, number>;
+  history: WinPoint[];
+  matchup: Matchup | null;
+  /** The last `matchup` message sent, to send only changes. */
+  sent?: string;
+  problem?: Problem;
+  rostersAt: number;
+  readAt?: number;
+  timer?: NodeJS.Timeout;
+  /** When the timer fires, in wall-clock ms. */
+  dueAt?: number;
+  reading?: Promise<void>;
+  /** A read asked for while one was under way, to start when it's done. */
+  again?: Promise<void>;
+};
+
+type Connection = { peer: Peer; deviceId: string; ready: boolean; pending?: object };
+
+/**
+ * The live side of the bridge (HANDOFF 4.1, `ws/`): each paired device gets one snapshot
+ * when it connects, then a `game` for every game that changes and the whole `matchup`
+ * whenever anything in it does (docs/bridge-api.md). Games come from the feed, polled
+ * while anyone is connected, or are pushed by a replay. Each followed matchup is read
+ * from Yahoo while a device following it is connected: every 25 seconds while one of
+ * its starters is playing, every 5 minutes otherwise, and the rosters only when the
+ * score moved or two minutes have gone by.
+ */
+export class LiveHub {
+  private readonly connections = new Set<Connection>();
+  private readonly watches = new Map<string, Watch>();
+  private readonly cadence: Cadence;
+  private readonly now: () => number;
+  private games: Game[] = [];
+  private gamesAt: number | undefined;
+  private feedTimer: NodeJS.Timeout | undefined;
+  private feedReading: Promise<void> | undefined;
+  private feedFailing = false;
+  private closed = false;
+
+  constructor(private readonly deps: LiveHubDeps) {
+    this.cadence = { ...CADENCE, ...deps.cadence };
+    this.now = deps.now ?? Date.now;
+  }
+
+  /** A paired device connected: its snapshot goes out once the first reads are in, then its deltas. */
+  async connect(peer: Peer, deviceId: string): Promise<void> {
+    const conn: Connection = { peer, deviceId, ready: false };
+    this.connections.add(conn);
+    peer.once('close', () => this.disconnect(conn));
+    await this.sendSnapshot(conn);
+  }
+
+  /** The device picked another league or team: it starts over with a new snapshot. */
+  settingsChanged(deviceId: string): void {
+    for (const conn of this.connections) if (conn.deviceId === deviceId) void this.sendSnapshot(conn);
+  }
+
+  /** The games as the feed or a replay has them now. Sends what changed. */
+  setGames(games: readonly Game[]): void {
+    const before = new Map(this.games.map((g) => [g.id, g]));
+    this.games = [...games];
+    const ids = new Set(games.map((g) => g.id));
+    // The feed moved on to another week: start every device over.
+    const newWeek = [...before.keys()].some((id) => !ids.has(id));
+    if (!newWeek) {
+      for (const game of games) {
+        const was = before.get(game.id);
+        if (was && JSON.stringify(was) === JSON.stringify(game)) continue;
+        const message = gameMessage(game);
+        for (const conn of this.connections) if (conn.ready) send(conn, message);
+      }
+    }
+    for (const watch of this.watches.values()) {
+      if (newWeek) watch.sent = undefined;
+      this.rebuild(watch, !newWeek);
+      this.hurry(watch);
+    }
+    if (newWeek) for (const conn of this.connections) if (conn.ready) void this.sendSnapshot(conn);
+  }
+
+  /**
+   * Reads the feed and Yahoo for every followed matchup now, rather than when they're
+   * due. A Yahoo read already under way is followed by another, so what changed before
+   * this call is in what it resolves with: a replay calls this for each answer it plays.
+   */
+  async refresh(): Promise<void> {
+    const reads = [...this.watches.values()].filter((w) => this.readerFor(w)).map((w) => this.readAgain(w));
+    if (this.deps.feed) reads.push(this.feedReading ?? this.pollFeed());
+    await Promise.all(reads);
+  }
+
+  /** Stops polling. The sockets are closed by the WebSocket server. */
+  close(): void {
+    this.closed = true;
+    clearTimeout(this.feedTimer);
+    for (const watch of this.watches.values()) clearTimeout(watch.timer);
+  }
+
+  private async sendSnapshot(conn: Connection): Promise<void> {
+    const pending = {};
+    conn.pending = pending;
+    conn.ready = false;
+    const watch = this.join(conn.deviceId);
+    await within(Promise.all([this.wakeFeed(), watch ? this.wake(watch) : undefined]), this.cadence.firstReadWaitMs);
+    // Superseded by a later snapshot, or gone.
+    if (conn.pending !== pending || !this.connections.has(conn)) return;
+
+    const following = this.deps.following(conn.deviceId);
+    const signedOut = watch?.signedOut.has(conn.deviceId) ?? false;
+    conn.ready = true;
+    send(conn, snapshotMessage({ following, matchup: watch && !signedOut ? watch.matchup : null, games: this.games }));
+    const problem = signedOut ? SIGNED_OUT : following && !this.deps.yahoo ? NOT_SET_UP : watch?.problem;
+    if (problem) send(conn, errorMessage(problem.code, problem.message));
+  }
+
+  private disconnect(conn: Connection): void {
+    this.connections.delete(conn);
+    if ([...this.connections].some((c) => c.deviceId === conn.deviceId)) return;
+    for (const watch of this.watches.values()) this.leave(watch, conn.deviceId);
+    if (this.connections.size === 0) {
+      clearTimeout(this.feedTimer);
+      this.feedTimer = undefined;
+    }
+  }
+
+  /** Puts a device in the watch for what it follows, out of any other. Null when it follows nothing, or Yahoo isn't set up. */
+  private join(deviceId: string): Watch | null {
+    const following = this.deps.yahoo ? this.deps.following(deviceId) : null;
+    const key = following ? `${following.leagueId}|${following.teamId}` : undefined;
+    for (const watch of this.watches.values()) if (watch.key !== key) this.leave(watch, deviceId);
+    if (!following || !key) return null;
+
+    let watch = this.watches.get(key);
+    if (!watch) {
+      watch = { key, following, devices: new Set(), signedOut: new Set(), projections: new Map(), history: [], matchup: null, rostersAt: 0 };
+      this.watches.set(key, watch);
+    }
+    watch.devices.add(deviceId);
+    return watch;
+  }
+
+  private leave(watch: Watch, deviceId: string): void {
+    if (watch.devices.delete(deviceId) && !this.readerFor(watch)) {
+      clearTimeout(watch.timer);
+      watch.timer = undefined;
+    }
+  }
+
+  /** The device to read Yahoo with: any connected follower Yahoo hasn't signed out. */
+  private readerFor(watch: Watch): string | undefined {
+    for (const deviceId of watch.devices) if (!watch.signedOut.has(deviceId)) return deviceId;
+    return undefined;
+  }
+
+  /** Starts a read now if the last one is older than the watch's pace. Resolves when the matchup is current. */
+  private wake(watch: Watch): Promise<void> {
+    if (watch.reading) return watch.reading;
+    if (watch.readAt !== undefined && this.now() - watch.readAt < this.interval(watch)) {
+      if (!watch.timer) this.schedule(watch);
+      return Promise.resolve();
+    }
+    return this.readerFor(watch) ? this.read(watch) : Promise.resolve();
+  }
+
+  /** A read that starts after this call: now, or once the one under way is done. */
+  private readAgain(watch: Watch): Promise<void> {
+    if (!watch.reading) return this.read(watch);
+    watch.again ??= watch.reading.then(() => {
+      watch.again = undefined;
+      return watch.reading ?? this.read(watch);
+    });
+    return watch.again;
+  }
+
+  private read(watch: Watch): Promise<void> {
+    clearTimeout(watch.timer);
+    watch.timer = undefined;
+    const reading = this.readYahoo(watch)
+      .catch((err: unknown) => {
+        // readYahoo handles Yahoo's failures itself; this is for a bug, so the watch doesn't stay stuck reading.
+        this.deps.log.warn({ err }, 'reading the matchup failed');
+        return this.cadence.yahooQuietMs;
+      })
+      .then((delay) => {
+        watch.reading = undefined;
+        watch.readAt = this.now();
+        this.schedule(watch, delay);
+      });
+    watch.reading = reading;
+    return reading;
+  }
+
+  private schedule(watch: Watch, delay = this.interval(watch)): void {
+    clearTimeout(watch.timer);
+    watch.timer = undefined;
+    watch.dueAt = undefined;
+    if (this.closed || !this.readerFor(watch)) return;
+    watch.dueAt = Date.now() + delay;
+    watch.timer = setTimeout(() => void this.read(watch), delay);
+    watch.timer.unref?.();
+  }
+
+  /** A game involving the matchup started: read at the live pace from now, not when the quiet pace says. */
+  private hurry(watch: Watch): void {
+    if (!watch.timer || watch.dueAt === undefined) return;
+    const live = this.cadence.yahooLiveMs;
+    if (this.interval(watch) === live && watch.dueAt - Date.now() > live) this.schedule(watch, live);
+  }
+
+  private interval(watch: Watch): number {
+    const playing = [...(watch.matchup?.me.roster ?? []), ...(watch.matchup?.opp.roster ?? [])].some(
+      (p) => p.slot !== 'BN' && p.slot !== 'IR' && (p.state === 'live' || p.state === 'redzone'),
+    );
+    return playing ? this.cadence.yahooLiveMs : this.cadence.yahooQuietMs;
+  }
+
+  /** One read of the matchup. Resolves with how long to wait before the next, when it isn't the usual pace. */
+  private async readYahoo(watch: Watch): Promise<number | undefined> {
+    const yahoo = this.deps.yahoo;
+    const deviceId = this.readerFor(watch);
+    if (!yahoo || !deviceId) return undefined;
+    const { leagueId, teamId } = watch.following;
+    try {
+      watch.league ??= await yahoo.league(deviceId, leagueId);
+      if (!watch.league) throw new YahooApiError("This device's Yahoo account has no team in that league this season.", 'not_found');
+      const board = await yahoo.scoreboard(deviceId, leagueId, teamId);
+      const before = watch.yahoo;
+      let next: YahooMatchup | null = null;
+      if (board) {
+        const moved =
+          !before ||
+          before.week !== board.week ||
+          before.opp.teamId !== board.opp.teamId ||
+          before.me.points !== board.me.points ||
+          before.opp.points !== board.opp.points ||
+          this.now() - watch.rostersAt >= this.cadence.rostersMs;
+        if (moved) {
+          next = await yahoo.rosters(deviceId, board);
+          watch.rostersAt = this.now();
+          watch.projections = await this.projectionsFor(watch.league, next);
+        } else {
+          next = { ...board, me: { ...board.me, roster: before.me.roster }, opp: { ...board.opp, roster: before.opp.roster } };
+        }
+      }
+      watch.yahoo = next;
+      if (watch.problem) {
+        // The TV clears its message on the next `matchup`, so send one even if nothing changed.
+        watch.problem = undefined;
+        watch.sent = undefined;
+      }
+      this.afterRead(watch, before);
+      return undefined;
+    } catch (err) {
+      return this.failed(watch, deviceId, err);
+    }
+  }
+
+  private async projectionsFor(league: LeagueInfo, matchup: YahooMatchup): Promise<ReadonlyMap<string, number>> {
+    const source = this.deps.projections ?? NO_PLAYER_PROJECTIONS;
+    try {
+      return await source.projections({
+        season: league.season,
+        week: matchup.week,
+        receptionPoints: league.settings.receptionPoints,
+        players: [...matchup.me.roster, ...matchup.opp.roster].map(({ id, name, pos, nflTeam }) => ({ id, name, pos, nflTeam })),
+      });
+    } catch (err) {
+      this.deps.log.warn({ err: String(err) }, 'the projection source gave no projections');
+      return new Map();
+    }
+  }
+
+  /** After Yahoo answered: the new matchup, and a point on the win-chance line when the score moved. */
+  private afterRead(watch: Watch, before: YahooMatchup | null | undefined): void {
+    const next = watch.yahoo;
+    if (!next || !watch.league) {
+      watch.history = [];
+      this.publish(watch, null);
+      return;
+    }
+    const built = this.build(watch);
+    const at = new Date(this.now()).toISOString();
+    if (!before || before.week !== next.week || before.opp.teamId !== next.opp.teamId) {
+      watch.history = [{ at, value: built.winChance, reason: firstReason(next.status) }];
+    } else {
+      const reason = scoringReason(before, next);
+      if (reason) watch.history = addWinPoint(watch.history, { at, value: built.winChance, reason });
+      if (before.status !== 'final' && next.status === 'final') watch.history = addWinPoint(watch.history, { at, value: built.winChance, reason: 'Final' });
+    }
+    this.publish(watch, { ...built, winHistory: watch.history });
+  }
+
+  /** The matchup again with the latest games, between reads of Yahoo. Sent when it changed, unless a snapshot will carry it. */
+  private rebuild(watch: Watch, sendIt = true): void {
+    if (!watch.yahoo || !watch.league) return;
+    if (sendIt) this.publish(watch, this.build(watch));
+    else watch.matchup = this.build(watch);
+  }
+
+  private build(watch: Watch): Matchup {
+    return buildMatchup({ yahoo: watch.yahoo!, league: watch.league!, games: this.games, projections: watch.projections, winHistory: watch.history });
+  }
+
+  private publish(watch: Watch, matchup: Matchup | null): void {
+    watch.matchup = matchup;
+    const message = matchupMessage(matchup);
+    if (message === watch.sent) return;
+    watch.sent = message;
+    for (const conn of this.followers(watch)) if (conn.ready) send(conn, message);
+  }
+
+  /** Yahoo gave no data: tell the followers, once per problem, and say when to try again. */
+  private failed(watch: Watch, deviceId: string, err: unknown): number | undefined {
+    if (!(err instanceof YahooApiError)) {
+      this.deps.log.warn({ err }, 'reading the matchup failed');
+      this.report(watch, { code: 'yahoo_error', message: "The bridge couldn't read this matchup from Yahoo." });
+      return this.cadence.yahooQuietMs;
+    }
+    this.deps.log.warn({ reason: err.reason, status: err.status }, 'Yahoo gave no data');
+    switch (err.reason) {
+      case 'reauth':
+        watch.signedOut.add(deviceId);
+        for (const conn of this.connections) if (conn.deviceId === deviceId && conn.ready) send(conn, errorMessage(SIGNED_OUT.code, SIGNED_OUT.message));
+        // Another device following the same team can read straight away.
+        return 0;
+      case 'rate_limited':
+        this.report(watch, { code: 'yahoo_unavailable', message: 'Yahoo asked the bridge to slow down. The matchup will catch up in a minute.' });
+        return RATE_LIMITED_MS;
+      case 'unavailable':
+        this.report(watch, { code: 'yahoo_unavailable', message: "Yahoo can't be reached right now. The matchup will catch up when it can." });
+        return UNAVAILABLE_MS;
+      default:
+        this.report(watch, { code: 'yahoo_error', message: err.message });
+        return this.cadence.yahooQuietMs;
+    }
+  }
+
+  private report(watch: Watch, problem: Problem): void {
+    const same = watch.problem?.code === problem.code && watch.problem.message === problem.message;
+    watch.problem = problem;
+    if (same) return;
+    for (const conn of this.followers(watch)) if (conn.ready) send(conn, errorMessage(problem.code, problem.message));
+  }
+
+  /** Connections of the watch's devices, leaving out any Yahoo signed out. */
+  private followers(watch: Watch): Connection[] {
+    return [...this.connections].filter((c) => watch.devices.has(c.deviceId) && !watch.signedOut.has(c.deviceId));
+  }
+
+  /** Polls the feed now if its games are older than its pace. Resolves when they're current. */
+  private wakeFeed(): Promise<void> {
+    if (!this.deps.feed) return Promise.resolve();
+    if (this.feedReading) return this.feedReading;
+    if (this.gamesAt !== undefined && this.now() - this.gamesAt < this.feedInterval()) {
+      if (!this.feedTimer) this.scheduleFeed();
+      return Promise.resolve();
+    }
+    return this.pollFeed();
+  }
+
+  private pollFeed(): Promise<void> {
+    clearTimeout(this.feedTimer);
+    this.feedTimer = undefined;
+    const reading = (async () => {
+      try {
+        const games = await this.deps.feed!.games();
+        this.gamesAt = this.now();
+        this.feedFailing = false;
+        this.setGames(games);
+      } catch (err) {
+        if (!this.feedFailing) this.deps.log.warn({ err: String(err) }, 'the game feed gave no games');
+        this.feedFailing = true;
+      }
+    })().then(() => {
+      this.feedReading = undefined;
+      this.scheduleFeed();
+    });
+    this.feedReading = reading;
+    return reading;
+  }
+
+  private scheduleFeed(): void {
+    clearTimeout(this.feedTimer);
+    this.feedTimer = undefined;
+    if (this.closed || !this.deps.feed || this.connections.size === 0) return;
+    this.feedTimer = setTimeout(() => void this.pollFeed(), this.feedInterval());
+    this.feedTimer.unref?.();
+  }
+
+  private feedInterval(): number {
+    const now = this.now();
+    const busy = this.games.some(
+      (g) => g.status === 'live' || g.status === 'half' || (g.status === 'pre' && Date.parse(g.kickoff) - now < KICKOFF_LEAD_MS),
+    );
+    return busy ? this.cadence.feedLiveMs : this.cadence.feedQuietMs;
+  }
+}
+
+function send(conn: Connection, message: string): void {
+  if (conn.peer.readyState === OPEN) conn.peer.send(message);
+}
+
+/** Waits for `work`, but no longer than `ms`, and never fails: the snapshot goes out regardless. */
+async function within(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+    timer.unref?.();
+  });
+  try {
+    await Promise.race([work.catch(() => undefined), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
