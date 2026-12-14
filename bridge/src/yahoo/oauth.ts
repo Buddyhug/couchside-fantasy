@@ -28,11 +28,12 @@ export type Fetch = typeof fetch;
  * Why Yahoo gave no tokens:
  * - `reauth`: the person has to sign in again. The refresh token was revoked, as when
  *   they change their Yahoo password or take the app's access away, or a sign-in code
- *   was already used.
+ *   expired or was already used.
  * - `refused`: Yahoo turned the bridge's app down, such as for a wrong client ID or secret.
  * - `unavailable`: Yahoo couldn't be reached or had a problem. Try again later.
  *
- * Messages never include a token, a code or the secret.
+ * `code` is Yahoo's error code when it gave one, such as `INVALID_CONSUMER_KEY`. Messages
+ * never include a token, a sign-in code or the secret.
  */
 export class YahooAuthError extends Error {
   override name = 'YahooAuthError';
@@ -41,6 +42,7 @@ export class YahooAuthError extends Error {
     message: string,
     readonly reason: 'reauth' | 'refused' | 'unavailable',
     readonly status?: number,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -92,8 +94,12 @@ function tokensFrom(body: TokenAnswer, refreshToken: string, now: number): Yahoo
   };
 }
 
-/** Error codes that mean the sign-in itself is no good any more. Yahoo documents invalid_grant. */
-const REAUTH_ERRORS = /^(invalid_grant|invalid_token|invalid_refresh_token|token_expired|token_revoked)$/i;
+/**
+ * Error codes that mean the sign-in itself is no good any more. Yahoo documents
+ * invalid_grant, and INVALID_AUTHORIZATION_CODE for a sign-in code that expired or was
+ * already used. Yahoo answers that one with HTTP 400, like its errors about the app.
+ */
+const REAUTH_ERRORS = /^(invalid_grant|invalid_authorization_code|invalid_token|invalid_refresh_token|token_expired|token_revoked)$/i;
 
 /**
  * POSTs to Yahoo's token endpoint the way Yahoo documents it: the client ID and secret
@@ -123,15 +129,16 @@ async function requestTokens(app: YahooApp, params: Record<string, string>, fetc
     const error = errorCode(json);
     const said = error ? ` (${error})` : '';
     if (error && REAUTH_ERRORS.test(error)) {
-      throw new YahooAuthError(`Yahoo turned the sign-in down${said}: sign in again`, 'reauth', res.status);
+      throw new YahooAuthError(`Yahoo turned the sign-in down${said}: sign in again`, 'reauth', res.status, error);
     }
     if (res.status >= 500 || res.status === 429) {
-      throw new YahooAuthError(`Yahoo's sign-in had a problem (HTTP ${res.status}). Try again later.`, 'unavailable', res.status);
+      throw new YahooAuthError(`Yahoo's sign-in had a problem (HTTP ${res.status}). Try again later.`, 'unavailable', res.status, error);
     }
     throw new YahooAuthError(
       `Yahoo refused the bridge's app (HTTP ${res.status}${said}). Check YAHOO_CLIENT_ID, YAHOO_CLIENT_SECRET and the app's redirect URI.`,
       'refused',
       res.status,
+      error,
     );
   }
 

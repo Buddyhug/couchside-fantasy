@@ -53,6 +53,22 @@ describe('exchangeCode', () => {
     const { fetch } = fakeYahoo({ body: yahooFixture('oauth-refresh-same-token') });
     await expect(exchangeCode(YAHOO_APP, 'made-up-auth-code', fetch, NOW)).rejects.toMatchObject({ reason: 'refused' });
   });
+
+  it('says to sign in again when the code expired or was already used, which Yahoo answers with HTTP 400', async () => {
+    const { fetch } = fakeYahoo({ status: 400, body: yahooFixture('oauth-invalid-authorization-code') });
+    const err = await exchangeCode(YAHOO_APP, 'made-up-auth-code', fetch, NOW).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(YahooAuthError);
+    expect(err).toMatchObject({ reason: 'reauth', status: 400, code: 'INVALID_AUTHORIZATION_CODE' });
+    expect(String(err)).not.toContain('YAHOO_CLIENT_ID');
+  });
+
+  it("says the app was refused when Yahoo doesn't know its client ID", async () => {
+    const { fetch } = fakeYahoo({ status: 400, body: yahooFixture('oauth-invalid-consumer-key') });
+    const err = await exchangeCode(YAHOO_APP, 'made-up-auth-code', fetch, NOW).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(YahooAuthError);
+    expect(err).toMatchObject({ reason: 'refused', status: 400, code: 'INVALID_CONSUMER_KEY' });
+    expect(String(err)).toContain('YAHOO_CLIENT_ID');
+  });
 });
 
 describe('refreshTokens', () => {

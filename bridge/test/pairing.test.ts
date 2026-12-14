@@ -283,6 +283,28 @@ describe('pairing', () => {
     waiting.socket.close();
   });
 
+  it("doesn't blame the bridge's Yahoo settings when the sign-in code expired or was used", async () => {
+    const { db } = await bridge([{ status: 400, body: yahooFixture('oauth-invalid-authorization-code') }]);
+    const started = await startPairing();
+    const state = await openOnPhone(started.code);
+
+    const res = await callback(`code=made-up-auth-code&state=${state}`);
+    expect(res.statusCode).toBe(502);
+    expect(res.body).toContain('Yahoo didn&#39;t accept that sign-in.');
+    expect(res.body).not.toContain('Yahoo settings');
+    expect(count(db, 'devices')).toBe(0);
+  });
+
+  it("tells whoever runs the bridge to check its Yahoo settings when Yahoo doesn't know the app", async () => {
+    await bridge([{ status: 400, body: yahooFixture('oauth-invalid-consumer-key') }]);
+    const started = await startPairing();
+    const state = await openOnPhone(started.code);
+
+    const res = await callback(`code=made-up-auth-code&state=${state}`);
+    expect(res.statusCode).toBe(502);
+    expect(res.body).toContain('Whoever runs the bridge should check its Yahoo settings.');
+  });
+
   it('tells the TV when its code expires', async () => {
     const { ws } = await bridge([], { pairingTtlMs: 300 });
     const waiting = await tv(ws, (await startPairing()).pairingToken);
