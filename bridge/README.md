@@ -2,7 +2,7 @@
 
 The home server between Couchside and the outside world: Yahoo, the NFL game feed, EPG matching, league chat and iPhone pushes. The plan is in [HANDOFF.md §4.1](../HANDOFF.md) and the protocol is in [docs/bridge-api.md](../docs/bridge-api.md).
 
-**Status: Phase 1 under way.** `GET /health` works, and so does pairing a TV through a phone with Yahoo sign-in ([below](#pair-a-device)). `GET /ws` opens for paired devices; reading the league and sending the snapshot come next. Recording and replay (part of Phase 1's replay mode) came early, so this season's last Sundays get recorded.
+**Status: Phase 1 under way.** `GET /health` works, and so does pairing a TV through a phone with Yahoo sign-in ([below](#pair-a-device)). A paired device can list its Yahoo leagues and pick the one to follow (`GET /leagues`, `PUT /device/settings`), and the bridge reads the week's matchup with both rosters and their points. `GET /ws` opens for paired devices; sending the matchup in the snapshot comes next. Recording and replay (part of Phase 1's replay mode) came early, so this season's last Sundays get recorded.
 
 ## Run it locally
 
@@ -39,6 +39,14 @@ A TV pairs through a phone: it shows a QR code, the phone opens it and signs in 
 - **PUBLIC_URL** is the bridge's HTTPS address as your phone reaches it. Yahoo sends the phone's browser there; Yahoo's servers never call it, so an address only your own devices reach, such as Tailscale's, works.
 
 **Try it before the TV app can:** with the bridge running, `npm run pair` does what a TV does. It prints the link to open on your phone (or a code to type at `<PUBLIC_URL>/pair`) and waits while you sign in. Then it connects once with the device token it gets, which finishes the pairing, and keeps the token in `data/device-token` for trying the bridge by hand. Keep that file private: it's that computer's sign-in to the bridge. `npm run pair -- --bridge https://bridge.your-tailnet.ts.net` pairs with a bridge on another machine.
+
+**Then try the league reads:** in PowerShell, from `bridge/`, with the bridge running:
+
+```powershell
+curl.exe -H "Authorization: Bearer $(Get-Content data\device-token)" http://localhost:8787/leagues
+```
+
+It lists this season's leagues your Yahoo account has a team in, with their scoring. The bridge reads them from Yahoo at most every 10 minutes. Yahoo's API projects each team's week, but no player's (HANDOFF §10, question 7).
 
 **What the bridge keeps:** device and pairing tokens as SHA-256 hashes, never the tokens. Yahoo's tokens are sealed with AES-256-GCM under `TOKEN_ENCRYPTION_KEY`, each bound to its device, so changing the key means pairing every device again. Access tokens last an hour, and the bridge renews them a minute before they run out. When Yahoo takes a sign-in back, as when you change your Yahoo password, that device has to pair again. Codes, states and tokens never reach the logs: they show route patterns such as `/pair/:code`.
 
@@ -85,7 +93,9 @@ A recording is JSON Lines: a header, then one line for each answer that differed
 | `src/db/` | SQLite connection and append-only migrations |
 | `src/ws/` | WebSocket upgrade and the token check: device tokens, and pairing tokens while a TV pairs |
 | `src/pairing/` | Pairing: `POST /pair`, the phone's pages, the Yahoo callback, and the TVs waiting on each pairing |
-| `src/yahoo/` | Yahoo sign-in (`oauth.ts`) and each device's tokens, sealed and renewed (`tokens.ts`). League reads come next |
+| `src/yahoo/` | Yahoo sign-in (`oauth.ts`); each device's tokens, sealed and renewed (`tokens.ts`); the Fantasy API client (`api.ts`) and a reader for Yahoo's JSON (`json.ts`); leagues and their scoring (`leagues.ts`); the week's matchup and rosters (`matchup.ts`); and the reads put together, read only (`reader.ts`) |
+| `src/device-routes.ts` | `GET /leagues` and `PUT /device/settings`, for paired devices |
+| `src/device-settings.ts` | What each device follows: its league, team and sources, the sources sealed |
 | `src/devices.ts` | Paired devices and their token check |
 | `src/secrets.ts` | Random tokens, their hashes, and sealing with `TOKEN_ENCRYPTION_KEY` |
 | `src/feed/` | The `Game` model from docs/bridge-api.md, the `GameFeed` interface, and the ESPN scoreboard adapter |

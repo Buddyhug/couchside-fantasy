@@ -2,13 +2,17 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from './config.js';
 import { isDbHealthy, type Db } from './db/index.js';
+import { registerDeviceRoutes } from './device-routes.js';
+import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
 import { registerPairingRoutes } from './pairing/routes.js';
 import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
 import { VERSION } from './version.js';
-import { attachWebSocket, closeWebSocket, type Client } from './ws/server.js';
+import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
+import { YahooApi } from './yahoo/api.js';
 import type { Fetch, YahooApp } from './yahoo/oauth.js';
+import { YahooLeagues } from './yahoo/reader.js';
 import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
@@ -59,8 +63,12 @@ export async function buildApp({
   const devices = new Devices(db, now);
   const yahoo = yahooSetup(config);
   let pairings: Pairings | null = null;
+  let leagues: YahooLeagues | null = null;
+  let settings: DeviceSettingsStore | null = null;
   if (yahoo.ready) {
     const tokens = new YahooTokenStore({ db, key: yahoo.key, app: yahoo.app, fetch, now });
+    leagues = new YahooLeagues({ api: new YahooApi({ tokens, fetch }), now });
+    settings = new DeviceSettingsStore({ db, key: yahoo.key, now });
     pairings = new Pairings({
       db,
       key: yahoo.key,
@@ -78,8 +86,29 @@ export async function buildApp({
   const pairingSockets = new PairingSockets();
   registerPairingRoutes(app, { pairings, missing: yahoo.missing, sockets: pairingSockets });
 
+  const verifyDevice = (token: string): Device | null => (verifyDeviceToken ? verifyDeviceToken(token) : devices.verify(token));
+
+  /** A device used its token, on the socket or in a request: its TV has it, so the pairing that made it is done with. */
+  const claim = (deviceId: string): void => {
+    devices.seen(deviceId);
+    const pairingId = pairings?.deviceConnected(deviceId);
+    if (pairingId) pairingSockets.finish(pairingId, undefined, 'paired');
+  };
+
+  registerDeviceRoutes(app, {
+    authenticate: (req) => {
+      const token = bearerToken(req.headers.authorization);
+      const device = token ? verifyDevice(token) : null;
+      if (device) claim(device.deviceId);
+      return device?.deviceId ?? null;
+    },
+    leagues,
+    settings,
+    missing: yahoo.missing,
+  });
+
   const verify = (token: string): Client | null => {
-    const device = verifyDeviceToken ? verifyDeviceToken(token) : devices.verify(token);
+    const device = verifyDevice(token);
     if (device) return { kind: 'device', deviceId: device.deviceId };
     const pairing = pairings?.verifyToken(token);
     return pairing ? { kind: 'pairing', ...pairing } : null;
@@ -109,10 +138,7 @@ export async function buildApp({
       return;
     }
     socket.on('error', (err) => app.log.warn({ err, deviceId: client.deviceId }, 'websocket error'));
-    devices.seen(client.deviceId);
-    // Its TV has the device token, so the pairing that made it is done with.
-    const pairingId = pairings?.deviceConnected(client.deviceId);
-    if (pairingId) pairingSockets.finish(pairingId, undefined, 'paired');
+    claim(client.deviceId);
     // Next in Phase 1: send the snapshot, then deltas (docs/bridge-api.md).
   });
 

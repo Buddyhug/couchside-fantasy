@@ -1,0 +1,90 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { deviceSettingsSchema, type DeviceSettingsStore } from './device-settings.js';
+import { YahooApiError } from './yahoo/api.js';
+import { leagueKeyOf } from './yahoo/leagues.js';
+import type { YahooLeagues } from './yahoo/reader.js';
+
+export type DeviceRoutesDeps = {
+  /** The device whose token is in the request's Authorization header, or null. */
+  authenticate: (req: FastifyRequest) => string | null;
+  /** Null until .env has the Yahoo settings. */
+  leagues: YahooLeagues | null;
+  settings: DeviceSettingsStore | null;
+  /** What .env still needs, while `leagues` is null. */
+  missing: readonly string[];
+};
+
+/** GET /leagues and PUT /device/settings, for paired devices (docs/bridge-api.md). */
+export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDeps): void {
+  app.get('/leagues', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    if (!deps.leagues) return notSetUp(reply, deps.missing);
+    try {
+      return await deps.leagues.leagues(deviceId);
+    } catch (err) {
+      return yahooFailure(req, reply, err);
+    }
+  });
+
+  app.put('/device/settings', { bodyLimit: 64 * 1024 }, async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    if (!deps.leagues || !deps.settings) return notSetUp(reply, deps.missing);
+
+    // Messages name the field and what's wrong with it, never its value: links can hold a login.
+    const parsed = deviceSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path.length ? `${issue.path.join('.')}: ` : '';
+      return reply.code(400).send({ error: 'bad_request', message: `${field}${issue?.message ?? 'not valid settings'}` });
+    }
+
+    const { leagueId, teamId } = parsed.data;
+    let leagues;
+    try {
+      leagues = await deps.leagues.leagues(deviceId);
+    } catch (err) {
+      return yahooFailure(req, reply, err);
+    }
+    if (!leagues.some((league) => league.leagueId === leagueId)) {
+      return reply.code(400).send({ error: 'unknown_league', message: "This device's Yahoo account has no team in that league this season." });
+    }
+    if (leagueKeyOf(teamId) !== leagueId) {
+      return reply.code(400).send({ error: 'unknown_team', message: 'That team is in another league.' });
+    }
+    deps.settings.save(deviceId, parsed.data);
+    return reply.code(204).send();
+  });
+}
+
+function unauthorized(reply: FastifyReply) {
+  return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device with the bridge first.' });
+}
+
+function notSetUp(reply: FastifyReply, missing: readonly string[]) {
+  const needs = missing.length ? ` It needs ${listOf(missing)} in the bridge's .env file.` : '';
+  return reply.code(503).send({ error: 'yahoo_unavailable', message: `Yahoo isn't set up on this bridge yet.${needs}` });
+}
+
+/** Yahoo's failure as an answer the TV can act on: pair again, try later, or show the problem. */
+function yahooFailure(req: FastifyRequest, reply: FastifyReply, err: unknown) {
+  if (!(err instanceof YahooApiError)) throw err;
+  req.log.warn({ reason: err.reason, status: err.status }, 'Yahoo gave no data');
+  switch (err.reason) {
+    case 'reauth':
+      return reply.code(403).send({ error: 'yahoo_reauth_required', message: 'Yahoo signed this device out. Pair it again.' });
+    case 'rate_limited':
+      return reply.code(503).header('Retry-After', '60').send({ error: 'yahoo_unavailable', message: 'Yahoo asked the bridge to slow down. Try again in a minute.' });
+    case 'unavailable':
+      return reply.code(503).header('Retry-After', '30').send({ error: 'yahoo_unavailable', message: "Yahoo can't be reached right now. Try again soon." });
+    default:
+      return reply.code(502).send({ error: 'yahoo_error', message: err.message });
+  }
+}
+
+function listOf(names: readonly string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}

@@ -82,6 +82,14 @@ export class YahooTokenStore {
     return renewal;
   }
 
+  /**
+   * Treats the device's access token as used up, so the next accessToken() renews it:
+   * for when Yahoo turns a token down before its time.
+   */
+  forgetAccessToken(deviceId: string): void {
+    this.deps.db.prepare('UPDATE yahoo_tokens SET access_expires_at = ? WHERE device_id = ?').run(new Date(0).toISOString(), deviceId);
+  }
+
   private async renew(deviceId: string, row: Row): Promise<string> {
     const { key, app, fetch, now } = this.deps;
     const refreshToken = unseal(key, row.refresh_token, context(deviceId, 'refresh'));

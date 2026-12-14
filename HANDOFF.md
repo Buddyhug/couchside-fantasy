@@ -90,7 +90,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 
 | Module | Responsibility |
 |---|---|
-| `yahoo/` | OAuth 2.0 authorization-code flow and token refresh, plus league, team, roster, matchup and player-points fetches. Normalize to the models in `docs/bridge-api.md`. |
+| `yahoo/` | OAuth 2.0 authorization-code flow and token refresh, plus league, team, roster, matchup and player-points fetches. Normalize to the models in `docs/bridge-api.md`. *Built: sign-in and pairing, `GET /leagues`, and the week's matchup with both rosters and their points. Yahoo's API projects each team's week but not each player's (§10, question 7).* |
 | `feed/` | A `GameFeed` interface plus one adapter. Each game exposes: id, teams, score, quarter, clock, status, possession, down, distance, yard line, red-zone flag, kickoff time. **Prototype adapter:** an unofficial public scoreboard JSON (ESPN's is the common choice). It's unofficial and can change without warning, so keep it behind the interface so a licensed feed can replace it. |
 | `epg/` | Fetch and parse XMLTV and M3U from each configured source, refreshed hourly. |
 | `match/` | Map **player → game** (via the player's NFL team in that week's schedule) and **game → channels** (see 4.3). |
@@ -116,7 +116,7 @@ Back off outside game windows. Yahoo's rate limits aren't published in detail, s
 1. The TV calls `POST /pair` and gets `{code, url, pairingToken}`, then shows the URL as a QR code plus the code, and listens on the WebSocket with the pairing token.
 2. The phone opens `url`, which redirects to Yahoo sign-in, then to the callback. The bridge stores the encrypted refresh token against that device.
 3. The bridge pushes `paired` over the TV's WebSocket. The details are in `docs/bridge-api.md` (Pairing). *Built in the bridge, with `npm run pair` standing in for the TV until the TV app has it.*
-4. The TV picks a league and team, defaulting to the only one if there's just one.
+4. The TV picks a league and team, defaulting to the only one if there's just one (`GET /leagues`, then `PUT /device/settings`; both built).
 
 ### 4.2 Sources in Couchside
 
@@ -356,6 +356,7 @@ Couchside-Fantasy/
 4. **Apple Developer Program ($99 a year):** with no Mac, TestFlight is how builds get onto the Apple TV, and push (the Live Activity) needs the program too. OK to enroll?
 5. **League rollout:** just you first, or invite the league to chat in Phase 4? Do most of them use iPhone or Android? The web page covers both.
 6. **Other leagues:** only the Yahoo ½-PPR Superflex league, or more (affects the multi-league view)?
+7. **Player projections:** Yahoo's API gives each team's weekly projection and a win probability, but not each player's projection. The panel's per-player numbers, "Counting on / Root against" and the win chance in 4.6 are built on those. Either (a) use Yahoo's team projections only for now, with players showing their points alone, or (b) add an unofficial source of player projections, such as ESPN's or Sleeper's, behind an interface as the game feed is, scored by the league's settings. Scraping Yahoo's own pages is out.
 
 ## 11. Known risks
 

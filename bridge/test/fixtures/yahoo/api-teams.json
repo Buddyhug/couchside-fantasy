@@ -1,0 +1,187 @@
+{
+  "fantasy_content": {
+    "xml:lang": "en-US",
+    "yahoo:uri": "/fantasy/v2/users;use_login=1/games;game_keys=nfl/teams",
+    "users": {
+      "0": {
+        "user": [
+          [
+            {
+              "guid": "MADEUPGUID1"
+            }
+          ],
+          {
+            "games": {
+              "0": {
+                "game": [
+                  {
+                    "game_key": "470",
+                    "game_id": "470",
+                    "name": "Football",
+                    "code": "nfl",
+                    "type": "full",
+                    "url": "https://football.fantasysports.yahoo.com/f1",
+                    "season": "2026",
+                    "is_registration_over": 1,
+                    "is_game_over": 0,
+                    "is_offseason": 0
+                  },
+                  {
+                    "teams": {
+                      "0": {
+                        "team": [
+                          [
+                            {
+                              "team_key": "470.l.10001.t.3"
+                            },
+                            {
+                              "team_id": "3"
+                            },
+                            {
+                              "name": "Couch Potatoes"
+                            },
+                            [],
+                            {
+                              "url": "https://football.fantasysports.yahoo.com/f1/10001/3"
+                            },
+                            {
+                              "team_logos": [
+                                {
+                                  "team_logo": {
+                                    "size": "large",
+                                    "url": "https://example.com/made-up-logo.png"
+                                  }
+                                }
+                              ]
+                            },
+                            [],
+                            {
+                              "waiver_priority": 3
+                            },
+                            [],
+                            {
+                              "number_of_moves": "12"
+                            },
+                            {
+                              "number_of_trades": 0
+                            },
+                            {
+                              "roster_adds": {
+                                "coverage_type": "week",
+                                "coverage_value": 14,
+                                "value": "1"
+                              }
+                            },
+                            [],
+                            {
+                              "league_scoring_type": "head"
+                            },
+                            [],
+                            [],
+                            {
+                              "has_draft_grade": 1,
+                              "draft_grade": "B"
+                            },
+                            [],
+                            [],
+                            {
+                              "managers": [
+                                {
+                                  "manager": {
+                                    "manager_id": "3",
+                                    "nickname": "Made-up Manager 3",
+                                    "guid": "MADEUPGUID1",
+                                    "is_current_login": "1"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      "1": {
+                        "team": [
+                          [
+                            {
+                              "team_key": "470.l.20002.t.7"
+                            },
+                            {
+                              "team_id": "7"
+                            },
+                            {
+                              "name": "Bench Warmers"
+                            },
+                            [],
+                            {
+                              "url": "https://football.fantasysports.yahoo.com/f1/20002/7"
+                            },
+                            {
+                              "team_logos": [
+                                {
+                                  "team_logo": {
+                                    "size": "large",
+                                    "url": "https://example.com/made-up-logo.png"
+                                  }
+                                }
+                              ]
+                            },
+                            [],
+                            {
+                              "waiver_priority": 7
+                            },
+                            [],
+                            {
+                              "number_of_moves": "12"
+                            },
+                            {
+                              "number_of_trades": 0
+                            },
+                            {
+                              "roster_adds": {
+                                "coverage_type": "week",
+                                "coverage_value": 14,
+                                "value": "1"
+                              }
+                            },
+                            [],
+                            {
+                              "league_scoring_type": "head"
+                            },
+                            [],
+                            [],
+                            {
+                              "has_draft_grade": 1,
+                              "draft_grade": "B"
+                            },
+                            [],
+                            [],
+                            {
+                              "managers": [
+                                {
+                                  "manager": {
+                                    "manager_id": "7",
+                                    "nickname": "Made-up Manager 7",
+                                    "guid": "MADEUPGUID1",
+                                    "is_current_login": "1"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      "count": 2
+                    }
+                  }
+                ]
+              },
+              "count": 1
+            }
+          }
+        ]
+      },
+      "count": 1
+    },
+    "refresh_rate": "60"
+  }
+}

@@ -60,6 +60,19 @@ describe('YahooTokenStore', () => {
     expect(yahoo.calls[1]!.form.get('refresh_token')).toBe('made-up-refresh-token-2');
   });
 
+  it('renews a token it was told to forget, however much time it had left', async () => {
+    const { yahoo, store, deviceId } = signedIn({ body: yahooFixture('oauth-refresh') });
+    store.forgetAccessToken(deviceId);
+    expect(await store.accessToken(deviceId)).toBe('made-up-access-token-2');
+    expect(yahoo.calls).toHaveLength(1);
+  });
+
+  it("doesn't fall back on a forgotten token while Yahoo is out", async () => {
+    const { store, deviceId } = signedIn({ status: 503, body: {} });
+    store.forgetAccessToken(deviceId);
+    await expect(store.accessToken(deviceId)).rejects.toMatchObject({ reason: 'unavailable' });
+  });
+
   it('renews once when asked for a token twice at the same moment', async () => {
     const { clock, yahoo, store, deviceId } = signedIn({ body: yahooFixture('oauth-refresh') });
     clock.advance(HOUR);
