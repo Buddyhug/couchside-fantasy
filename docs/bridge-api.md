@@ -7,12 +7,12 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | Method & path | Who | Purpose |
 |---|---|---|
 | `GET /health` | anyone | `{ok:true, version}` |
-| `POST /pair` | TV | Start pairing → `{code, url, expiresAt, pairingToken}`. Show `url` as a QR code, with `code`. Then open `/ws` with the pairing token to hear how it goes ([Pairing](#pairing)). 503 `pairing_unavailable` until the bridge's .env has the Yahoo settings; 429 `rate_limited` while 20 pairings are open. |
+| `POST /pair` | TV | Start pairing → `{code, url, expiresAt, pairingToken}`. Show `url` as a QR code, with `code`. Then open `/ws` with the pairing token to hear how it goes ([Pairing](#pairing)). `url` is under PUBLIC_URL, or without it (only in the [demo league](#replays-demo-league)) under the address the TV asked at. 503 `pairing_unavailable` until the bridge's .env has the Yahoo settings, unless it's replaying with the demo league; 429 `rate_limited` while 20 pairings are open. |
 | `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
-| `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. |
+| `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. In the [demo league](#replays-demo-league), pairs the TV itself, with no sign-in, and a page says so. |
 | `GET /oauth/yahoo/callback` | Yahoo | Stores tokens, completes pairing, notifies the TV over the WebSocket. |
-| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account has a team. IDs are Yahoo's keys, such as `470.l.10001` and `470.l.10001.t.3`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. |
-| `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. The league must be one from `GET /leagues`, and the team one of its teams. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. |
+| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account has a team. IDs are Yahoo's keys, such as `470.l.10001` and `470.l.10001.t.3`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. In the [demo league](#replays-demo-league), that league alone, `0.l.1`, with `myTeamId` `0.l.1.t.1`. |
+| `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. The league must be one from `GET /leagues`, and the team one of its teams. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. In the [demo league](#replays-demo-league), 204 for the demo league, but nothing is kept. |
 | `GET /chat` | browser | Mobile chat web page (Yahoo sign-in → league check). |
 | `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>`, the pairing token while a TV pairs, or the chat session cookie. Anything else gets a plain 401. |
 
@@ -25,6 +25,12 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 5. The TV keeps the device token in its secure storage and connects to `/ws` with it from then on. That first connection, or the first request with the token, finishes the pairing, and the pairing token stops working. A device that never uses its token is dropped when the code expires.
 
 The bridge keeps device tokens and pairing tokens only as SHA-256 hashes, and Yahoo tokens sealed with AES-256-GCM under `TOKEN_ENCRYPTION_KEY`. Access tokens are renewed a minute before they run out. When Yahoo takes a sign-in back, as when the person changes their Yahoo password, the device has to pair again.
+
+### Replay's demo league
+
+A bridge replaying a recording with `--demo-league` (bridge/README.md) plays a made-up league out over it, with no Yahoo account, and needs nothing in .env. In step 3 the phone only opens `url`: that pairs the TV, with no sign-in, and the page says so. Steps 4 and 5 are as above. The device it makes has no Yahoo sign-in, so a bridge that reads Yahoo answers it with `yahoo_reauth_required`: pair again. Without PUBLIC_URL, `url` is under the address the TV reached the bridge at, such as `http://192.168.1.20:8787/pair/…`, which a phone on the same network can open.
+
+Every device follows the league's one matchup, `{leagueId:'0.l.1', teamId:'0.l.1.t.1'}`: `Couch Potatoes` against `Taco <Tuesday> & Co`, made-up players dealt to the recorded day's NFL teams, whose points move with those games. Keys under game key 0, which is no Yahoo season, can't be a real league's. Nothing is read from Yahoo or written there, even when .env is set up, and `PUT /device/settings` keeps nothing, so a device's real pick stays as it was.
 
 ## Requests from a paired device
 
@@ -126,7 +132,7 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
 | `t` | Payload | Notes |
 |---|---|---|
-| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. (A bridge replaying a recording with Yahoo in it sets `following` to a recorded matchup: the device's own team if the recording has it, otherwise the recording's first.) `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches`, `chat` and `presence` stay empty until Phases 3 and 4. |
+| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. (A bridge replaying a recording with Yahoo in it sets `following` to a recorded matchup: the device's own team if the recording has it, otherwise the recording's first. One replaying with the [demo league](#replays-demo-league) sets it to the demo league's matchup.) `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches`, `chat` and `presence` stay empty until Phases 3 and 4. |
 | `matchup` | `{matchup}` | Whole object; it's small. Sent whenever anything in it changes: points, a player's state, the game clock moving a projected final. Null once the team has no matchup. Clears any Yahoo `error` the TV is showing. |
 | `game` | `{game}` | Upsert one game. Sent for each game that changed, before the `matchup` it changed. |
 | `matches` | `{matches: ChannelMatch[]}` | After an EPG refresh or a manual override. |
@@ -137,7 +143,7 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 | `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
 | `error` | `{code, message}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. Each is sent once, not on every failed read. While pairing: `pairing_failed`, `pairing_expired`. |
 
-**Pace:** while a device following a matchup is connected, the bridge reads it from Yahoo every 25 seconds while one of its starters is playing and every 5 minutes otherwise. It reads the rosters only when the score moved or 2 minutes have passed, and the game feed every 8 seconds while a game is on or within 15 minutes of kickoff. Devices following the same team share the reads. With nobody connected, nothing is polled.
+**Pace:** while a device following a matchup is connected, the bridge reads it from Yahoo every 25 seconds while one of its starters is playing and every 5 minutes otherwise. It reads the rosters only when the score moved or 2 minutes have passed, and the game feed every 8 seconds while a game is on or within 15 minutes of kickoff. Devices following the same team share the reads. With nobody connected, nothing is polled. The [demo league](#replays-demo-league) reads nothing: its matchup is sent again as each of the replay's scoreboards moves it.
 
 ### Client → server
 

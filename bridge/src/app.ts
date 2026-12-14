@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from './config.js';
@@ -7,6 +8,7 @@ import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
 import type { GameFeed } from './feed/types.js';
 import { LiveHub, type Cadence } from './live/hub.js';
+import type { DemoLeague } from './replay/demo-league.js';
 import type { RecordedLeagues } from './replay/yahoo-answers.js';
 import type { Following } from './ws/messages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
@@ -47,7 +49,16 @@ export type AppDeps = {
    * the recorded leagues, and each device follows a matchup the recording has.
    */
   recordedYahoo?: RecordedLeagues;
+  /**
+   * Replay's demo league (`--demo-league`), a made-up league played out by the replay,
+   * served in place of Yahoo: TVs pair without signing in, every device follows its one
+   * matchup, and nothing calls Yahoo or writes what a device follows.
+   */
+  demoLeague?: DemoLeague;
 };
+
+/** The demo league's picks aren't kept: every device follows its one matchup, and what a device followed before stays as it was. */
+const NOT_KEPT = { save: (): void => undefined };
 
 /** The bridge's HTTP and WebSocket server. */
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -68,6 +79,7 @@ export async function buildBridge({
   liveNow,
   cadence,
   recordedYahoo,
+  demoLeague,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -95,7 +107,11 @@ export async function buildBridge({
   let pairings: Pairings | null = null;
   let leagues: YahooLeagues | null = null;
   let settings: DeviceSettingsStore | null = null;
-  if (yahoo.ready) {
+  if (demoLeague) {
+    // Without TOKEN_ENCRYPTION_KEY, a key for this run seals the device tokens waiting for TVs.
+    pairings = new Pairings({ db, key: config.tokenEncryptionKey ?? randomBytes(32), publicUrl: config.publicUrl, devices, now, ttlMs: pairingTtlMs });
+    app.log.info('demo league: TVs pair without Yahoo, and nothing is read from it');
+  } else if (yahoo.ready) {
     const tokens = new YahooTokenStore({ db, key: yahoo.key, app: yahoo.app, fetch, now });
     leagues = new YahooLeagues({ api: new YahooApi({ tokens, fetch }), now });
     settings = new DeviceSettingsStore({ db, key: yahoo.key, now });
@@ -103,10 +119,8 @@ export async function buildBridge({
       db,
       key: yahoo.key,
       publicUrl: yahoo.publicUrl,
-      yahoo: yahoo.app,
-      tokens,
+      yahoo: { app: yahoo.app, tokens, fetch },
       devices,
-      fetch,
       now,
       ttlMs: pairingTtlMs,
     });
@@ -117,9 +131,11 @@ export async function buildBridge({
   registerPairingRoutes(app, { pairings, missing: yahoo.missing, sockets: pairingSockets });
 
   const saved = (deviceId: string): Following | null => settings?.following(deviceId) ?? null;
+  // A replay's stand-in for Yahoo: the made-up league, or Yahoo's recorded answers.
+  const replayed = demoLeague ?? recordedYahoo;
   const live = new LiveHub({
-    yahoo: recordedYahoo ?? leagues,
-    following: recordedYahoo ? (deviceId) => replayFollowing(saved(deviceId), recordedYahoo.matchups) : saved,
+    yahoo: replayed ?? leagues,
+    following: replayed ? (deviceId) => replayFollowing(saved(deviceId), replayed.matchups) : saved,
     projections,
     feed,
     now: liveNow ?? now,
@@ -144,8 +160,8 @@ export async function buildBridge({
       if (device) claim(device.deviceId);
       return device?.deviceId ?? null;
     },
-    leagues: recordedYahoo ?? leagues,
-    settings,
+    leagues: replayed ?? leagues,
+    settings: demoLeague ? NOT_KEPT : settings,
     missing: yahoo.missing,
     onSettingsSaved: (deviceId) => live.settingsChanged(deviceId),
   });
@@ -191,7 +207,6 @@ export async function buildBridge({
   return { app, live };
 }
 
-/** What pairing needs from .env: all four, or the names of those missing. */
 /** In a replay, a device follows its own team when the recording has it, and otherwise the recording's first matchup. */
 function replayFollowing(saved: Following | null, recorded: readonly Following[]): Following | null {
   if (saved && recorded.some((m) => m.leagueId === saved.leagueId && m.teamId === saved.teamId)) return saved;
