@@ -122,12 +122,14 @@ object FantasyText {
 
     /**
      * The island's short version: "Need 2.8 · your remaining players project 12.0",
-     * or "Past their projection · …" once you're over it.
+     * or "Past their projection · you have 12.0 more to come" once you're over
+     * it. Both fit on one line of the island.
      */
     fun islandNeed(matchup: Matchup): String {
         if (matchup.status == MatchupStatus.Final) return need(matchup)
-        val need = if (matchup.need < 0.05) "Past their projection" else "Need ${points(matchup.need)}"
-        return "$need · your remaining players project ${points(matchup.myRemaining)}"
+        val remaining = points(matchup.myRemaining)
+        if (matchup.need < 0.05) return "Past their projection · you have $remaining more to come"
+        return "Need ${points(matchup.need)} · your remaining players project $remaining"
     }
 
     /** "2 playing · 1 yet to play" for a team's starters. */
