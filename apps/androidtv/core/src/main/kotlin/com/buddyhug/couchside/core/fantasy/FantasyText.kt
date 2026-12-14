@@ -5,7 +5,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
 
 // The overlay's words and numbers, as the mockup has them. Team and player
 // names go in as they come: the app shows them as plain text, never as markup.
@@ -121,13 +120,15 @@ object FantasyText {
         return "Your remaining players project ${points(matchup.myRemaining)} → $verdict"
     }
 
-    /** The island's short version: "Need 2.8 · your remaining players project 12.0". */
-    fun islandNeed(matchup: Matchup): String =
-        if (matchup.status == MatchupStatus.Final) {
-            need(matchup)
-        } else {
-            "Need ${points(max(0.0, matchup.need))} · your remaining players project ${points(matchup.myRemaining)}"
-        }
+    /**
+     * The island's short version: "Need 2.8 · your remaining players project 12.0",
+     * or "Past their projection · …" once you're over it.
+     */
+    fun islandNeed(matchup: Matchup): String {
+        if (matchup.status == MatchupStatus.Final) return need(matchup)
+        val need = if (matchup.need < 0.05) "Past their projection" else "Need ${points(matchup.need)}"
+        return "$need · your remaining players project ${points(matchup.myRemaining)}"
+    }
 
     /** "2 playing · 1 yet to play" for a team's starters. */
     fun progress(team: FantasyTeam): String {

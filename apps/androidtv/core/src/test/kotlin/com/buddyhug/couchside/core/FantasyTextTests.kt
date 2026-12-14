@@ -88,6 +88,7 @@ class FantasyTextTest {
         assertEquals("Your remaining players project 1.5 → 1.3 short", FantasyText.pace(matchup.copy(myRemaining = 1.5)))
         assertEquals("You're past Taco <Tuesday> & Co's projected 88.7", FantasyText.need(matchup.copy(need = 0.0)))
         assertEquals("Need 2.8 · your remaining players project 12.0", FantasyText.islandNeed(matchup))
+        assertEquals("Past their projection · your remaining players project 12.0", FantasyText.islandNeed(matchup.copy(need = 0.0)))
         val final = matchup.copy(status = MatchupStatus.Final)
         assertEquals("Final: you beat Taco <Tuesday> & Co by 6.5", FantasyText.need(final))
         assertNull(FantasyText.pace(final))

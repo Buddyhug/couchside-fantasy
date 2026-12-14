@@ -223,7 +223,7 @@ class FantasyStoreTest {
     fun `an error shows until a matchup comes`() {
         var state = Fantasy.reduce(live(), ServerMessage.Error("yahoo_unavailable", "Yahoo isn't answering."), now)
         assertEquals("yahoo_unavailable", state.problem!!.code)
-        assertFalse(state.problem!!.needsPairing)
+        assertFalse(state.problem.needsPairing)
         state = Fantasy.reduce(state, ServerMessage.MatchupChanged(Snapshot.matchup), now)
         assertNull(state.problem)
         state = Fantasy.reduce(state, ServerMessage.Error("yahoo_reauth_required", "Pair again."), now)
@@ -243,5 +243,84 @@ class FantasyStoreTest {
         store.clear(BridgeLink.Unpaired("The bridge doesn't know this TV."))
         assertNull(store.state.value.matchup)
         assertTrue(store.state.value.link is BridgeLink.Unpaired)
+    }
+}
+
+class BridgeHttpTest {
+    private fun address(text: String) = com.buddyhug.couchside.core.fantasy.BridgeHttp.address(text)?.toString()
+
+    @Test
+    fun `the bridge's address as typed`() {
+        assertEquals("http://192.168.1.20:8787/", address("192.168.1.20:8787"))
+        assertEquals("https://bridge.example.ts.net/", address("  https://bridge.example.ts.net "))
+        assertEquals("http://example.com:8787/", address("http://example.com:8787/?x=1#top"))
+        assertNull(address(""))
+        assertNull(address("ftp://example.com"))
+        assertNull(address("not an address"))
+    }
+
+    @Test
+    fun `endpoints under the address, behind a path too`() {
+        val http = com.buddyhug.couchside.core.fantasy.BridgeHttp
+        assertEquals("http://example.com:8787/pair", http.endpoint(http.address("example.com:8787")!!, "pair").toString())
+        assertEquals("https://example.com/bridge/ws", http.endpoint(http.address("https://example.com/bridge")!!, "ws").toString())
+        assertEquals("https://example.com/bridge/ws", http.endpoint(http.address("https://example.com/bridge/")!!, "ws").toString())
+        assertEquals("http://example.com:8787", http.display(http.address("example.com:8787")!!))
+        assertEquals("ABCD-2345", http.spacedCode("abcd2345"))
+    }
+
+    @Test
+    fun `reads what pairing and the leagues answer`() {
+        val http = com.buddyhug.couchside.core.fantasy.BridgeHttp
+        val start = http.pairStart(
+            """{"code":"ABCD2345","url":"https://example.com/pair/ABCD2345","expiresAt":"2026-12-14T18:10:00.000Z","pairingToken":"made-up"}""",
+        )
+        assertEquals("ABCD2345", start.code)
+        assertEquals(Instant.parse("2026-12-14T18:10:00Z"), start.expires)
+        val leagues = http.leagues(
+            """[{"leagueId":"470.l.10001","name":"Made-up Main League","season":"2026","scoring":"½-PPR Superflex","myTeamId":"470.l.10001.t.3"}]""",
+        )
+        assertEquals("470.l.10001.t.3", leagues.single().myTeamId)
+        assertEquals("""{"leagueId":"470.l.10001","teamId":"470.l.10001.t.3"}""", http.follow("470.l.10001", "470.l.10001.t.3"))
+    }
+
+    @Test
+    fun `a failed request says why`() {
+        val http = com.buddyhug.couchside.core.fantasy.BridgeHttp
+        val off = http.failure(503, """{"error":"pairing_unavailable","message":"Pairing is off until .env has the Yahoo settings."}""")
+        assertEquals("pairing_unavailable", off.code)
+        assertEquals("Pairing is off until .env has the Yahoo settings.", off.message)
+        assertFalse(off.unpaired)
+        assertTrue(http.failure(401, null).unpaired)
+        assertTrue(http.failure(403, """{"error":"yahoo_reauth_required","message":"Pair it again."}""").unpaired)
+        assertEquals("The bridge had a problem (HTTP 502). Try again soon.", http.failure(502, "<html>").message)
+        assertEquals("That address answers, but it isn't a Couchside bridge.", http.failure(404, """{"statusCode":404}""").message)
+    }
+}
+
+class BridgeSettingsTest {
+    @Test
+    fun `settings come back as saved`() {
+        val settings = com.buddyhug.couchside.core.fantasy.BridgeSettings(
+            address = "http://192.168.1.20:8787",
+            deviceToken = "made-up-token",
+            layout = com.buddyhug.couchside.core.fantasy.OverlayLayout.SideBySide,
+            leagueTheme = true,
+            islandSpot = com.buddyhug.couchside.core.fantasy.IslandSpot.BottomRight,
+            islandColumn = com.buddyhug.couchside.core.fantasy.IslandColumn.Right,
+            islandOpen = true,
+        )
+        assertEquals(settings, com.buddyhug.couchside.core.fantasy.BridgeSettings.fromJson(settings.toJson()))
+    }
+
+    @Test
+    fun `a later version's values take their defaults, and a damaged file all of them`() {
+        val settings = com.buddyhug.couchside.core.fantasy.BridgeSettings.fromJson(
+            """{"address":"http://example.com:8787","layout":"Floating","islandSpot":"MiddleLeft","chat":true}""",
+        )
+        assertEquals("http://example.com:8787", settings.address)
+        assertEquals(com.buddyhug.couchside.core.fantasy.OverlayLayout.Overlay, settings.layout)
+        assertEquals(com.buddyhug.couchside.core.fantasy.IslandSpot.TopCenter, settings.islandSpot)
+        assertEquals(com.buddyhug.couchside.core.fantasy.BridgeSettings(), com.buddyhug.couchside.core.fantasy.BridgeSettings.fromJson("{"))
     }
 }

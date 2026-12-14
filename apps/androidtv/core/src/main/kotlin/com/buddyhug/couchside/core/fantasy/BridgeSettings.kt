@@ -1,0 +1,35 @@
+package com.buddyhug.couchside.core.fantasy
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** The fantasy bridge this TV uses, its sign-in there, and how the overlay looks. Saved on the TV, encrypted. */
+@Serializable
+data class BridgeSettings(
+    /** As typed, such as "http://192.168.1.20:8787". */
+    val address: String? = null,
+    /** This TV's sign-in at the bridge, from pairing. Never shown or logged. */
+    val deviceToken: String? = null,
+    val layout: OverlayLayout = OverlayLayout.Overlay,
+    /** The Doo Doo & Chuckles look (the mockup's T), off unless turned on. */
+    val leagueTheme: Boolean = false,
+    val islandSpot: IslandSpot = IslandSpot.TopCenter,
+    val islandColumn: IslandColumn = IslandColumn.Left,
+    val islandOpen: Boolean = false,
+) {
+    fun toJson(): String = json.encodeToString(serializer(), this)
+
+    companion object {
+        private val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
+
+        /** What was saved. A value from a later version takes its default, and a file that can't be read, all of them. */
+        fun fromJson(text: String): BridgeSettings = try {
+            json.decodeFromString(serializer(), text)
+        } catch (e: IllegalArgumentException) {
+            BridgeSettings()
+        }
+    }
+}
