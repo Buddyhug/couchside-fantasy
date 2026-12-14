@@ -31,6 +31,22 @@ describe("reading the week's matchup from Yahoo", () => {
     expect(parseScoreboard(content('api-scoreboard'), '470.l.10001.t.5')).toBeNull();
   });
 
+  it("reads Yahoo's live projected final when it sends one, and nothing when it doesn't", () => {
+    expect(parseScoreboard(content('api-scoreboard'), '470.l.10001.t.3')?.me.liveProjected).toBeUndefined();
+    const live = structuredClone(content('api-scoreboard'));
+    const matchup = ((live.league as JsonObject[])[1]!.scoreboard as JsonObject)['0'] as JsonObject;
+    const team = (((((matchup.matchups as JsonObject)['0'] as JsonObject).matchup as JsonObject)['0'] as JsonObject).teams as JsonObject)['0'] as JsonObject;
+    ((team.team as JsonObject[])[1] as JsonObject).team_live_projected_points = { coverage_type: 'week', week: '14', total: '104.60' };
+    expect(parseScoreboard(live, '470.l.10001.t.3')?.me.liveProjected).toBe(104.6);
+  });
+
+  it("keeps Yahoo's injury status, when a player has one", () => {
+    const roster = parseRoster(content('api-roster-3'), 14);
+    expect(roster.find((p) => p.name === 'Casey Ford')?.status).toBe('Q');
+    expect(roster.find((p) => p.name === 'Cameron Wells')?.status).toBe('IR');
+    expect(roster[0]).not.toHaveProperty('status');
+  });
+
   it("reads each player's slot, team and points for the week", () => {
     const roster = parseRoster(content('api-roster-3'), 14);
     expect(roster).toHaveLength(13);

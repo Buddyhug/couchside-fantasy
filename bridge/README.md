@@ -94,6 +94,9 @@ A recording is JSON Lines: a header, then one line for each answer that differed
 | `src/ws/` | WebSocket upgrade and the token check: device tokens, and pairing tokens while a TV pairs |
 | `src/pairing/` | Pairing: `POST /pair`, the phone's pages, the Yahoo callback, and the TVs waiting on each pairing |
 | `src/yahoo/` | Yahoo sign-in (`oauth.ts`); each device's tokens, sealed and renewed (`tokens.ts`); the Fantasy API client (`api.ts`) and a reader for Yahoo's JSON (`json.ts`); leagues and their scoring (`leagues.ts`); the week's matchup and rosters (`matchup.ts`); and the reads put together, read only (`reader.ts`) |
+| `src/calc/` | The matchup the TV shows: projected finals, what you need, win chance and its history (HANDOFF 4.6) |
+| `src/match/` | Each player's game this week, by NFL team |
+| `src/projections/` | Where player projections plug in. None yet, so the matchup works from Yahoo's team projections (HANDOFF §10, question 7) |
 | `src/device-routes.ts` | `GET /leagues` and `PUT /device/settings`, for paired devices |
 | `src/device-settings.ts` | What each device follows: its league, team and sources, the sources sealed |
 | `src/devices.ts` | Paired devices and their token check |

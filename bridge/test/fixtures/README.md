@@ -23,4 +23,5 @@ Create each folder in the change that first uses it.
   - `api-token-expired`: Yahoo turning down an access token.
 
   Once David's Yahoo app exists, check these against real answers. Before adding a real answer here, replace every team, manager and league name: leaguemates' names stay out of the repo.
+- `feed/games-week14.json`: week 14's games in the protocol's `Game` shape, made up to go with the made-up Yahoo matchup on a Sunday at 5:40 PM ET: the early games over, two late games live (one with PHI in the red zone), one at halftime, Sunday night still to come, and NYJ on a bye. Its teams are real, and its scores aren't.
 - `feed/espn-scoreboard-*.json`: single answers from the same night. Each keeps that game and the first Sunday game: `live` (a down in progress), `redzone` (MIN 1st & 10 at the NE 15), `kickoff` (ESPN's red-zone flag during a kickoff, which the adapter ignores), `half` and `final`.

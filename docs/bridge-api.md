@@ -68,25 +68,38 @@ type ChannelMatch = {
 
 type FantasyPlayer = {
   id: string; name: string; pos: string; slot: string; // slot: QB, RB, WR, TE, FLEX, SF, K, DEF, BN, IR
-  nflTeam: string; gameId?: string;
-  points: number; projected: number; remaining: number;
-  line?: string;               // "7 rec · 112 yd · 1 TD"
-  state: 'pre' | 'live' | 'redzone' | 'final' | 'bye';
+  nflTeam: string; gameId?: string;  // gameId: the player's game, when the feed has the week
+  points: number;
+  projected: number | null;          // null until player projections come from a source (below)
+  remaining: number | null;          // HANDOFF 4.6; null likewise
+  line?: string;                     // "7 rec · 112 yd · 1 TD"; not filled in yet
+  state: 'pre' | 'live' | 'redzone' | 'final' | 'bye'; // redzone: the player's team driving inside the 20, never a DEF
 };
 
 type Matchup = {
-  week: number; leagueName: string; scoring: string; // "½-PPR Superflex"
+  week: number; status: 'pre' | 'live' | 'final'; isPlayoffs: boolean;
+  leagueName: string; scoring: string; // "½-PPR Superflex"
   me:  { teamId: string; teamName: string; points: number; projectedFinal: number; roster: FantasyPlayer[] };
   opp: { teamId: string; teamName: string; points: number; projectedFinal: number; roster: FantasyPlayer[] };
-  winChance: number;                 // 0..100
+  winChance: number;                 // 0..100, whole
   need: number; myRemaining: number; // see HANDOFF 4.6
-  countingOn: string[]; rootAgainst: string[]; // player ids, top 4
-  winHistory: { at: string; value: number; reason: string }[];
+  playerProjections: boolean;        // false: the numbers come from Yahoo's team projections
+  countingOn: string[]; rootAgainst: string[]; // player ids, top 4; empty without player projections
+  winHistory: { at: string; value: number; reason: string }[]; // reason: "Stone +6.5"
 };
+```
 
-// Yahoo's API projects each team's week (team_projected_points) and gives a win probability,
-// but has no player projections. Where FantasyPlayer.projected and .remaining come from is
-// still open (HANDOFF §10, question 7).
+Rosters come in Yahoo's order: starters by slot, then the bench and IR. Team, league and player names are user-written or Yahoo's: escape them wherever they're shown.
+
+**Where the numbers come from.** Yahoo's API projects each team's week but no player's (HANDOFF §10, question 7). Its team projection is the pregame one, the sum of the starters' projections, and it doesn't move during games. So, until a source of player projections is added (`bridge/src/projections/`):
+- `projectedFinal` is Yahoo's live projected final when Yahoo sends one. Otherwise the bridge splits the pregame projection among the starters by position and applies HANDOFF 4.6 to each share: whole before kickoff, nothing once the game is over, and in between what's left of it times the share of the game still to play. Once a side has no game left, its points.
+- `winChance` is Yahoo's win probability, which Yahoo updates as games go on, or HANDOFF 4.6's formula when Yahoo gives none. Once nobody has a game left, 100, 0 or 50 by the score.
+- `need = max(0, opp.projectedFinal − me.points)` and `myRemaining = max(0, me.projectedFinal − me.points)`.
+- `projected`, `remaining`, `countingOn` and `rootAgainst` stay empty, and `playerProjections` is false.
+
+With player projections for every starter still to play, everything follows HANDOFF 4.6 player by player, and `playerProjections` is true.
+
+```ts
 
 type Play = {
   id: string; gameId: string; wallTime: string;
