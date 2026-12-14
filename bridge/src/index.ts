@@ -1,21 +1,24 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { buildBridge } from './app.js';
-import { dayAndTime, fail, parseFrom } from './cli/common.js';
+import { count, dayAndTime, fail, parseFrom } from './cli/common.js';
 import { ConfigError, loadConfig, type Config } from './config.js';
 import { openDb } from './db/index.js';
 import { EspnGameFeed } from './feed/espn.js';
 import { Replay } from './replay/player.js';
 import { openRecording, RecordingFormatError } from './replay/recording.js';
+import { RecordedLeagues } from './replay/yahoo-answers.js';
 
 const HELP = `Runs the bridge.
 
   npm run dev                                Live: games from ESPN's scoreboard.
-  npm run dev -- --replay FILE               Games from a recorded game day instead, at 5 times the speed.
+  npm run dev -- --replay FILE               A recorded game day instead, at 5 times the speed.
   npm run dev -- --replay FILE --speed 1     In real time (0.1 to 100).
   npm run dev -- --replay FILE --from 16:25  From 4:25 PM on the recorded day (or a full ISO time).
 
-Yahoo is read live either way: recordings don't hold Yahoo's answers yet.`;
+A recording with Yahoo's answers in it (npm run record, once a paired device follows a
+team) stands in for Yahoo too, and every device follows its matchup. With one that has
+only ESPN's scoreboard, Yahoo is read live.`;
 
 const { values } = parseArgs({
   options: {
@@ -55,8 +58,10 @@ async function openReplay(path: string, signal: AbortSignal): Promise<Replay> {
   });
   const started = Date.parse(recording.header.started);
   const from = values.from === undefined ? undefined : (parseFrom(values.from, started) ?? fail('--from takes a time like 16:25, or a full ISO time.'));
-  console.log(`Replaying ${path}, recorded ${dayAndTime(started)}, at ${speed}x${from === undefined ? '' : ` from ${dayAndTime(from)}`}.`);
-  return new Replay(recording, { speed, from, signal });
+  const replay = new Replay(recording, { speed, from, signal });
+  const yahoo = replay.hasYahoo ? `with Yahoo's answers for ${count(replay.matchups.length, 'matchup')}` : "with ESPN's scoreboard only; Yahoo is read live";
+  console.log(`Replaying ${path}, recorded ${dayAndTime(started)}, at ${speed}x${from === undefined ? '' : ` from ${dayAndTime(from)}`}, ${yahoo}.`);
+  return replay;
 }
 
 const config = readConfig();
@@ -68,6 +73,7 @@ const { app, live } = await buildBridge({
   db,
   feed: replay ? undefined : new EspnGameFeed(),
   liveNow: replay ? () => replay.now() : undefined,
+  recordedYahoo: replay?.hasYahoo ? new RecordedLeagues(replay, replay.matchups) : undefined,
 });
 
 let stopping = false;
@@ -93,6 +99,9 @@ try {
 
 if (replay) {
   void replay
-    .run((games) => live.setGames(games))
+    .run(
+      (games) => live.setGames(games),
+      () => void live.refresh(),
+    )
     .then(({ entries, stopped }) => app.log.info({ entries, stopped }, stopped ? 'replay stopped' : 'replay finished; the last games stay'));
 }

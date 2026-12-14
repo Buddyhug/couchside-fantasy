@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { YahooApi, YahooApiError } from '../src/yahoo/api.js';
 import type { JsonObject } from '../src/yahoo/json.js';
-import { leagueKeyOf, parseLeagues, parseMyTeams, parseSettings, scoringLabel } from '../src/yahoo/leagues.js';
+import { leagueKeyOf, parseLeagueOf, parseLeagues, parseMyTeams, parseSettings, scoringLabel } from '../src/yahoo/leagues.js';
 import { LEAGUES_CACHE_MS, YahooLeagues } from '../src/yahoo/reader.js';
 import { apiPaths, fakeYahooApi, leagueRoutes, memoryDb, pairedDevice, testClock, yahooFixture, type YahooAnswer } from './helpers/bridge.js';
 
@@ -29,6 +29,12 @@ describe("reading Yahoo's leagues", () => {
       ['470.l.20002', '470.l.20002.t.7'],
     ]);
     expect(leagueKeyOf('470.l.10001.t.3')).toBe('470.l.10001');
+  });
+
+  it("reads a league's name and season from its settings", () => {
+    expect(parseLeagueOf(content('api-settings-main'))).toEqual({ leagueKey: '470.l.10001', name: 'Made-up Main League', season: '2026' });
+    expect(parseLeagueOf(content('api-settings-work'))).toEqual({ leagueKey: '470.l.20002', name: 'Made-up Work League', season: '2026' });
+    expect(parseLeagueOf({ league: [{ league_key: '470.l.1' }] })).toBeUndefined();
   });
 
   it("reads a league's points per reception and superflex spot", () => {

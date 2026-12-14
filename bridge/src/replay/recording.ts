@@ -23,6 +23,8 @@ export type RecordingHeader = {
   sources: { id: string; url: string }[];
   /** The program and version that wrote the file. */
   tool: string;
+  /** The fantasy matchups whose Yahoo answers are in the file: the league and team each was read for. */
+  matchups?: { leagueId: string; teamId: string }[];
   note?: string;
 };
 

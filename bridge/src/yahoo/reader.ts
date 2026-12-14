@@ -1,17 +1,33 @@
-import { LEAGUE_KEY, TEAM_KEY, YahooApiError, type YahooApi } from './api.js';
+import { LEAGUE_KEY, TEAM_KEY, YahooApiError, type YahooReads } from './api.js';
 import { leagueKeyOf, parseLeagues, parseMyTeams, parseSettings, scoringLabel, type LeagueSettings, type LeagueSummary } from './leagues.js';
 import { parseRoster, parseScoreboard, type ScoreboardMatchup, type YahooMatchup } from './matchup.js';
 
 /** A league as GET /leagues gives it, with the settings its scoring label came from. */
 export type LeagueInfo = LeagueSummary & { settings: LeagueSettings };
 
+/** Where a league's settings are, under YAHOO_API_URL, with its name and season first. */
+export function settingsPath(leagueId: string): string {
+  return `league/${leagueId}/settings`;
+}
+
+/** Where a league's scoreboard is. */
+export function scoreboardPath(leagueId: string): string {
+  return `league/${leagueId}/scoreboard`;
+}
+
+/** Where a team's roster for a week is, with each player's points that week. */
+export function rosterPath(teamId: string, week: number): string {
+  return `team/${teamId}/roster;week=${week}/players/stats;type=week;week=${week}`;
+}
+
 /** How long a device's league list is kept before Yahoo is asked again. Leagues change rarely. */
 export const LEAGUES_CACHE_MS = 10 * 60_000;
 
 export type YahooLeaguesDeps = {
-  api: YahooApi;
+  /** Yahoo itself, or a replay's recorded answers. */
+  api: YahooReads;
   now: () => number;
-  /** Tests shorten it. */
+  /** Tests shorten it, and a replay sets 0 to follow the recording. */
   cacheMs?: number;
 };
 
@@ -69,14 +85,13 @@ export class YahooLeagues {
     if (!LEAGUE_KEY.test(leagueId) || !TEAM_KEY.test(teamId) || leagueKeyOf(teamId) !== leagueId) {
       throw new YahooApiError('That team is not in that league', 'not_found');
     }
-    return parseScoreboard(await this.deps.api.get(deviceId, `league/${leagueId}/scoreboard`), teamId);
+    return parseScoreboard(await this.deps.api.get(deviceId, scoreboardPath(leagueId)), teamId);
   }
 
   /** Both rosters of a scoreboard matchup, with their points for its week: two requests. Throws YahooApiError. */
   async rosters(deviceId: string, board: ScoreboardMatchup): Promise<YahooMatchup> {
     const { week } = board;
-    const roster = async (team: string) =>
-      parseRoster(await this.deps.api.get(deviceId, `team/${team}/roster;week=${week}/players/stats;type=week;week=${week}`), week);
+    const roster = async (team: string) => parseRoster(await this.deps.api.get(deviceId, rosterPath(team, week)), week);
     const [mine, theirs] = await Promise.all([roster(board.me.teamId), roster(board.opp.teamId)]);
     return { ...board, me: { ...board.me, roster: mine }, opp: { ...board.opp, roster: theirs } };
   }
@@ -93,7 +108,7 @@ export class YahooLeagues {
         if (!myTeamId) return [];
         return [
           (async (): Promise<LeagueInfo> => {
-            const settings = parseSettings(await api.get(deviceId, `league/${league.leagueKey}/settings`));
+            const settings = parseSettings(await api.get(deviceId, settingsPath(league.leagueKey)));
             return { leagueId: league.leagueKey, name: league.name, season: league.season, scoring: scoringLabel(settings), myTeamId, settings };
           })(),
         ];

@@ -98,7 +98,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 | `chat/` | League-only chat, reactions, presence ("who's watching what") and spoiler-shield timestamps. |
 | `push/` | APNs Live Activity updates to the iPhone companion. |
 | `ws/` | Sends one snapshot on connect, then typed deltas (see `docs/bridge-api.md`). *Built for the matchup and games (`bridge/src/live/hub.ts`), at the pace below, polling only while a device is connected.* |
-| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. *Recording and playback of ESPN's scoreboard are built (`npm run record`, `npm run replay`; bridge/README), and so is the bridge serving a replay's games over the WebSocket (`npm run dev -- --replay FILE`). Still to come: Yahoo answers in the recordings.* |
+| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. *Built: recording a game day (`npm run record`) with ESPN's scoreboard and Yahoo's answers for each team a paired device follows, playing it back (`npm run replay`), and the bridge serving a replay over the WebSocket in place of ESPN and Yahoo (`npm run dev -- --replay FILE`). See bridge/README.* |
 
 **Polling cadence** during games:
 - Yahoo matchup and points every 20–30 seconds.

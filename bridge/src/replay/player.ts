@@ -1,7 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { ESPN_SCOREBOARD_SOURCE, normalizeEspnScoreboard } from '../feed/espn.js';
 import type { Game, GameFeed } from '../feed/types.js';
+import type { JsonObject } from '../yahoo/json.js';
 import { isAnswer, type Recording } from './recording.js';
+import { readYahooAnswers, YAHOO_SOURCE, type RecordedAnswers } from './yahoo-answers.js';
 
 export type ReplayOptions = {
   /** 1 plays in real time; 5 plays a 3-hour game in 36 minutes. */
@@ -30,10 +32,11 @@ const QUIET_LEAD_MS = 5_000;
 
 /**
  * Plays a recording back on a virtual clock (HANDOFF 4.1, replay mode), and serves the
- * recorded games through the same GameFeed interface as the live ESPN adapter. The
- * rest of the bridge reads `now()` instead of the wall clock while replaying.
+ * recorded games through the same GameFeed interface as the live ESPN adapter, and
+ * Yahoo's recorded answers, when it has them, for RecordedYahooApi. The rest of the
+ * bridge reads `now()` instead of the wall clock while replaying.
  */
-export class Replay implements GameFeed {
+export class Replay implements GameFeed, RecordedAnswers {
   readonly #recording: Recording;
   readonly #speed: number;
   readonly #from: number | undefined;
@@ -42,6 +45,7 @@ export class Replay implements GameFeed {
   readonly #wallNow: () => number;
   readonly #sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   #games: Game[] = [];
+  readonly #yahoo = new Map<string, JsonObject>();
   #clock: { recorded: number; wall: number } | undefined;
 
   constructor(recording: Recording, options: ReplayOptions) {
@@ -66,8 +70,26 @@ export class Replay implements GameFeed {
     return this.#games;
   }
 
-  /** Plays to the end, or until the signal fires. Calls onGames after each scoreboard is applied. */
-  async run(onGames?: (games: Game[], at: number, previous: Game[]) => void): Promise<ReplaySummary> {
+  /** Whether the recording holds Yahoo's answers, so the replay can stand in for Yahoo too. */
+  get hasYahoo(): boolean {
+    return this.#recording.header.sources.some((source) => source.id === YAHOO_SOURCE);
+  }
+
+  /** The fantasy matchups the recording read from Yahoo. */
+  get matchups(): readonly { leagueId: string; teamId: string }[] {
+    return this.#recording.header.matchups ?? [];
+  }
+
+  /** Yahoo's latest recorded answer for a path, as of the point the replay has reached. */
+  yahooAnswer(path: string): JsonObject | undefined {
+    return this.#yahoo.get(path);
+  }
+
+  /**
+   * Plays to the end, or until the signal fires. Calls onGames after each scoreboard is
+   * applied, and onYahoo after each poll's worth of Yahoo answers.
+   */
+  async run(onGames?: (games: Game[], at: number, previous: Game[]) => void, onYahoo?: (at: number) => void): Promise<ReplaySummary> {
     let entries = 0;
     let endedAt: number | undefined;
     for await (const entry of this.#recording.entries) {
@@ -90,6 +112,13 @@ export class Replay implements GameFeed {
 
       entries++;
       endedAt = at;
+      if (entry.source === YAHOO_SOURCE && isAnswer(entry)) {
+        const answers = readYahooAnswers(entry.body);
+        if (!answers?.length) continue;
+        for (const [path, answer] of answers) this.#yahoo.set(path, answer);
+        if (live) onYahoo?.(at);
+        continue;
+      }
       if (entry.source !== ESPN_SCOREBOARD_SOURCE || !isAnswer(entry)) continue;
       let games: Game[];
       try {

@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DeviceSettingsStore } from '../src/device-settings.js';
 import { Devices } from '../src/devices.js';
 import type { Game, GameFeed } from '../src/feed/types.js';
-import { LiveHub, type Cadence, type LiveHubDeps, type Peer } from '../src/live/hub.js';
+import { LiveHub, type Cadence, type LiveHubDeps, type MatchupReader, type Peer } from '../src/live/hub.js';
 import type { ProjectionRequest, ProjectionSource } from '../src/projections/types.js';
 import { YahooApi } from '../src/yahoo/api.js';
 import { YAHOO_TOKEN_URL } from '../src/yahoo/oauth.js';
 import { YahooLeagues } from '../src/yahoo/reader.js';
 import { apiPaths, fakeYahooApi, leagueRoutes, memoryDb, pairedDevice, TEST_KEY, testClock, yahooFixture, type YahooAnswer } from './helpers/bridge.js';
-import { idOf, fixtureMatchup, week14Games } from './helpers/matchup.js';
+import { idOf, fixtureMatchup, STONE_TD, week14Games } from './helpers/matchup.js';
 
 type Message = Record<string, any>;
 
@@ -45,22 +45,6 @@ const SCOREBOARD = 'league/470.l.10001/scoreboard';
 const ROSTER_3 = 'team/470.l.10001.t.3/roster;week=14/players/stats;type=week;week=14';
 const ROSTER_8 = 'team/470.l.10001.t.8/roster;week=14/players/stats;type=week;week=14';
 const LEAGUE_READS = ['users;use_login=1/games;game_keys=nfl/leagues', 'users;use_login=1/games;game_keys=nfl/teams', 'league/470.l.10001/settings', 'league/470.l.20002/settings'];
-
-/** A Yahoo answer from a fixture, with some of its text changed: points, say. */
-function changed(name: string, ...swaps: [string, string][]): YahooAnswer {
-  let text = JSON.stringify(yahooFixture(name), null, 2);
-  for (const [from, to] of swaps) {
-    if (text.split(from).length !== 2) throw new Error(`${from} isn't in ${name} exactly once`);
-    text = text.replace(from, to);
-  }
-  return { body: JSON.parse(text) };
-}
-
-/** Team 3 scores: Avery Stone 18.48 → 24.98, so the team 85.90 → 92.40, and Yahoo's chance 71% → 80%. */
-const STONE_TD = {
-  scoreboard: changed('api-scoreboard', ['"total": "85.90"', '"total": "92.40"'], ['"win_probability": 0.71', '"win_probability": 0.8']),
-  roster3: changed('api-roster-3', ['"total": "18.48"', '"total": "24.98"']),
-};
 
 let hubs: LiveHub[] = [];
 afterEach(() => {
@@ -304,6 +288,41 @@ describe('polling', () => {
     expect(apiPaths(yahoo.calls).filter((p) => p === SCOREBOARD)).toHaveLength(1);
     live.setGames(week14Games());
     await vi.waitFor(() => expect(apiPaths(yahoo.calls).filter((p) => p === SCOREBOARD).length).toBeGreaterThanOrEqual(3));
+  });
+
+  it('reads again when asked during a read, after it and once however many ask', async () => {
+    const yahoo = fixtureMatchup();
+    const gates: (() => void)[] = [];
+    let reads = 0;
+    const reader: MatchupReader = {
+      league: async () => ({ leagueId: '470.l.10001', name: 'Made-up Main League', season: '2026', scoring: '½-PPR Superflex', myTeamId: '470.l.10001.t.3', settings: { receptionPoints: 0.5, superflex: true } }),
+      scoreboard: async () => {
+        reads++;
+        await new Promise<void>((resolve) => gates.push(resolve));
+        return yahoo;
+      },
+      rosters: async () => yahoo,
+    };
+    const live = new LiveHub({ yahoo: reader, following: () => ({ leagueId: '470.l.10001', teamId: '470.l.10001.t.3' }), log: { warn: () => undefined }, cadence: BY_HAND });
+    hubs.push(live);
+    live.setGames(week14Games());
+    const peer = new FakePeer();
+    const connecting = live.connect(peer, 'device');
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    gates.shift()!();
+    await connecting;
+
+    const first = live.refresh();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    const second = live.refresh();
+    const third = live.refresh();
+    expect(reads).toBe(2); // the later ones wait for the read under way
+    gates.shift()!();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    expect(reads).toBe(3);
+    gates.shift()!();
+    await Promise.all([first, second, third]);
+    expect(reads).toBe(3);
   });
 
   it('keeps the quiet pace while no starter is playing', async () => {
