@@ -5,9 +5,12 @@ import { isDbHealthy, type Db } from './db/index.js';
 import { registerDeviceRoutes } from './device-routes.js';
 import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
+import type { GameFeed } from './feed/types.js';
+import { LiveHub, type Cadence } from './live/hub.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
 import { registerPairingRoutes } from './pairing/routes.js';
 import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
+import type { ProjectionSource } from './projections/types.js';
 import { VERSION } from './version.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
@@ -28,9 +31,23 @@ export type AppDeps = {
   pairingTtlMs?: number;
   /** Where log lines go. Tests pass a stream to inspect them; production logs to stdout. */
   logStream?: NodeJS.WritableStream;
+  /** The game feed, polled while devices are connected. Leave it out when games are pushed through `live`, as a replay does. */
+  feed?: GameFeed;
+  /** Player projections. None by default (HANDOFF §10, question 7). */
+  projections?: ProjectionSource;
+  /** The clock of the live data: a replay's while replaying. Defaults to `now`. */
+  liveNow?: () => number;
+  /** How often the live data is polled. Tests slow it down and call `live.refresh()`. */
+  cadence?: Partial<Cadence>;
 };
 
-export async function buildApp({
+/** The bridge's HTTP and WebSocket server. */
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  return (await buildBridge(deps)).app;
+}
+
+/** The server, and the live hub that sends paired devices their snapshot and deltas, for replay to push games into. */
+export async function buildBridge({
   config,
   db,
   verifyDeviceToken,
@@ -38,7 +55,11 @@ export async function buildApp({
   now = Date.now,
   pairingTtlMs,
   logStream,
-}: AppDeps): Promise<FastifyInstance> {
+  feed,
+  projections,
+  liveNow,
+  cadence,
+}: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
       level: config.logLevel,
@@ -86,6 +107,17 @@ export async function buildApp({
   const pairingSockets = new PairingSockets();
   registerPairingRoutes(app, { pairings, missing: yahoo.missing, sockets: pairingSockets });
 
+  const live = new LiveHub({
+    yahoo: leagues,
+    following: (deviceId) => settings?.following(deviceId) ?? null,
+    projections,
+    feed,
+    now: liveNow ?? now,
+    log: app.log,
+    cadence,
+  });
+  app.addHook('onClose', async () => live.close());
+
   const verifyDevice = (token: string): Device | null => (verifyDeviceToken ? verifyDeviceToken(token) : devices.verify(token));
 
   /** A device used its token, on the socket or in a request: its TV has it, so the pairing that made it is done with. */
@@ -105,6 +137,7 @@ export async function buildApp({
     leagues,
     settings,
     missing: yahoo.missing,
+    onSettingsSaved: (deviceId) => live.settingsChanged(deviceId),
   });
 
   const verify = (token: string): Client | null => {
@@ -139,13 +172,13 @@ export async function buildApp({
     }
     socket.on('error', (err) => app.log.warn({ err, deviceId: client.deviceId }, 'websocket error'));
     claim(client.deviceId);
-    // Next in Phase 1: send the snapshot, then deltas (docs/bridge-api.md).
+    live.connect(socket, client.deviceId).catch((err: unknown) => app.log.warn({ err }, 'could not send the snapshot'));
   });
 
   // Open sockets would keep the HTTP server from closing, so drop them first.
   app.addHook('preClose', async () => closeWebSocket(wss));
 
-  return app;
+  return { app, live };
 }
 
 type YahooSetup =

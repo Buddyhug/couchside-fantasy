@@ -16,6 +16,21 @@ export function readConfig(): Config {
   }
 }
 
+/**
+ * A replay's --from: "16:25" on the recorded day, in this computer's time zone, or a full
+ * ISO time. Undefined when it's neither.
+ */
+export function parseFrom(text: string, recordedAt: number): number | undefined {
+  const hhmm = /^(\d{1,2}):(\d{2})$/.exec(text);
+  if (hhmm) {
+    const d = new Date(recordedAt);
+    d.setHours(Number(hhmm[1]), Number(hhmm[2]), 0, 0);
+    return d.getTime();
+  }
+  const at = Date.parse(text);
+  return Number.isNaN(at) ? undefined : at;
+}
+
 export function fail(message: string): never {
   console.error(message);
   process.exit(2);
