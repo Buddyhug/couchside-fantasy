@@ -28,8 +28,18 @@ describe('seal', () => {
     expect(() => unseal(Buffer.alloc(32, 8), sealed, 'yahoo:tv-1:refresh')).toThrow(SealError);
     expect(() => unseal(TEST_KEY, sealed, 'yahoo:tv-2:refresh')).toThrow(SealError);
     expect(() => unseal(TEST_KEY, sealed, 'yahoo:tv-1:access')).toThrow(SealError);
-    const last = sealed.at(-1) === 'A' ? 'B' : 'A';
-    expect(() => unseal(TEST_KEY, sealed.slice(0, -1) + last, 'yahoo:tv-1:refresh')).toThrow(SealError);
+    // Flip one bit of the decoded bytes. Swapping a base64 character isn't enough: the
+    // last one can carry only padding bits, which decode to the same bytes.
+    const raw = Buffer.from(sealed.slice('v1.'.length), 'base64url');
+    const changed = (index: number) => {
+      const copy = Buffer.from(raw);
+      copy[index]! ^= 1;
+      return `v1.${copy.toString('base64url')}`;
+    };
+    for (const index of [0, 12, raw.length - 1]) {
+      // The IV, the first byte of the secret, the last byte of the tag.
+      expect(() => unseal(TEST_KEY, changed(index), 'yahoo:tv-1:refresh')).toThrow(SealError);
+    }
     expect(() => unseal(TEST_KEY, 'made-up-refresh-token', 'yahoo:tv-1:refresh')).toThrow(SealError);
     expect(() => unseal(TEST_KEY, 'v1.AAAA', 'yahoo:tv-1:refresh')).toThrow(SealError);
   });
