@@ -1,0 +1,147 @@
+package com.buddyhug.couchside.core.fantasy
+
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+
+// The overlay's words and numbers, as the mockup has them. Team and player
+// names go in as they come: the app shows them as plain text, never as markup.
+
+object FantasyText {
+    private val time = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    private val dayAndTime = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US)
+
+    /** Points with one decimal: "85.9". */
+    fun points(value: Double): String {
+        val text = String.format(Locale.US, "%.1f", value)
+        return if (text == "-0.0") "0.0" else text
+    }
+
+    /** "+6.5", or "−1.0" for points taken back. */
+    fun delta(value: Double): String = if (value < 0) "−" + points(-value) else "+" + points(value)
+
+    fun ordinal(n: Int): String = when {
+        n % 100 in 11..13 -> "${n}th"
+        n % 10 == 1 -> "${n}st"
+        n % 10 == 2 -> "${n}nd"
+        n % 10 == 3 -> "${n}rd"
+        else -> "${n}th"
+    }
+
+    /** "Week 14 · ½-PPR Superflex", with "Playoffs" in the playoffs. */
+    fun header(matchup: Matchup): String =
+        listOfNotNull(
+            if (matchup.isPlayoffs) "Playoffs" else null,
+            if (matchup.week > 0) "Week ${matchup.week}" else null,
+            matchup.scoring.ifBlank { null },
+        ).joinToString(" · ")
+
+    /**
+     * Where a game stands: "Q2 · 1:48", "OT · 3:12", "Half", "Final", "Final/OT",
+     * or its kickoff, "8:20 PM", with the day when it isn't today.
+     */
+    fun clock(game: Game, now: Instant, zone: ZoneId): String = when (game.status) {
+        GameStatus.Pre -> game.kickoffTime?.let { kickoff ->
+            val sameDay = kickoff.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()
+            (if (sameDay) time else dayAndTime).format(kickoff.atZone(zone))
+        } ?: "Later"
+        GameStatus.Live -> listOfNotNull(game.quarter?.let(::period), game.clock?.ifBlank { null }).joinToString(" · ").ifEmpty { "Live" }
+        GameStatus.Half -> "Half"
+        GameStatus.Final -> if ((game.quarter ?: 0) > 4) "Final/OT" else "Final"
+        GameStatus.Unknown -> ""
+    }
+
+    private fun period(quarter: Int): String = when {
+        quarter <= 4 -> "Q$quarter"
+        quarter == 5 -> "OT"
+        else -> "${quarter - 4}OT"
+    }
+
+    /** "1st & Goal · DAL 6" or "2nd & 7 · TB 38" while a down is on; null otherwise. */
+    fun down(game: Game): String? {
+        val down = game.down?.takeIf { game.status == GameStatus.Live && it in 1..4 } ?: return null
+        val distance = game.distance ?: return null
+        val spot = game.yardLine?.trim()?.ifEmpty { null }
+        val toGo = if (spot != null && goalToGo(game, spot, distance)) "Goal" else distance.toString()
+        return listOfNotNull("${ordinal(down)} & $toGo", spot).joinToString(" · ")
+    }
+
+    /** The ball is on the other team's side, as far from the goal line as the distance to go. */
+    private fun goalToGo(game: Game, spot: String, distance: Int): Boolean {
+        val offense = when (game.offense) {
+            TeamSide.Home -> game.home.abbr
+            TeamSide.Away -> game.away.abbr
+            null -> return false
+        }
+        val parts = spot.split(' ')
+        if (parts.size != 2) return false
+        return !parts[0].equals(offense, ignoreCase = true) && parts[1].toIntOrNull() == distance
+    }
+
+    /** "PHI 14 · DAL 10", away first; "PHI at DAL" before kickoff. */
+    fun score(game: Game): String =
+        if (game.status == GameStatus.Pre) {
+            "${game.away.abbr} at ${game.home.abbr}"
+        } else {
+            "${game.away.abbr} ${game.awayScore} · ${game.home.abbr} ${game.homeScore}"
+        }
+
+    /** Under a player's name: "PHI · Q2 · 1:48", "WSH · 8:20 PM", "DET · Final", or "Bye". */
+    fun playerLine(player: FantasyPlayer, game: Game?, now: Instant, zone: ZoneId): String {
+        if (player.state == PlayerState.Bye) return listOf(player.nflTeam, "Bye").filter { it.isNotBlank() }.joinToString(" · ")
+        val parts = mutableListOf(player.nflTeam)
+        if (game != null) parts += clock(game, now, zone)
+        player.line?.let { parts += it }
+        return parts.filter { it.isNotBlank() }.joinToString(" · ")
+    }
+
+    /** "You need 2.8 more to pass Taco's projected 88.7", or how it ended. */
+    fun need(matchup: Matchup): String {
+        val opp = matchup.opp
+        if (matchup.status == MatchupStatus.Final) {
+            val margin = matchup.me.points - opp.points
+            return when {
+                abs(margin) < 0.05 -> "Final: a tie with ${opp.teamName}"
+                margin > 0 -> "Final: you beat ${opp.teamName} by ${points(margin)}"
+                else -> "Final: ${opp.teamName} won by ${points(-margin)}"
+            }
+        }
+        if (matchup.need < 0.05) return "You're past ${opp.teamName}'s projected ${points(opp.projectedFinal)}"
+        return "You need ${points(matchup.need)} more to pass ${opp.teamName}'s projected ${points(opp.projectedFinal)}"
+    }
+
+    /** "Your remaining players project 12.0 → on pace to win by 9.2", or "→ 1.3 short"; null once it's over. */
+    fun pace(matchup: Matchup): String? {
+        if (matchup.status == MatchupStatus.Final) return null
+        val margin = matchup.myRemaining - matchup.need
+        val verdict = if (margin >= 0) "on pace to win by ${points(margin)}" else "${points(-margin)} short"
+        return "Your remaining players project ${points(matchup.myRemaining)} → $verdict"
+    }
+
+    /** The island's short version: "Need 2.8 · your remaining players project 12.0". */
+    fun islandNeed(matchup: Matchup): String =
+        if (matchup.status == MatchupStatus.Final) {
+            need(matchup)
+        } else {
+            "Need ${points(max(0.0, matchup.need))} · your remaining players project ${points(matchup.myRemaining)}"
+        }
+
+    /** "2 playing · 1 yet to play" for a team's starters. */
+    fun progress(team: FantasyTeam): String {
+        val playing = team.starters.count { it.isPlaying }
+        val yet = team.starters.count { it.state == PlayerState.Pre }
+        if (playing == 0 && yet == 0) return "All played"
+        return "$playing playing · $yet yet to play"
+    }
+
+    /** The scorebug's: "1 of yours · 1 of your opponent's on screen". */
+    fun onScreen(mine: Int, theirs: Int): String = when {
+        mine == 0 && theirs == 0 -> "None of your matchup on screen"
+        theirs == 0 -> "$mine of yours on screen"
+        mine == 0 -> "$theirs of your opponent's on screen"
+        else -> "$mine of yours · $theirs of your opponent's on screen"
+    }
+}

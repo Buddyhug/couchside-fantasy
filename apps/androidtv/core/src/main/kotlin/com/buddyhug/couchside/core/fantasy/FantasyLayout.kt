@@ -1,0 +1,111 @@
+package com.buddyhug.couchside.core.fantasy
+
+import kotlin.math.roundToInt
+
+/** The overlay's two layouts (the mockup's L). */
+enum class OverlayLayout { Overlay, SideBySide }
+
+/** The island's six spots over the picture. */
+enum class IslandSpot(val column: Int, val row: Int) {
+    TopLeft(0, 0), TopCenter(1, 0), TopRight(2, 0),
+    BottomLeft(0, 1), BottomCenter(1, 1), BottomRight(2, 1),
+}
+
+/** Side by side: the column the island sits at the top of. */
+enum class IslandColumn { Left, Right }
+
+enum class Move { Left, Right, Up, Down }
+
+/**
+ * Where the overlay's pieces go, in the mockup's units: a 1920 × 1080 screen.
+ * The app scales them to the screen it has. These are the rectangles of the
+ * mockup's `applyLayout()` and `anchorPts()`.
+ */
+object FantasyLayout {
+    const val WIDTH = 1920f
+    const val HEIGHT = 1080f
+
+    // Side by side (the mockup's DOCK): the overlay's margins, a column's width,
+    // the gap between a column and the picture, and where the columns start and end.
+    const val MARGIN = 36f
+    const val COLUMN = 380f
+    const val GAP = 24f
+    const val TOP = 96f
+    const val BOTTOM = 30f
+
+    /** Between the island and the widget under it in a column. */
+    const val UNDER_ISLAND = 16f
+
+    // The overlay: the panel floats on the right, and the island's top and bottom spots.
+    const val PANEL_WIDTH = 460f
+    const val PANEL_BOTTOM = 250f
+    const val ISLAND_TOP = 150f
+    const val ISLAND_BOTTOM = 262f
+
+    data class Box(val x: Float, val y: Float, val width: Float, val height: Float) {
+        val right: Float get() = x + width
+        val bottom: Float get() = y + height
+    }
+
+    /** The panel over the picture, on the right. */
+    val overlayPanel = Box(WIDTH - MARGIN - PANEL_WIDTH, TOP, PANEL_WIDTH, HEIGHT - PANEL_BOTTOM - TOP)
+
+    /** The island of [width] × [height] at [spot] over the picture. */
+    fun island(spot: IslandSpot, width: Float, height: Float): Box {
+        val x = when (spot.column) {
+            0 -> MARGIN
+            1 -> (WIDTH - width) / 2
+            else -> WIDTH - width - MARGIN
+        }
+        val y = if (spot.row == 0) ISLAND_TOP else HEIGHT - height - ISLAND_BOTTOM
+        return Box(x, y, width, height)
+    }
+
+    /** The spot a move goes to: left and right along the row, up and down between the rows. At an edge it stays. */
+    fun move(spot: IslandSpot, move: Move): IslandSpot {
+        var column = spot.column
+        var row = spot.row
+        when (move) {
+            Move.Left -> column = (column - 1).coerceAtLeast(0)
+            Move.Right -> column = (column + 1).coerceAtMost(2)
+            Move.Up -> row = 0
+            Move.Down -> row = 1
+        }
+        return IslandSpot.entries.first { it.column == column && it.row == row }
+    }
+
+    /** Side by side: a column's left edge. */
+    fun columnX(column: IslandColumn): Float = if (column == IslandColumn.Left) MARGIN else WIDTH - MARGIN - COLUMN
+
+    /** Side by side: the island at the top of its column, as wide as the column. */
+    fun dockedIsland(column: IslandColumn, height: Float): Box = Box(columnX(column), TOP, COLUMN, height)
+
+    /** Side by side: the panel in the right column, under the island when the island is there too. */
+    fun dockedPanel(islandHeight: Float?): Box {
+        val top = TOP + (islandHeight?.let { it + UNDER_ISLAND } ?: 0f)
+        return Box(columnX(IslandColumn.Right), top, COLUMN, HEIGHT - BOTTOM - top)
+    }
+
+    /**
+     * Side by side: the picture's frame. It fills the middle that the open
+     * columns leave at 16:9, unless that would push the rows under it, [under]
+     * tall with their gap, off the bottom. Then it's as tall as they allow.
+     */
+    fun picture(leftOpen: Boolean, rightOpen: Boolean, under: Float): Box {
+        val left = if (leftOpen) MARGIN + COLUMN + GAP else MARGIN
+        val right = if (rightOpen) WIDTH - MARGIN - COLUMN - GAP else WIDTH - MARGIN
+        val tallest = HEIGHT - BOTTOM - TOP - under
+        var width = right - left
+        var height = width * 9 / 16
+        if (height > tallest) {
+            height = tallest
+            width = height * 16 / 9
+        }
+        val w = width.roundToInt().toFloat()
+        val h = height.roundToInt().toFloat()
+        return Box((left + (right - left - w) / 2).roundToInt().toFloat(), TOP, w, h)
+    }
+
+    /** The whole screen: the overlay's picture. */
+    val fullScreen = Box(0f, 0f, WIDTH, HEIGHT)
+}

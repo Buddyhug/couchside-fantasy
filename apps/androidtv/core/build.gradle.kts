@@ -1,8 +1,9 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The logic that needs no screen: sources, logins, provider APIs, guides and
-// channel lists. It's the Kotlin port of the Apple TV app's CouchsideKit, and
-// its tests read the same fixture files.
+// channel lists, ported from the Apple TV app's CouchsideKit, with tests that
+// read the same fixture files; and the fantasy bridge's protocol and overlay
+// (fantasy/), which CouchsideKit doesn't have yet.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -37,6 +38,12 @@ sourceSets {
     test {
         resources.srcDir("../../tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures")
     }
+}
+
+// The snapshot the bridge sends for its made-up matchup, which the bridge's own
+// tests write. Decoding it keeps both sides of the protocol in step (HANDOFF §5).
+tasks.processTestResources {
+    from("../../../bridge/test/fixtures/protocol") { into("protocol") }
 }
 
 tasks.test {
