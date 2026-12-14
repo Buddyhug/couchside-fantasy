@@ -160,7 +160,7 @@ describe('a recorded game day with Yahoo in it, played back', () => {
     expect(yahooAt.map((at) => new Date(at).toISOString())).toEqual(['2026-12-13T22:40:01.000Z', '2026-12-13T22:40:26.000Z']);
   });
 
-  it('starts from a later time with the answers recorded before it, telling only of those after', async () => {
+  it('starts from a later time, handing over the answers recorded before it, then each one after', async () => {
     const path = await recordTwoPolls(['470.l.10001.t.3']);
     const clock = fakeClock(0);
     const hadFirstPoll: boolean[] = [];
@@ -176,7 +176,7 @@ describe('a recorded game day with Yahoo in it, played back', () => {
     const yahooAt: string[] = [];
     await replay.run(undefined, (at) => yahooAt.push(new Date(at).toISOString()));
     expect(hadFirstPoll).toEqual([true]);
-    expect(yahooAt).toEqual(['2026-12-13T22:40:26.000Z']);
+    expect(yahooAt).toEqual(['2026-12-13T22:40:20.000Z', '2026-12-13T22:40:26.000Z']);
   });
 
   it('lists the recorded leagues, and nothing for a league it never recorded', async () => {

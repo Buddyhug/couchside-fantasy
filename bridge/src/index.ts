@@ -61,6 +61,7 @@ async function openReplay(path: string, signal: AbortSignal): Promise<Replay> {
   const replay = new Replay(recording, { speed, from, signal });
   const yahoo = replay.hasYahoo ? `with Yahoo's answers for ${count(replay.matchups.length, 'matchup')}` : "with ESPN's scoreboard only; Yahoo is read live";
   console.log(`Replaying ${path}, recorded ${dayAndTime(started)}, at ${speed}x${from === undefined ? '' : ` from ${dayAndTime(from)}`}, ${yahoo}.`);
+  if (from !== undefined) console.log('Devices can connect once it has read the recording up to then.');
   return replay;
 }
 
@@ -89,19 +90,27 @@ async function stop(signal: NodeJS.Signals): Promise<void> {
 process.on('SIGINT', (signal) => void stop(signal));
 process.on('SIGTERM', (signal) => void stop(signal));
 
-try {
-  await app.listen({ host: config.host, port: config.port });
-} catch (err) {
-  app.log.error(err, 'could not start the bridge');
-  db.close();
-  process.exit(1);
-}
-
 if (replay) {
   void replay
     .run(
       (games) => live.setGames(games),
       () => void live.refresh(),
     )
-    .then(({ entries, stopped }) => app.log.info({ entries, stopped }, stopped ? 'replay stopped' : 'replay finished; the last games stay'));
+    .then(
+      ({ entries, stopped }) => app.log.info({ entries, stopped }, stopped ? 'replay stopped' : 'replay finished; the last games stay'),
+      (err: unknown) => app.log.error({ err: String(err) }, "the recording couldn't be read to the end; the last games stay"),
+    );
+  // With --from it reads the recording up to then first. Devices connect after that, so
+  // none gets a snapshot from before the replay got there.
+  await replay.started;
+}
+
+if (!stopping) {
+  try {
+    await app.listen({ host: config.host, port: config.port });
+  } catch (err) {
+    app.log.error(err, 'could not start the bridge');
+    db.close();
+    process.exit(1);
+  }
 }

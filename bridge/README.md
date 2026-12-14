@@ -92,7 +92,7 @@ To try it on a weekday, serve a recorded game day instead of ESPN:
 npm run dev -- --replay test/fixtures/sundays/2026-12-10.jsonl.br --speed 5
 ```
 
-The games then come from the recording at 5 times the speed (`--speed 1` is real time, `--from 16:25` starts later in the day), and the matchup's players follow them. When the recording holds Yahoo's answers, it stands in for Yahoo too: no sign-in or `.env` is needed, `GET /leagues` lists the recorded leagues, and each device follows a recorded matchup (its own team if the recording has it, otherwise the first). With a recording of ESPN's scoreboard alone, Yahoo is read live. The TV apps' tests check themselves against `test/fixtures/protocol/snapshot.json`, which is what the bridge sends for the made-up matchup.
+The games then come from the recording at 5 times the speed (`--speed 1` is real time), and the matchup's players follow them. `--from 16:25` starts later in the day: the bridge first reads the recording up to then, a few seconds for a whole Sunday, and lets devices connect once it's there, so the first thing a TV gets is the board as it stood at 4:25. If that's after the recording ends, the day as it ended. When the recording holds Yahoo's answers, it stands in for Yahoo too: no sign-in or `.env` is needed, `GET /leagues` lists the recorded leagues, and each device follows a recorded matchup (its own team if the recording has it, otherwise the first). With a recording of ESPN's scoreboard alone, Yahoo is read live. The TV apps' tests check themselves against `test/fixtures/protocol/snapshot.json`, which is what the bridge sends for the made-up matchup.
 
 ## Replay a game day
 
@@ -101,7 +101,7 @@ npm run replay -- data/recordings/2026-12-13_08-05.jsonl.br --speed 5
 npm run replay -- test/fixtures/sundays/2026-12-10.jsonl.br --speed 10    # a real game, to try it now
 ```
 
-It prints each kickoff, score, new quarter, red-zone trip, halftime and final as it comes up. `--from 16:25` starts at that time on the recorded day. Stretches where no game is on, like the hours before kickoff, are skipped unless you add `--no-skip`. In code, `Replay` (`src/replay/player.ts`) serves the recorded games through the same `GameFeed` interface as the live ESPN adapter, on a clock that runs at the chosen speed.
+It prints each kickoff, score, new quarter, red-zone trip, halftime and final as it comes up. `--from 16:25` starts at that time on the recorded day, with a summary of the games as they stood then. Stretches where no game is on, like the hours before kickoff, are skipped unless you add `--no-skip`. In code, `Replay` (`src/replay/player.ts`) serves the recorded games through the same `GameFeed` interface as the live ESPN adapter, on a clock that runs at the chosen speed.
 
 A recording is JSON Lines: a header, then one line for each answer that differed from the one before, or for each check that failed. It's brotli-compressed with a 16 MB window and flushed after every entry. Answers a few seconds apart are nearly identical, so that shrinks them about 140 times, and a crash loses at most the entry being written. See `src/replay/recording.ts`.
 
