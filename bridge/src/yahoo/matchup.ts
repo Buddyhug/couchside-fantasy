@@ -14,6 +14,8 @@ export type YahooPlayer = {
   nflTeam: string;
   /** Fantasy points this week so far. */
   points: number;
+  /** Yahoo's injury or availability status, such as Q, D, O or IR, when there is one. */
+  status?: string;
 };
 
 /** One side of a matchup on Yahoo's scoreboard. */
@@ -23,9 +25,15 @@ export type ScoreboardTeam = {
   /** Written by the team's manager: display text only, escaped wherever it's shown. */
   teamName: string;
   points: number;
-  /** Yahoo's projection for the team's week, which Yahoo updates as games go on. */
+  /**
+   * Yahoo's pregame projection for the team's week: the sum of its starters'
+   * projections. It doesn't move as points come in, so during games it can sit below
+   * the score (seen in a real league on 13 Dec 2026).
+   */
   projected: number;
-  /** 0 to 1, when Yahoo gives one. */
+  /** Yahoo's live projected final, when Yahoo sends one (team_live_projected_points). */
+  liveProjected: number | undefined;
+  /** 0 to 1, when Yahoo gives one. Yahoo updates it as games go on. */
   winProbability: number | undefined;
 };
 
@@ -74,6 +82,7 @@ export function parseRoster(content: JsonObject, week: number): YahooPlayer[] {
     const id = text(player.player_key);
     const name = isObject(player.name) ? text(player.name.full) : text(player.name);
     if (!id || !name) throw new YahooApiError('A player on a Yahoo roster has no key or name', 'unexpected');
+    const status = text(player.status);
     return {
       id,
       name,
@@ -81,6 +90,7 @@ export function parseRoster(content: JsonObject, week: number): YahooPlayer[] {
       slot: slotOf(text(resource(player.selected_position).position) ?? 'BN'),
       nflTeam: nflTeamOf(text(player.editorial_team_abbr) ?? ''),
       points: weekTotal(player.player_points, week) ?? 0,
+      ...(status ? { status } : {}),
     };
   });
 }
@@ -117,6 +127,7 @@ function scoreboardTeam(team: JsonObject, week: number): ScoreboardTeam {
     teamName,
     points: weekTotal(team.team_points, week) ?? 0,
     projected: weekTotal(team.team_projected_points, week) ?? 0,
+    liveProjected: weekTotal(team.team_live_projected_points, week),
     winProbability: number(team.win_probability),
   };
 }
