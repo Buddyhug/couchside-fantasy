@@ -39,6 +39,8 @@ export const MADE_UP_CODE = 'couchside-setup-check';
 const WHY_WAIT_MS = 3_000;
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+/** Where to read how to give the bridge an address phones trust. */
+const HTTPS_HOW = 'README.md, under "An HTTPS address for phones", gets one with Tailscale.';
 const BENCH_SLOTS = new Set(['BN', 'IR']);
 
 const ok = (text: string, detail?: string[]): Finding => (detail ? { mark: 'ok', text, detail } : { mark: 'ok', text });
@@ -58,7 +60,9 @@ export async function runChecks(deps: CheckDeps): Promise<Section[]> {
 
   const here = await health(`${bridge}/health`, fetchImpl, timeoutMs);
   const bridgeFindings = [hereFinding(bridge, here)];
-  if (phoneAddress) bridgeFindings.push(...phoneFindings(phoneAddress, await health(`${phoneAddress}/health`, fetchImpl, timeoutMs), here));
+  if (phoneAddress) {
+    bridgeFindings.push(...phoneFindings(phoneAddress, await health(`${phoneAddress}/health`, fetchImpl, timeoutMs), here, config.port));
+  }
 
   const pairing = await pairingSection(bridge, here.kind === 'bridge', deps.deviceToken, timeoutMs);
   return [env, yahoo, { title: 'Bridge', findings: bridgeFindings }, pairing];
@@ -69,9 +73,9 @@ function envSection(config: Config, phoneAddress: string | undefined): Section {
   const { publicUrl, tokenEncryptionKey, yahoo } = config;
 
   if (!publicUrl) {
-    findings.push(problem('PUBLIC_URL is missing: the https address your phone reaches the bridge at, such as https://your-pc.your-tailnet.ts.net.'));
+    findings.push(problem(`PUBLIC_URL is missing: the https address your phone reaches the bridge at. ${HTTPS_HOW}`));
   } else if (!phoneAddress) {
-    findings.push(problem(`PUBLIC_URL is ${publicUrl}, which a phone can't open. Use the https address your phone reaches the bridge at, such as Tailscale's.`));
+    findings.push(problem(`PUBLIC_URL is ${publicUrl}, which a phone can't open. ${HTTPS_HOW}`));
   } else {
     findings.push(ok(`PUBLIC_URL is ${publicUrl}.`));
   }
@@ -129,7 +133,7 @@ async function appFinding(app: YahooApp, fetchImpl: Fetch): Promise<Finding> {
 type Health =
   | { kind: 'bridge'; healthy: boolean; version: string; status: number }
   | { kind: 'other'; status: number }
-  | { kind: 'unreachable'; why: string };
+  | { kind: 'unreachable'; why: string; code: string | undefined };
 
 /** GET /health at an address: the bridge's answer, something else's, or why there was none. */
 async function health(url: string, fetchImpl: Fetch, timeoutMs: number): Promise<Health> {
@@ -137,7 +141,7 @@ async function health(url: string, fetchImpl: Fetch, timeoutMs: number): Promise
   try {
     res = await fetchImpl(url, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
-    return { kind: 'unreachable', why: unreachableWhy(err, timeoutMs) };
+    return { kind: 'unreachable', why: unreachableWhy(err, timeoutMs), code: errorCode(err) };
   }
   const body = (await res.json().catch(() => undefined)) as { ok?: unknown; version?: unknown } | undefined;
   if (typeof body?.ok === 'boolean' && typeof body.version === 'string') {
@@ -182,7 +186,8 @@ function hereFinding(bridge: string, here: Health): Finding {
   }
 }
 
-function phoneFindings(address: string, there: Health, here: Health): Finding[] {
+function phoneFindings(address: string, there: Health, here: Health, port: number): Finding[] {
+  const tailscale = new URL(address).hostname.endsWith('.ts.net');
   switch (there.kind) {
     case 'bridge':
       if (!there.healthy) return [problem(`${address} reaches a bridge whose database isn't working (HTTP ${there.status}).`)];
@@ -191,10 +196,18 @@ function phoneFindings(address: string, there: Health, here: Health): Finding[] 
         return [note(`${address} reaches a bridge on version ${there.version}, and the one here is on ${here.version}: PUBLIC_URL may point at another computer.`)];
       }
       return [ok(`${address} reaches the bridge from this computer.`), note(`On your phone, ${address}/pair should open a page that asks for a code.`)];
-    case 'other':
-      return [problem(`${address} answers, but not as the bridge (HTTP ${there.status}). Check that it forwards to the bridge's port.`)];
-    case 'unreachable':
-      return [problem(`Your phone's address, ${address}, doesn't reach the bridge: ${there.why}.`)];
+    case 'other': {
+      const found = [problem(`${address} answers, but not as the bridge (HTTP ${there.status}). Check that it forwards to the bridge's port.`)];
+      if (tailscale) found.push(note(`It's a Tailscale address: tailscale serve status, on the computer it names, shows the port it forwards to. The bridge's is ${port}.`));
+      return found;
+    }
+    case 'unreachable': {
+      const found = [problem(`Your phone's address, ${address}, doesn't reach the bridge: ${there.why}.`)];
+      if (tailscale && there.code === 'ECONNREFUSED') {
+        found.push(note(`It's a Tailscale address: on the computer it names, tailscale serve --bg ${port} serves the bridge there.`));
+      }
+      return found;
+    }
   }
 }
 

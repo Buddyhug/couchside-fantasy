@@ -164,7 +164,7 @@ describe('npm run check', () => {
     const { sections, asked } = await check({}, nowhere, undefined, {});
 
     expect(problems(sections)).toEqual([
-      'PUBLIC_URL is missing: the https address your phone reaches the bridge at, such as https://your-pc.your-tailnet.ts.net.',
+      'PUBLIC_URL is missing: the https address your phone reaches the bridge at. README.md, under "An HTTPS address for phones", gets one with Tailscale.',
       'TOKEN_ENCRYPTION_KEY is missing. .env.example says how to make one.',
       "YAHOO_CLIENT_ID and YAHOO_CLIENT_SECRET are missing. Both are on your app's page at developer.yahoo.com/apps.",
       `Not running at ${nowhere}: nothing is listening there. Start it with npm run dev, then check again.`,
@@ -186,7 +186,7 @@ describe('npm run check', () => {
       [YAHOO_TOKEN_URL]: YAHOO_KNOWS_APP,
     });
     expect(problems(sections)).toEqual([
-      "PUBLIC_URL is http://localhost:8787, which a phone can't open. Use the https address your phone reaches the bridge at, such as Tailscale's.",
+      'PUBLIC_URL is http://localhost:8787, which a phone can\'t open. README.md, under "An HTTPS address for phones", gets one with Tailscale.',
     ]);
     expect(asked.map((a) => a.url)).toEqual([YAHOO_TOKEN_URL]);
   });
@@ -235,6 +235,48 @@ describe('npm run check', () => {
     ]);
     expect(await viaPhone({ status: 503, body: { ok: false, version: VERSION } })).toEqual([
       "https://bridge.example.com reaches a bridge whose database isn't working (HTTP 503).",
+    ]);
+
+    // Nothing about Tailscale for an address that isn't Tailscale's.
+    const refused = await check(READY_ENV, address, undefined, { [YAHOO_TOKEN_URL]: YAHOO_KNOWS_APP, [PHONE_ADDRESS_HEALTH]: fetchFailed('ECONNREFUSED') });
+    expect(problems(refused.sections)).toEqual(["Your phone's address, https://bridge.example.com, doesn't reach the bridge: nothing is listening there."]);
+    expect(lines(refused.sections).filter((l) => /tailscale/i.test(l))).toEqual([]);
+  });
+
+  it('says how to serve a Tailscale address with Tailscale Serve', async () => {
+    const { address } = await bridge();
+    const tailnet = 'https://couchside.made-up-tailnet.ts.net';
+    /** What the Bridge section says about the phone's address, after the line about this computer. */
+    const viaTailscale = async (answer: YahooAnswer, env: Record<string, string> = {}) => {
+      const { sections } = await check({ ...READY_ENV, PUBLIC_URL: tailnet, ...env }, address, undefined, {
+        [YAHOO_TOKEN_URL]: YAHOO_KNOWS_APP,
+        [`${tailnet}/health`]: answer,
+      });
+      return lines(sections.filter((section) => section.title === 'Bridge')).slice(1);
+    };
+
+    // Tailscale is on, but nothing serves the name.
+    expect(await viaTailscale(fetchFailed('ECONNREFUSED'))).toEqual([
+      `problem Your phone's address, ${tailnet}, doesn't reach the bridge: nothing is listening there.`,
+      "note It's a Tailscale address: on the computer it names, tailscale serve --bg 8787 serves the bridge there.",
+    ]);
+    // The port comes from .env.
+    expect((await viaTailscale(fetchFailed('ECONNREFUSED'), { PORT: '8800' }))[1]).toBe(
+      "note It's a Tailscale address: on the computer it names, tailscale serve --bg 8800 serves the bridge there.",
+    );
+    // Tailscale Serve answers, but forwards to a port where the bridge isn't.
+    expect(await viaTailscale({ status: 502, body: '' })).toEqual([
+      `problem ${tailnet} answers, but not as the bridge (HTTP 502). Check that it forwards to the bridge's port.`,
+      "note It's a Tailscale address: tailscale serve status, on the computer it names, shows the port it forwards to. The bridge's is 8787.",
+    ]);
+    // A name this computer can't find has its own advice.
+    expect(await viaTailscale(fetchFailed('ENOTFOUND'))).toEqual([
+      `problem Your phone's address, ${tailnet}, doesn't reach the bridge: this computer can't find that name (if it's a Tailscale address, is Tailscale on here?).`,
+    ]);
+    // Served, and answering as the bridge: nothing to fix.
+    expect(await viaTailscale(BRIDGE_ANSWERS)).toEqual([
+      `ok ${tailnet} reaches the bridge from this computer.`,
+      `note On your phone, ${tailnet}/pair should open a page that asks for a code.`,
     ]);
   });
 
