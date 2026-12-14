@@ -38,9 +38,13 @@ A TV pairs through a phone: it shows a QR code, the phone opens it and signs in 
 - **The Yahoo app** at [developer.yahoo.com/apps](https://developer.yahoo.com/apps/) needs Fantasy Sports: Read, and its redirect URI must be exactly `<PUBLIC_URL>/oauth/yahoo/callback`.
 - **PUBLIC_URL** is the bridge's HTTPS address as your phone reaches it. Yahoo sends the phone's browser there; Yahoo's servers never call it, so an address only your own devices reach, such as Tailscale's, works.
 
+**Check the setup first:** with the bridge running, `npm run check` goes through `.env`, asks Yahoo whether it knows the app, and checks that PUBLIC_URL reaches the bridge from this computer. It marks each problem `!!` and says how to fix it, and it never prints a secret. To ask about the app it sends Yahoo a made-up sign-in code: Yahoo looks at the client ID first, so turning the code down shows it knows the app. The secret gets tested at the first real sign-in. `npm run check -- --bridge <address>` checks a bridge that isn't at `http://localhost:<PORT>`.
+
 **Try it before the TV app can:** with the bridge running, `npm run pair` does what a TV does. It prints the link to open on your phone (or a code to type at `<PUBLIC_URL>/pair`) and waits while you sign in. Then it connects once with the device token it gets, which finishes the pairing, and keeps the token in `data/device-token` for trying the bridge by hand. Keep that file private: it's that computer's sign-in to the bridge. `npm run pair -- --bridge https://bridge.your-tailnet.ts.net` pairs with a bridge on another machine.
 
-**Then try the league reads:** in PowerShell, from `bridge/`, with the bridge running:
+**Then pick the league to follow:** `npm run follow` does what a TV's league picker will. With one league it follows your team there; with several it lists them, and `npm run follow -- 2` follows the second. After that, `npm run check` also shows the matchup the bridge sends for it: both teams' points and projections, the win chance, and every player with their points. Compare them with Yahoo's app, which is Phase 1's second checklist item (HANDOFF §7).
+
+**Or try the league reads by hand:** in PowerShell, from `bridge/`, with the bridge running:
 
 ```powershell
 curl.exe -H "Authorization: Bearer $(Get-Content data\device-token)" http://localhost:8787/leagues
@@ -128,7 +132,8 @@ Yahoo's answers come one line per poll, under the source `yahoo.api`: each answe
 | `src/secrets.ts` | Random tokens, their hashes, and sealing with `TOKEN_ENCRYPTION_KEY` |
 | `src/feed/` | The `Game` model from docs/bridge-api.md, the `GameFeed` interface, and the ESPN scoreboard adapter |
 | `src/replay/` | Recording format, the game-day recorders (ESPN's scoreboard in `recorder.ts`, Yahoo in `yahoo-recorder.ts`), and replay on a virtual clock, with the recorded Yahoo answers served in place of Yahoo (`yahoo-answers.ts`) |
-| `src/cli/` | `npm run record`, `npm run replay` and `npm run pair` |
+| `src/setup/` | What `npm run check` looks at (`check.ts`), and the league picking behind `npm run follow` (`follow.ts`) |
+| `src/cli/` | `npm run record`, `npm run replay`, `npm run pair`, `npm run follow` and `npm run check` |
 | `test/` | Vitest tests. `test/fixtures/` holds scrubbed real-world samples |
 
 Later phases add `src/{epg,match,calc,chat,push}/`, one module per change.

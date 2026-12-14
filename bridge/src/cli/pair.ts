@@ -94,4 +94,5 @@ mkdirSync('data', { recursive: true });
 writeFileSync(TOKEN_FILE, `${deviceToken}\n`, { mode: 0o600 });
 console.log(`Paired. The device token is in ${TOKEN_FILE}, for trying the bridge by hand.`);
 console.log("Keep it private: it's this computer's sign-in to the bridge.");
+console.log('Next, pick the league to follow: npm run follow');
 process.exit(0);
