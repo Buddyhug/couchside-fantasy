@@ -27,7 +27,7 @@ export function attachWebSocket(
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (pathOf(req.url) !== '/ws') return refuse(socket, 404, 'Not Found');
 
-    const token = bearerToken(req);
+    const token = bearerToken(req.headers.authorization);
     const client = token ? verify(token) : null;
     if (!client) return refuse(socket, 401, 'Unauthorized');
 
@@ -47,8 +47,9 @@ function pathOf(url: string | undefined): string {
   return (url ?? '').split('?')[0] ?? '';
 }
 
-function bearerToken(req: IncomingMessage): string | null {
-  const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '');
+/** The token in an `Authorization: Bearer <token>` header, or null. */
+export function bearerToken(authorization: string | undefined): string | null {
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization ?? '');
   return match?.[1] ?? null;
 }
 

@@ -46,7 +46,7 @@ describe('openDb', () => {
   it("makes the bridge's tables", () => {
     const db = track(openDb(newDataDir()));
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all();
-    expect(tables).toEqual(['devices', 'pairings', 'schema_migrations', 'yahoo_tokens']);
+    expect(tables).toEqual(['device_settings', 'devices', 'pairings', 'schema_migrations', 'yahoo_tokens']);
     expect(db.prepare('SELECT id FROM schema_migrations').pluck().all()).toEqual(MIGRATIONS.map((m) => m.id));
   });
 

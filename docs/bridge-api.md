@@ -11,8 +11,8 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
 | `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. |
 | `GET /oauth/yahoo/callback` | Yahoo | Stores tokens, completes pairing, notifies the TV over the WebSocket. |
-| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]` |
-| `PUT /device/settings` | paired device | `{leagueId, teamId, sources:[Source]}` |
+| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account has a team. IDs are Yahoo's keys, such as `470.l.10001` and `470.l.10001.t.3`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. |
+| `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. The league must be one from `GET /leagues`, and the team one of its teams. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. |
 | `GET /chat` | browser | Mobile chat web page (Yahoo sign-in → league check). |
 | `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>`, the pairing token while a TV pairs, or the chat session cookie. Anything else gets a plain 401. |
 
@@ -22,9 +22,21 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 2. The TV opens `/ws` with `Authorization: Bearer <pairingToken>`. On this socket it hears only `paired`, or an `error`: `pairing_failed` when the phone's sign-in didn't finish (the code still works, so the TV keeps showing it), or `pairing_expired` when the 10 minutes are up, and the socket closes.
 3. The phone opens `url`, signs in to Yahoo and comes back to the callback. The bridge keeps the Yahoo tokens, encrypted, against a new device.
 4. The bridge sends `paired {deviceToken}` and closes the pairing socket. A TV that wasn't connected at that moment gets `paired` as soon as it connects with the pairing token, until the 10 minutes are up.
-5. The TV keeps the device token in its secure storage and connects to `/ws` with it from then on. That first connection finishes the pairing, and the pairing token stops working. A device that never connects with its token is dropped when the code expires.
+5. The TV keeps the device token in its secure storage and connects to `/ws` with it from then on. That first connection, or the first request with the token, finishes the pairing, and the pairing token stops working. A device that never uses its token is dropped when the code expires.
 
 The bridge keeps device tokens and pairing tokens only as SHA-256 hashes, and Yahoo tokens sealed with AES-256-GCM under `TOKEN_ENCRYPTION_KEY`. Access tokens are renewed a minute before they run out. When Yahoo takes a sign-in back, as when the person changes their Yahoo password, the device has to pair again.
+
+## Requests from a paired device
+
+Send `Authorization: Bearer <deviceToken>`. Answers are JSON, never cached. A request that fails answers `{error, message}`:
+
+| Status | `error` | What the TV does |
+|---|---|---|
+| 401 | `unauthorized` | Pair. |
+| 403 | `yahoo_reauth_required` | Yahoo took the sign-in back, as when the person changed their Yahoo password: pair again. |
+| 503 | `yahoo_unavailable` | Yahoo isn't set up on the bridge, can't be reached, or asked the bridge to slow down. Try again, after `Retry-After` seconds when it's given. |
+| 502 | `yahoo_error` | Yahoo refused, or answered in a way the bridge doesn't read. Show the message. |
+| 400 | `bad_request`, `unknown_league`, `unknown_team` | `PUT /device/settings` only. The message names the field that's wrong, never its value. |
 
 ## Models
 
@@ -55,7 +67,7 @@ type ChannelMatch = {
 };
 
 type FantasyPlayer = {
-  id: string; name: string; pos: string; slot: string; // slot: QB, RB, WR, TE, FLEX, SF, K, DEF, BN
+  id: string; name: string; pos: string; slot: string; // slot: QB, RB, WR, TE, FLEX, SF, K, DEF, BN, IR
   nflTeam: string; gameId?: string;
   points: number; projected: number; remaining: number;
   line?: string;               // "7 rec · 112 yd · 1 TD"
@@ -71,6 +83,10 @@ type Matchup = {
   countingOn: string[]; rootAgainst: string[]; // player ids, top 4
   winHistory: { at: string; value: number; reason: string }[];
 };
+
+// Yahoo's API projects each team's week (team_projected_points) and gives a win probability,
+// but has no player projections. Where FantasyPlayer.projected and .remaining come from is
+// still open (HANDOFF §10, question 7).
 
 type Play = {
   id: string; gameId: string; wallTime: string;

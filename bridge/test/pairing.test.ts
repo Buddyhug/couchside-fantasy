@@ -8,7 +8,7 @@ import type { Db } from '../src/db/index.js';
 import { CODE_ALPHABET, CODE_LENGTH, MAX_OPEN_PAIRINGS, PAIRING_TTL_MS } from '../src/pairing/pairings.js';
 import { YAHOO_TOKEN_URL } from '../src/yahoo/oauth.js';
 import { YahooTokenStore } from '../src/yahoo/tokens.js';
-import { fakeYahoo, memoryDb, PAIRING_CONFIG, TEST_KEY, testClock, YAHOO_APP, yahooFixture, type YahooAnswer } from './helpers/bridge.js';
+import { fakeYahoo, fakeYahooApi, leagueRoutes, memoryDb, PAIRING_CONFIG, TEST_KEY, testClock, YAHOO_APP, yahooFixture, type YahooAnswer } from './helpers/bridge.js';
 
 type Started = { code: string; url: string; expiresAt: string; pairingToken: string };
 type Message = Record<string, unknown>;
@@ -222,6 +222,24 @@ describe('pairing', () => {
     expect(paired).toMatchObject({ t: 'paired', v: 1 });
     await late.closed;
     (await tv(ws, String(paired.deviceToken))).socket.close();
+  });
+
+  it('finishes the pairing when the TV first uses its device token in a request', async () => {
+    const yahoo = fakeYahooApi({ [YAHOO_TOKEN_URL]: { body: yahooFixture('oauth-token') }, ...leagueRoutes() });
+    const { db, ws } = await bridge([], { fetch: yahoo.fetch });
+    const started = await startPairing();
+    const state = await openOnPhone(started.code);
+    expect((await callback(`code=made-up-auth-code&state=${state}`)).statusCode).toBe(200);
+    const waiting = await tv(ws, started.pairingToken);
+    const paired = await waiting.next();
+    await waiting.closed;
+    expect(count(db, 'pairings')).toBe(1);
+
+    const res = await app!.inject({ method: 'GET', url: '/leagues', headers: { authorization: `Bearer ${String(paired.deviceToken)}` } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<unknown[]>()).toHaveLength(2);
+    expect(count(db, 'pairings')).toBe(0);
+    expect(await connect(ws, started.pairingToken)).toBe(401);
   });
 
   it('ignores a callback with a state it never gave, or one already used', async () => {

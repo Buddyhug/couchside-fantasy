@@ -49,6 +49,21 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 2,
+    name: 'device settings',
+    sql: `
+      -- What a device follows: a Yahoo league and team, and the sources it watches from.
+      -- The sources are sealed (src/secrets.ts), since their links can hold a login.
+      CREATE TABLE device_settings (
+        device_id  TEXT PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+        league_id  TEXT NOT NULL,
+        team_id    TEXT NOT NULL,
+        sources    TEXT,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

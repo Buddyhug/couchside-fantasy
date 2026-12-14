@@ -15,4 +15,12 @@ Create each folder in the change that first uses it.
 
 - `sundays/2026-12-10.jsonl.br`: Thursday night's MIN @ NE, recorded live from 2:41 left in the second quarter to the final (298 updates, 47 KB). The laptop recording it slept from 10:17 to 11:23 PM ET, apart from moments at 10:45 and 11:11, so most of the fourth quarter is missing.
 - `yahoo/oauth-*.json`: answers from Yahoo's token endpoint, made up in the shape of Yahoo's documented sample (no real tokens): a sign-in (`oauth-token`), a refresh with a new refresh token (`oauth-refresh`) and one without (`oauth-refresh-same-token`), and Yahoo turning a refresh token down (`oauth-invalid-grant`).
+- `yahoo/api-*.json`: Fantasy API answers (`format=json`), made up throughout (leagues, teams, managers, players and keys) in the shape of Yahoo's JSON:
+  - `api-leagues` and `api-teams`: the account's leagues this season, one of them without a team of its own, and its two teams.
+  - `api-settings-main` (½-PPR Superflex) and `api-settings-work` (PPR).
+  - `api-scoreboard`: week 14 of the main league, two matchups under way. The opponent's name has `<`, `>` and `&` in it, as user-written names can.
+  - `api-roster-3` and `api-roster-8`: both rosters of one matchup, with every slot: FLEX, superflex, K, DEF, bench and IR. Each side's starters add up to its points on the scoreboard.
+  - `api-token-expired`: Yahoo turning down an access token.
+
+  Once David's Yahoo app exists, check these against real answers. Before adding a real answer here, replace every team, manager and league name: leaguemates' names stay out of the repo.
 - `feed/espn-scoreboard-*.json`: single answers from the same night. Each keeps that game and the first Sunday game: `live` (a down in progress), `redzone` (MIN 1st & 10 at the NE 15), `kickoff` (ESPN's red-zone flag during a kickoff, which the adapter ignores), `half` and `final`.
