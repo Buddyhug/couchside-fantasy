@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -81,6 +83,9 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
         addAll(listOf(LAYOUT, LOOK))
     }
     FocusFallback(focus, keys, tabKey)
+    // Forget this TV's sign-in takes its own row away, and the Shield would hand
+    // focus to the first tab, which opens Live TV: Pair this TV takes it first.
+    val pairRow = remember { FocusRequester() }
 
     LazyColumn(
         state = rememberLazyListState(),
@@ -114,7 +119,7 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                     if (paired) "Pair again" else "Pair this TV",
                     onClick = { navigator.push(Screen.Pair) },
                     subtitle = "Scan a code with your phone and sign in to Yahoo",
-                    modifier = Modifier.remembersFocus(focus, PAIR),
+                    modifier = Modifier.focusRequester(pairRow).remembersFocus(focus, PAIR),
                 )
             }
         }
@@ -165,7 +170,14 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
             item(key = UNPAIR) {
                 ListRow(
                     "Forget this TV's sign-in",
-                    onClick = { fantasy.unpair() },
+                    onClick = {
+                        try {
+                            pairRow.requestFocus()
+                        } catch (e: IllegalStateException) {
+                            // Not on screen: the fallback finds a row.
+                        }
+                        fantasy.unpair()
+                    },
                     subtitle = "Pair again to see your matchup",
                     trailing = null,
                     modifier = Modifier.remembersFocus(focus, UNPAIR),

@@ -64,11 +64,13 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
@@ -337,6 +339,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             CompositionLocalProvider(
                 LocalFantasyColors provides if (settings.leagueTheme) FantasyColors.League else FantasyColors.Standard,
                 LocalOverlayUnits provides units,
+                // The theme's 24 sp line height is far too tall for the overlay's small
+                // type, and showed when a line wrapped: space lines by their own size.
+                LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
             ) {
                 FantasyLayer(
                     fantasyState,
