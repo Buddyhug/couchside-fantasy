@@ -1,14 +1,27 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { WebSocket } from 'ws';
 import type { Config } from './config.js';
 import { isDbHealthy, type Db } from './db/index.js';
+import { Devices, type Device } from './devices.js';
+import { Pairings, type OpenPairing } from './pairing/pairings.js';
+import { registerPairingRoutes } from './pairing/routes.js';
+import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
 import { VERSION } from './version.js';
-import { attachWebSocket, closeWebSocket, noDevicesYet, type VerifyDeviceToken } from './ws/server.js';
+import { attachWebSocket, closeWebSocket, type Client } from './ws/server.js';
+import type { Fetch, YahooApp } from './yahoo/oauth.js';
+import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
-  config: Pick<Config, 'logLevel'>;
+  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo'>>;
   db: Db;
-  /** Defaults to rejecting every token until pairing exists (Phase 1). */
-  verifyDeviceToken?: VerifyDeviceToken;
+  /** Defaults to the devices paired with this bridge. */
+  verifyDeviceToken?: (token: string) => Device | null;
+  /** How the bridge reaches Yahoo. Tests pass a stand-in. */
+  fetch?: Fetch;
+  /** The clock, in ms since the epoch. */
+  now?: () => number;
+  /** How long a pairing code works. Tests shorten it. */
+  pairingTtlMs?: number;
   /** Where log lines go. Tests pass a stream to inspect them; production logs to stdout. */
   logStream?: NodeJS.WritableStream;
 };
@@ -16,7 +29,10 @@ export type AppDeps = {
 export async function buildApp({
   config,
   db,
-  verifyDeviceToken = noDevicesYet,
+  verifyDeviceToken,
+  fetch = globalThis.fetch,
+  now = Date.now,
+  pairingTtlMs,
   logStream,
 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
@@ -24,8 +40,8 @@ export async function buildApp({
       level: config.logLevel,
       ...(logStream ? { stream: logStream } : {}),
       serializers: {
-        // Log the path only. Query strings can carry OAuth codes and other secrets.
-        req: (req) => ({ method: req.method, url: pathOnly(req.url), remoteAddress: req.socket?.remoteAddress }),
+        // The route, not the URL: paths can carry pairing codes and query strings OAuth codes.
+        req: (req) => ({ method: req.method, url: routeOf(req), remoteAddress: req.socket?.remoteAddress }),
       },
     },
   });
@@ -40,9 +56,64 @@ export async function buildApp({
     return reply.code(ok ? 200 : 503).send({ ok, version: VERSION });
   });
 
-  const wss = attachWebSocket(app.server, verifyDeviceToken, (socket, device) => {
-    socket.on('error', (err) => app.log.warn({ err, deviceId: device.deviceId }, 'websocket error'));
-    // Phase 1: send the snapshot, then deltas (docs/bridge-api.md).
+  const devices = new Devices(db, now);
+  const yahoo = yahooSetup(config);
+  let pairings: Pairings | null = null;
+  if (yahoo.ready) {
+    const tokens = new YahooTokenStore({ db, key: yahoo.key, app: yahoo.app, fetch, now });
+    pairings = new Pairings({
+      db,
+      key: yahoo.key,
+      publicUrl: yahoo.publicUrl,
+      yahoo: yahoo.app,
+      tokens,
+      devices,
+      fetch,
+      now,
+      ttlMs: pairingTtlMs,
+    });
+  } else {
+    app.log.info({ missing: yahoo.missing }, 'pairing is off until .env has these');
+  }
+  const pairingSockets = new PairingSockets();
+  registerPairingRoutes(app, { pairings, missing: yahoo.missing, sockets: pairingSockets });
+
+  const verify = (token: string): Client | null => {
+    const device = verifyDeviceToken ? verifyDeviceToken(token) : devices.verify(token);
+    if (device) return { kind: 'device', deviceId: device.deviceId };
+    const pairing = pairings?.verifyToken(token);
+    return pairing ? { kind: 'pairing', ...pairing } : null;
+  };
+
+  /** A TV listening for how its pairing goes, until it's told or the code expires. */
+  const waitForPairing = (socket: WebSocket, { pairingId, expiresAt }: OpenPairing): void => {
+    // Finished already, while this TV wasn't listening: it gets its token now.
+    const waiting = pairings?.waitingDeviceToken(pairingId);
+    if (waiting) {
+      socket.send(pairedMessage(waiting));
+      socket.close(1000, 'paired');
+      return;
+    }
+    pairingSockets.add(pairingId, socket);
+    const expiry = setTimeout(() => {
+      socket.send(errorMessage('pairing_expired', 'The code expired. Start pairing again for a new one.'));
+      socket.close(1000, 'expired');
+    }, Math.max(0, expiresAt - now()));
+    socket.once('close', () => clearTimeout(expiry));
+  };
+
+  const wss = attachWebSocket(app.server, verify, (socket, client) => {
+    if (client.kind === 'pairing') {
+      socket.on('error', (err) => app.log.warn({ err }, 'websocket error while pairing'));
+      waitForPairing(socket, client);
+      return;
+    }
+    socket.on('error', (err) => app.log.warn({ err, deviceId: client.deviceId }, 'websocket error'));
+    devices.seen(client.deviceId);
+    // Its TV has the device token, so the pairing that made it is done with.
+    const pairingId = pairings?.deviceConnected(client.deviceId);
+    if (pairingId) pairingSockets.finish(pairingId, undefined, 'paired');
+    // Next in Phase 1: send the snapshot, then deltas (docs/bridge-api.md).
   });
 
   // Open sockets would keep the HTTP server from closing, so drop them first.
@@ -51,6 +122,32 @@ export async function buildApp({
   return app;
 }
 
-function pathOnly(url: string | undefined): string {
-  return (url ?? '').split('?')[0] ?? '';
+type YahooSetup =
+  | { ready: true; app: YahooApp; key: Buffer; publicUrl: string; missing: readonly string[] }
+  | { ready: false; missing: readonly string[] };
+
+/** What pairing needs from .env: all four, or the names of those missing. */
+function yahooSetup(config: AppDeps['config']): YahooSetup {
+  const { publicUrl, tokenEncryptionKey, yahoo } = config;
+  if (publicUrl && tokenEncryptionKey && yahoo?.clientId && yahoo.clientSecret) {
+    return {
+      ready: true,
+      app: { clientId: yahoo.clientId, clientSecret: yahoo.clientSecret, redirectUri: `${publicUrl}/oauth/yahoo/callback` },
+      key: tokenEncryptionKey,
+      publicUrl,
+      missing: [],
+    };
+  }
+  const missing = [
+    publicUrl ? null : 'PUBLIC_URL',
+    tokenEncryptionKey ? null : 'TOKEN_ENCRYPTION_KEY',
+    yahoo?.clientId ? null : 'YAHOO_CLIENT_ID',
+    yahoo?.clientSecret ? null : 'YAHOO_CLIENT_SECRET',
+  ].filter((name): name is string => name !== null);
+  return { ready: false, missing };
+}
+
+/** The matched route's pattern, such as /pair/:code, or else the path without its query string. */
+function routeOf(req: { url?: string; routeOptions?: { url?: string } }): string {
+  return req.routeOptions?.url ?? (req.url ?? '').split('?')[0] ?? '';
 }

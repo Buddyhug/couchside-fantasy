@@ -105,7 +105,9 @@ describe('Replay', () => {
 });
 
 describe('Replay of a real recording', () => {
-  it("plays Thursday's MIN @ NE from the second quarter to the final", async () => {
+  // A whole recorded game: over 4 seconds on a PC by itself, so the 5-second default
+  // fails it when the other test files run alongside.
+  it("plays Thursday's MIN @ NE from the second quarter to the final", { timeout: 20_000 }, async () => {
     // Recorded by npm run record on 10 Dec 2026. The laptop slept for most of the fourth
     // quarter, so the replay jumps from 7-3 to 10-6, then to the final.
     const path = fileURLToPath(new URL('./fixtures/sundays/2026-12-10.jsonl.br', import.meta.url));

@@ -2,23 +2,25 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 
-export type Device = { deviceId: string };
+/**
+ * Who a WebSocket belongs to: a paired device, or a TV still pairing, which only hears
+ * how its pairing goes (docs/bridge-api.md).
+ */
+export type Client = { kind: 'device'; deviceId: string } | { kind: 'pairing'; pairingId: string; expiresAt: number };
 
-/** Turns a bearer token into the paired device it belongs to, or null. */
-export type VerifyDeviceToken = (token: string) => Device | null;
-
-/** Pairing (Phase 1) issues device tokens. Until it exists, no token is valid. */
-export const noDevicesYet: VerifyDeviceToken = () => null;
+/** Turns a bearer token into the client it belongs to, or null. */
+export type VerifyToken = (token: string) => Client | null;
 
 /**
  * Serves the WebSocket at GET /ws on the bridge's HTTP server. Clients authenticate
- * during the upgrade with `Authorization: Bearer <deviceToken>` (docs/bridge-api.md),
- * so an unpaired client gets a plain 401 and never opens a socket.
+ * during the upgrade with `Authorization: Bearer <token>`, a device token or, while a
+ * TV pairs, its pairing token (docs/bridge-api.md). Anyone else gets a plain 401 and
+ * never opens a socket.
  */
 export function attachWebSocket(
   server: Server,
-  verify: VerifyDeviceToken,
-  onConnection: (socket: WebSocket, device: Device) => void,
+  verify: VerifyToken,
+  onConnection: (socket: WebSocket, client: Client) => void,
 ): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
@@ -26,10 +28,10 @@ export function attachWebSocket(
     if (pathOf(req.url) !== '/ws') return refuse(socket, 404, 'Not Found');
 
     const token = bearerToken(req);
-    const device = token ? verify(token) : null;
-    if (!device) return refuse(socket, 401, 'Unauthorized');
+    const client = token ? verify(token) : null;
+    if (!client) return refuse(socket, 401, 'Unauthorized');
 
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, device));
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, client));
   });
 
   return wss;

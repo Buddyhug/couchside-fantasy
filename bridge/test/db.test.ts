@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isDbHealthy, migrate, openDb, type Db, type Migration } from '../src/db/index.js';
+import { isDbHealthy, migrate, MIGRATIONS, openDb, type Db, type Migration } from '../src/db/index.js';
 
 const openDbs: Db[] = [];
 const tempDirs: string[] = [];
@@ -41,6 +41,13 @@ describe('openDb', () => {
     expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
     expect(isDbHealthy(db)).toBe(true);
+  });
+
+  it("makes the bridge's tables", () => {
+    const db = track(openDb(newDataDir()));
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all();
+    expect(tables).toEqual(['devices', 'pairings', 'schema_migrations', 'yahoo_tokens']);
+    expect(db.prepare('SELECT id FROM schema_migrations').pluck().all()).toEqual(MIGRATIONS.map((m) => m.id));
   });
 
   it('keeps applied migrations across restarts', () => {
