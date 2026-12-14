@@ -2,7 +2,7 @@
 
 The Android TV app, for the NVIDIA Shield. Since December 11, 2026 the Shield is the main TV and the Apple TV app ([../tvos/README.md](../tvos/README.md)) is paused. It's the same lean Couchside, in Kotlin: live TV from your own sources, now and next, and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Edit the channel list: hide, rename, renumber and reorder folders and channels, add favorites, and pick another guide when a match is wrong ([below](#editing-channels)). Search every source's channels and folders by name or number ([below](#searching)), and go back to the channels watched lately from Recent ([below](#recent)). In the player, pick a channel's audio track and captions ([below](#audio-and-captions)). Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
+**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Edit the channel list: hide, rename, renumber and reorder folders and channels, add favorites, and pick another guide when a match is wrong ([below](#editing-channels)). Search every source's channels and folders by name or number ([below](#searching)), and go back to the channels watched lately from Recent ([below](#recent)). See what's on over the next 12 hours in the guide grid ([below](#guide)). In the player, pick a channel's audio track and captions ([below](#audio-and-captions)). Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
 
 Tried on the Shield on December 11, 2026, against a made-up test server on the PC: adding both kinds of source, folders, now and next, playing a channel, changing channels, a channel the server refuses, and removing a source. Not yet with a real provider.
 
@@ -14,8 +14,9 @@ Recent was tried on December 13, 2026 on the same emulator and test server: chan
 
 Audio and captions were tried on December 13, 2026 on the same emulator, with one test channel sent to Apple's public HLS example that has CC, subtitles and three audio tracks: the menu and its lists, both kinds of captions on the picture, Back, the CC button, a pick kept when the channel plays again, the system's captions setting, and a channel with nothing to pick offering no menu. The emulator can't decode the example's two Dolby tracks, so it had only one sound and the audio list didn't show; the Shield decodes them. Not yet on the Shield itself.
 
+The guide was tried on December 14, 2026 on the same emulator, against the test server with a guide shaped like a Sunday: programs from 30 minutes to 3¼ hours, some already on, two minutes between programs on one channel, an hour with nothing on another, and a channel with no guide. Moving through programs and channels, the timeline following and stopping at the grid's start, a 60-channel folder, Favorites, playing a channel, changing channel from the player, and Back to the guide and to the list. Not yet on the Shield itself.
+
 Not built yet:
-- A full guide grid. The channel list shows only now and next.
 - Movies, series and app-only sources.
 
 ## Layout
@@ -27,9 +28,9 @@ Not built yet:
 | `app/.../data/` | `SourceStore` (the encrypted sources file), `ChannelEditStore` (each source's channel edits), `RecentChannelStore` (the channels played lately) and `OkHttpGetting` (core's HTTP on OkHttp). |
 | `app/.../model/` | `AppModel`: the saved sources and their edits, and the folders, channels and guides loaded from them. |
 | `app/.../playback/` | `LivePlayback`: ExoPlayer for one live channel, with the retries described below, and the audio and caption tracks to pick from (`TrackChoices`). |
-| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, search (`SearchScreen`), Recent (`RecentRow`), adding a source, source details, typing, and the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`). |
+| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, search (`SearchScreen`), Recent (`RecentRow`), the guide grid (`GuideScreen`), adding a source, source details, typing, and the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`). |
 
-The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`), it searches channels and folders by name or number (`ChannelSearch.kt`, [below](#searching)), it keeps the channels played lately (`RecentChannels.kt`, [below](#recent)), and it labels a stream's audio and caption tracks so no two read the same (`TrackLabels.kt`, [below](#audio-and-captions)). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
+The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`), it searches channels and folders by name or number (`ChannelSearch.kt`, [below](#searching)), it keeps the channels played lately (`RecentChannels.kt`, [below](#recent)), it lays out the guide grid and moves its focus (`GuideGrid.kt`, [below](#guide)), and it labels a stream's audio and caption tracks so no two read the same (`TrackLabels.kt`, [below](#audio-and-captions)). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
 
 ## Building
 
@@ -122,11 +123,22 @@ Search needs each source's whole channel list, so it starts loading the lists wh
 
 Recent is kept on the Shield in one small file in the app's no-backup folder (`recent-channels.json`), as source ids, channel keys and folder ids: never a stream's address, which can carry a login. Removing a source takes its channels off Recent. The rules are in the core (`RecentChannels.kt`), with tests; CouchsideKit doesn't have them yet.
 
+## Guide
+
+**Guide**, the first row in every folder and in Favorites, shows the same channels as a grid: the channels down the side, with their logos, and their programs along a timeline from the half hour that's on now to 12 hours later, two hours at a time. Above the grid, the focused program's channel, title, times, how long it has left or how soon it starts, and its description.
+
+- **What shows.** The channels as the list shows them, edits and all. A program is as wide as it runs. One on now has a bar along its bottom up to the moment, and a mark under the times shows the moment. A stretch the guide says nothing about shows as empty half hours. Guides often leave a minute or two between programs: a gap under 10 minutes goes to the program before it, so the focus never lands on a sliver, and the details still give the program's own times.
+- **The remote.** Left and right move from program to program, and the timeline follows. Up and down move from channel to channel and keep the time, so the focus doesn't drift sideways past short programs. OK plays the channel, and Up and Down in the player then go through the folder's channels. Back comes back to the guide, on the channel that was playing.
+- **Guide data.** As for now and next: an Xtream source's guide comes a channel at a time, for the rows on screen, and an M3U source's XMLTV guide is read for 12 hours. For Xtream, Couchside asks for 12 programs instead of 4. How far ahead a row goes depends on how much the provider sends.
+
+The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit doesn't have them, and the Apple TV app shows only now and next.
+
 ## The remote
 
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
 - **Recent:** left and right move along the cards. OK plays a channel, and holding down OK opens its menu.
+- **Guide:** left and right move from program to program, up and down from channel to channel. OK plays the channel.
 - **Search:** the keyboard comes up as Search opens. In the results, OK plays a channel or opens a folder, and holding down OK on a channel opens its menu.
 - **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK, Left, Right or Info shows the channel banner for 4 seconds. While it shows, OK opens the menu for audio and captions, when the channel has them to pick from ([below](#audio-and-captions)). When a channel won't play, OK tries it again.
 

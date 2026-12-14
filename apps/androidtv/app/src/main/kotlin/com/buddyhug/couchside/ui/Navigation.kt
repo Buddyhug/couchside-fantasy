@@ -18,6 +18,7 @@ import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import okhttp3.OkHttpClient
+import java.time.Instant
 
 /** A place in the app. Back goes to the one before. */
 sealed interface Screen {
@@ -34,6 +35,18 @@ sealed interface Screen {
     class Channels(val sourceId: String, val content: ChannelListContent) : Screen {
         /** The channel to focus when the list shows: the one played last, or the one that had focus. */
         val focusKey: MutableState<String?> = mutableStateOf(null)
+    }
+
+    /** The same channels in the guide grid, with what's on over the next hours. */
+    class Guide(val sourceId: String, val content: ChannelListContent) : Screen {
+        /** The focused channel: the one played last, or the one that had focus. */
+        val focusKey: MutableState<String?> = mutableStateOf(null)
+
+        /** The moment the focus is at. Null means now. */
+        val focusTime: MutableState<Instant?> = mutableStateOf(null)
+
+        /** Where the visible part of the timeline starts. Null means the grid's start. */
+        val viewStart: MutableState<Instant?> = mutableStateOf(null)
     }
 
     /** A source's folders, to show, hide, rename and put in order. */
@@ -152,6 +165,17 @@ private fun ScreenContent(screen: Screen, model: AppModel, http: OkHttpClient, n
                 )
             },
             onEdit = { navigator.push(Screen.ChannelEditor(screen.sourceId, it)) },
+            onGuide = { navigator.push(Screen.Guide(screen.sourceId, screen.content)) },
+            onClose = { navigator.pop() },
+        )
+        is Screen.Guide -> GuideScreen(
+            screen,
+            model,
+            onPlay = { channels, index ->
+                navigator.push(
+                    Screen.Player(screen.sourceId, channels, index, onChannel = { screen.focusKey.value = it }),
+                )
+            },
             onClose = { navigator.pop() },
         )
         is Screen.Search -> SearchScreen(screen, model, navigator)
