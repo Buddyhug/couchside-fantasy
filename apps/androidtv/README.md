@@ -25,14 +25,15 @@ Not built yet:
 |---|---|
 | `core/` | The logic with no screen: the Xtream and M3U/XMLTV clients, now and next, channel lists and their edits, and the fantasy overlay's (`fantasy/`). It's a Kotlin port of `CouchsideKit`, and its tests read CouchsideKit's fixtures (`apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/`), so both apps are checked against the same answers. Plain JVM, so its tests run anywhere. |
 | `app/` | The Android TV app: Jetpack Compose with TV Material, Media3 (ExoPlayer) for playback, OkHttp for the network and Coil for logos. |
-| `app/.../data/` | `SourceStore` (the encrypted sources file), `ChannelEditStore` (each source's channel edits), `RecentChannelStore` (the channels played lately) and `OkHttpGetting` (core's HTTP on OkHttp). |
+| `app/.../data/` | `SourceStore` (the encrypted sources file), `BridgeStore` (the fantasy bridge's address, this TV's device token and the overlay's settings, encrypted the same way by `SealedFile`), `ChannelEditStore` (each source's channel edits), `RecentChannelStore` (the channels played lately) and `OkHttpGetting` (core's HTTP on OkHttp). |
 | `app/.../model/` | `AppModel`: the saved sources and their edits, and the folders, channels and guides loaded from them. |
+| `app/.../fantasy/` | `FantasyModel`: pairs with the fantasy bridge, keeps its WebSocket open, and holds the overlay's settings. |
 | `app/.../playback/` | `LivePlayback`: ExoPlayer for one live channel, with the retries described below, and the audio and caption tracks to pick from (`TrackChoices`). |
-| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, search (`SearchScreen`), Recent (`RecentRow`), the guide grid (`GuideScreen`), adding a source, source details, typing, and the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`). |
+| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, search (`SearchScreen`), Recent (`RecentRow`), the guide grid (`GuideScreen`), adding a source, source details, typing, the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`), the Fantasy tab and pairing (`FantasyScreens.kt`), and the fantasy overlay on the player (`FantasyOverlay.kt`). |
 
 The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`), it searches channels and folders by name or number (`ChannelSearch.kt`, [below](#searching)), it keeps the channels played lately (`RecentChannels.kt`, [below](#recent)), it lays out the guide grid and moves its focus (`GuideGrid.kt`, [below](#guide)), and it labels a stream's audio and caption tracks so no two read the same (`TrackLabels.kt`, [below](#audio-and-captions)). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
 
-The fantasy overlay's logic is new in the core and has no CouchsideKit counterpart yet (`core/.../fantasy/`): the bridge's protocol (`BridgeProtocol.kt`, docs/bridge-api.md v1), the state its messages build (`FantasyStore.kt`), the lineup's sections and tags (`Lineup.kt`), the overlay's words and numbers (`FantasyText.kt`), which game a channel shows (`GameMatch.kt`) and where the panel and island go (`FantasyLayout.kt`). Its tests decode the bridge's own snapshot of the made-up matchup, `bridge/test/fixtures/protocol/snapshot.json`, which the bridge's tests write, so the two sides of the protocol stay in step. Port it with the rest when the Apple TV app picks up again.
+The fantasy overlay's logic is new in the core and has no CouchsideKit counterpart yet (`core/.../fantasy/`): the bridge's protocol (`BridgeProtocol.kt`, docs/bridge-api.md v1), the state its messages build (`FantasyStore.kt`), the lineup's sections and tags (`Lineup.kt`), the overlay's words and numbers (`FantasyText.kt`), which game a channel shows (`GameMatch.kt`), where the panel and island go (`FantasyLayout.kt`), the bridge's HTTP calls (`BridgeHttp.kt`) and what the TV keeps (`BridgeSettings.kt`). Its tests decode the bridge's own snapshot of the made-up matchup, `bridge/test/fixtures/protocol/snapshot.json`, which the bridge's tests write, so the two sides of the protocol stay in step. Port it with the rest when the Apple TV app picks up again.
 
 ## Building
 
@@ -142,7 +143,8 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 - **Recent:** left and right move along the cards. OK plays a channel, and holding down OK opens its menu.
 - **Guide:** left and right move from program to program, up and down from channel to channel. OK plays the channel.
 - **Search:** the keyboard comes up as Search opens. In the results, OK plays a channel or opens a folder, and holding down OK on a channel opens its menu.
-- **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK, Left, Right or Info shows the channel banner for 4 seconds. While it shows, OK opens the menu for audio and captions, when the channel has them to pick from ([below](#audio-and-captions)). When a channel won't play, OK tries it again.
+- **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK or Info shows the channel banner for 4 seconds, and so do Left and Right when there's no matchup. While the banner shows, OK opens the menu: audio and captions when the channel has them to pick from ([below](#audio-and-captions)), and the fantasy overlay's layout and look. When a channel won't play, OK tries it again. OK acts when it's let go, so holding it can move the island.
+- **Fantasy:** with a matchup on, Right opens the fantasy panel and Left opens and closes the island. In the panel, Left and Right change its tab and Up and Down scroll it. Hold OK to move the island; Back closes the panel or puts the island down ([below](#fantasy)).
 
 ## Playback
 
@@ -156,9 +158,23 @@ Tracks go by the stream's own name for them, or else their language. When two wo
 
 Captions start off unless the Shield's own captions setting is on, in its Accessibility settings, and then they're in that setting's language. A pick in the player carries to the channels after, in the same language when they have it, until Couchside closes. Captions show when the stream says it has them: CC sent inside the picture without the stream saying so doesn't show yet.
 
+## Fantasy
+
+The fantasy overlay shows your Yahoo matchup over the game, drawn as `design/mockup.html` draws it, in the mockup's 1920 × 1080 units. It comes from your own fantasy bridge (`bridge/`), never from Yahoo directly.
+
+- **Pairing:** in the Fantasy tab, type the bridge's address (such as `http://192.168.1.20:8787`), then Pair this TV. Scan the QR code with your phone, or open the bridge's `/pair` page and type the code, and sign in to Yahoo there. The TV waits on the bridge's socket for its device token, keeps it encrypted ([below](#logins-stay-private)) and connects with it from then on, again after 1, 2, 4, 8, 15 and then every 30 seconds when it drops. League picks the league to follow when you're in more than one.
+- **The panel** (Right): the matchup, what you need, the win chance through the day, and My Lineup, Opponent and Live Feed, the scoring plays newest first. Rows say RED ZONE, ON SCREEN or ROOT AGAINST.
+- **The island** (Left): the score and win chance in a pill, and opened, what you need and your players on now. It grows a moment when points come in. It has six spots, top and bottom at the left, middle and right; the arrows move it between them while you hold it (hold OK, then OK or Back to put it down).
+- **The scorebug:** the game on the channel you're watching and how many of your matchup's players are in it. Until the bridge matches channels to games (Phase 3), the TV finds the game from the guide: the program on now has to name both teams (`GameMatch.kt`).
+- **Layout,** from the player's menu or the Fantasy tab: Overlay floats the panel and island over the full-screen picture. Side by side docks them in columns and puts the whole 16:9 picture in the space between, with the scorebug under it and nothing over it. The island sits at the top of a column, which Left and Right pick while you hold it. The video's view stays where it is while its frame changes, so switching doesn't restart the stream.
+- **Look:** Standard, or Doo Doo & Chuckles: gold for you, brown for your opponent, 😂 and 💩 beside the teams, and the league's name in the top bar in Couchside's space. Only colors change; nothing moves. The red zone stays red.
+
+League, team and player names are plain text: Compose doesn't read markup, so a team called `Taco <Tuesday> & Co` shows just like that.
+
 ## Logins stay private
 
 - Sources, logins included, are saved in one file in the app's no-backup folder, encrypted with AES-GCM under a key that lives in the Android Keystore and never leaves the Shield. Android backup is off.
+- The fantasy bridge's device token is saved the same way, in its own file under its own key. It never shows on screen or goes into logs. Pair again replaces it, and Forget this TV's sign-in drops it.
 - No login shows on screen. A pasted link shows only its server, and the password shows as dots.
 - `XtreamCredentials` leaves the login out of `toString()`. Stream and API addresses carry it, so they never go into logs or error messages.
 - Channel edits and Recent aren't encrypted, because they hold no login: they name channels by their Xtream stream id or a hash of their stream address's path (`ChannelKey`), never by the address.
