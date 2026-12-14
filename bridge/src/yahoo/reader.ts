@@ -1,6 +1,9 @@
 import { LEAGUE_KEY, TEAM_KEY, YahooApiError, type YahooApi } from './api.js';
-import { leagueKeyOf, parseLeagues, parseMyTeams, parseSettings, scoringLabel, type LeagueSummary } from './leagues.js';
-import { parseRoster, parseScoreboard, type YahooMatchup } from './matchup.js';
+import { leagueKeyOf, parseLeagues, parseMyTeams, parseSettings, scoringLabel, type LeagueSettings, type LeagueSummary } from './leagues.js';
+import { parseRoster, parseScoreboard, type ScoreboardMatchup, type YahooMatchup } from './matchup.js';
+
+/** A league as GET /leagues gives it, with the settings its scoring label came from. */
+export type LeagueInfo = LeagueSummary & { settings: LeagueSettings };
 
 /** How long a device's league list is kept before Yahoo is asked again. Leagues change rarely. */
 export const LEAGUES_CACHE_MS = 10 * 60_000;
@@ -17,7 +20,7 @@ export type YahooLeaguesDeps = {
  * of the team it follows. Read only; nothing is ever changed in Yahoo.
  */
 export class YahooLeagues {
-  private readonly cache = new Map<string, { at: number; leagues: Promise<LeagueSummary[]> }>();
+  private readonly cache = new Map<string, { at: number; leagues: Promise<LeagueInfo[]> }>();
 
   constructor(private readonly deps: YahooLeaguesDeps) {}
 
@@ -25,7 +28,16 @@ export class YahooLeagues {
    * The leagues this season in which the device's Yahoo account has a team. Kept for
    * 10 minutes, and asked for once however many callers wait. Throws YahooApiError.
    */
-  leagues(deviceId: string): Promise<LeagueSummary[]> {
+  async leagues(deviceId: string): Promise<LeagueSummary[]> {
+    return (await this.leagueInfos(deviceId)).map(({ settings: _settings, ...summary }) => summary);
+  }
+
+  /** One of the device's leagues, with its settings, or undefined when its account has no team there. Throws YahooApiError. */
+  async league(deviceId: string, leagueId: string): Promise<LeagueInfo | undefined> {
+    return (await this.leagueInfos(deviceId)).find((league) => league.leagueId === leagueId);
+  }
+
+  private leagueInfos(deviceId: string): Promise<LeagueInfo[]> {
     const { now, cacheMs = LEAGUES_CACHE_MS } = this.deps;
     const cached = this.cache.get(deviceId);
     if (cached && now() - cached.at < cacheMs) return cached.leagues;
@@ -45,21 +57,31 @@ export class YahooLeagues {
    * requests: the league's scoreboard, then the two rosters. Throws YahooApiError.
    */
   async matchup(deviceId: string, leagueId: string, teamId: string): Promise<YahooMatchup | null> {
+    const board = await this.scoreboard(deviceId, leagueId, teamId);
+    return board ? this.rosters(deviceId, board) : null;
+  }
+
+  /**
+   * The team's matchup on the league's scoreboard this week, without rosters: one
+   * request. Null when the team plays nobody this week. Throws YahooApiError.
+   */
+  async scoreboard(deviceId: string, leagueId: string, teamId: string): Promise<ScoreboardMatchup | null> {
     if (!LEAGUE_KEY.test(leagueId) || !TEAM_KEY.test(teamId) || leagueKeyOf(teamId) !== leagueId) {
       throw new YahooApiError('That team is not in that league', 'not_found');
     }
-    const { api } = this.deps;
-    const board = parseScoreboard(await api.get(deviceId, `league/${leagueId}/scoreboard`), teamId);
-    if (!board) return null;
+    return parseScoreboard(await this.deps.api.get(deviceId, `league/${leagueId}/scoreboard`), teamId);
+  }
 
+  /** Both rosters of a scoreboard matchup, with their points for its week: two requests. Throws YahooApiError. */
+  async rosters(deviceId: string, board: ScoreboardMatchup): Promise<YahooMatchup> {
     const { week } = board;
     const roster = async (team: string) =>
-      parseRoster(await api.get(deviceId, `team/${team}/roster;week=${week}/players/stats;type=week;week=${week}`), week);
+      parseRoster(await this.deps.api.get(deviceId, `team/${team}/roster;week=${week}/players/stats;type=week;week=${week}`), week);
     const [mine, theirs] = await Promise.all([roster(board.me.teamId), roster(board.opp.teamId)]);
     return { ...board, me: { ...board.me, roster: mine }, opp: { ...board.opp, roster: theirs } };
   }
 
-  private async readLeagues(deviceId: string): Promise<LeagueSummary[]> {
+  private async readLeagues(deviceId: string): Promise<LeagueInfo[]> {
     const { api } = this.deps;
     const [leagues, myTeams] = await Promise.all([
       api.get(deviceId, 'users;use_login=1/games;game_keys=nfl/leagues').then(parseLeagues),
@@ -70,13 +92,10 @@ export class YahooLeagues {
         const myTeamId = myTeams.get(league.leagueKey);
         if (!myTeamId) return [];
         return [
-          (async (): Promise<LeagueSummary> => ({
-            leagueId: league.leagueKey,
-            name: league.name,
-            season: league.season,
-            scoring: scoringLabel(parseSettings(await api.get(deviceId, `league/${league.leagueKey}/settings`))),
-            myTeamId,
-          }))(),
+          (async (): Promise<LeagueInfo> => {
+            const settings = parseSettings(await api.get(deviceId, `league/${league.leagueKey}/settings`));
+            return { leagueId: league.leagueKey, name: league.name, season: league.season, scoring: scoringLabel(settings), myTeamId, settings };
+          })(),
         ];
       }),
     );

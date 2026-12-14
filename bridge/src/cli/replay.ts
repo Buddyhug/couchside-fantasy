@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { describeChanges } from '../feed/changes.js';
 import { Replay } from '../replay/player.js';
 import { openRecording, RecordingFormatError } from '../replay/recording.js';
-import { clock, count, dayAndTime, fail, log, summary } from './common.js';
+import { clock, count, dayAndTime, fail, log, parseFrom, summary } from './common.js';
 
 const HELP = `Plays a recorded game day back, printing what happens as it happens.
 
@@ -38,7 +38,7 @@ const recording = await openRecording(path).catch((err: unknown) => {
   fail(`Can't open ${path}: ${(err as Error).message}`);
 });
 const started = Date.parse(recording.header.started);
-const from = values.from === undefined ? undefined : parseFrom(values.from, started);
+const from = values.from === undefined ? undefined : (parseFrom(values.from, started) ?? fail('--from takes a time like 16:25, or a full ISO time.'));
 
 const controller = new AbortController();
 process.on('SIGINT', () => {
@@ -74,15 +74,3 @@ if (recording.truncated) {
 if (recording.skipped === 1) console.log("1 line wasn't a valid entry and was left out.");
 else if (recording.skipped) console.log(`${recording.skipped} lines weren't valid entries and were left out.`);
 process.exit(0);
-
-function parseFrom(text: string, recordedAt: number): number {
-  const hhmm = /^(\d{1,2}):(\d{2})$/.exec(text);
-  if (hhmm) {
-    const d = new Date(recordedAt);
-    d.setHours(Number(hhmm[1]), Number(hhmm[2]), 0, 0);
-    return d.getTime();
-  }
-  const at = Date.parse(text);
-  if (Number.isNaN(at)) fail('--from takes a time like 16:25, or a full ISO time.');
-  return at;
-}

@@ -126,18 +126,22 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
 | `t` | Payload | Notes |
 |---|---|---|
-| `snapshot` | `{matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect. Replace all state. |
-| `matchup` | `{matchup}` | Whole object; it's small. |
-| `game` | `{game}` | Upsert one game. |
+| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches`, `chat` and `presence` stay empty until Phases 3 and 4. |
+| `matchup` | `{matchup}` | Whole object; it's small. Sent whenever anything in it changes: points, a player's state, the game clock moving a projected final. Null once the team has no matchup. Clears any Yahoo `error` the TV is showing. |
+| `game` | `{game}` | Upsert one game. Sent for each game that changed, before the `matchup` it changed. |
 | `matches` | `{matches: ChannelMatch[]}` | After an EPG refresh or a manual override. |
 | `play` | `{play}` | **Clients apply the spoiler shield:** show at `wallTime + streamDelaySec`. |
 | `chat` | `{message}` | Same shield rule when `refPlayId` is set. |
 | `react` | `{messageId, reactions}` | |
 | `presence` | `{presence: Presence[]}` | Whole list; it's small. |
 | `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
-| `error` | `{code, message}` | e.g. `yahoo_reauth_required`, `rate_limited`. While pairing: `pairing_failed`, `pairing_expired`. |
+| `error` | `{code, message}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. Each is sent once, not on every failed read. While pairing: `pairing_failed`, `pairing_expired`. |
+
+**Pace:** while a device following a matchup is connected, the bridge reads it from Yahoo every 25 seconds while one of its starters is playing and every 5 minutes otherwise. It reads the rosters only when the score moved or 2 minutes have passed, and the game feed every 8 seconds while a game is on or within 15 minutes of kickoff. Devices following the same team share the reads. With nobody connected, nothing is polled.
 
 ### Client → server
+
+The bridge doesn't act on these yet: it starts with the chat in Phase 4.
 
 | `t` | Payload | Notes |
 |---|---|---|

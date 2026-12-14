@@ -68,6 +68,14 @@ export class DeviceSettingsStore {
     });
   }
 
+  /** The league and team a device follows, or null before it has picked one. Leaves the sources sealed. */
+  following(deviceId: string): { leagueId: string; teamId: string } | null {
+    const row = this.deps.db.prepare('SELECT league_id, team_id FROM device_settings WHERE device_id = ?').get(deviceId) as
+      | { league_id: string; team_id: string }
+      | undefined;
+    return row ? { leagueId: row.league_id, teamId: row.team_id } : null;
+  }
+
   /** A device's settings, or null before it has picked a league. */
   get(deviceId: string): DeviceSettings | null {
     const { db, key } = this.deps;

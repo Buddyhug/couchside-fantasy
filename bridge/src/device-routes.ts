@@ -12,6 +12,8 @@ export type DeviceRoutesDeps = {
   settings: DeviceSettingsStore | null;
   /** What .env still needs, while `leagues` is null. */
   missing: readonly string[];
+  /** Called after a device's settings are saved, so its live data follows the new league or team. */
+  onSettingsSaved?: (deviceId: string) => void;
 };
 
 /** GET /leagues and PUT /device/settings, for paired devices (docs/bridge-api.md). */
@@ -56,6 +58,7 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
       return reply.code(400).send({ error: 'unknown_team', message: 'That team is in another league.' });
     }
     deps.settings.save(deviceId, parsed.data);
+    deps.onSettingsSaved?.(deviceId);
     return reply.code(204).send();
   });
 }
