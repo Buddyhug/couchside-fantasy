@@ -31,4 +31,6 @@ Create each folder in the change that first uses it.
 - `epg/playlist.m3u`: an M3U playlist in Channels DVR's shape (a `url-tvg` header; `channel-id`, `channel-number`, `tvg-chno`, `tvg-id` and a `group-title` with a comma inside its quotes). It adds what IPTV playlists have: an `#EXTGRP` line, a film and a series whose links hold made-up login placeholders (never kept), and entries with no name.
 - `epg/xtream-*.json`: Xtream Codes answers, copied from the Apple TV kit's made-up fixtures in `apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/xtream/`. They hold an active, an expired and a refused account, plus live categories and streams whose ids are numbers, strings and nulls.
 
+  The guide readers' tests use them, and so do the matcher's (`test/match-channels.test.ts`): each of the five games in `sunday.xml` has to land on its channel in `playlist.m3u`. When a real Sunday shows the matcher a listing it gets wrong, add a made-up listing of the same shape to `sunday.xml`, with a test.
+
   Before adding a real guide or playlist from your own sources, replace its channel names and ids with made-up ones and remove every link: a provider's links carry your login.
