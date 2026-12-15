@@ -335,7 +335,8 @@ class FantasyModel(
         val request = Request.Builder().url(BridgeHttp.endpoint(bridge, path)).apply {
             if (signedIn) header("Authorization", "Bearer $token")
             when (method) {
-                "POST" -> post((body ?: "").toRequestBody(JSON))
+                // With no body, send no content type too: the bridge refuses an empty JSON body.
+                "POST" -> post(body?.toRequestBody(JSON) ?: ByteArray(0).toRequestBody(null))
                 "PUT" -> put((body ?: "").toRequestBody(JSON))
                 else -> get()
             }
