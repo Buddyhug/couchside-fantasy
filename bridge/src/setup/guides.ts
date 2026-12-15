@@ -8,7 +8,7 @@ import { count, dateAndTime, dayAndTime, printable } from '../cli/common.js';
 import type { Config } from '../config.js';
 import { aboutTheNfl, onBetween } from '../epg/nfl.js';
 import { guideSources, type GuideSource, type ReadOptions } from '../epg/sources.js';
-import { GuideError, type GuideChannel, type GuideProgram } from '../epg/types.js';
+import { whyItFailed as why, type GuideChannel, type GuideProgram } from '../epg/types.js';
 import type { XmltvRead } from '../epg/xmltv.js';
 import type { Fetch } from '../yahoo/oauth.js';
 import type { Finding, Section } from './check.js';
@@ -123,10 +123,4 @@ function namer(guide: XmltvRead, channels: GuideChannel[]): (id: string) => stri
   for (const c of guide.channels) if (c.names[0]) names.set(c.id, c.names[0]);
   for (const c of channels) if (c.guideId) names.set(c.guideId, c.name);
   return (id) => names.get(id) ?? id;
-}
-
-/** Why a read failed. A GuideError's message never holds a link; anything else is named by its kind only. */
-function why(err: unknown): string {
-  if (err instanceof GuideError) return err.message;
-  return `something went wrong (${err instanceof Error ? err.name : typeof err})`;
 }

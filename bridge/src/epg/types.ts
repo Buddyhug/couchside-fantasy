@@ -39,3 +39,9 @@ export class GuideError extends Error {
     this.name = 'GuideError';
   }
 }
+
+/** Why a read failed, for people and recordings: a GuideError's message, which never holds a link, or else only the error's kind. */
+export function whyItFailed(err: unknown): string {
+  if (err instanceof GuideError) return err.message;
+  return `something went wrong (${err instanceof Error ? err.name : typeof err})`;
+}

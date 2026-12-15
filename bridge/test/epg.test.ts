@@ -273,7 +273,7 @@ describe('guideSources', () => {
   it('reads an Xtream source: its account, channels and guide', async () => {
     const source = only(XTREAM_ENV);
     expect(source.label).toBe('Xtream at iptv.example.com');
-    expect(JSON.stringify(source.places)).not.toContain('made-up');
+    expect(source.places).toEqual({ channels: 'http://iptv.example.com:8080/player_api.php', guide: 'http://iptv.example.com:8080/xmltv.php' });
 
     const { fetch, asked } = sourceFetch(xtreamRoutes);
     expect(await source.account!({ fetch })).toEqual({ ok: true, status: 'Active', maxConnections: 2 });
@@ -318,7 +318,13 @@ describe('guideSources', () => {
     expect((await source.guide(theDay, { fetch }, guideUrl)).programs).toHaveLength(9);
     expect(asked.at(-1)).toBe('http://dvr.example.com:8089/devices/ANY/guide/xmltv');
 
+    expect(source.places).toEqual({ channels: 'http://dvr.example.com:8089', guide: 'http://dvr.example.com:8089' });
+    // A link from .env is cut to its server: its path or query can hold a login.
+    const iptv = only({ M3U_URL: 'http://iptv.example.com/get.php?username=made-up-user&password=made-up-pass&type=m3u_plus' });
+    expect(iptv.places).toEqual({ channels: 'http://iptv.example.com', guide: 'http://iptv.example.com' });
+
     const own = only({ M3U_URL: playlistUrl, XMLTV_URL: 'https://guide.example.org/sunday.xml.gz' });
+    expect(own.places.guide).toBe('https://guide.example.org');
     await own.guide(theDay, { fetch }, guideUrl);
     expect(asked.at(-1)).toBe('https://guide.example.org/sunday.xml.gz');
 

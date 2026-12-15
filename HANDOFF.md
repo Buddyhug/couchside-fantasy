@@ -92,13 +92,13 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 |---|---|
 | `yahoo/` | OAuth 2.0 authorization-code flow and token refresh, plus league, team, roster, matchup and player-points fetches. Normalize to the models in `docs/bridge-api.md`. *Built: sign-in and pairing, `GET /leagues`, and the week's matchup with both rosters and their points. Yahoo's API projects each team's week but not each player's (§10, question 7).* |
 | `feed/` | A `GameFeed` interface plus one adapter. Each game exposes: id, teams, score, quarter, clock, status, possession, down, distance, yard line, red-zone flag, kickoff time. **Prototype adapter:** an unofficial public scoreboard JSON (ESPN's is the common choice). It's unofficial and can change without warning, so keep it behind the interface so a licensed feed can replace it. |
-| `epg/` | Fetch and parse XMLTV and M3U from each configured source, refreshed hourly. |
+| `epg/` | Fetch and parse XMLTV and M3U from each configured source, refreshed hourly. *Built: reading each source in `.env` (an Xtream login, or an M3U playlist with its XMLTV guide), with `npm run check` showing what they list and `npm run record` keeping their channel lists and NFL listings on game days. The hourly refresh comes with live matching.* |
 | `match/` | Map **player → game** (via the player's NFL team in that week's schedule) and **game → channels** (see 4.3). *Player → game built.* |
 | `calc/` | Remaining projection, "what you need", win chance and history (see 4.6). *Built, working from Yahoo's team projections until a player-projection source is added (§10, question 7).* |
 | `chat/` | League-only chat, reactions, presence ("who's watching what") and spoiler-shield timestamps. |
 | `push/` | APNs Live Activity updates to the iPhone companion. |
 | `ws/` | Sends one snapshot on connect, then typed deltas (see `docs/bridge-api.md`). *Built for the matchup and games (`bridge/src/live/hub.ts`), at the pace below, polling only while a device is connected.* |
-| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. *Built: recording a game day (`npm run record`) with ESPN's scoreboard and Yahoo's answers for each team a paired device follows, playing it back (`npm run replay`), and the bridge serving a replay over the WebSocket in place of ESPN and Yahoo (`npm run dev -- --replay FILE`). See bridge/README.* |
+| `replay/` | **Replay mode:** record a real Sunday's raw responses, then replay them at 1×–10× speed so development works on weekdays. Build this early. *Built: recording a game day (`npm run record`) with ESPN's scoreboard, Yahoo's answers for each team a paired device follows, and your sources' channel lists and NFL listings, playing it back (`npm run replay`), and the bridge serving a replay over the WebSocket in place of ESPN and Yahoo (`npm run dev -- --replay FILE`). See bridge/README.* |
 
 **Polling cadence** during games:
 - Yahoo matchup and points every 20–30 seconds.

@@ -4,7 +4,16 @@ import { downloadAll, downloadText, linesOf } from './download.js';
 import { readM3u } from './m3u.js';
 import { GuideError, type GuideChannel, type GuideProgram } from './types.js';
 import { readXmltv, type XmltvRead } from './xmltv.js';
-import { xtreamAccount, xtreamApiUrl, xtreamChannels, xtreamGuideUrl, xtreamLogin, type XtreamAccount, type XtreamLogin } from './xtream.js';
+import {
+  xtreamAccount,
+  xtreamApiUrl,
+  xtreamChannels,
+  xtreamGuideUrl,
+  xtreamLogin,
+  xtreamPlace,
+  type XtreamAccount,
+  type XtreamLogin,
+} from './xtream.js';
 
 export type ReadOptions = { fetch: Fetch; signal?: AbortSignal };
 
@@ -22,7 +31,12 @@ export type GuideSource = {
   id: 'xtream' | 'm3u';
   /** For people, without the login: "Xtream at iptv.example". */
   label: string;
-  /** Where the channels and guide come from, for recordings: the server and the setting, never the login. */
+  /**
+   * Where the channels and guide come from, for a recording's header: addresses without
+   * the login. An Xtream source's are its server and endpoint; a link from .env is cut to
+   * its server, since its path or query can hold a login. A guide the playlist names is
+   * given as the playlist's server.
+   */
   places: { channels: string; guide: string };
   /** Whether the guide's address comes from the playlist (its url-tvg), so reading it needs the channel list first. */
   guideFromPlaylist: boolean;
@@ -61,7 +75,7 @@ function xtreamSource(login: XtreamLogin): GuideSource {
   return {
     id: 'xtream',
     label: `Xtream at ${login.host}`,
-    places: { channels: `${login.host}: player_api.php (XTREAM_SERVER)`, guide: `${login.host}: xmltv.php (XTREAM_SERVER)` },
+    places: { channels: xtreamPlace(login, 'player_api.php'), guide: xtreamPlace(login, 'xmltv.php') },
     guideFromPlaylist: false,
     account: async (options) => xtreamAccount(await json(undefined, options, ACCOUNT)),
     channels: async (options) => {
@@ -79,10 +93,7 @@ function m3uSource(m3uUrl: string, xmltvUrl: string | undefined): GuideSource {
   return {
     id: 'm3u',
     label: `M3U playlist at ${host}`,
-    places: {
-      channels: `${host}: M3U_URL`,
-      guide: xmltvUrl ? `${new URL(xmltvUrl).hostname}: XMLTV_URL` : `${host}: the guide the playlist names`,
-    },
+    places: { channels: new URL(m3uUrl).origin, guide: new URL(xmltvUrl ?? m3uUrl).origin },
     guideFromPlaylist: xmltvUrl === undefined,
     channels: async (options) => readM3u(linesOf(downloadText(m3uUrl, { ...CHANNELS, ...options }))),
     guide: (keep, options, playlistGuide) => {
