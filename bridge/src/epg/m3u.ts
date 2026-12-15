@@ -23,11 +23,10 @@ export async function readM3u(lines: AsyncIterable<string>): Promise<M3uRead> {
   let skipped = 0;
   let pending: GuideChannel | undefined;
   let group: string | undefined;
-  let first = true;
 
   for await (const raw of lines) {
-    const line = (first ? raw.replace(/^﻿/, '') : raw).trim();
-    first = false;
+    // trim() also drops the byte order mark some playlists start with.
+    const line = raw.trim();
     if (!line) continue;
     if (line.startsWith('#EXTM3U')) {
       const header = attributesOf(line);

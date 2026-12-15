@@ -98,6 +98,14 @@ describe('readXmltv', () => {
     expect(read.xmlErrors).toBe(1);
   });
 
+  it("drops a stop time that isn't after the start, and cuts long descriptions", async () => {
+    const xml = `<tv><programme channel="a" start="20261220180000" stop="20261220180000"><title>T</title><desc>${'word '.repeat(100)}</desc></programme></tv>`;
+    const { programs } = await readXmltv(inPieces(xml, 50), () => true);
+    expect(programs[0]!.stop).toBeUndefined();
+    expect(programs[0]!.desc).toHaveLength(400);
+    expect(programs[0]!.desc!.endsWith('word word…')).toBe(true);
+  });
+
   it('decodes entities a guide escaped twice or wrote inside CDATA', async () => {
     const xml = '<tv><programme channel="a" start="20261220180000"><title>Bills &amp;amp; Jets</title><desc><![CDATA[Live &amp; local]]></desc></programme></tv>';
     const { programs } = await readXmltv(inPieces(xml), () => true);
@@ -176,6 +184,11 @@ describe('readM3u', () => {
     expect(read.skipped).toBe(3);
     expect(read.guideUrl).toBe('http://dvr.example.com:8089/devices/ANY/guide/xmltv');
     expect(JSON.stringify(read)).not.toMatch(/made-up|m3u8|channels\/2\.1/);
+  });
+
+  it('takes the first of several guide links', async () => {
+    const read = await readM3u(linesOf(inPieces('#EXTM3U x-tvg-url="http://guide.example/a.xml.gz, http://guide.example/b.xml.gz"\n')));
+    expect(read.guideUrl).toBe('http://guide.example/a.xml.gz');
   });
 
   it('reads a playlist with a byte order mark and Windows line ends', async () => {
@@ -332,6 +345,20 @@ describe('guideSources', () => {
     expect(err.message).toBe('it has no guide: the playlist names none, so set XMLTV_URL');
   });
 
+  it('reads a guide the playlist names by a path on its own server, and only web links', async () => {
+    const source = only({ M3U_URL: 'http://dvr.example.com:8089/devices/ANY/channels.m3u' });
+    const { fetch, asked } = sourceFetch((url) =>
+      url.pathname.endsWith('.m3u') ? new Response('#EXTM3U url-tvg="/devices/ANY/guide/xmltv"\n') : new Response(SUNDAY),
+    );
+    const { guideUrl } = await source.channels({ fetch });
+    expect((await source.guide(theDay, { fetch }, guideUrl)).programs).toHaveLength(9);
+    expect(asked.at(-1)).toBe('http://dvr.example.com:8089/devices/ANY/guide/xmltv');
+
+    const err = (await source.guide(theDay, { fetch }, 'file:///etc/passwd').catch((e: unknown) => e)) as GuideError;
+    expect(err.message).toBe("the guide its playlist names isn't an http or https link, so set XMLTV_URL");
+    expect(asked).toHaveLength(2);
+  });
+
   it('names settings that are missing a partner', () => {
     expect(guideSources(loadConfig({})).sources).toEqual([]);
     expect(guideSources(loadConfig({ XTREAM_USERNAME: 'u', XTREAM_PASSWORD: 'p' })).problems).toEqual(['XTREAM_SERVER is empty.']);
@@ -390,9 +417,9 @@ describe('downloadText', () => {
   });
 
   it('yields text as it arrives', async () => {
-    const { fetch } = sourceFetch(() => new Response('line one\nline two\n'));
+    const { fetch } = sourceFetch(() => new Response('line one\r\nline two\nlast'));
     const lines: string[] = [];
     for await (const l of linesOf(downloadText(secret, options(fetch)))) lines.push(l);
-    expect(lines).toEqual(['line one', 'line two']);
+    expect(lines).toEqual(['line one', 'line two', 'last']);
   });
 });

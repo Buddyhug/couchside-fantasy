@@ -97,8 +97,10 @@ function m3uSource(m3uUrl: string, xmltvUrl: string | undefined): GuideSource {
     guideFromPlaylist: xmltvUrl === undefined,
     channels: async (options) => readM3u(linesOf(downloadText(m3uUrl, { ...CHANNELS, ...options }))),
     guide: (keep, options, playlistGuide) => {
-      const url = xmltvUrl ?? (playlistGuide === undefined ? undefined : webLink(playlistGuide, m3uUrl));
-      if (!url) return Promise.reject(new GuideError('it has no guide: the playlist names none, so set XMLTV_URL', 'format'));
+      if (xmltvUrl) return readXmltv(downloadText(xmltvUrl, { ...GUIDE, ...options }), keep);
+      if (playlistGuide === undefined) return Promise.reject(new GuideError('it has no guide: the playlist names none, so set XMLTV_URL', 'format'));
+      const url = webLink(playlistGuide, m3uUrl);
+      if (!url) return Promise.reject(new GuideError("the guide its playlist names isn't an http or https link, so set XMLTV_URL", 'format'));
       return readXmltv(downloadText(url, { ...GUIDE, ...options }), keep);
     },
   };
