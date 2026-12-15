@@ -48,6 +48,8 @@ describe('readXmltv', () => {
     expect(read.unreadable).toBe(2);
     // Four bare ampersands, escaped as the guide arrives.
     expect(read.xmlErrors).toBe(4);
+    // Monday night's game ends last.
+    expect(read.until).toBe('2026-12-22T04:15:00.000Z');
     expect(read.channels).toEqual([
       { id: 'kbbb.example', names: ['4.1 KBBB', 'KBBB Sports 4'] },
       { id: 'waaa.example', names: ['WAAA Hometown 2'] },

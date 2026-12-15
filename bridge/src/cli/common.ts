@@ -47,6 +47,11 @@ export function dayAndTime(ms: number): string {
   return new Date(ms).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
+/** "Sun, Dec 20, 1:05 PM", for times that may be more than a week away. */
+export function dateAndTime(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 /** "27 KB" under a megabyte, "4.2 MB" from there. */
 export function fileSize(bytes: number): string {
   return bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;

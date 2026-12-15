@@ -24,6 +24,8 @@ export type GuideSource = {
   label: string;
   /** Where the channels and guide come from, for recordings: the server and the setting, never the login. */
   places: { channels: string; guide: string };
+  /** Whether the guide's address comes from the playlist (its url-tvg), so reading it needs the channel list first. */
+  guideFromPlaylist: boolean;
   /** Whether the provider takes the login. Xtream only. */
   account?: (options: ReadOptions) => Promise<XtreamAccount>;
   channels: (options: ReadOptions) => Promise<SourceChannels>;
@@ -60,6 +62,7 @@ function xtreamSource(login: XtreamLogin): GuideSource {
     id: 'xtream',
     label: `Xtream at ${login.host}`,
     places: { channels: `${login.host}: player_api.php (XTREAM_SERVER)`, guide: `${login.host}: xmltv.php (XTREAM_SERVER)` },
+    guideFromPlaylist: false,
     account: async (options) => xtreamAccount(await json(undefined, options, ACCOUNT)),
     channels: async (options) => {
       const categories = await json('get_live_categories', options);
@@ -80,6 +83,7 @@ function m3uSource(m3uUrl: string, xmltvUrl: string | undefined): GuideSource {
       channels: `${host}: M3U_URL`,
       guide: xmltvUrl ? `${new URL(xmltvUrl).hostname}: XMLTV_URL` : `${host}: the guide the playlist names`,
     },
+    guideFromPlaylist: xmltvUrl === undefined,
     channels: async (options) => readM3u(linesOf(downloadText(m3uUrl, { ...CHANNELS, ...options }))),
     guide: (keep, options, playlistGuide) => {
       const url = xmltvUrl ?? (playlistGuide === undefined ? undefined : webLink(playlistGuide, m3uUrl));

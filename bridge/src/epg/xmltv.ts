@@ -10,6 +10,8 @@ export type XmltvRead = {
   seen: number;
   /** Programs left out because their start time or title couldn't be read. */
   unreadable: number;
+  /** When the guide's last program ends (or starts, without a stop time): how far ahead it runs. */
+  until?: string;
   /** Mistakes in the XML that were read past, such as a bare & in a title. IPTV guides have plenty. */
   xmlErrors: number;
 };
@@ -46,6 +48,7 @@ export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: G
   const programs: GuideProgram[] = [];
   let seen = 0;
   let unreadable = 0;
+  let until: string | undefined;
   let draft: Draft | undefined;
   let channel: { id: string; names: string[] } | undefined;
   let field: string | undefined;
@@ -89,7 +92,11 @@ export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: G
       const program = finish(draft);
       draft = undefined;
       if (!program) unreadable++;
-      else if (keep(program)) programs.push(program);
+      else {
+        const end = program.stop ?? program.start;
+        if (until === undefined || end > until) until = end;
+        if (keep(program)) programs.push(program);
+      }
     } else if (tag.name === 'channel' && channel && stack.length === 1) {
       if (channel.id) names.set(channel.id, channel.names);
       channel = undefined;
@@ -100,7 +107,9 @@ export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: G
   parser.close();
 
   const onKept = [...new Set(programs.map((p) => p.channel))];
-  return { channels: onKept.map((id) => ({ id, names: names.get(id) ?? [] })), programs, seen, unreadable, xmlErrors };
+  const read: XmltvRead = { channels: onKept.map((id) => ({ id, names: names.get(id) ?? [] })), programs, seen, unreadable, xmlErrors };
+  if (until !== undefined) read.until = until;
+  return read;
 }
 
 /** An & that doesn't start an entity such as &amp; or &#233;. IPTV guides are full of them. */
