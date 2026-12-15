@@ -39,6 +39,21 @@ describe('loadConfig', () => {
     expect(config.apns.env).toBe('production');
   });
 
+  it('reads the guide sources, keeping playlist and guide links to http and https', () => {
+    const config = loadConfig({
+      XTREAM_SERVER: 'iptv.example:8080',
+      XTREAM_USERNAME: 'made-up-user',
+      XTREAM_PASSWORD: 'made-up-pass',
+      M3U_URL: 'http://dvr.example:8089/devices/ANY/channels.m3u',
+    });
+    expect(config.guides).toEqual({
+      xtream: { server: 'iptv.example:8080', username: 'made-up-user', password: 'made-up-pass' },
+      m3uUrl: 'http://dvr.example:8089/devices/ANY/channels.m3u',
+      xmltvUrl: undefined,
+    });
+    expect(() => loadConfig({ XMLTV_URL: 'file:///etc/passwd' })).toThrow(ConfigError);
+  });
+
   it('allows plain http only for localhost', () => {
     expect(loadConfig({ PUBLIC_URL: 'http://localhost:8787' }).publicUrl).toBe('http://localhost:8787');
     expect(() => loadConfig({ PUBLIC_URL: 'http://bridge.lan:8787' })).toThrow(ConfigError);
@@ -50,6 +65,8 @@ describe('loadConfig', () => {
       LOG_LEVEL: 'loud',
       TOKEN_ENCRYPTION_KEY: 'hunter2-not-a-key',
       SESSION_SECRET: 'too-short-secret',
+      M3U_URL: 'ftp://made-up-user:made-up-pass@iptv.example/get.php',
+      XMLTV_URL: 'not a link, made-up-pass',
     };
     let message = '';
     try {
@@ -73,7 +90,8 @@ describe('.env.example', () => {
   it('loads as-is, with every secret left blank', () => {
     const env = readEnvExample();
     expect(() => loadConfig(env)).not.toThrow();
-    for (const secret of ['TOKEN_ENCRYPTION_KEY', 'YAHOO_CLIENT_SECRET', 'SESSION_SECRET', 'APNS_KEY_P8_BASE64']) {
+    const guides = ['XTREAM_SERVER', 'XTREAM_USERNAME', 'XTREAM_PASSWORD', 'M3U_URL', 'XMLTV_URL'];
+    for (const secret of ['TOKEN_ENCRYPTION_KEY', 'YAHOO_CLIENT_SECRET', 'SESSION_SECRET', 'APNS_KEY_P8_BASE64', ...guides]) {
       expect(env[secret], secret).toBe('');
     }
   });

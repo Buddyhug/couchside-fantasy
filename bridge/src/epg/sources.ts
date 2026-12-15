@@ -1,0 +1,105 @@
+import type { Config } from '../config.js';
+import type { Fetch } from '../yahoo/oauth.js';
+import { downloadAll, downloadText, linesOf } from './download.js';
+import { readM3u } from './m3u.js';
+import { GuideError, type GuideChannel, type GuideProgram } from './types.js';
+import { readXmltv, type XmltvRead } from './xmltv.js';
+import { xtreamAccount, xtreamApiUrl, xtreamChannels, xtreamGuideUrl, xtreamLogin, type XtreamAccount, type XtreamLogin } from './xtream.js';
+
+export type ReadOptions = { fetch: Fetch; signal?: AbortSignal };
+
+export type SourceChannels = {
+  channels: GuideChannel[];
+  /** Entries left out: films and series, or entries without an id or name. */
+  skipped: number;
+  /** The guide an M3U playlist names (url-tvg). It can carry a login: never log it. */
+  guideUrl?: string;
+};
+
+/** A source whose channel list and guide the bridge reads, from .env (HANDOFF 4.2: "a shared config"). */
+export type GuideSource = {
+  /** One Xtream source and one M3U source at most, so the kind is the id. */
+  id: 'xtream' | 'm3u';
+  /** For people, without the login: "Xtream at iptv.example". */
+  label: string;
+  /** Where the channels and guide come from, for recordings: the server and the setting, never the login. */
+  places: { channels: string; guide: string };
+  /** Whether the provider takes the login. Xtream only. */
+  account?: (options: ReadOptions) => Promise<XtreamAccount>;
+  channels: (options: ReadOptions) => Promise<SourceChannels>;
+  /** Reads the guide, keeping the programs `keep` wants. An M3U source needs the guide its playlist named, when XMLTV_URL is empty. */
+  guide: (keep: (program: GuideProgram) => boolean, options: ReadOptions, playlistGuide?: string) => Promise<XmltvRead>;
+};
+
+/** Channel lists: an IPTV provider's can run to 100 MB. */
+const CHANNELS = { maxBytes: 256 * 1_048_576, timeoutMs: 5 * 60_000 };
+/** Guides: a week of a big provider's listings can run past 500 MB, read as it arrives. */
+const GUIDE = { maxBytes: 2048 * 1_048_576, timeoutMs: 15 * 60_000 };
+const ACCOUNT = { maxBytes: 1_048_576, timeoutMs: 30_000 };
+
+/** The guide sources .env sets up, and what's wrong with the settings, if anything. */
+export function guideSources(config: Config): { sources: GuideSource[]; problems: string[] } {
+  const { xtream, m3uUrl, xmltvUrl } = config.guides;
+  const sources: GuideSource[] = [];
+  const problems: string[] = [];
+
+  if (xtream.server || xtream.username || xtream.password) {
+    const login = xtreamLogin(xtream.server ?? '', xtream.username, xtream.password);
+    if ('problem' in login) problems.push(login.problem);
+    else sources.push(xtreamSource(login));
+  }
+  if (m3uUrl) sources.push(m3uSource(m3uUrl, xmltvUrl));
+  else if (xmltvUrl) problems.push('XMLTV_URL is set without M3U_URL, the playlist it goes with.');
+  return { sources, problems };
+}
+
+function xtreamSource(login: XtreamLogin): GuideSource {
+  const json = async (action: string | undefined, options: ReadOptions, limits = CHANNELS) =>
+    parseJson(await downloadAll(xtreamApiUrl(login, action), { ...limits, ...options }));
+  return {
+    id: 'xtream',
+    label: `Xtream at ${login.host}`,
+    places: { channels: `${login.host}: player_api.php (XTREAM_SERVER)`, guide: `${login.host}: xmltv.php (XTREAM_SERVER)` },
+    account: async (options) => xtreamAccount(await json(undefined, options, ACCOUNT)),
+    channels: async (options) => {
+      const categories = await json('get_live_categories', options);
+      const streams = await json('get_live_streams', options);
+      if (!Array.isArray(streams)) throw new GuideError("its channel list wasn't a list, which happens when it turns the login down", 'login');
+      return xtreamChannels(categories, streams);
+    },
+    guide: (keep, options) => readXmltv(downloadText(xtreamGuideUrl(login), { ...GUIDE, ...options }), keep),
+  };
+}
+
+function m3uSource(m3uUrl: string, xmltvUrl: string | undefined): GuideSource {
+  const host = new URL(m3uUrl).hostname;
+  return {
+    id: 'm3u',
+    label: `M3U playlist at ${host}`,
+    places: {
+      channels: `${host}: M3U_URL`,
+      guide: xmltvUrl ? `${new URL(xmltvUrl).hostname}: XMLTV_URL` : `${host}: the guide the playlist names`,
+    },
+    channels: async (options) => readM3u(linesOf(downloadText(m3uUrl, { ...CHANNELS, ...options }))),
+    guide: (keep, options, playlistGuide) => {
+      const url = xmltvUrl ?? (playlistGuide === undefined ? undefined : webLink(playlistGuide, m3uUrl));
+      if (!url) return Promise.reject(new GuideError('it has no guide: the playlist names none, so set XMLTV_URL', 'format'));
+      return readXmltv(downloadText(url, { ...GUIDE, ...options }), keep);
+    },
+  };
+}
+
+/** A link the playlist gave, read against the playlist's own address; only http and https. */
+function webLink(link: string, base: string): string | undefined {
+  if (!URL.canParse(link, base)) return undefined;
+  const url = new URL(link, base);
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new GuideError("its answer wasn't JSON", 'format');
+  }
+}

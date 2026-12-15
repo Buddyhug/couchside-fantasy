@@ -14,6 +14,13 @@ const publicUrl = z
   }, 'must be an https:// URL (http:// is allowed only for localhost)')
   .transform((value) => value.replace(/\/+$/, ''));
 
+/** A playlist or guide link. It can carry a login, so error messages never repeat it. */
+const sourceUrl = z.string().refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const { protocol } = new URL(value);
+  return protocol === 'http:' || protocol === 'https:';
+}, 'must be an http:// or https:// link');
+
 const encryptionKey = z
   .string()
   .refine(
@@ -46,6 +53,12 @@ export const envSchema = z.object({
   TOKEN_ENCRYPTION_KEY: encryptionKey.optional(),
   YAHOO_CLIENT_ID: z.string().optional(),
   YAHOO_CLIENT_SECRET: z.string().optional(),
+  // Your own sources' guides, read and recorded on game days (Phase 3)
+  XTREAM_SERVER: z.string().optional(),
+  XTREAM_USERNAME: z.string().optional(),
+  XTREAM_PASSWORD: z.string().optional(),
+  M3U_URL: sourceUrl.optional(),
+  XMLTV_URL: sourceUrl.optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -64,6 +77,12 @@ export type Config = {
   publicUrl: string | undefined;
   tokenEncryptionKey: Buffer | undefined;
   yahoo: { clientId: string | undefined; clientSecret: string | undefined };
+  /** The sources whose guides the bridge reads (src/epg/). Their values can be logins: never log them. */
+  guides: {
+    xtream: { server: string | undefined; username: string | undefined; password: string | undefined };
+    m3uUrl: string | undefined;
+    xmltvUrl: string | undefined;
+  };
   sessionSecret: string | undefined;
   apns: {
     teamId: string | undefined;
@@ -105,6 +124,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     publicUrl: e.PUBLIC_URL,
     tokenEncryptionKey: e.TOKEN_ENCRYPTION_KEY,
     yahoo: { clientId: e.YAHOO_CLIENT_ID, clientSecret: e.YAHOO_CLIENT_SECRET },
+    guides: {
+      xtream: { server: e.XTREAM_SERVER, username: e.XTREAM_USERNAME, password: e.XTREAM_PASSWORD },
+      m3uUrl: e.M3U_URL,
+      xmltvUrl: e.XMLTV_URL,
+    },
     sessionSecret: e.SESSION_SECRET,
     apns: {
       teamId: e.APNS_TEAM_ID,

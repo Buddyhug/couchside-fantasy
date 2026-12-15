@@ -7,7 +7,7 @@ Real-world samples that the bridge's tests run against. Scrub every file before 
 | `yahoo/` | Yahoo Fantasy API responses: league, roster, matchup, player points | Phase 1 |
 | `sundays/` | Game-day recordings from `npm run record`, one `<date>.jsonl.br` per day (see `src/replay/recording.ts`) | Phase 1, now |
 | `feed/` | ESPN scoreboard answers, cut down to two games to stay small | Phase 1, now |
-| `epg/` | XMLTV and M3U samples from each of your sources | Phase 3 |
+| `epg/` | XMLTV and M3U samples from each of your sources | Phase 3, now |
 | `protocol/` | What the bridge sends, for the TV apps' tests to decode | Phase 1, now |
 
 Create each folder in the change that first uses it.
@@ -27,3 +27,8 @@ Create each folder in the change that first uses it.
 - `protocol/snapshot.json`: the `snapshot` the bridge sends for the made-up matchup and games, written by `test/live-ws.test.ts`. The TV apps' tests decode the same file, so both sides of the protocol stay in step (HANDOFF §5). After a deliberate protocol change, run `UPDATE_FIXTURES=1 npm test` and review the diff.
 - `feed/games-week14.json`: week 14's games in the protocol's `Game` shape, made up to go with the made-up Yahoo matchup on a Sunday at 5:40 PM ET: the early games over, two late games live (one with PHI in the red zone), one at halftime, Sunday night still to come, and NYJ on a bye. Its teams are real, and its scores aren't.
 - `feed/espn-scoreboard-*.json`: single answers from the same night. Each keeps that game and the first Sunday game: `live` (a down in progress), `redzone` (MIN 1st & 10 at the NE 15), `kickoff` (ESPN's red-zone flag during a kickoff, which the adapter ignores), `half` and `final`.
+- `epg/sunday.xml`: an XMLTV guide for Sunday 20 Dec 2026, made up in the shape Channels DVR and IPTV providers write. It has games under "NFL Football" with the teams in the subtitle or the title, pregame and postgame shows, RedZone, a whip-around show with no stop time, a Monday night game past the day's end, and other football. It also has the mistakes real guides make: bare ampersands (in text and in a channel id), times in Eastern and in UTC with and without an offset, a start time that can't be read, a program with no title, CDATA, and a second title in Spanish.
+- `epg/playlist.m3u`: an M3U playlist in Channels DVR's shape (a `url-tvg` header; `channel-id`, `channel-number`, `tvg-chno`, `tvg-id` and a `group-title` with a comma inside its quotes). It adds what IPTV playlists have: an `#EXTGRP` line, a film and a series whose links hold made-up login placeholders (never kept), and entries with no name.
+- `epg/xtream-*.json`: Xtream Codes answers, copied from the Apple TV kit's made-up fixtures in `apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/xtream/`. They hold an active, an expired and a refused account, plus live categories and streams whose ids are numbers, strings and nulls.
+
+  Before adding a real guide or playlist from your own sources, replace its channel names and ids with made-up ones and remove every link: a provider's links carry your login.
