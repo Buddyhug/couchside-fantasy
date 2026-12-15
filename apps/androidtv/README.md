@@ -89,7 +89,7 @@ Each field opens a typing screen. The Shield's keyboard works with the remote, b
 
 ## Editing channels
 
-A source's channel list can be edited on the Shield without changing the source. In Live TV, **Edit folders and channels** under a source opens the editor. Holding down OK on a folder or channel in Live TV offers the quick changes: hide it, add it to Favorites, or edit it.
+A source's channel list can be edited on the Shield without changing the source. In Live TV, **Edit folders and channels** under a source opens the editor, and so does the source's own screen in Sources. Holding down OK on a folder or channel in Live TV offers the quick changes: hide it, add it to Favorites, or edit it.
 
 - **Folders** (Xtream categories, M3U groups): show or hide, rename, put in order.
 - **Channels:** show or hide, rename, renumber, put in order, move to another folder, add to Favorites. A folder's shown channels can be numbered in order from a starting number.
@@ -101,6 +101,7 @@ To move a folder or channel, hold down OK on it and choose Move, then press up o
 It's the Apple TV app's editor ([../tvos/README.md](../tvos/README.md#editing-channels)), with the same rules for how edits apply (`EditedChannelList`), the same keys for channels (`ChannelKey`) and the same JSON, and the core runs the Swift tests, ported. What's different on the Shield:
 - **Where edits are kept.** Each source's edits are a file of their own in the app's no-backup folder (`channel-edits/<source id>.json`), written off the main thread. One source's edits are still capped at 256 KB, but there's no cap on every source's together: that one comes from tvOS's small settings store, and Android doesn't clear an app's files when space runs low. Removing a source removes its file. Android backup is off, so uninstalling Couchside loses them.
 - **Loading.** The Apple TV app loads an Xtream source's whole channel list. The Shield keeps loading a folder at a time, and loads the whole list only when it's needed: for Favorites, for a folder with channels moved into it, for the guide picker, and for Search. A provider with thousands of channels sends that list as one answer bigger than the 16 MB limit (below), so it goes to a file and is read a channel at a time.
+- **A way in from Sources.** Live TV's way into the editor comes after every one of the source's folders, and a provider can have hundreds, so a source's screen in Sources opens the editor too. The Apple TV app has only Live TV's.
 - **The remote.** Holding down OK takes the place of holding down the touch surface, and the D-pad moves a folder or channel. The editor's questions and menus open over the screen.
 
 ## Searching

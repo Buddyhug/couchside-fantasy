@@ -28,13 +28,18 @@ import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private const val EDIT = "edit"
 private const val REMOVE = "remove"
 private const val CONFIRM = "confirm"
 private const val CANCEL = "cancel"
 
-/** One saved source: where it comes from, and a way to remove it. */
+/**
+ * One saved source: where it comes from, a way into its channel editor, and a
+ * way to remove it. Live TV's way into the editor is below every one of the
+ * source's folders, which can be hundreds; this one is always close.
+ */
 @Composable
-fun SourceDetailScreen(sourceId: String, model: AppModel, onClose: () -> Unit) {
+fun SourceDetailScreen(sourceId: String, model: AppModel, onEdit: () -> Unit, onClose: () -> Unit) {
     val source = model.source(sourceId)
     if (source == null) {
         // Removed: back to the list.
@@ -45,7 +50,7 @@ fun SourceDetailScreen(sourceId: String, model: AppModel, onClose: () -> Unit) {
     var removing by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val focus = rememberFocusMemory(REMOVE)
+    val focus = rememberFocusMemory(EDIT)
 
     // Back while asking means no.
     BackHandler(enabled = confirming) {
@@ -65,15 +70,22 @@ fun SourceDetailScreen(sourceId: String, model: AppModel, onClose: () -> Unit) {
         source.maxStreams?.let { Detail("Streams at a time", it.toString()) }
         Spacer(Modifier.height(8.dp))
         if (!confirming) {
-            ActionButton(
-                "Remove this source",
-                onClick = {
-                    confirming = true
-                    focus.moveTo(CANCEL)
-                },
-                modifier = Modifier.remembersFocus(focus, REMOVE),
-                color = Palette.hot,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionButton(
+                    "Edit folders and channels",
+                    onClick = onEdit,
+                    modifier = Modifier.remembersFocus(focus, EDIT),
+                )
+                ActionButton(
+                    "Remove this source",
+                    onClick = {
+                        confirming = true
+                        focus.moveTo(CANCEL)
+                    },
+                    modifier = Modifier.remembersFocus(focus, REMOVE),
+                    color = Palette.hot,
+                )
+            }
         } else {
             val what = if (source.kind == SourceKind.XTREAM) "login" else "playlist"
             Panel {

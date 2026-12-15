@@ -162,7 +162,12 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             onEdit = { navigator.push(Screen.EnterText(it)) },
             onAdded = { navigator.popToRoot() },
         )
-        is Screen.SourceDetail -> SourceDetailScreen(screen.sourceId, model, onClose = { navigator.pop() })
+        is Screen.SourceDetail -> SourceDetailScreen(
+            screen.sourceId,
+            model,
+            onEdit = { navigator.push(Screen.SourceEditor(screen.sourceId)) },
+            onClose = { navigator.pop() },
+        )
         is Screen.Channels -> ChannelListScreen(
             screen,
             model,
