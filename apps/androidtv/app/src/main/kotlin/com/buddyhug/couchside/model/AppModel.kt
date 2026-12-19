@@ -28,11 +28,13 @@ import com.buddyhug.couchside.core.xtream.XtreamException
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.SourceStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
@@ -244,6 +246,26 @@ class AppModel(
         SourceKind.XTREAM -> xtreamLists.cached(source.id)
         SourceKind.M3U -> playlists.cached(source.id)
         SourceKind.APP -> LoadedChannels.EMPTY
+    }
+
+    /**
+     * Starts loading every source's whole list, such as while a search is
+     * being typed, so it's there to look through. A load that fails is
+     * tried again when it's asked for.
+     */
+    fun prefetchWholeLists() {
+        for (source in sources) {
+            if (cachedWholeList(source) != null) continue
+            scope.launch {
+                try {
+                    wholeList(source)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Whoever asks next sees it.
+                }
+            }
+        }
     }
 
     /**

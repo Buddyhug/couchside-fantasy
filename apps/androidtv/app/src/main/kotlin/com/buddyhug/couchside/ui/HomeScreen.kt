@@ -52,6 +52,7 @@ private const val TAB_LIVE = "tab:live"
 private const val TAB_SOURCES = "tab:sources"
 private const val ADD_XTREAM = "add:xtream"
 private const val ADD_M3U = "add:m3u"
+private const val SEARCH = "search"
 
 private fun folderKey(source: SourceConfig, folderId: String) = "folder:${source.id}:$folderId"
 
@@ -100,6 +101,7 @@ fun HomeScreen(model: AppModel, navigator: Navigator) {
             LIVE_TV -> LiveTvList(
                 model,
                 focus,
+                onSearch = { openSearch(navigator, model) },
                 onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
                 onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
             )
@@ -135,16 +137,17 @@ private fun TabChip(label: String, selected: Boolean, onSelect: () -> Unit, modi
 }
 
 /**
- * Each source's favorites and folders, which are Xtream categories or M3U
- * groups, as the person has edited them, and the way into the editor.
- * Selecting a folder opens its channels. Holding OK on one offers to hide
- * it.
+ * Search, then each source's favorites and folders, which are Xtream
+ * categories or M3U groups, as the person has edited them, and the way into
+ * the editor. Selecting a folder opens its channels. Holding OK on one
+ * offers to hide it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun LiveTvList(
     model: AppModel,
     focus: FocusMemory,
+    onSearch: () -> Unit,
     onOpen: (SourceConfig, ChannelListContent) -> Unit,
     onEdit: (SourceConfig) -> Unit,
 ) {
@@ -188,6 +191,7 @@ private fun LiveTvList(
             buildSet {
                 add(TAB_LIVE)
                 add(TAB_SOURCES)
+                add(SEARCH)
                 for (source in model.sources) {
                     if (model.edits(source).favorites.isNotEmpty()) add(favoritesKey(source))
                     shown[source.id]?.forEach { add(folderKey(source, it.id)) }
@@ -209,6 +213,14 @@ private fun LiveTvList(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         editProblem?.let { item(key = "edit-problem") { ProblemText(it) } }
+        item(key = SEARCH) {
+            ListRow(
+                "Search",
+                onClick = onSearch,
+                subtitle = "Find a channel by name or number, in every source",
+                modifier = Modifier.remembersFocus(focus, SEARCH),
+            )
+        }
         for (source in model.sources) {
             item(key = "header:${source.id}") { SectionHeader(source.label) }
             val problem = problems[source.id]

@@ -223,9 +223,12 @@ internal fun applyEdit(model: AppModel, source: SourceConfig, change: (ChannelEd
     e.message
 }
 
-/** A channel: its logo, number and name, and what's on now and next. */
+/**
+ * A channel: its logo, number and name, and what's on now and next. A
+ * [detail], such as the folder it's in, shows after the name.
+ */
 @Composable
-private fun ChannelRow(
+internal fun ChannelRow(
     channel: LiveChannel,
     source: SourceConfig,
     model: AppModel,
@@ -234,6 +237,7 @@ private fun ChannelRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    detail: String? = null,
 ) {
     val guide by rememberGuide(model, source, channel)
     FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), onLongClick = onLongClick) {
@@ -252,7 +256,27 @@ private fun ChannelRow(
                 Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(channel.name, color = Palette.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        channel.name,
+                        color = Palette.text,
+                        fontSize = 17.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (detail != null) {
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            detail,
+                            color = Palette.dim,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 300.dp),
+                        )
+                    }
+                }
                 guide?.let {
                     val now = clock.value
                     GuideLines(it.nowNext(now), now)

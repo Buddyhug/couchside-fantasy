@@ -1,0 +1,361 @@
+package com.buddyhug.couchside.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.channels.ChannelEdits
+import com.buddyhug.couchside.core.channels.ChannelList
+import com.buddyhug.couchside.core.channels.ChannelSearchResult
+import com.buddyhug.couchside.core.channels.EditedChannelList
+import com.buddyhug.couchside.core.channels.FolderSearchResult
+import com.buddyhug.couchside.core.channels.SearchMatch
+import com.buddyhug.couchside.core.channels.SearchQuery
+import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.channels.search
+import com.buddyhug.couchside.core.channels.searchFolders
+import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.ChannelListContent
+import com.buddyhug.couchside.model.LiveChannel
+import com.buddyhug.couchside.model.LoadedChannels
+import com.buddyhug.couchside.model.problemText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The search field's row. */
+internal const val SEARCH_FIELD = "field"
+
+/** Focus goes to the best match once the results show. */
+private const val FIRST_RESULT = "first"
+
+private const val RETRY = "retry"
+
+/** The most rows shown at once, which keeps a long list quick. Typing more of a name finds the others. */
+private const val LIMIT = 200
+
+private fun channelKey(sourceId: String, channelId: String) = "channel:$sourceId:$channelId"
+
+private fun folderKey(sourceId: String, folderId: String) = "folder:$sourceId:$folderId"
+
+/** Opens Search with the keyboard up, and starts loading every channel there is to search. */
+internal fun openSearch(navigator: Navigator, model: AppModel) {
+    model.prefetchWholeLists()
+    val search = Screen.Search()
+    navigator.push(search)
+    navigator.push(Screen.EnterText(searchEntry(search)))
+}
+
+/** Typing what to search for. */
+private fun searchEntry(screen: Screen.Search) = TextEntry(
+    "Search channels and folders",
+    screen.query.value,
+    hint = "A name, or part of one, such as espn. Or a channel's number.",
+) {
+    screen.query.value = it.trim()
+    screen.focusKey.value = FIRST_RESULT
+}
+
+/** A row of results: a channel to play, or a folder to open. */
+internal sealed interface Found {
+    val key: String
+    val source: SourceConfig
+
+    class Channel(override val source: SourceConfig, val channel: LiveChannel, val result: ChannelSearchResult) : Found {
+        override val key = channelKey(source.id, channel.id)
+    }
+
+    class Folder(override val source: SourceConfig, val result: FolderSearchResult) : Found {
+        override val key = folderKey(source.id, result.folder.id)
+    }
+}
+
+/**
+ * What a search found: the rows to show, and how many there were in all.
+ * [searched] holds the sources whose channels it looked through.
+ */
+internal class SearchResults(val query: String, val rows: List<Found>, val total: Int, val searched: Set<String>)
+
+/**
+ * Finds channels by name or number, and folders by name, in every source,
+ * as Live TV shows them. Selecting a channel plays it, and up and down then
+ * move through the channels found in its source; selecting a folder opens
+ * it. Holding OK on a channel offers to favorite it or go to its folder.
+ */
+@Composable
+fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
+    val query by screen.query
+    val sources = model.sources
+    // Shown at once when they loaded a moment ago, such as on the way back from a channel.
+    val lists = remember {
+        mutableStateMapOf<String, LoadedChannels>().apply {
+            for (source in sources) model.cachedWholeList(source)?.let { put(source.id, it) }
+        }
+    }
+    val folders = remember {
+        mutableStateMapOf<String, List<SourceFolder>>().apply {
+            for (source in sources) model.cachedFolders(source)?.let { put(source.id, it) }
+        }
+    }
+    val problems = remember { mutableStateMapOf<String, String>() }
+    var attempt by remember { mutableIntStateOf(0) }
+    var playProblem by remember { mutableStateOf<String?>(null) }
+    var menuFor by remember { mutableStateOf<Found.Channel?>(null) }
+    val focus = remember { FocusMemory(screen.focusKey) }
+    // While focus is owed to a row, such as the best match while channels still load, a row that the
+    // Shield focuses by itself, as when the row with focus goes away, doesn't count.
+    val owed = { key: String -> { !focus.pending || focus.key == key } }
+    val listState = rememberLazyListState()
+    val clock = rememberMinuteClock()
+
+    LaunchedEffect(sources, attempt) {
+        for (source in sources) {
+            if (lists.containsKey(source.id) || problems.containsKey(source.id)) continue
+            // Each source on its own, so a slow one doesn't hold up the rest. Folders come first: they're quicker.
+            launch {
+                try {
+                    if (!folders.containsKey(source.id)) folders[source.id] = model.folders(source)
+                    lists[source.id] = model.wholeList(source)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problems[source.id] = problemText(e)
+                }
+            }
+        }
+    }
+
+    val edits = sources.associate { it.id to model.edits(it) }
+    val loadedLists = lists.toMap()
+    val loadedFolders = folders.toMap()
+    // Starts with the last results, so they're there at once on the way back from a channel.
+    val results by produceState(screen.results.value, query, sources, edits, loadedLists, loadedFolders) {
+        val found = withContext(Dispatchers.Default) { find(query, sources, loadedLists, loadedFolders, edits) }
+        value = found
+        screen.results.value = found
+    }
+    val current = results?.takeIf { it.query == query }
+    // A list that just loaded is searched a moment later: until then, the results are missing its channels.
+    val upToDate = current != null && current.searched == loadedLists.keys
+    val rows = current?.rows.orEmpty()
+    val loading = sources.filter { !lists.containsKey(it.id) && !problems.containsKey(it.id) }
+    val several = sources.size > 1
+
+    val keys = remember(rows, problems.isEmpty()) {
+        buildSet {
+            add(SEARCH_FIELD)
+            if (problems.isNotEmpty()) add(RETRY)
+            rows.forEach { add(it.key) }
+        }
+    }
+    FocusFallback(
+        focus,
+        keys,
+        fallback = rows.firstOrNull()?.key ?: if (problems.isEmpty()) SEARCH_FIELD else RETRY,
+        settled = query.isEmpty() || (upToDate && loading.isEmpty()),
+    )
+
+    // Back from a channel played from here: bring it into view, so it can take focus.
+    LaunchedEffect(rows) {
+        val index = rows.indexOfFirst { it.key == focus.key }
+        if (index < 0) return@LaunchedEffect
+        withFrameNanos { }
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            listState.scrollToItem(maxOf(0, index - 2))
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
+        ScreenTitle("Search", subtitle = "Live TV")
+        Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FieldRow(
+                "Search channels and folders",
+                query,
+                onClick = { navigator.push(Screen.EnterText(searchEntry(screen))) },
+                modifier = Modifier.remembersFocus(focus, SEARCH_FIELD, records = owed(SEARCH_FIELD)),
+            )
+            playProblem?.let { ProblemText(it) }
+            if (sources.isEmpty()) Message("Add a source to search its channels.")
+            for (source in sources) {
+                problems[source.id]?.let { Message("Couldn't search ${source.label}: $it") }
+            }
+            if (problems.isNotEmpty()) {
+                ActionButton(
+                    "Try again",
+                    onClick = {
+                        problems.clear()
+                        attempt += 1
+                        focus.moveTo(FIRST_RESULT)
+                    },
+                    modifier = Modifier.remembersFocus(focus, RETRY, records = owed(RETRY)),
+                )
+            }
+            when {
+                query.isEmpty() -> Message("Type a channel's name or number, or a folder's name, to find it in every source.")
+                loading.isNotEmpty() -> Loading("Loading channels from ${loading.joinToString { it.label }}…")
+                !upToDate && rows.isEmpty() -> Loading("Searching…")
+                // When no source could be searched, the problems above say so.
+                rows.isEmpty() -> when {
+                    problems.isEmpty() -> Message("Nothing matches “$query”.")
+                    problems.size < sources.size -> Message("Nothing matches “$query” in your other sources.")
+                }
+                else -> {
+                    val total = current?.total ?: rows.size
+                    SectionHeader(if (total == 1) "1 match" else "$total matches")
+                }
+            }
+        }
+        if (rows.isNotEmpty()) {
+            val numbered = remember(rows) { rows.any { it is Found.Channel && it.channel.number != null } }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.widthIn(max = 900.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 27.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(rows, key = { it.key }) { row ->
+                    when (row) {
+                        is Found.Channel -> ChannelRow(
+                            row.channel,
+                            row.source,
+                            model,
+                            clock,
+                            numbered,
+                            onClick = {
+                                if (model.streamUrl(row.channel, row.source) == null) {
+                                    playProblem = "Couldn't make a stream address for this channel."
+                                } else {
+                                    playProblem = null
+                                    play(row, rows, navigator, screen)
+                                }
+                            },
+                            onLongClick = { menuFor = row },
+                            modifier = Modifier.remembersFocus(focus, row.key, records = owed(row.key)),
+                            detail = channelDetail(row, several),
+                        )
+                        is Found.Folder -> ListRow(
+                            row.result.folder.name,
+                            onClick = {
+                                val folder = row.result.folder
+                                navigator.push(Screen.Channels(row.source.id, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))))
+                            },
+                            subtitle = if (several) "Folder · ${row.source.label}" else "Folder",
+                            modifier = Modifier.remembersFocus(focus, row.key, records = owed(row.key)),
+                        )
+                    }
+                }
+                val total = current?.total ?: 0
+                if (total > rows.size) {
+                    item(key = "more") { Footnote("Showing ${rows.size} of $total. Type more of the name to find the others.") }
+                }
+            }
+        }
+    }
+
+    menuFor?.let { row ->
+        val source = row.source
+        val favorite = row.result.channel.isFavorite
+        val folder = row.result.folder
+        ActionMenu(
+            row.channel.name,
+            listOf(
+                MenuAction(if (favorite) "Remove from Favorites" else "Add to Favorites") {
+                    playProblem = applyEdit(model, source) { it.withFavorite(row.channel.id, !favorite) }
+                },
+                if (folder == null || folder.isHidden) {
+                    MenuAction("Go to Favorites") {
+                        navigator.push(Screen.Channels(source.id, ChannelListContent.Favorites).focusOn(row.channel.id))
+                    }
+                } else {
+                    MenuAction("Go to ${folder.name}") {
+                        val content = ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))
+                        navigator.push(Screen.Channels(source.id, content).focusOn(row.channel.id))
+                    }
+                },
+            ),
+            onDismiss = { menuFor = null },
+        )
+    }
+}
+
+/** Where a channel was found: its folder, and its source when there are several. A star marks a favorite. */
+private fun channelDetail(row: Found.Channel, several: Boolean): String {
+    val result = row.result
+    val folder = result.folder?.takeIf { !it.isHidden }?.name ?: "Favorites"
+    val place = if (several) "$folder · ${row.source.label}" else folder
+    return if (result.channel.isFavorite) "★ $place" else place
+}
+
+/** Plays a channel found, with the others found in its source for up and down. */
+private fun play(row: Found.Channel, rows: List<Found>, navigator: Navigator, screen: Screen.Search) {
+    val source = row.source
+    val channels = rows.filterIsInstance<Found.Channel>().filter { it.source.id == source.id }.map { it.channel }
+    val index = channels.indexOfFirst { it.id == row.channel.id }
+    navigator.push(
+        Screen.Player(source.id, channels, maxOf(index, 0), onChannel = { screen.focusKey.value = channelKey(source.id, it) }),
+    )
+}
+
+/** A channel list that shows [channelId] with focus. */
+private fun Screen.Channels.focusOn(channelId: String) = apply { focusKey.value = channelId }
+
+/**
+ * Searches every source's channels and folders for [text]. Matches of each
+ * kind come best first; channels come before folders that match as well,
+ * and sources in their order.
+ */
+private suspend fun find(
+    text: String,
+    sources: List<SourceConfig>,
+    lists: Map<String, LoadedChannels>,
+    folders: Map<String, List<SourceFolder>>,
+    edits: Map<String, ChannelEdits>,
+): SearchResults {
+    val query = SearchQuery(text)
+    if (query.isEmpty) return SearchResults(text, emptyList(), 0, lists.keys)
+    // Each match with what to sort it by, before anything is made for it to show.
+    class Hit(val match: SearchMatch, val isFolder: Boolean, val sourceIndex: Int, val make: () -> Found?)
+    val hits = ArrayList<Hit>()
+    sources.forEachIndexed { sourceIndex, source ->
+        currentCoroutineContext().ensureActive()
+        val sourceEdits = edits[source.id] ?: ChannelEdits.NONE
+        val loaded = lists[source.id]
+        if (loaded != null) {
+            for (result in EditedChannelList(loaded.list, sourceEdits).search(query)) {
+                hits += Hit(result.match, isFolder = false, sourceIndex) {
+                    loaded.channel(result.channel.id)?.withEdits(result.channel)?.let { Found.Channel(source, it, result) }
+                }
+            }
+        }
+        val folderList = loaded?.list ?: folders[source.id]?.let { ChannelList(it) }
+        if (folderList != null) {
+            for (result in EditedChannelList(folderList, sourceEdits).searchFolders(query)) {
+                hits += Hit(result.match, isFolder = true, sourceIndex) { Found.Folder(source, result) }
+            }
+        }
+    }
+    // A stable sort, so each source's matches keep their order.
+    val sorted = hits.sortedWith(compareBy<Hit>({ it.match }, { it.isFolder }, { it.sourceIndex }))
+    return SearchResults(text, sorted.asSequence().mapNotNull { it.make() }.take(LIMIT).toList(), hits.size, lists.keys)
+}
