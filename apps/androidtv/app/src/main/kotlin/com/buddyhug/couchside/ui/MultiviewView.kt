@@ -37,6 +37,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.MultiviewTile
@@ -280,16 +282,38 @@ private fun TileVideo(
     http: OkHttpClient,
 ) {
     val context = LocalContext.current
-    val playback = remember(source.id, channel.id) {
-        LivePlayback(context, http, model.trackPreferences, handleAudioFocus = false, maxVideoHeight = 1080)
+    val preferHls = model.trackPreferences.preferHls
+    val preferSoftwareDecoders = model.trackPreferences.preferSoftwareDecoders
+    val playback = remember(source.id, channel.id, preferSoftwareDecoders) {
+        LivePlayback(
+            context,
+            http,
+            model.trackPreferences,
+            handleAudioFocus = false,
+            maxVideoHeight = 1080,
+            preferSoftwareDecoders = preferSoftwareDecoders,
+            disableTextTracks = true,
+        )
     }
     DisposableEffect(playback) {
         playback.start()
         onDispose { playback.release() }
     }
-    LaunchedEffect(source.id, channel.id) {
-        val url = model.streamUrl(channel, source)
-        if (url != null) playback.play(url, userAgent = source.player?.userAgent)
+    LaunchedEffect(playback, source.id, channel.id, preferHls) {
+        val primaryUrl: String?
+        val fallbackUrl: String?
+        if (source.kind == SourceKind.XTREAM && channel.origin is LiveChannel.Origin.Xtream) {
+            val primaryFmt = if (preferHls) XtreamStreamFormat.HLS else XtreamStreamFormat.MPEG_TS
+            val fallbackFmt = if (preferHls) XtreamStreamFormat.MPEG_TS else XtreamStreamFormat.HLS
+            primaryUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, primaryFmt)
+            fallbackUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, fallbackFmt)
+        } else {
+            primaryUrl = model.streamUrl(channel, source)
+            fallbackUrl = null
+        }
+        if (primaryUrl != null) {
+            playback.play(primaryUrl, userAgent = source.player?.userAgent, fallbackUrl = fallbackUrl)
+        }
     }
     LaunchedEffect(hasAudio, playback) {
         playback.setMuted(!hasAudio)

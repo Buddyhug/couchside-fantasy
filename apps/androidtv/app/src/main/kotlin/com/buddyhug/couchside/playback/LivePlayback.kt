@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.playback
 
 import android.content.Context
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.CaptioningManager
@@ -8,35 +9,96 @@ import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
 import androidx.media3.exoplayer.upstream.DefaultAllocator
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.Locale
-import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 
 /**
- * Plays one live channel at a time through ExoPlayer. A stream can be
- * MPEG-TS or HLS; one whose address doesn't say which is read as MPEG-TS
- * first, then as HLS. Stream addresses carry logins, so nothing here logs or
+ * Credential-safe snapshot of what the player is currently decoding, for the
+ * player's options menu and diagnostics. Never holds URLs or logins.
+ */
+data class StreamDiagnostics(
+    val container: String? = null,
+    val videoWidth: Int = Format.NO_VALUE,
+    val videoHeight: Int = Format.NO_VALUE,
+    val frameRate: Float = Format.NO_VALUE.toFloat(),
+    val videoCodec: String? = null,
+    val videoDecoder: String? = null,
+    val audioCodec: String? = null,
+    val audioChannels: Int = Format.NO_VALUE,
+    val audioDecoder: String? = null,
+    val droppedFrames: Int = 0,
+    val rebuffers: Int = 0,
+) {
+    /** Compact one-line summary, such as `HLS · 1080p60 H.264 (HW) · 5.1 AC-3 (FFmpeg)`. */
+    fun summary(): String? {
+        val parts = buildList {
+            container?.let { add(it) }
+            val video = buildList {
+                if (videoHeight > 0) {
+                    val fps = if (frameRate > 1f) "${frameRate.roundToInt()}" else ""
+                    add("${videoHeight}p$fps")
+                }
+                videoCodec?.let { add(it) }
+                videoDecoder?.let { add("(${decoderTag(it)})") }
+            }.joinToString(" ")
+            if (video.isNotEmpty()) add(video)
+            val audio = buildList {
+                channelLabel(audioChannels)?.let { add(it) }
+                audioCodec?.let { add(it) }
+                audioDecoder?.let { add("(${decoderTag(it)})") }
+            }.joinToString(" ")
+            if (audio.isNotEmpty()) add(audio)
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+}
+
+/**
+ * Plays one live channel at a time through ExoPlayer.
+ *
+ * Supports both HLS (`.m3u8`) and raw MPEG-TS (`.ts`), with explicit TS payload
+ * extraction flags on both paths, Shield hardware decoding with FFmpeg software
+ * fallback (`NextRenderersFactory`), asynchronous MediaCodec queueing on
+ * Android 11, unit-speed live playback (no live-edge chasing or passthrough
+ * resampling stalls), isolated HTTP/1.1 streaming, and automatic recovery from
+ * transient IPTV drops. Stream addresses carry logins, so nothing here logs or
  * shows them: problems are put in plain words instead. Use it from the main
  * thread.
  */
@@ -47,6 +109,8 @@ class LivePlayback(
     private val preferences: TrackPreferences,
     handleAudioFocus: Boolean = true,
     maxVideoHeight: Int? = null,
+    preferSoftwareDecoders: Boolean = false,
+    disableTextTracks: Boolean = false,
 ) {
     sealed interface State {
         data object Loading : State
@@ -59,6 +123,9 @@ class LivePlayback(
     var state: State by mutableStateOf(State.Loading)
         private set
 
+    var diagnostics: StreamDiagnostics by mutableStateOf(StreamDiagnostics())
+        private set
+
     /**
      * Who the channel's server is asked as: null for Couchside, whose
      * User-Agent the client sends. ExoPlayer's loading threads read it.
@@ -66,45 +133,84 @@ class LivePlayback(
     @Volatile
     private var userAgent: String? = null
 
-    private val streamHttp: OkHttpClient = http.newBuilder()
-        .protocols(listOf(Protocol.HTTP_1_1))
-        .retryOnConnectionFailure(true)
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .build()
+    private val lowMemory = maxVideoHeight != null
+
+    private val dataSourceFactory = ResolvingDataSource.Factory(OkHttpDataSource.Factory(http)) { spec ->
+        userAgent?.let { spec.withAdditionalHeaders(mapOf("User-Agent" to it)) } ?: spec
+    }
+
+    private val loadErrorHandlingPolicy = LiveLoadErrorHandlingPolicy()
+
+    private val hlsSourceFactory = HlsMediaSource.Factory(dataSourceFactory)
+        .setExtractorFactory(
+            DefaultHlsExtractorFactory(
+                TS_PAYLOAD_FLAGS,
+                /* exposeCea608WhenMissingDeclarations = */ true,
+            ),
+        )
+        .setAllowChunklessPreparation(false)
+        .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+
+    private val progressiveSourceFactory = DefaultMediaSourceFactory(
+        dataSourceFactory,
+        DefaultExtractorsFactory()
+            .setTsExtractorFlags(TS_PAYLOAD_FLAGS)
+            .setConstantBitrateSeekingEnabled(false),
+    ).setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+
+    private val renderersFactory = NextRenderersFactory(context)
+        .setExtensionRendererMode(
+            if (preferSoftwareDecoders) {
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+            } else {
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+            },
+        )
+        .setEnableDecoderFallback(true)
+        // Media3 defaults to synchronous MediaCodec queueing on API 30 (Shield Android 11);
+        // async queueing offloads buffer handling off the playback thread to prevent frame drops.
+        .forceEnableMediaCodecAsynchronousQueueing()
 
     private val loadControl = DefaultLoadControl.Builder()
         .setAllocator(DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
-        .setBufferDurationsMs(
-            /* minBufferMs = */ 20_000,
-            /* maxBufferMs = */ 45_000,
-            /* bufferForPlaybackMs = */ 1_500,
-            /* bufferForPlaybackAfterRebufferMs = */ 2_500,
-        )
-        .setPrioritizeTimeOverSizeThresholds(true)
+        .apply {
+            if (lowMemory) {
+                setBufferDurationsMs(
+                    /* minBufferMs = */ 8_000,
+                    /* maxBufferMs = */ 15_000,
+                    /* bufferForPlaybackMs = */ 2_000,
+                    /* bufferForPlaybackAfterRebufferMs = */ 4_000,
+                )
+                setTargetBufferBytes(10 * 1024 * 1024)
+            } else {
+                setBufferDurationsMs(
+                    /* minBufferMs = */ 15_000,
+                    /* maxBufferMs = */ 30_000,
+                    /* bufferForPlaybackMs = */ 3_000,
+                    /* bufferForPlaybackAfterRebufferMs = */ 6_000,
+                )
+                // Keep buffer bounded on the Shield's 192 MB JVM heap to avoid GC pauses.
+                setTargetBufferBytes(32 * 1024 * 1024)
+            }
+        }
+        .setPrioritizeTimeOverSizeThresholds(false)
         .setBackBuffer(/* backBufferDurationMs = */ 0, /* retainBackBufferFromKeyframe = */ false)
         .build()
 
-    val player: ExoPlayer = ExoPlayer.Builder(context)
+    val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory)
+        .setMediaSourceFactory(progressiveSourceFactory)
         .setLoadControl(loadControl)
+        // Lock live playback to 1.0x so ExoPlayer never chases the live edge into an HLS
+        // segment stall and never time-stretches Dolby/DTS passthrough audio.
         .setLivePlaybackSpeedControl(
             DefaultLivePlaybackSpeedControl.Builder()
-                .setFallbackMinPlaybackSpeed(0.98f)
-                .setFallbackMaxPlaybackSpeed(1.02f)
+                .setFallbackMinPlaybackSpeed(1.0f)
+                .setFallbackMaxPlaybackSpeed(1.0f)
+                .setTargetLiveOffsetIncrementOnRebufferMs(2_000L)
                 .build(),
         )
-        .setMediaSourceFactory(
-            DefaultMediaSourceFactory(
-                ResolvingDataSource.Factory(OkHttpDataSource.Factory(streamHttp)) { spec ->
-                    userAgent?.let { spec.withAdditionalHeaders(mapOf("User-Agent" to it)) } ?: spec
-                },
-                // Many IPTV streams start between keyframes; without this they stay black until one comes.
-                DefaultExtractorsFactory().setTsExtractorFlags(
-                    DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-                        DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
-                ),
-            ),
-        )
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .setStuckBufferingDetectionTimeoutMs(STUCK_BUFFERING_TIMEOUT_MS)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
             /* handleAudioFocus = */ handleAudioFocus,
@@ -131,7 +237,10 @@ class LivePlayback(
         private set
 
     private var url: String? = null
-    private var triedHls = false
+    private var fallbackUrl: String? = null
+    private var usedFallbackUrl = false
+    private var triedForceHls = false
+    private var hasPlayedCurrentStream = false
     private var started = false
     private var released = false
 
@@ -142,15 +251,21 @@ class LivePlayback(
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
                 Player.STATE_READY -> {
-                    Log.i("CouchsidePlayback", "READY buffered=${player.totalBufferedDuration}ms")
+                    hasPlayedCurrentStream = true
+                    Log.i(TAG, "READY buffered=${player.totalBufferedDuration}ms container=${diagnostics.container}")
                     state = State.Playing
                 }
                 Player.STATE_BUFFERING -> {
-                    Log.i("CouchsidePlayback", "BUFFERING buffered=${player.totalBufferedDuration}ms")
+                    if (hasPlayedCurrentStream) {
+                        diagnostics = diagnostics.copy(rebuffers = diagnostics.rebuffers + 1)
+                    }
+                    Log.i(TAG, "BUFFERING buffered=${player.totalBufferedDuration}ms rebuffers=${diagnostics.rebuffers}")
                     if (state !is State.Failed) state = State.Loading
                 }
-                Player.STATE_ENDED ->
+                Player.STATE_ENDED -> {
+                    Log.w(TAG, "ENDED hasPlayed=$hasPlayedCurrentStream")
                     if (!reconnect()) state = State.Failed("The channel stopped sending. Press OK to try again.")
+                }
                 else -> Unit
             }
         }
@@ -161,28 +276,132 @@ class LivePlayback(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            val wasPlaying = state == State.Playing
+            val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
+            val causeName = error.cause?.javaClass?.simpleName ?: "none"
+            Log.w(
+                TAG,
+                "ERROR code=${error.errorCodeName}(${error.errorCode}) status=$status cause=$causeName " +
+                    "hasPlayed=$hasPlayedCurrentStream usedFallback=$usedFallbackUrl",
+            )
             when {
                 // Fell too far behind live: jump back to now.
                 error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
+                    state = State.Loading
                     player.seekToDefaultPosition()
                     player.prepare()
+                    player.playWhenReady = true
                 }
-                !triedHls && error.findCause<UnrecognizedInputFormatException>() != null -> {
-                    triedHls = true
-                    load(asHls = true)
+                // Server returned an HLS playlist at a .ts or extensionless address.
+                !triedForceHls && error.findCause<UnrecognizedInputFormatException>() != null -> {
+                    triedForceHls = true
+                    url?.let { load(it, forceHls = true) }
                 }
-                wasPlaying && error.errorCode in IO_ERRORS && reconnect() -> Unit
+                // Initial load failed on one format (e.g. HLS 404/parse error): try alternate format (MPEG-TS).
+                !hasPlayedCurrentStream && !usedFallbackUrl && fallbackUrl != null && status != 401 && status != 403 -> {
+                    usedFallbackUrl = true
+                    triedForceHls = false
+                    url = fallbackUrl
+                    Log.i(TAG, "Falling back to alternate stream format")
+                    fallbackUrl?.let { load(it, forceHls = false) }
+                }
+                // Mid-stream transient drop, timeout, or recoverable codec hiccup: reconnect cleanly.
+                hasPlayedCurrentStream && isRecoverableError(error, status) && reconnect() -> Unit
                 else -> state = State.Failed(problemText(error))
             }
         }
     }
 
+    private val analytics = object : AnalyticsListener {
+        override fun onVideoDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long,
+        ) {
+            diagnostics = diagnostics.copy(videoDecoder = decoderName)
+            Log.i(TAG, "Video decoder=$decoderName init=${initializationDurationMs}ms")
+        }
+
+        override fun onVideoInputFormatChanged(
+            eventTime: AnalyticsListener.EventTime,
+            format: Format,
+            decoderReuseEvaluation: DecoderReuseEvaluation?,
+        ) {
+            diagnostics = diagnostics.copy(
+                videoWidth = format.width,
+                videoHeight = format.height,
+                frameRate = format.frameRate,
+                videoCodec = videoCodecLabel(format.sampleMimeType),
+            )
+            Log.i(TAG, "Video format=${format.width}x${format.height}@${format.frameRate} mime=${format.sampleMimeType}")
+        }
+
+        override fun onAudioDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long,
+        ) {
+            diagnostics = diagnostics.copy(audioDecoder = decoderName)
+            Log.i(TAG, "Audio decoder=$decoderName init=${initializationDurationMs}ms")
+        }
+
+        override fun onAudioInputFormatChanged(
+            eventTime: AnalyticsListener.EventTime,
+            format: Format,
+            decoderReuseEvaluation: DecoderReuseEvaluation?,
+        ) {
+            diagnostics = diagnostics.copy(
+                audioCodec = audioCodecLabel(format.sampleMimeType),
+                audioChannels = format.channelCount,
+            )
+            Log.i(TAG, "Audio format=${format.channelCount}ch@${format.sampleRate}Hz mime=${format.sampleMimeType}")
+        }
+
+        override fun onDroppedVideoFrames(
+            eventTime: AnalyticsListener.EventTime,
+            droppedFrames: Int,
+            elapsedMs: Long,
+        ) {
+            diagnostics = diagnostics.copy(droppedFrames = diagnostics.droppedFrames + droppedFrames)
+            Log.w(TAG, "Dropped $droppedFrames video frames in ${elapsedMs}ms (total=${diagnostics.droppedFrames})")
+        }
+
+        override fun onAudioUnderrun(
+            eventTime: AnalyticsListener.EventTime,
+            bufferSize: Int,
+            bufferSizeMs: Long,
+            elapsedSinceLastFeedMs: Long,
+        ) {
+            Log.w(TAG, "Audio underrun buffer=${bufferSizeMs}ms elapsed=${elapsedSinceLastFeedMs}ms")
+        }
+
+        override fun onLoadError(
+            eventTime: AnalyticsListener.EventTime,
+            loadEventInfo: LoadEventInfo,
+            mediaLoadData: MediaLoadData,
+            error: IOException,
+            wasCanceled: Boolean,
+        ) {
+            val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
+            Log.w(
+                TAG,
+                "LoadError dataType=${mediaLoadData.dataType} status=$status " +
+                    "error=${error.javaClass.simpleName} canceled=$wasCanceled",
+            )
+        }
+    }
+
     init {
         player.addListener(listener)
+        player.addAnalyticsListener(analytics)
         // Until the person picks in the player, captions follow the Shield's own captions setting.
         val captioning = context.getSystemService(CaptioningManager::class.java)
-        val captionsOn = preferences.captionsOn ?: (captioning?.isEnabled == true)
+        val captionsOn = if (disableTextTracks) {
+            false
+        } else {
+            preferences.captionsOn ?: (captioning?.isEnabled == true)
+        }
         val captionsLanguage = if (preferences.captionsOn == null) captioning?.locale?.toLanguageTag() else preferences.captionsLanguage
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguage(preferences.audioLanguage)
@@ -213,25 +432,34 @@ class LivePlayback(
         player.trackSelectionParameters = parameters.build()
     }
 
-    /** Plays [url] from its live edge, asking as [userAgent], or as Couchside when it's null. */
-    fun play(url: String, userAgent: String?) {
+    /**
+     * Plays [url] from its live edge, asking as [userAgent] (or Couchside when
+     * null). If [fallbackUrl] is given and initial loading of [url] fails, the
+     * player automatically retries with [fallbackUrl] (e.g. HLS -> MPEG-TS).
+     */
+    fun play(url: String, userAgent: String?, fallbackUrl: String? = null) {
         if (released) return
         this.url = url
+        this.fallbackUrl = fallbackUrl?.takeIf { it != url }
         this.userAgent = userAgent
-        triedHls = false
+        usedFallbackUrl = false
+        triedForceHls = false
+        hasPlayedCurrentStream = false
         reconnects.clear()
-        load(asHls = false)
+        load(url, forceHls = false)
     }
 
     /** Opens the channel again, such as after a problem. */
     fun retry() {
-        url?.let { play(it, userAgent) }
+        url?.let { play(it, userAgent, fallbackUrl) }
     }
 
     /** Shows [message] in place of a channel that can't play at all. */
     fun fail(message: String) {
         if (released) return
         url = null
+        fallbackUrl = null
+        hasPlayedCurrentStream = false
         player.stop()
         player.clearMediaItems()
         state = State.Failed(message)
@@ -259,6 +487,7 @@ class LivePlayback(
     fun release() {
         if (released) return
         released = true
+        player.removeAnalyticsListener(analytics)
         player.removeListener(listener)
         player.release()
     }
@@ -270,35 +499,148 @@ class LivePlayback(
      */
     private fun shieldLanguage(): String = Locale.getDefault().toLanguageTag()
 
-    private fun load(asHls: Boolean) {
-        val url = url ?: return
+    private fun load(targetUrl: String, forceHls: Boolean) {
         state = State.Loading
+        val uri = targetUrl.toUri()
+        val isHls = forceHls || inferIsHls(uri)
+        diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "MPEG-TS")
         val item = MediaItem.Builder()
-            .setUri(url)
-            .apply { if (asHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .setUri(uri)
+            .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setMinPlaybackSpeed(1.0f)
+                    .setMaxPlaybackSpeed(1.0f)
+                    .build(),
+            )
             .build()
-        player.setMediaItem(item)
+        val source = if (isHls) {
+            hlsSourceFactory.createMediaSource(item)
+        } else {
+            progressiveSourceFactory.createMediaSource(item)
+        }
+        player.setMediaSource(source)
         if (started) {
             player.prepare()
             player.playWhenReady = true
         }
     }
 
-    /** Opens the stream again after it dropped, unless it has dropped three times in a minute. */
+    /** Opens the stream again after it dropped, unless it has dropped five times in two minutes. */
     private fun reconnect(): Boolean {
         val now = SystemClock.elapsedRealtime()
-        while (reconnects.isNotEmpty() && now - reconnects.first() > 60_000) reconnects.removeFirst()
-        if (url == null || reconnects.size >= 3) return false
+        while (reconnects.isNotEmpty() && now - reconnects.first() > RECONNECT_WINDOW_MS) {
+            reconnects.removeFirst()
+        }
+        if (url == null || reconnects.size >= MAX_RECONNECTS) return false
         reconnects.addLast(now)
+        Log.i(TAG, "Reconnecting (${reconnects.size}/$MAX_RECONNECTS)")
         state = State.Loading
         player.seekToDefaultPosition()
         player.prepare()
+        player.playWhenReady = true
         return true
     }
 
     private companion object {
+        const val TAG = "CouchsidePlayback"
+        const val STUCK_BUFFERING_TIMEOUT_MS = 20_000
+        const val RECONNECT_WINDOW_MS = 120_000L
+        const val MAX_RECONNECTS = 5
+
         val IO_ERRORS = 2000..2999
+
+        val TS_PAYLOAD_FLAGS =
+            DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or
+                DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS
     }
+}
+
+/**
+ * Custom load retry policy tuned for live IPTV: retries transient network and
+ * server glitches quickly (up to 6 times) without wasting time retrying auth,
+ * not-found, or malformed-format errors.
+ */
+@OptIn(UnstableApi::class)
+private class LiveLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(MAX_RETRIES) {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        val error = loadErrorInfo.exception
+        if (error is ParserException || error is UnrecognizedInputFormatException || error is FileNotFoundException) {
+            return C.TIME_UNSET
+        }
+        val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
+        if (status != null && status in 400..499 && status != 408 && status != 429) {
+            return C.TIME_UNSET
+        }
+        val index = (loadErrorInfo.errorCount - 1).coerceIn(0, RETRY_DELAYS_MS.lastIndex)
+        return RETRY_DELAYS_MS[index]
+    }
+
+    override fun getMinimumLoadableRetryCount(dataType: Int): Int = MAX_RETRIES
+
+    private companion object {
+        const val MAX_RETRIES = 6
+        val RETRY_DELAYS_MS = longArrayOf(500L, 1_000L, 1_500L, 2_000L, 3_000L, 4_000L)
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun inferIsHls(uri: Uri): Boolean =
+    Util.inferContentType(uri) == C.CONTENT_TYPE_HLS
+
+private fun isRecoverableError(error: PlaybackException, status: Int?): Boolean {
+    if (status == 401 || status == 403 || status == 404) return false
+    return error.errorCode in 2000..2999 ||
+        error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ||
+        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED
+}
+
+private fun decoderTag(decoderName: String): String {
+    val lower = decoderName.lowercase(Locale.US)
+    return when {
+        "ffmpeg" in lower -> "FFmpeg"
+        lower.startsWith("c2.android.") || lower.startsWith("omx.google.") -> "SW"
+        else -> "HW"
+    }
+}
+
+private fun videoCodecLabel(mime: String?): String? = when (mime) {
+    MimeTypes.VIDEO_H264 -> "H.264"
+    MimeTypes.VIDEO_H265 -> "HEVC"
+    MimeTypes.VIDEO_MPEG2 -> "MPEG-2"
+    MimeTypes.VIDEO_AV1 -> "AV1"
+    MimeTypes.VIDEO_VP9 -> "VP9"
+    MimeTypes.VIDEO_VP8 -> "VP8"
+    MimeTypes.VIDEO_MP4V -> "MPEG-4"
+    else -> null
+}
+
+private fun audioCodecLabel(mime: String?): String? = when (mime) {
+    MimeTypes.AUDIO_AAC -> "AAC"
+    MimeTypes.AUDIO_AC3 -> "AC-3"
+    MimeTypes.AUDIO_E_AC3 -> "E-AC-3"
+    MimeTypes.AUDIO_E_AC3_JOC -> "Atmos"
+    MimeTypes.AUDIO_AC4 -> "AC-4"
+    MimeTypes.AUDIO_DTS -> "DTS"
+    MimeTypes.AUDIO_DTS_HD -> "DTS-HD"
+    MimeTypes.AUDIO_TRUEHD -> "TrueHD"
+    MimeTypes.AUDIO_MPEG -> "MP3"
+    MimeTypes.AUDIO_MPEG_L2 -> "MP2"
+    MimeTypes.AUDIO_OPUS -> "Opus"
+    MimeTypes.AUDIO_FLAC -> "FLAC"
+    MimeTypes.AUDIO_VORBIS -> "Vorbis"
+    else -> null
+}
+
+private fun channelLabel(count: Int): String? = when (count) {
+    Format.NO_VALUE -> null
+    1 -> "Mono"
+    2 -> "Stereo"
+    6 -> "5.1"
+    8 -> "7.1"
+    else -> "${count}ch"
 }
 
 /** What went wrong, for the person at the TV. Never the exception's own message: it can hold the address. */
@@ -311,7 +653,8 @@ private fun problemText(error: PlaybackException): String {
         status != null -> "The channel's server answered with an error (HTTP $status). Try again in a minute."
         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ->
             "Couldn't connect to the channel's server. Check that the Shield is online and the server is up."
-        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+            error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ->
             "The channel's server took too long to answer. Try again in a minute."
         error.errorCode in 3000..3999 -> "This channel sends its stream in a form the Shield can't play."
         error.errorCode in 4000..5999 -> "The Shield couldn't decode this channel's picture or sound."

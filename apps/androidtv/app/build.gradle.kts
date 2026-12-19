@@ -53,6 +53,8 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.ui)
+    // FFmpeg software decoders (AC-3, E-AC-3, DTS, MP2, etc.) as fallback behind Shield hardware codecs.
+    implementation(libs.nextlib.media3ext)
 
     implementation(libs.okhttp)
     // Only to draw the pairing code's QR code.

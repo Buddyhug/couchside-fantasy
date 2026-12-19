@@ -32,6 +32,12 @@ class TrackPreferences {
     /** Whether captions are on, or null to follow the Shield's captions setting. */
     var captionsOn: Boolean? = null
     var captionsLanguage: String? = null
+
+    /** Preferred Xtream live format: HLS (.m3u8) by default for smoother segment buffering, toggleable to MPEG-TS. */
+    var preferHls: Boolean = true
+
+    /** False uses Shield hardware decoders with FFmpeg software fallback; true prefers FFmpeg software decoders. */
+    var preferSoftwareDecoders: Boolean = false
 }
 
 /** The tracks of [type] the Shield can play, labeled so no two read the same. */

@@ -141,7 +141,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
     var activeChannels by remember { mutableStateOf(screen.channels) }
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
-    var preferHls by rememberSaveable { mutableStateOf(true) }
+    var preferHls by remember { mutableStateOf(model.trackPreferences.preferHls) }
+    var preferSoftwareDecoders by remember { mutableStateOf(model.trackPreferences.preferSoftwareDecoders) }
     val source = model.source(activeSourceId)
     val channels = activeChannels
     if (source == null || channels.isEmpty()) {
@@ -150,36 +151,46 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     }
     val channel = channels[index.coerceIn(channels.indices)]
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context, http, model.trackPreferences) }
+    val playback = remember(preferSoftwareDecoders) {
+        LivePlayback(context, http, model.trackPreferences, preferSoftwareDecoders = preferSoftwareDecoders)
+    }
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
+    var multiviewOpen by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(playback) {
         onDispose { playback.release() }
     }
-    LifecycleStartEffect(playback) {
-        playback.start()
+    LifecycleStartEffect(playback, multiviewOpen) {
+        if (!multiviewOpen) playback.start()
         onStopOrDispose { playback.stop() }
     }
 
     // Holding up or down runs through the channels; only the one it stops on opens.
-    var switched by remember { mutableStateOf(false) }
-    LaunchedEffect(source.id, channel.id, preferHls) {
-        val opened = !switched
-        if (switched) delay(400)
-        switched = true
-        val url = if (source.kind == SourceKind.XTREAM && channel.origin is LiveChannel.Origin.Xtream) {
-            val fmt = if (preferHls) XtreamStreamFormat.HLS else (source.liveFormat ?: XtreamStreamFormat.MPEG_TS)
-            source.xtream?.liveStreamUrl(channel.origin.stream.id, fmt)
+    var lastLoadedChannel by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(playback, source.id, channel.id, preferHls) {
+        val currentKey = source.id to channel.id
+        val channelChanged = lastLoadedChannel != null && lastLoadedChannel != currentKey
+        val opened = lastLoadedChannel == null
+        if (channelChanged) delay(400)
+        lastLoadedChannel = currentKey
+        val primaryUrl: String?
+        val fallbackUrl: String?
+        if (source.kind == SourceKind.XTREAM && channel.origin is LiveChannel.Origin.Xtream) {
+            val primaryFmt = if (preferHls) XtreamStreamFormat.HLS else XtreamStreamFormat.MPEG_TS
+            val fallbackFmt = if (preferHls) XtreamStreamFormat.MPEG_TS else XtreamStreamFormat.HLS
+            primaryUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, primaryFmt)
+            fallbackUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, fallbackFmt)
         } else {
-            model.streamUrl(channel, source)
+            primaryUrl = model.streamUrl(channel, source)
+            fallbackUrl = null
         }
-        if (url == null) {
+        if (primaryUrl == null) {
             playback.fail("Couldn't make a stream address for this channel.")
         } else {
-            playback.play(url, userAgent = source.player?.userAgent)
+            playback.play(primaryUrl, userAgent = source.player?.userAgent, fallbackUrl = fallbackUrl)
             // For Recent in Live TV: the channel opened counts at once, and one reached with
             // up or down once it's been on a while, so flicking past channels doesn't fill it.
-            if (!opened) delay(WATCHED_AFTER_MS)
+            if (!opened && channelChanged) delay(WATCHED_AFTER_MS)
             model.played(source, channel)
         }
     }
@@ -209,7 +220,6 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         FantasyGuide.cards(fantasyState.games.values, matchup, fantasyState.matches)
     }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
-    var multiviewOpen by rememberSaveable { mutableStateOf(false) }
     var multiviewFocus by rememberSaveable { mutableIntStateOf(0) }
     var multiviewAudio by remember { mutableStateOf(MultiviewAudio()) }
     var chatOpen by rememberSaveable { mutableStateOf(false) }
@@ -302,9 +312,6 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     LaunchedEffect(multiviewOpen) {
         if (multiviewOpen) {
             model.prefetchWholeLists()
-            playback.stop()
-        } else {
-            playback.start()
         }
     }
     LaunchedEffect(multiviewOpen, multiviewTiles, now) {
@@ -329,15 +336,29 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             else -> exitConfirm = true
         }
     }
-    val streamActions = if (source.kind == SourceKind.XTREAM) {
-        listOf(
-            MenuAction(if (preferHls) "Stream format: HLS (switch to MPEG-TS)" else "Stream format: MPEG-TS (switch to HLS)") {
-                preferHls = !preferHls
+    val streamActions = buildList {
+        if (source.kind == SourceKind.XTREAM) {
+            add(
+                MenuAction(if (preferHls) "Stream format: HLS (switch to MPEG-TS)" else "Stream format: MPEG-TS (switch to HLS)") {
+                    preferHls = !preferHls
+                    model.trackPreferences.preferHls = preferHls
+                    menus = emptyList()
+                },
+            )
+        }
+        add(
+            MenuAction(
+                if (preferSoftwareDecoders) {
+                    "Decoders: FFmpeg software (switch to Hardware)"
+                } else {
+                    "Decoders: Hardware + FFmpeg fallback (switch to FFmpeg)"
+                },
+            ) {
+                preferSoftwareDecoders = !preferSoftwareDecoders
+                model.trackPreferences.preferSoftwareDecoders = preferSoftwareDecoders
                 menus = emptyList()
             },
         )
-    } else {
-        emptyList()
     }
     val fantasyActions = streamActions + if (!overlay) {
         emptyList()
@@ -692,6 +713,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             )
         AndroidView(
             factory = { viewContext -> playerView(viewContext, playback) },
+            update = { if (it.player !== playback.player) it.player = playback.player },
             onRelease = { it.player = null },
             modifier = picture,
         )
@@ -758,7 +780,14 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            ChannelBanner(channel, source, model, "${index + 1} of ${channels.size}", optionsHint(playback, overlay))
+            ChannelBanner(
+                channel,
+                source,
+                model,
+                "${index + 1} of ${channels.size}",
+                optionsHint(playback, overlay),
+                playback.diagnostics.summary(),
+            )
         }
     }
 
@@ -1150,7 +1179,14 @@ private fun playerView(context: Context, playback: LivePlayback) = PlayerView(co
 
 /** The channel and what's on, along the bottom, for a few seconds after a change. */
 @Composable
-private fun ChannelBanner(channel: LiveChannel, source: SourceConfig, model: AppModel, position: String, optionsHint: String?) {
+private fun ChannelBanner(
+    channel: LiveChannel,
+    source: SourceConfig,
+    model: AppModel,
+    position: String,
+    optionsHint: String?,
+    streamSummary: String?,
+) {
     val guide by rememberGuide(model, source, channel)
     val clock = rememberMinuteClock()
     Box(
@@ -1193,7 +1229,7 @@ private fun ChannelBanner(channel: LiveChannel, source: SourceConfig, model: App
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    listOfNotNull(source.label, position, "Up and down change the channel", optionsHint).joinToString(" · "),
+                    listOfNotNull(source.label, position, streamSummary, "Up and down change the channel", optionsHint).joinToString(" · "),
                     color = Palette.dim,
                     fontSize = 13.sp,
                     maxLines = 1,
