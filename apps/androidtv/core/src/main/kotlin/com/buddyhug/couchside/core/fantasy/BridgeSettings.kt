@@ -32,6 +32,8 @@ data class BridgeSettings(
     val streamGuardian: StreamGuardianMode = StreamGuardianMode.Prompt,
     /** Shield "Display over other apps" floating mini-island when watching Prime Video / YouTube TV. */
     val floatingIslandOverApps: Boolean = false,
+    /** Selected NFL team code (e.g. "KC", "PHI", "DET"), or null for Default Couchside Dark. */
+    val nflTeamTheme: String? = null,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 

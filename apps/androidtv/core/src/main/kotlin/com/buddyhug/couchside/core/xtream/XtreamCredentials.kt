@@ -32,6 +32,18 @@ class XtreamCredentials private constructor(
     fun liveStreamUrl(streamId: Int, format: XtreamStreamFormat): String =
         "$server/live/${percentEncode(username)}/${percentEncode(password)}/$streamId.${format.extension}"
 
+    /** VOD movie stream URL. Carries the login: never log it. */
+    fun vodStreamUrl(streamId: Int, extension: String? = null): String {
+        val ext = extension?.trim()?.trimStart('.')?.takeIf { it.isNotEmpty() } ?: "mp4"
+        return "$server/movie/${percentEncode(username)}/${percentEncode(password)}/$streamId.$ext"
+    }
+
+    /** Series episode stream URL. Carries the login: never log it. */
+    fun seriesEpisodeUrl(episodeId: String, extension: String? = null): String {
+        val ext = extension?.trim()?.trimStart('.')?.takeIf { it.isNotEmpty() } ?: "mp4"
+        return "$server/series/${percentEncode(username)}/${percentEncode(password)}/${percentEncode(episodeId)}.$ext"
+    }
+
     /** `player_api.php` with the login and the given query. It carries the login: don't log it. */
     internal fun apiUrl(query: List<Pair<String, String>>): String {
         val items = listOf("username" to username, "password" to password) + query

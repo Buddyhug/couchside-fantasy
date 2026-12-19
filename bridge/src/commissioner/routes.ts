@@ -1,0 +1,74 @@
+import { timingSafeEqual } from 'node:crypto';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { COMMISSIONER_CATEGORIES, type CommissionerCategory, type CommissionerStore } from './store.js';
+import { commissionerWebPage } from './page.js';
+
+export type CommissionerRouteDeps = {
+  store: CommissionerStore;
+  pin?: string;
+  onBroadcast?: (post: { leagueId: string; title: string; body: string; author: string }) => void;
+};
+
+export function registerCommissionerRoutes(app: FastifyInstance, { store, pin, onBroadcast }: CommissionerRouteDeps): void {
+  const checkPin = (req: FastifyRequest, bodyPin?: unknown): boolean => {
+    if (!pin) return true;
+    const headerPin = typeof req.headers['x-commissioner-pin'] === 'string' ? req.headers['x-commissioner-pin'] : undefined;
+    const provided = headerPin ?? (typeof bodyPin === 'string' ? bodyPin : '');
+    const a = Buffer.from(provided);
+    const b = Buffer.from(pin);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+
+  app.get('/commissioner', async (_req, reply) => {
+    return reply.type('text/html; charset=utf-8').send(commissionerWebPage({ pinRequired: Boolean(pin) }));
+  });
+
+  app.get('/api/commissioner/posts', async (req, reply) => {
+    const q = req.query as Record<string, unknown> | undefined;
+    const leagueId = typeof q?.leagueId === 'string' && q.leagueId.trim() ? q.leagueId.trim() : undefined;
+    const limit = typeof q?.limit === 'string' ? Number.parseInt(q.limit, 10) : 30;
+    const posts = store.list(leagueId, Number.isFinite(limit) ? limit : 30);
+    return reply.send({ posts, pinRequired: Boolean(pin) });
+  });
+
+  app.post('/api/commissioner/posts', async (req, reply) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (!checkPin(req, b.pin)) return reply.code(403).send({ error: 'Invalid Commissioner PIN' });
+    const title = typeof b.title === 'string' ? b.title.trim() : '';
+    const body = typeof b.body === 'string' ? b.body.trim() : '';
+    if (!title || !body) return reply.code(400).send({ error: 'Title and body are required' });
+    const rawCat = typeof b.category === 'string' ? b.category : 'update';
+    const category: CommissionerCategory = COMMISSIONER_CATEGORIES.includes(rawCat as CommissionerCategory)
+      ? (rawCat as CommissionerCategory)
+      : 'update';
+    const post = store.create({
+      leagueId: typeof b.leagueId === 'string' ? b.leagueId : 'all',
+      title,
+      body,
+      category,
+      pinned: Boolean(b.pinned),
+      author: typeof b.author === 'string' ? b.author : 'Commissioner',
+    });
+    if (b.broadcast && onBroadcast) {
+      onBroadcast({ leagueId: post.leagueId, title: post.title, body: post.body, author: post.author });
+    }
+    return reply.code(201).send({ post });
+  });
+
+  app.patch('/api/commissioner/posts/:id', async (req, reply) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (!checkPin(req, b.pin)) return reply.code(403).send({ error: 'Invalid Commissioner PIN' });
+    const { id } = req.params as { id: string };
+    const updated = store.setPinned(id, Boolean(b.pinned));
+    if (!updated) return reply.code(404).send({ error: 'Post not found' });
+    return reply.send({ ok: true });
+  });
+
+  app.delete('/api/commissioner/posts/:id', async (req, reply) => {
+    if (!checkPin(req)) return reply.code(403).send({ error: 'Invalid Commissioner PIN' });
+    const { id } = req.params as { id: string };
+    const removed = store.remove(id);
+    if (!removed) return reply.code(404).send({ error: 'Post not found' });
+    return reply.send({ ok: true });
+  });
+}

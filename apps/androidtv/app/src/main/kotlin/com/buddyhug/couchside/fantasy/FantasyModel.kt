@@ -7,6 +7,8 @@ import com.buddyhug.couchside.core.fantasy.BridgeHttp
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.BridgeProtocol
+import com.buddyhug.couchside.core.fantasy.CommissionerFeed
+import com.buddyhug.couchside.core.fantasy.CommissionerPost
 import com.buddyhug.couchside.core.fantasy.FantasyStore
 import com.buddyhug.couchside.core.fantasy.IslandColumn
 import com.buddyhug.couchside.core.fantasy.IslandSpot
@@ -82,6 +84,9 @@ class FantasyModel(
     var settings by mutableStateOf(bridgeStore.load())
         private set
 
+    var commissionerPosts by mutableStateOf<List<CommissionerPost>>(emptyList())
+        private set
+
     /** For sockets: no read timeout, since the bridge can be quiet for minutes, but pings to notice a dead line. */
     private val sockets = http.newBuilder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -110,6 +115,30 @@ class FantasyModel(
     fun start() {
         visible = true
         connect()
+        scope.launch { refreshCommissionerPosts() }
+    }
+
+    /** Fetches latest Commissioner's Room updates from the bridge. */
+    suspend fun refreshCommissionerPosts(leagueId: String? = store.state.value.following?.leagueId) {
+        val base = bridge ?: return
+        val url = base.newBuilder()
+            .addPathSegments("api/commissioner/posts")
+            .apply { if (!leagueId.isNullOrBlank()) addQueryParameter("leagueId", leagueId) }
+            .build()
+        val fetched = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(url).apply {
+                    settings.deviceToken?.let { header("Authorization", "Bearer $it") }
+                }.build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@withContext null
+                    CommissionerFeed.fromJson(res.body?.string().orEmpty()).posts
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (fetched != null) commissionerPosts = fetched
     }
 
     /** Couchside is out of sight: close the socket unless the floating overlay is still active. */
@@ -162,6 +191,10 @@ class FantasyModel(
     fun setStreamGuardian(mode: StreamGuardianMode) = update { it.copy(streamGuardian = mode) }
 
     fun setFloatingIslandOverApps(on: Boolean) = update { it.copy(floatingIslandOverApps = on) }
+
+    fun setNflTeamTheme(teamCode: String?) = update {
+        it.copy(nflTeamTheme = teamCode?.trim()?.uppercase()?.takeIf { c -> c.isNotEmpty() })
+    }
 
     fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
         update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }

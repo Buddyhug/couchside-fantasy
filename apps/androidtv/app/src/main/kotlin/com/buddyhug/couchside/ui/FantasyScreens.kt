@@ -64,6 +64,8 @@ private const val LEAGUE = "fantasy:league"
 private const val LAYOUT = "fantasy:layout"
 private const val LOOK = "fantasy:look"
 private const val FLOAT_OVER_APPS = "fantasy:float_over_apps"
+private const val NFL_THEME = "fantasy:nfl_theme"
+private const val COMMISH = "fantasy:commissioner"
 private const val UNPAIR = "fantasy:unpair"
 
 private val clockTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
@@ -85,7 +87,7 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
         add(BRIDGE_ADDRESS)
         if (bridge != null) add(PAIR)
         if (paired) addAll(listOf(LEAGUE, UNPAIR))
-        addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS))
+        addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS, NFL_THEME, COMMISH))
     }
     FocusFallback(focus, keys, tabKey)
     // Forget this TV's sign-in takes its own row away, and the Shield would hand
@@ -197,6 +199,26 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                 },
                 trailing = if (settings.floatingIslandOverApps && granted) "On" else "Off",
                 modifier = Modifier.remembersFocus(focus, FLOAT_OVER_APPS),
+            )
+        }
+        item(key = NFL_THEME) {
+            val activeTheme = NflTeamThemes.byCode(settings.nflTeamTheme)
+            ListRow(
+                "NFL Team Theme",
+                onClick = { navigator.push(Screen.NflThemes) },
+                subtitle = "Style accents, glass panels, and Fantasy highlights with any of the 32 NFL teams",
+                trailing = activeTheme.fullName,
+                modifier = Modifier.remembersFocus(focus, NFL_THEME),
+            )
+        }
+        item(key = COMMISH) {
+            val count = fantasy.commissionerPosts.size
+            ListRow(
+                "Commissioner's Room",
+                onClick = { navigator.push(Screen.CommissionerRoom) },
+                subtitle = "League updates, power rankings, trade & rule bulletins",
+                trailing = if (count > 0) "$count updates" else "Open",
+                modifier = Modifier.remembersFocus(focus, COMMISH),
             )
         }
         if (paired) {
