@@ -131,7 +131,8 @@ object FantasyLayout {
         }
         val w = width.roundToInt().toFloat()
         val h = height.roundToInt().toFloat()
-        return Box((left + (right - left - w) / 2).roundToInt().toFloat(), TOP, w, h)
+        val y = TOP + ((tallest - h).coerceAtLeast(0f) / 2f).roundToInt().toFloat()
+        return Box((left + (right - left - w) / 2).roundToInt().toFloat(), y, w, h)
     }
 
     /** The Fantasy Guide strip along the bottom: full width in Overlay, or between the open columns in Side by side. */

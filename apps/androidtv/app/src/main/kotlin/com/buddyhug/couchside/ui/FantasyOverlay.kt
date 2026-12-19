@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -94,6 +95,8 @@ import java.util.Locale
 /** The overlay's colors: the mockup's CSS variables, in the standard look or the league's. */
 @Immutable
 data class FantasyColors(
+    /** Studio canvas behind Side-by-side mode. */
+    val backdrop: Color,
     val panel: Color,
     val line: Color,
     val text: Color,
@@ -113,8 +116,9 @@ data class FantasyColors(
 ) {
     companion object {
         val Standard = FantasyColors(
-            panel = Color(0xC70E121A),
-            line = Color(0x14FFFFFF),
+            backdrop = Color(0xFF070A10),
+            panel = Color(0xD90E131D),
+            line = Color(0x1FFFFFFF),
             text = Color(0xFFEEF2F7),
             mute = Color(0xFF8A95A8),
             dim = Color(0xFF5B6577),
@@ -131,8 +135,9 @@ data class FantasyColors(
 
         /** Doo Doo & Chuckles: gold for you, brown for your opponent, on dark chocolate glass. The red zone stays red. */
         val League = FantasyColors(
-            panel = Color(0xCC20150D),
-            line = Color(0x1AFFE2BA),
+            backdrop = Color(0xFF120B07),
+            panel = Color(0xDE20150D),
+            line = Color(0x26FFE2BA),
             text = Color(0xFFFFF6E6),
             mute = Color(0xFFC9AE92),
             dim = Color(0xFF8D7462),
@@ -597,6 +602,7 @@ fun Island(
     matchup: Matchup,
     open: Boolean,
     moving: Boolean,
+    side: Boolean = false,
     now: Instant,
     modifier: Modifier = Modifier,
     width: Dp? = null,
@@ -680,7 +686,16 @@ fun Island(
                 }
                 Row(Modifier.padding(start = u.dp(6f), end = u.dp(6f), top = u.dp(6f))) {
                     Text("${matchup.me.yetToPlay - Lineup.playing(matchup.me).size} yet to play", color = c.dim, fontSize = u.sp(11f), modifier = Modifier.weight(1f))
-                    Text(if (moving) "Arrows move me · OK when done" else "Hold OK to move", color = if (moving) c.accent else c.dim, fontSize = u.sp(11f))
+                    Text(
+                        when {
+                            moving && side -> "←/→ switch column · OK done"
+                            moving -> "Arrows move · OK done"
+                            else -> "Hold OK to move"
+                        },
+                        color = if (moving) c.accent else c.dim,
+                        fontSize = u.sp(11f),
+                        fontWeight = if (moving) FontWeight.Bold else FontWeight.Normal,
+                    )
                 }
             }
         }
@@ -1181,42 +1196,50 @@ private fun BugTeam(abbr: String, score: Int, game: Game) {
  * the league's name on two lines in its place, then the channel and the time.
  */
 @Composable
-fun FantasyTopBar(number: String?, name: String, leagueName: String?, now: Instant, modifier: Modifier = Modifier) {
+fun FantasyTopBar(number: String?, name: String, leagueName: String?, now: Instant, docked: Boolean = false, modifier: Modifier = Modifier) {
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     val times = rememberTimeFormatter()
-    Row(modifier.padding(horizontal = u.dp(36f), vertical = u.dp(26f)), verticalAlignment = Alignment.CenterVertically) {
-        // The brand keeps the same width in both looks, so switching moves nothing after it.
-        Row(Modifier.size(u.dp(BRAND_WIDTH), u.dp(BRAND_HEIGHT)), verticalAlignment = Alignment.CenterVertically) {
-            if (c.marks && !leagueName.isNullOrBlank()) {
-                Text("💩😂", fontSize = u.sp(22f), letterSpacing = u.sp(-4f))
-                Spacer(Modifier.width(u.dp(10f)))
-                Text(
-                    leagueName.uppercase(Locale.US),
-                    color = c.text,
-                    fontSize = u.sp(14f),
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = u.sp(15f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Box(Modifier.size(u.dp(12f)).clip(CircleShape).background(c.accent))
-                Spacer(Modifier.width(u.dp(10f)))
-                Text("COUCHSIDE", color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.ExtraBold, letterSpacing = u.sp(0.5f), maxLines = 1)
+    Column(
+        modifier.background(
+            if (docked) Brush.verticalGradient(listOf(c.panel, c.panel.copy(alpha = 0.72f)))
+            else Brush.verticalGradient(listOf(Color(0xB806080C), Color.Transparent)),
+        ),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = u.dp(36f), vertical = u.dp(22f)), verticalAlignment = Alignment.CenterVertically) {
+            // The brand keeps the same width in both looks, so switching moves nothing after it.
+            Row(Modifier.size(u.dp(BRAND_WIDTH), u.dp(BRAND_HEIGHT)), verticalAlignment = Alignment.CenterVertically) {
+                if (c.marks && !leagueName.isNullOrBlank()) {
+                    Text("💩😂", fontSize = u.sp(22f), letterSpacing = u.sp(-4f))
+                    Spacer(Modifier.width(u.dp(10f)))
+                    Text(
+                        leagueName.uppercase(Locale.US),
+                        color = c.text,
+                        fontSize = u.sp(14f),
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = u.sp(15f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Box(Modifier.size(u.dp(12f)).clip(CircleShape).background(c.accent))
+                    Spacer(Modifier.width(u.dp(10f)))
+                    Text("COUCHSIDE", color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.ExtraBold, letterSpacing = u.sp(0.5f), maxLines = 1)
+                }
             }
+            Spacer(Modifier.width(u.dp(14f)))
+            number?.let {
+                Text(
+                    "CH $it",
+                    color = c.mute,
+                    fontSize = u.sp(15f),
+                    modifier = Modifier.border(1.dp, c.line, RoundedCornerShape(u.dp(8f))).padding(horizontal = u.dp(10f), vertical = u.dp(4f)),
+                )
+                Spacer(Modifier.width(u.dp(12f)))
+            }
+            Text(name, color = c.text, fontSize = u.sp(17f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(times.format(now), color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = u.dp(18f)))
         }
-        Spacer(Modifier.width(u.dp(14f)))
-        number?.let {
-            Text(
-                "CH $it",
-                color = c.mute,
-                fontSize = u.sp(15f),
-                modifier = Modifier.border(1.dp, c.line, RoundedCornerShape(u.dp(8f))).padding(horizontal = u.dp(10f), vertical = u.dp(4f)),
-            )
-            Spacer(Modifier.width(u.dp(12f)))
-        }
-        Text(name, color = c.text, fontSize = u.sp(17f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(times.format(now), color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = u.dp(18f)))
+        if (docked) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     }
 }

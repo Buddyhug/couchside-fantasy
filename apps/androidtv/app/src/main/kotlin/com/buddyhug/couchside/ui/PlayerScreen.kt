@@ -15,7 +15,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +51,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -484,10 +487,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     }
 
     val density = LocalDensity.current
+    val fantasyColors = if (settings.leagueTheme) FantasyColors.League else FantasyColors.Standard
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(if (side) fantasyColors.backdrop else Color.Black)
             .focusRequester(focus)
             .onKeyEvent { event ->
                 val code = event.nativeKeyEvent.keyCode
@@ -645,6 +649,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         val w by animateFloatAsState(frame.width, moveSpec, label = "w")
         val h by animateFloatAsState(frame.height, moveSpec, label = "h")
         // Read while laying out, not composing, so the frame's animation doesn't recompose the screen.
+        val videoShape = RoundedCornerShape(units.dp(if (side) 14f else 0f))
         val picture = Modifier
             .offset { IntOffset(units.dp(x).roundToPx(), units.dp(y).roundToPx()) }
             .layout { measurable, _ ->
@@ -653,6 +658,10 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 val placeable = measurable.measure(Constraints.fixed(width, height))
                 layout(width, height) { placeable.place(0, 0) }
             }
+            .then(
+                if (side) Modifier.clip(videoShape).border(1.dp, fantasyColors.line, videoShape)
+                else Modifier,
+            )
         AndroidView(
             factory = { viewContext -> playerView(viewContext, playback) },
             onRelease = { it.player = null },
@@ -856,7 +865,7 @@ private fun FantasyLayer(
     val islandRight = side && island.islandColumn == IslandColumn.Right
 
     if (side || panelOpen || chatOpen || guideOpen) {
-        FantasyTopBar(channel.number, channel.name, matchup.leagueName, now, Modifier.fillMaxWidth())
+        FantasyTopBar(channel.number, channel.name, matchup.leagueName, now, docked = side, modifier = Modifier.fillMaxWidth())
     }
 
     val chatBox = if (side) FantasyLayout.dockedChat(if (islandLeft) islandHeight else null) else FantasyLayout.overlayChat
@@ -911,11 +920,13 @@ private fun FantasyLayer(
     val spec = tween<Float>(450)
     val ix by animateFloatAsState(islandBox.x, spec, label = "islandX")
     val iy by animateFloatAsState(islandBox.y, spec, label = "islandY")
+    val islandAloneInColumn = side && ((islandLeft && !chatOpen) || (islandRight && !panelOpen))
     Island(
         state,
         matchup,
-        open = island.islandOpen,
+        open = island.islandOpen || islandAloneInColumn,
         moving = moving,
+        side = side,
         now = now,
         modifier = Modifier
             .offset { IntOffset(units.dp(ix).roundToPx(), units.dp(iy).roundToPx()) }

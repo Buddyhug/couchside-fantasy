@@ -195,13 +195,13 @@ class GameMatchTest {
 
 class FantasyLayoutTest {
     @Test
-    fun `side by side with both columns open, as HANDOFF 4-4 has it`() {
-        assertEquals(FantasyLayout.Box(440f, 96f, 1040f, 585f), FantasyLayout.picture(leftOpen = true, rightOpen = true, under = 76f))
+    fun `side by side with both columns open, centered vertically`() {
+        assertEquals(FantasyLayout.Box(440f, 243f, 1040f, 585f), FantasyLayout.picture(leftOpen = true, rightOpen = true, under = 76f))
     }
 
     @Test
     fun `the picture grows into a column that's empty, as far as the rows under it allow`() {
-        assertEquals(FantasyLayout.Box(36f, 96f, 1444f, 812f), FantasyLayout.picture(leftOpen = false, rightOpen = true, under = 76f))
+        assertEquals(FantasyLayout.Box(36f, 129f, 1444f, 812f), FantasyLayout.picture(leftOpen = false, rightOpen = true, under = 76f))
         assertEquals(FantasyLayout.Box(180f, 96f, 1561f, 878f), FantasyLayout.picture(leftOpen = false, rightOpen = false, under = 76f))
     }
 
