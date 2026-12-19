@@ -355,7 +355,8 @@ class AppModel(
     /** An Xtream stream's guide, by its stream id. */
     private suspend fun xtreamGuide(source: SourceConfig, streamId: Int): ChannelGuide {
         val client = xtreamClient(source)
-        return guides.guide(GuideKey(source.id, streamId)) { client.shortEpg(streamId) }
+        // Twelve programs, not the four now and next need: the guide grid shows hours ahead.
+        return guides.guide(GuideKey(source.id, streamId)) { client.shortEpg(streamId, limit = 12) }
     }
 
     /** Programs from an M3U source's shared guide. */

@@ -47,11 +47,13 @@ import kotlinx.coroutines.CancellationException
 import java.time.Instant
 
 private const val RETRY = "retry"
+private const val GUIDE = "guide"
 
 /**
  * The channels in one folder, or a source's favorites, as the person edited
  * them, with what's on now and next. Selecting one plays it full screen.
- * Holding OK on one offers to favorite, hide or edit it.
+ * Holding OK on one offers to favorite, hide or edit it. The row above them
+ * opens the same channels in the guide grid.
  */
 @Composable
 fun ChannelListScreen(
@@ -59,6 +61,7 @@ fun ChannelListScreen(
     model: AppModel,
     onPlay: (List<LiveChannel>, Int) -> Unit,
     onEdit: (SourceChannel) -> Unit,
+    onGuide: () -> Unit,
     onClose: () -> Unit,
 ) {
     val source = model.source(screen.sourceId)
@@ -110,6 +113,7 @@ fun ChannelListScreen(
     val shownProblem = problem
     val keys = remember(list, shownProblem) {
         buildSet {
+            if (!list.isNullOrEmpty()) add(GUIDE)
             list?.forEach { add(it.id) }
             if (shownProblem != null) add(RETRY)
         }
@@ -123,11 +127,13 @@ fun ChannelListScreen(
 
     // Back from the player on another channel: bring that one into view, so it can take focus.
     LaunchedEffect(list) {
-        val index = list?.indexOfFirst { it.id == focus.key } ?: return@LaunchedEffect
-        if (index < 0) return@LaunchedEffect
+        val position = list?.indexOfFirst { it.id == focus.key } ?: return@LaunchedEffect
+        if (position < 0) return@LaunchedEffect
+        // The Guide row comes first.
+        val item = position + 1
         withFrameNanos { }
-        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-            listState.scrollToItem(maxOf(0, index - 2))
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == item }) {
+            listState.scrollToItem(maxOf(0, item - 2))
         }
     }
 
@@ -162,6 +168,14 @@ fun ChannelListScreen(
                     contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    item(key = GUIDE) {
+                        ListRow(
+                            "Guide",
+                            onClick = onGuide,
+                            subtitle = "What's on these channels now and over the next hours",
+                            modifier = Modifier.remembersFocus(focus, GUIDE),
+                        )
+                    }
                     itemsIndexed(list, key = { _, channel -> channel.id }) { index, channel ->
                         ChannelRow(
                             channel,
