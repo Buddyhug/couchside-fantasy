@@ -1,6 +1,6 @@
 # Couchside Fantasy: Code Handoff
 
-**Owner:** David · **Written:** Dec 10, 2026 · **Status:** design approved as a mockup, no fantasy code written yet
+**Owner:** David · **Written:** Dec 10, 2026 · **Updated:** Dec 11, 2026, when the NVIDIA Shield became the main TV · **Status:** design approved as a mockup, no fantasy code written yet
 
 This document is everything a developer (or a Claude Code session) needs to build the fantasy-first features into Couchside. Read it top to bottom once, then work phase by phase from [Build plan](#8-build-plan).
 
@@ -8,7 +8,7 @@ This document is everything a developer (or a Claude Code session) needs to buil
 
 ## 1. What we're building
 
-Couchside is David's native Apple TV live-TV player (Swift/SwiftUI, built Oct 2026). This project makes it **fantasy-football-first**: while you watch, it knows where your fantasy players are, what they're scoring, and which channel to be on.
+Couchside is David's live-TV player: first a native Apple TV app (Swift/SwiftUI, built Oct 2026), and since Dec 11, 2026 also an Android TV app for the NVIDIA Shield, which is now the main TV. This project makes it **fantasy-football-first**: while you watch, it knows where your fantasy players are, what they're scoring, and which channel to be on.
 
 | Feature | What the viewer gets |
 |---|---|
@@ -44,7 +44,9 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 - Playback in AVPlayer. The VLC fallback comes back when a stream that AVPlayer can't play turns up.
 - Left out for now: movies, series, ChillLink addons and TMDB discovery.
 
-**Machines:** a Windows PC (no Mac since Dec 2026), Apple TV 4K (target device), and a self-hosted Docker/Proxmox setup (where the bridge server should run). GitHub's Macs compile the tvOS app on every push (`.github/workflows/tvos.yml`). Builds reach the Apple TV through TestFlight, which needs the Apple Developer Program (question 4 in §10).
+**Dec 11, 2026: the Shield becomes the main TV.** TestFlight is still waiting on the Apple Developer account, so no build can reach the Apple TV yet, while the Shield installs an app straight from the PC over USB. So Couchside is also built for Android TV in `apps/androidtv/` ([its README](apps/androidtv/README.md)): the same sources, the channel list with now and next, and a player (Media3 ExoPlayer, which plays MPEG-TS as well as HLS). Its logic is a Kotlin port of CouchsideKit, tested against the same fixtures. The Apple TV app is paused where it is, and the fantasy work (§4.4 onward) is built for the Shield first.
+
+**Machines:** a Windows PC with Android Studio (no Mac since Dec 2026), an NVIDIA Shield (Android 11, the main TV, plugged into the PC by USB for installs), an Apple TV 4K, and a self-hosted Docker/Proxmox setup (where the bridge server should run). GitHub builds both TV apps on every push that touches them: the Android TV app on Linux (`.github/workflows/androidtv.yml`) and the tvOS app on a Mac (`.github/workflows/tvos.yml`). Builds reach the Apple TV through TestFlight, which needs the Apple Developer Program (question 4 in §10).
 
 ---
 
@@ -54,7 +56,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
                          ┌──────────────────────────── Home network ────────────────────────────┐
                          │                                                                       │
   ┌────────────┐  WS/HTTP │  ┌──────────────────────────┐        ┌─────────────────────────────┐  │
-  │ Apple TV   │◄────────►│  │  Fantasy Bridge (Docker) │◄──────►│ Live TV sources             │  │
+  │ Shield TV  │◄────────►│  │  Fantasy Bridge (Docker) │◄──────►│ Live TV sources             │  │
   │ Couchside  │          │  │  • Yahoo OAuth + polling │  EPG   │ • IPTV (Xtream / M3U)       │  │
   │  + overlay │◄─────────┼──┤  • NFL game feed adapter │ (XMLTV)│ • Channels DVR (antenna,    │  │
   └────────────┘  video   │  │  • Game↔channel matcher  │        │   TV Everywhere) → M3U/XMLTV│  │
@@ -69,7 +71,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
         │     Yahoo Fantasy API   NFL live game feed     iPhone companion          Leaguemates' phones
         │     (OAuth 2.0)         (scores, down,         (Live Activity via APNs,  (chat web page,
         │                          yard line, clock)      QR sign-in)               Yahoo sign-in)
-        └── Apple TV pulls video straight from the sources; the bridge never touches video.
+        └── The TV pulls video straight from the sources; the bridge never touches video.
 ```
 
 **Why a bridge server at all?**
@@ -154,6 +156,8 @@ Unit-test this with real XMLTV samples, kept under `bridge/test/fixtures/epg/` a
 
 ### 4.4 tvOS app: overlay layer (new)
 
+**On the Shield, build this first, in Jetpack Compose in `apps/androidtv/`.** The types below keep their names and jobs: `BridgeClient` on OkHttp's WebSocket, `FantasyStore` as Compose state, and the overlay as composables stacked over the player. Where this section names SwiftUI or the Siri Remote, read the Compose or Shield-remote equivalent. The mockup is the source of truth for both apps.
+
 Add a `Fantasy/` module to Couchside:
 
 | Type | Notes |
@@ -182,7 +186,7 @@ Add a `Fantasy/` module to Couchside:
 - 😂 marks your side and 💩 your opponent's in the panel and the island. The Gloat button reads Chuckle 😂, your touchdowns burst 😂🤣 instead of 🔥, and an opponent's touchdown floats up a single 💩.
 - Nothing moves: every widget keeps its size and place. Keep the colors in one palette that every view reads (for example a theme value in the SwiftUI environment), rather than checks for the theme spread through the views.
 
-**Platform limit (tell the user, don't fight it):** tvOS apps cannot draw over other apps. The island and overlays only exist inside Couchside, which is what the iPhone Live Activity is for.
+**Platform limit (tell the user, don't fight it):** tvOS apps cannot draw over other apps. The island and overlays only exist inside Couchside, which is what the iPhone Live Activity is for. Android TV can: with the "Display over other apps" permission, the Shield could keep the island over another app, such as YouTube TV. That's a later option, not part of Phase 2.
 
 **Remote mapping** (proposal; validate on device):
 
@@ -196,6 +200,8 @@ Add a `Fantasy/` module to Couchside:
 | L (layout) | A Layout item (Overlay / Side by side) in the info panel's menu |
 | T (theme) | A Theme setting (Standard / Doo Doo & Chuckles) in Settings |
 | Back | Closes the top-most overlay, and never leaves the player by accident |
+
+The Shield remote has no touch surface: the D-pad stands in for swipes, long-press OK enters move mode, and the panels also open from the info panel's menu.
 
 ### 4.5 Spoiler shield (stream-delay alignment)
 
@@ -272,7 +278,9 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 
 ### Phase 0: Set up the repo
 - [ ] Couchside rebuilt under `apps/tvos/` (§2) and compiling for Apple TV on every push (`.github/workflows/tvos.yml`).
-- [ ] A TestFlight build plays one live channel from one of David's own sources on the Apple TV 4K.
+- [ ] Paused with the Apple TV app: a TestFlight build plays one live channel from one of David's own sources on the Apple TV 4K.
+- [ ] Couchside for Android TV under `apps/androidtv/`, with its core tested against CouchsideKit's fixtures and the app built on every push (`.github/workflows/androidtv.yml`).
+- [ ] It plays one live channel from one of David's own sources on the NVIDIA Shield.
 - [ ] Bridge scaffold runs with `docker compose up` and answers `GET /health`.
 - [ ] Yahoo developer app created; `.env.example` lists every variable.
 
@@ -297,7 +305,7 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 ### Phase 4: Trash talk, spoiler shield, multiview
 - [ ] League-only chat with presence, quick taunts, Gloat and reactions. The phone web page works for leaguemates.
 - [ ] The spoiler shield holds plays and messages by the measured delay (PROGRAM-DATE-TIME when available, otherwise the per-source default).
-- [ ] Spike: the maximum number of simultaneous players on Apple TV 4K is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected.
+- [ ] Spike: the maximum number of simultaneous players on the Shield (and later the Apple TV 4K) is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected.
 - [ ] "What you need" and the win-chance graph match the formulas in 4.6.
 
 ### Phase 5: iPhone and extras
@@ -312,14 +320,16 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 |---|---|---|
 | 0 | Repo setup, rebuild Couchside (sources, channel list, player), bridge scaffold, Yahoo app registration | — |
 | 1 | Bridge: Yahoo OAuth and pairing, normalized models, WebSocket snapshot/deltas, **replay mode** | 0 |
-| 2 | tvOS: `BridgeClient`, `FantasyStore`, overlay shell, panel, island | 1 |
-| 3 | Bridge: game feed adapter, EPG parsing, matcher. tvOS: multiple sources, Guide strip, alerts, auto-follow | 1, 2 |
+| 2 | TV app, the Shield first: `BridgeClient`, `FantasyStore`, overlay shell, panel, island | 1 |
+| 3 | Bridge: game feed adapter, EPG parsing, matcher. TV app: multiple sources, Guide strip, alerts, auto-follow | 1, 2 |
 | 4 | Chat and presence, chat web page, spoiler shield, multiview spike then multiview, calc v1 | 3 |
 | 5 | iPhone companion and Live Activity (APNs), then the backlog | 4 |
 
 Work in small PRs, one module per PR, each with a replay-mode demo note.
 
 **One exception to the order:** on Dec 10, 2026 David approved building the game-day recorder (part of step 1's replay mode, with step 3's ESPN feed adapter) before Phase 0 was done. Game days can only be recorded live, and the fantasy season ends in early January.
+
+**The Shield first:** on Dec 11, 2026 David made the NVIDIA Shield the main TV. The TV work in every step happens in `apps/androidtv/` first. The Apple TV app is paused and catches up later from the same design and fixtures.
 
 ---
 
@@ -336,7 +346,8 @@ Couchside-Fantasy/
 ├── docs/
 │   └── bridge-api.md       ← models + WebSocket/HTTP protocol
 ├── apps/
-│   ├── tvos/               ← Couchside, rebuilt in Phase 0 (XcodeGen project.yml)
+│   ├── androidtv/          ← Couchside for Android TV (the Shield): core/ logic, app/
+│   ├── tvos/               ← Couchside for Apple TV, paused (XcodeGen project.yml)
 │   │   └── Couchside/Fantasy/…
 │   └── ios/                ← companion app + Live Activity widget extension (Phase 5)
 └── bridge/
@@ -354,7 +365,7 @@ Couchside-Fantasy/
 1. **Bridge host:** which machine runs Docker 24/7? Proxmox VM/LXC, or something else?
 2. **Away from home:** is Tailscale OK for phones outside the house, or should we expose the bridge through a reverse proxy?
 3. **Sources:** which will you use on game day: IPTV only, or also an HDHomeRun with Channels DVR, or TV Everywhere through Channels? This sets Phase 3 test fixtures.
-4. **Apple Developer Program ($99 a year):** with no Mac, TestFlight is how builds get onto the Apple TV, and push (the Live Activity) needs the program too. OK to enroll?
+4. **Apple Developer Program ($99 a year):** with no Mac, TestFlight is how builds get onto the Apple TV, and push (the Live Activity) needs the program too. OK to enroll? With the Shield as the main TV, this no longer holds up Phase 0. It matters again for the Apple TV app and the iPhone companion.
 5. **League rollout:** just you first, or invite the league to chat in Phase 4? Do most of them use iPhone or Android? The web page covers both.
 6. **Other leagues:** only the Yahoo ½-PPR Superflex league, or more (affects the multi-league view)?
 7. **Player projections:** Yahoo's API gives each team's weekly projection and a win probability, but not each player's projection. The panel's per-player numbers, "Counting on / Root against" and the win chance in 4.6 are built on those. Either (a) use Yahoo's team projections only for now, with players showing their points alone, or (b) add an unofficial source of player projections, such as ESPN's or Sleeper's, behind an interface as the game feed is, scored by the league's settings. Scraping Yahoo's own pages is out.
@@ -366,7 +377,8 @@ Couchside-Fantasy/
 |---|---|
 | Unofficial game feed changes or blocks us | Keep it behind the `GameFeed` interface, cache, and keep a licensed feed as a swap-in. |
 | EPG titles are messy, so matches are wrong | Scoring plus aliases plus manual override; measure accuracy every Sunday from replay logs. |
-| Apple TV can't decode 4 streams | Phase 4 spike first, then lower the tile resolution or drop to 3 tiles. |
+| The TV can't decode 4 streams | Phase 4 spike first, then lower the tile resolution or drop to 3 tiles. |
+| One Shield, shared with other apps and tools | Keys sent over adb go to whatever app is in front. Check that Couchside is in front before sending any, and don't test while something else is driving the Shield ([apps/androidtv/README.md](apps/androidtv/README.md#installing-on-the-shield)). |
 | Yahoo throttling | 20–30 second polling, caching, backoff, one poller shared by all clients. |
 | Spoiler shield guesses wrong | PROGRAM-DATE-TIME when present, otherwise a visible calibrate button. |
 | No Mac, so the Swift can't be run locally | Every push compiles on a GitHub Mac, and builds reach the Apple TV through TestFlight. Mac minutes are limited, so push changes in batches. |

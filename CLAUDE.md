@@ -9,6 +9,8 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Keep the WebSocket protocol in `docs/bridge-api.md` up to date in the same change that alters it.
 
 ## Platform notes
+- Since Dec 11, 2026 the NVIDIA Shield (Android 11) is the main TV and the Apple TV app is paused. Build TV features in `apps/androidtv/` first. Its `core` module is a Kotlin port of CouchsideKit, tested against the same fixtures: when shared logic or fixtures change, change both, or note the difference in `apps/androidtv/README.md`.
+- The Shield is shared with other apps and tools, and adb sends keys to whatever app is in front. Before sending any, check that Couchside is in front (`adb shell dumpsys activity activities | grep mResumedActivity`), and stop if something else is driving it.
 - The tvOS and iOS apps only build with Xcode on a Mac, and David has no Mac. Every push that touches `apps/tvos/` compiles on a GitHub Mac (`.github/workflows/tvos.yml`); read failures with `gh run view --log-failed`. Mac minutes are limited, so write the Swift carefully and push changes in batches.
 - tvOS cannot draw over other apps. Don't try; the iPhone Live Activity covers that case.
 - The Siri Remote has no free dragging. Use focus, swipes and long-press move mode (HANDOFF 4.4).
@@ -27,6 +29,8 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - Pair a device without the TV app: with the bridge running and the four Phase 1 values in `.env`, `cd bridge && npm run pair`, then open the printed link on a phone. The device token lands in `bridge/data/device-token`; never print or commit it. `npm run follow` then picks the league to follow. `npm run check` says what `.env`, the Yahoo app or the pairing still need, without printing secrets, and shows the matchup a TV would get.
 - Replay: `npm run replay -- <recording> --speed 5`, for example `test/fixtures/sundays/2026-12-10.jsonl.br`, a real game. `--from 16:25` jumps ahead.
 - Bridge on a replay, for demos: `npm run dev -- --replay <recording> --speed 5` serves the recorded games over the WebSocket instead of ESPN's, and Yahoo's recorded answers instead of Yahoo's when the recording has them.
+- Android TV, on David's PC in PowerShell: `cd apps\androidtv`, set `JAVA_HOME` to `C:\Program Files\Android\Android Studio\jbr` and `ANDROID_HOME` to `$env:LOCALAPPDATA\Android\Sdk`, then `.\gradlew :core:test :app:assembleDebug`. GitHub runs the same on Linux (`.github/workflows/androidtv.yml`).
+- Shield (USB debugging on, adb in `%LOCALAPPDATA%\Android\Sdk\platform-tools`): `adb install -r app\build\outputs\apk\debug\app-debug.apk`, then `adb shell am start -n com.buddyhug.couchside/.MainActivity`.
 - CouchsideKit (the tvOS app's logic, no UI): `cd apps/tvos/CouchsideKit && swift test`. On GitHub it runs on Linux (`.github/workflows/couchsidekit.yml`), so put testable logic there rather than in the app.
 - TestFlight: `gh workflow run testflight.yml --ref <branch>`, once `testflight.yml` is on main and the four App Store Connect secrets are set (`apps/tvos/README.md`, TestFlight). David adds the secrets himself; never ask for the API key.
 - tvOS: push, and GitHub archives and checks it (`.github/workflows/tvos.yml`). On a Mac: `cd apps/tvos && xcodegen generate`, then open `Couchside.xcodeproj` and target Apple TV 4K. The project is generated, so change `project.yml`, not the `.xcodeproj`.

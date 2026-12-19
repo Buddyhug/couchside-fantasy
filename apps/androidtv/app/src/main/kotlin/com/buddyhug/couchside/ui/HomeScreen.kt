@@ -1,0 +1,265 @@
+package com.buddyhug.couchside.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.problemText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private const val LIVE_TV = 0
+private const val SOURCES = 1
+private const val TAB_LIVE = "tab:live"
+private const val TAB_SOURCES = "tab:sources"
+private const val ADD_XTREAM = "add:xtream"
+private const val ADD_M3U = "add:m3u"
+
+private fun folderKey(source: SourceConfig, folder: SourceFolder) = "folder:${source.id}:${folder.id}"
+
+private fun retryKey(source: SourceConfig) = "retry:${source.id}"
+
+private fun sourceKey(source: SourceConfig) = "source:${source.id}"
+
+/** Live TV and Sources, as tabs along the top. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun HomeScreen(model: AppModel, navigator: Navigator) {
+    var tab by rememberSaveable { mutableIntStateOf(LIVE_TV) }
+    val focus = rememberFocusMemory(TAB_LIVE)
+    val liveTab = remember { FocusRequester() }
+    val sourcesTab = remember { FocusRequester() }
+
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Wordmark()
+            Spacer(Modifier.width(36.dp))
+            // Up from the list lands on the tab that's showing.
+            Row(
+                Modifier.focusRestorer(if (tab == LIVE_TV) liveTab else sourcesTab),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TabChip(
+                    "Live TV",
+                    selected = tab == LIVE_TV,
+                    onSelect = { tab = LIVE_TV },
+                    Modifier.focusRequester(liveTab).remembersFocus(focus, TAB_LIVE),
+                )
+                TabChip(
+                    "Sources",
+                    selected = tab == SOURCES,
+                    onSelect = { tab = SOURCES },
+                    Modifier.focusRequester(sourcesTab).remembersFocus(focus, TAB_SOURCES),
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        when (tab) {
+            LIVE_TV -> LiveTvList(model, focus) { source, folder ->
+                navigator.push(Screen.Channels(source.id, folder))
+            }
+            else -> SourcesList(
+                model,
+                focus,
+                onOpen = { navigator.push(Screen.SourceDetail(it.id)) },
+                onAddXtream = { navigator.push(Screen.AddXtream()) },
+                onAddM3U = { navigator.push(Screen.AddM3U()) },
+            )
+        }
+    }
+}
+
+/** A tab: selected when the remote lands on it, as on other TV apps. */
+@Composable
+private fun TabChip(label: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
+    FocusSurface(
+        onClick = onSelect,
+        onFocused = onSelect,
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = if (selected) Palette.panelFocused else Palette.background,
+    ) {
+        Text(
+            label,
+            color = if (selected) Palette.text else Palette.mute,
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/**
+ * Each source's folders: Xtream categories, or M3U groups. Selecting one
+ * opens its channels.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun LiveTvList(model: AppModel, focus: FocusMemory, onOpen: (SourceConfig, SourceFolder) -> Unit) {
+    // Shown at once when they loaded a moment ago, such as on the way back from a channel list.
+    val folders = remember {
+        mutableStateMapOf<String, List<SourceFolder>>().apply {
+            for (source in model.sources) model.cachedFolders(source)?.let { put(source.id, it) }
+        }
+    }
+    val problems = remember { mutableStateMapOf<String, String>() }
+    var attempt by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(model.sources, attempt) {
+        for (source in model.sources) {
+            if (folders.containsKey(source.id) || problems.containsKey(source.id)) continue
+            // Each source on its own, so a slow one doesn't hold up the rest.
+            launch {
+                try {
+                    folders[source.id] = model.folders(source)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problems[source.id] = problemText(e)
+                }
+            }
+        }
+    }
+
+    val keys by remember {
+        derivedStateOf {
+            buildSet {
+                add(TAB_LIVE)
+                add(TAB_SOURCES)
+                for (source in model.sources) {
+                    folders[source.id]?.forEach { add(folderKey(source, it)) }
+                    if (problems.containsKey(source.id)) add(retryKey(source))
+                }
+            }
+        }
+    }
+    val settled by remember {
+        derivedStateOf { model.sources.all { folders.containsKey(it.id) || problems.containsKey(it.id) } }
+    }
+    FocusFallback(focus, keys, TAB_LIVE, settled)
+
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = Modifier.widthIn(max = 760.dp).focusRestorer(),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (source in model.sources) {
+            item(key = "header:${source.id}") { SectionHeader(source.label) }
+            val problem = problems[source.id]
+            val list = folders[source.id]
+            when {
+                problem != null -> {
+                    item(key = "problem:${source.id}") { Message(problem) }
+                    item(key = retryKey(source)) {
+                        ActionButton(
+                            "Try again",
+                            onClick = {
+                                problems.remove(source.id)
+                                attempt += 1
+                                focus.moveTo(TAB_LIVE)
+                            },
+                            modifier = Modifier.remembersFocus(focus, retryKey(source)),
+                        )
+                    }
+                }
+                list == null -> item(key = "loading:${source.id}") { Loading("Loading channels…") }
+                list.isEmpty() -> item(key = "empty:${source.id}") { Message("This source has no live TV channels.") }
+                else -> items(list, key = { folderKey(source, it) }) { folder ->
+                    ListRow(
+                        folder.name,
+                        onClick = { onOpen(source, folder) },
+                        modifier = Modifier.remembersFocus(focus, folderKey(source, folder)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The saved sources, with a way to add another or remove one. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun SourcesList(
+    model: AppModel,
+    focus: FocusMemory,
+    onOpen: (SourceConfig) -> Unit,
+    onAddXtream: () -> Unit,
+    onAddM3U: () -> Unit,
+) {
+    val keys by remember {
+        derivedStateOf { setOf(TAB_LIVE, TAB_SOURCES, ADD_XTREAM, ADD_M3U) + model.sources.map(::sourceKey) }
+    }
+    FocusFallback(focus, keys, TAB_SOURCES)
+
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = Modifier.widthIn(max = 760.dp).focusRestorer(),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "header:sources") { SectionHeader("Your sources") }
+        items(model.sources, key = ::sourceKey) { source ->
+            ListRow(
+                source.label,
+                onClick = { onOpen(source) },
+                subtitle = summary(source),
+                modifier = Modifier.remembersFocus(focus, sourceKey(source)),
+            )
+        }
+        item(key = "header:add") { SectionHeader("Add a source") }
+        item(key = ADD_XTREAM) {
+            ListRow("Add an Xtream login", onAddXtream, Modifier.remembersFocus(focus, ADD_XTREAM), trailing = "+")
+        }
+        item(key = ADD_M3U) {
+            ListRow("Add an M3U playlist", onAddM3U, Modifier.remembersFocus(focus, ADD_M3U), trailing = "+")
+        }
+    }
+}
+
+/** What kind of source it is, how many streams it allows, and who its server is asked as when that isn't Couchside. */
+internal fun summary(source: SourceConfig): String {
+    val parts = mutableListOf(
+        when (source.kind) {
+            SourceKind.XTREAM -> "IPTV (Xtream)"
+            SourceKind.M3U -> if (source.m3u?.guide == null) "M3U playlist, no guide" else "M3U playlist with a guide"
+            SourceKind.APP -> "Streaming app"
+        },
+    )
+    source.maxStreams?.let { parts += if (it == 1) "1 stream at a time" else "$it streams at a time" }
+    source.player?.let { parts += "asks as ${it.label}" }
+    return parts.joinToString(" · ")
+}
