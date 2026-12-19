@@ -29,6 +29,17 @@ The database is in the `bridge-data` volume, mounted at `/data`.
 
 GitHub Actions ([.github/workflows/bridge.yml](../.github/workflows/bridge.yml)) runs the type check, the tests and this same Docker Compose check on every push that changes `bridge/`.
 
+## An HTTPS address for phones
+
+Pairing sends your phone's browser to `PUBLIC_URL`, so the bridge needs an https address your phone trusts. [Tailscale Serve](https://tailscale.com/kb/1312/serve) gives it one with a real certificate, which only your own devices reach:
+
+1. Install Tailscale on the computer that runs the bridge (for Docker, the Docker host) and on your phone, signed in to the same Tailscale account.
+2. In Tailscale's admin console, on the DNS page, turn on MagicDNS, then select **Enable HTTPS** under HTTPS Certificates. That puts the computer's Tailscale name in public certificate logs, so give it a name you don't mind being seen ([Tailscale's HTTPS page](https://tailscale.com/kb/1153/enabling-https)).
+3. On that computer, with the bridge running: `tailscale serve --bg 8787` (or the `PORT` in `.env`). It prints the address, such as `https://couchside.your-tailnet.ts.net`, and keeps serving it, after restarts too, until `tailscale serve --https=443 off`. `tailscale serve status` shows what it serves.
+4. Put that address in `.env` as `PUBLIC_URL` and restart the bridge. The Yahoo app's redirect URI is the same address followed by `/oauth/yahoo/callback`.
+
+`npm run check` then says whether the address reaches the bridge. Keep Tailscale connected on your phone while you pair. The address doesn't need to be public, since Yahoo's servers never call it, so leave Tailscale Funnel off.
+
 ## Pair a device
 
 A TV pairs through a phone: it shows a QR code, the phone opens it and signs in to Yahoo, and the bridge gives the TV a device token. The steps and messages are in [docs/bridge-api.md](../docs/bridge-api.md#pairing).
