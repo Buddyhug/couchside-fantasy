@@ -48,7 +48,7 @@ export function chatWebPage(options: { demoLeague: boolean }): string {
 </style>
 </head>
 <body>
-<header><span style="width:10px;height:10px;border-radius:50%;background:var(--accent)"></span><h1 id="title">Couchside Trash Talk</h1><span class="meta" id="status">Offline</span></header>
+<header><span style="width:10px;height:10px;border-radius:50%;background:var(--accent)"></span><h1 id="title">Couchside Trash Talk</h1><a href="/commissioner" style="color:var(--mute);text-decoration:none;font-size:12px;margin-right:10px">🏛️ Commish</a><a href="/admin" style="color:var(--mute);text-decoration:none;font-size:12px;margin-right:10px">☁️ Admin</a><span class="meta" id="status">Offline</span></header>
 <nav class="tabs" id="tabs">
   <button type="button" id="tabChat" class="on">Trash Talk</button>
   <button type="button" id="tabRemote">TV Remote</button>
