@@ -79,6 +79,32 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 4,
+    name: 'league chat and reactions',
+    sql: `
+      -- League-only chat messages (HANDOFF 4.9): 140 chars max, kept for 7 days.
+      CREATE TABLE chat_messages (
+        id          TEXT PRIMARY KEY,
+        league_id   TEXT NOT NULL,
+        user_id     TEXT NOT NULL,
+        user_name   TEXT NOT NULL,
+        team_name   TEXT NOT NULL,
+        text        TEXT NOT NULL,
+        wall_time   TEXT NOT NULL,
+        kind        TEXT NOT NULL,
+        ref_play_id TEXT
+      );
+      CREATE INDEX idx_chat_messages_league_time ON chat_messages (league_id, wall_time);
+
+      CREATE TABLE chat_reactions (
+        message_id TEXT NOT NULL REFERENCES chat_messages (id) ON DELETE CASCADE,
+        user_id    TEXT NOT NULL,
+        emoji      TEXT NOT NULL,
+        PRIMARY KEY (message_id, user_id, emoji)
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

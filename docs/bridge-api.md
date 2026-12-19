@@ -132,7 +132,7 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
 | `t` | Payload | Notes |
 |---|---|---|
-| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. (A bridge replaying a recording with Yahoo in it sets `following` to a recorded matchup: the device's own team if the recording has it, otherwise the recording's first. One replaying with the [demo league](#replays-demo-league) sets it to the demo league's matchup.) `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches` is every game's channels on the bridge's own sources, as below; empty until their guides are first read, or when .env has no sources. `chat` and `presence` stay empty until Phase 4. |
+| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. (A bridge replaying a recording with Yahoo in it sets `following` to a recorded matchup: the device's own team if the recording has it, otherwise the recording's first. One replaying with the [demo league](#replays-demo-league) sets it to the demo league's matchup.) `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches` is every game's channels on the bridge's own sources, as below; empty until their guides are first read, or when .env has no sources. `chat.recent` holds up to 50 recent league messages (kept 7 days), and `presence` lists connected league members who have sent `hello` or `watching`. |
 | `matchup` | `{matchup}` | Whole object; it's small. Sent whenever anything in it changes: points, a player's state, the game clock moving a projected final. Null once the team has no matchup. Clears any Yahoo `error` the TV is showing. |
 | `game` | `{game}` | Upsert one game. Sent for each game that changed, before the `matchup` it changed. |
 | `matches` | `{matches: ChannelMatch[]}` | Every game's channels, whole, whenever any of them change: after a guide read, a `match.override`, or when a game is added or moves. Each game's come best first: a pick by hand (`isManual`, confidence 1), then by source priority, quality and confidence; at most 10 a game, and none for a game no guide lists. The sources are the bridge's (.env's XTREAM_* and M3U_URL, or a replay's recorded ones), read when a device connects and hourly while one is, so every device gets the same matches. |
@@ -147,7 +147,7 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
 ### Client → server
 
-The bridge acts on `match.override` only so far; the rest wait for the chat in Phase 4, and are ignored until then.
+The bridge acts on `match.override`, `hello`, `watching`, `chat.send`, and `chat.react`.
 
 | `t` | Payload | Notes |
 |---|---|---|

@@ -1,4 +1,5 @@
 import type { Matchup } from '../calc/types.js';
+import type { ChatMessage, Play, Presence } from '../chat/types.js';
 import type { Game } from '../feed/types.js';
 import type { ChannelMatch } from '../match/channels.js';
 
@@ -7,22 +8,43 @@ export type Following = { leagueId: string; teamId: string };
 
 /**
  * What the bridge sends a paired device (docs/bridge-api.md, WebSocket messages).
- * `chat` and `presence` stay empty until Phase 4 fills them.
  */
 export type Snapshot = {
   following: Following | null;
   matchup: Matchup | null;
   games: Game[];
   matches?: ChannelMatch[];
+  chat?: { recent: ChatMessage[] };
+  presence?: Presence[];
 };
 
-export function snapshotMessage({ following, matchup, games, matches = [] }: Snapshot): string {
-  return JSON.stringify({ t: 'snapshot', v: 1, following, matchup, games, matches, chat: { recent: [] }, presence: [] });
+export function snapshotMessage({ following, matchup, games, matches = [], chat = { recent: [] }, presence = [] }: Snapshot): string {
+  return JSON.stringify({ t: 'snapshot', v: 1, following, matchup, games, matches, chat, presence });
 }
 
 /** Every game's channels, whenever any of them change: after a guide read, a pick, or new games. */
 export function matchesMessage(matches: ChannelMatch[]): string {
   return JSON.stringify({ t: 'matches', v: 1, matches });
+}
+
+/** A scoring or red-zone play stamped with wallTime for the client spoiler shield. */
+export function playMessage(play: Play): string {
+  return JSON.stringify({ t: 'play', v: 1, play });
+}
+
+/** One league chat message. */
+export function chatMessage(message: ChatMessage): string {
+  return JSON.stringify({ t: 'chat', v: 1, message });
+}
+
+/** Updated reaction counts on a chat message. */
+export function reactMessage(messageId: string, reactions: Record<string, number>): string {
+  return JSON.stringify({ t: 'react', v: 1, messageId, reactions });
+}
+
+/** Who in the league is connected and what they're watching. */
+export function presenceMessage(presence: Presence[]): string {
+  return JSON.stringify({ t: 'presence', v: 1, presence });
 }
 
 /** The whole matchup, whenever anything in it changes. Null once the team has no matchup. */
