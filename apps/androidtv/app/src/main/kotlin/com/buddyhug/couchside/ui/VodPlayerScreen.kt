@@ -76,6 +76,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var positionMs by remember { mutableLongStateOf(screen.startPositionMs) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var exitConfirm by remember { mutableStateOf(false) }
+    var trackMenuOpen by remember { mutableStateOf(false) }
 
     var currentUrl by remember { mutableStateOf(screen.streamUrl) }
     var currentTitle by remember { mutableStateOf(screen.title) }
@@ -189,7 +190,10 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                         player.seekTo(if (durationMs > 0L) target.coerceAtMost(durationMs) else target)
                         true
                     }
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> true
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        trackMenuOpen = true
+                        true
+                    }
                     KeyEvent.KEYCODE_MENU -> {
                         if (hasNext && screen.nextEpisodeUrl != null && screen.nextEpisodeId != null) {
                             persistProgress()
@@ -240,20 +244,70 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                 Spacer(Modifier.height(14.dp))
                 val frac = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x33FFFFFF))) {
-                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Color(0xFF3CF0A0)))
+                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Palette.accent))
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${formatTime(positionMs)} / ${formatTime(durationMs)}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     val nextHint = if (hasNext) " · Menu Next Ep" else ""
                     Text(
-                        "${if (isPlaying) "OK Pause" else "OK Play"} · ← -15s · → +30s$nextHint",
+                        "${if (isPlaying) "OK Pause" else "OK Play"} · ← -15s · → +30s · ↓ Audio/Subs$nextHint",
                         color = Color(0xFFB8C2D4),
                         fontSize = 13.sp,
                     )
                 }
             }
         }
+    }
+
+    if (trackMenuOpen) {
+        val actions = buildList {
+            if (playback.audioTracks.isNotEmpty()) {
+                playback.audioTracks.forEach { choice ->
+                    add(
+                        MenuAction("🔊 Audio: ${choice.label}${if (choice.isSelected) "  ✓" else ""}") {
+                            playback.pickAudio(choice)
+                            trackMenuOpen = false
+                        },
+                    )
+                }
+            }
+            val captionsSelected = playback.captionTracks.any { it.isSelected }
+            add(
+                MenuAction("💬 Subtitles: Off${if (!captionsSelected) "  ✓" else ""}") {
+                    playback.pickCaptions(null)
+                    trackMenuOpen = false
+                },
+            )
+            playback.captionTracks.forEach { choice ->
+                add(
+                    MenuAction("💬 Subtitles: ${choice.label}${if (choice.isSelected) "  ✓" else ""}") {
+                        playback.pickCaptions(choice)
+                        trackMenuOpen = false
+                    },
+                )
+            }
+            if (hasNext && screen.nextEpisodeUrl != null && screen.nextEpisodeId != null) {
+                add(
+                    MenuAction("⏭ Next Episode: ${screen.nextEpisodeTitle ?: "Up Next"}") {
+                        persistProgress()
+                        currentUrl = screen.nextEpisodeUrl
+                        currentSubtitle = screen.nextEpisodeTitle
+                        currentItemId = screen.nextEpisodeId
+                        currentKey = "ep:${screen.sourceId}:${screen.nextEpisodeId}"
+                        currentExt = screen.nextEpisodeExt
+                        hasNext = false
+                        trackMenuOpen = false
+                    },
+                )
+            }
+        }
+        ActionMenu(
+            title = "Audio & Subtitles",
+            actions = actions,
+            onDismiss = { trackMenuOpen = false },
+            focused = 0,
+        )
     }
 
     if (exitConfirm) {

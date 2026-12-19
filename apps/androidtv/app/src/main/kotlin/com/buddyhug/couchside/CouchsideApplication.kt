@@ -12,6 +12,7 @@ import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.data.WatchProgressStore
+import com.buddyhug.couchside.data.WatchlistStore
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import kotlinx.coroutines.MainScope
@@ -80,6 +81,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
             OkHttpGetting(http, cacheDir),
             scope,
             watchProgressStore = WatchProgressStore(this),
+            watchlistStore = WatchlistStore(this),
         )
     }
 
