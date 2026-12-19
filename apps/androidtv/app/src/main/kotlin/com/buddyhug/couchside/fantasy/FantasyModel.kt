@@ -130,6 +130,8 @@ class FantasyModel(
 
     fun setLeagueTheme(on: Boolean) = update { it.copy(leagueTheme = on) }
 
+    fun setAutoFollow(on: Boolean) = update { it.copy(autoFollow = on) }
+
     fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
         update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }
 

@@ -16,6 +16,8 @@ data class BridgeSettings(
     val islandSpot: IslandSpot = IslandSpot.TopCenter,
     val islandColumn: IslandColumn = IslandColumn.Left,
     val islandOpen: Boolean = false,
+    /** Auto-follow red-zone alerts (the mockup's A): switches channels when your starter enters the red zone. */
+    val autoFollow: Boolean = false,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 
