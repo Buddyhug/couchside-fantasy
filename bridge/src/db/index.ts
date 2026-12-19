@@ -105,6 +105,24 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 5,
+    name: 'commissioner room posts',
+    sql: `
+      -- Commissioner's Room league updates, power rankings, trade & rule notes.
+      CREATE TABLE commissioner_posts (
+        id         TEXT PRIMARY KEY,
+        league_id  TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        body       TEXT NOT NULL,
+        category   TEXT NOT NULL DEFAULT 'update',
+        pinned     INTEGER NOT NULL DEFAULT 0,
+        author     TEXT NOT NULL DEFAULT 'Commissioner',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX idx_commish_league_time ON commissioner_posts (league_id, pinned DESC, created_at DESC);
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

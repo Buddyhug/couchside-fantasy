@@ -1,0 +1,176 @@
+/** Self-contained dark frosted-glass web UI for the Commissioner's Room (/commissioner). */
+export function commissionerWebPage(opts: { pinRequired: boolean }): string {
+  const pinField = opts.pinRequired
+    ? `<label class="field"><span>Commissioner PIN</span><input id="pin" type="password" placeholder="Enter PIN" autocomplete="off" /></label>`
+    : '';
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Couchside — Commissioner's Room</title>
+<style>
+  :root { color-scheme: dark; --bg:#070a10; --panel:rgba(18,24,38,.82); --border:rgba(255,255,255,.12); --accent:#3cf0a0; --accent2:#4aa8ff; --gold:#ffd54a; --text:#eef2f7; --mute:#8a95a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:radial-gradient(circle at top,#141d30 0%,var(--bg) 55%); color:var(--text); min-height:100vh; }
+  .wrap { max-width:860px; margin:0 auto; padding:24px 16px 64px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; }
+  h1 { margin:0; font-size:24px; letter-spacing:-.02em; }
+  .sub { color:var(--mute); font-size:14px; margin-top:4px; }
+  .nav { display:flex; gap:8px; }
+  .pill { text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--border); padding:8px 14px; border-radius:999px; font-size:13px; font-weight:600; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:18px; backdrop-filter:blur(16px); margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:640px) { .grid { grid-template-columns:1fr; } }
+  .field { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; font-size:13px; color:var(--mute); }
+  input, select, textarea { background:#0c111b; color:var(--text); border:1px solid var(--border); border-radius:12px; padding:10px 12px; font:inherit; }
+  textarea { min-height:100px; resize:vertical; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; gap:14px; justify-content:space-between; margin-top:6px; }
+  .checks { display:flex; flex-wrap:wrap; gap:16px; font-size:13px; color:var(--text); }
+  .checks label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+  button { cursor:pointer; border:none; border-radius:999px; padding:10px 18px; font-weight:700; font-size:14px; background:var(--accent); color:#04110b; }
+  button.ghost { background:transparent; color:var(--mute); border:1px solid var(--border); padding:6px 12px; font-size:12px; }
+  button.ghost:hover { color:var(--text); border-color:rgba(255,255,255,.3); }
+  .post { position:relative; }
+  .post.pinned { border-color:rgba(255,213,74,.45); }
+  .meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--mute); margin-bottom:6px; }
+  .badge { padding:3px 9px; border-radius:999px; font-weight:700; font-size:11px; text-transform:uppercase; background:rgba(74,168,255,.16); color:var(--accent2); }
+  .badge.pin { background:rgba(255,213,74,.18); color:var(--gold); }
+  .badge.alert { background:rgba(255,77,109,.18); color:#ff6b81; }
+  .post h3 { margin:4px 0 8px; font-size:18px; }
+  .post p { margin:0; white-space:pre-wrap; line-height:1.5; color:#d8e1ee; }
+  .actions { display:flex; gap:8px; margin-top:12px; }
+  #status { font-size:13px; color:var(--accent); min-height:18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🏛️ Commissioner's Room</h1>
+      <div class="sub">Post league bulletins, power rankings, trade notes &amp; Sunday reminders directly to every TV.</div>
+    </div>
+    <nav class="nav">
+      <a class="pill" href="/chat">💬 Chat</a>
+      <a class="pill" href="/admin">☁️ Admin</a>
+    </nav>
+  </header>
+
+  <section class="card">
+    <form id="postForm">
+      <div class="grid">
+        <label class="field"><span>Headline</span><input id="title" required maxlength="120" placeholder="Week 14 Power Rankings &amp; Playoff Picture" /></label>
+        <label class="field"><span>Category</span>
+          <select id="category">
+            <option value="update">League Update</option>
+            <option value="rankings">Power Rankings</option>
+            <option value="trade">Trade / Waiver Note</option>
+            <option value="rules">Rules &amp; Deadlines</option>
+            <option value="alert">Urgent Alert</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid">
+        <label class="field"><span>Signed By</span><input id="author" maxlength="60" value="Commissioner" /></label>
+        ${pinField}
+      </div>
+      <label class="field"><span>Update Message</span><textarea id="body" required maxlength="2000" placeholder="Write your update for the league..."></textarea></label>
+      <div class="row">
+        <div class="checks">
+          <label><input id="pinned" type="checkbox" /> Pin to top</label>
+          <label><input id="broadcast" type="checkbox" checked /> Broadcast to TV Chat &amp; GroupMe</label>
+        </div>
+        <button type="submit">Publish Update</button>
+      </div>
+      <div id="status"></div>
+    </form>
+  </section>
+
+  <section id="feed"></section>
+</div>
+<script>
+const feed = document.getElementById('feed');
+const statusEl = document.getElementById('status');
+const pinEl = document.getElementById('pin');
+
+function headers() {
+  const h = { 'Content-Type': 'application/json' };
+  if (pinEl && pinEl.value) h['x-commissioner-pin'] = pinEl.value;
+  return h;
+}
+
+async function load() {
+  const res = await fetch('/api/commissioner/posts');
+  const data = await res.json();
+  if (!data.posts.length) {
+    feed.innerHTML = '<div class="card"><div class="sub">No commissioner updates yet. Publish the first one above!</div></div>';
+    return;
+  }
+  feed.innerHTML = data.posts.map((p) => {
+    const when = new Date(p.createdAt).toLocaleString();
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    return \`<article class="card post \${p.pinned ? 'pinned' : ''}">
+      <div class="meta">
+        \${p.pinned ? '<span class="badge pin">📌 Pinned</span>' : ''}
+        <span class="badge \${p.category === 'alert' ? 'alert' : ''}">\${esc(p.category)}</span>
+        <span>\${esc(p.author)} · \${esc(when)}</span>
+      </div>
+      <h3>\${esc(p.title)}</h3>
+      <p>\${esc(p.body)}</p>
+      <div class="actions">
+        <button class="ghost" onclick="togglePin('\${p.id}', \${!p.pinned})">\${p.pinned ? 'Unpin' : 'Pin'}</button>
+        <button class="ghost" onclick="delPost('\${p.id}')">Delete</button>
+      </div>
+    </article>\`;
+  }).join('');
+}
+
+window.togglePin = async (id, pinned) => {
+  const res = await fetch('/api/commissioner/posts/' + encodeURIComponent(id), {
+    method: 'PATCH', headers: headers(), body: JSON.stringify({ pinned })
+  });
+  if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
+  statusEl.textContent = pinned ? 'Pinned update.' : 'Unpinned update.';
+  load();
+};
+
+window.delPost = async (id) => {
+  const res = await fetch('/api/commissioner/posts/' + encodeURIComponent(id), {
+    method: 'DELETE', headers: headers()
+  });
+  if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
+  statusEl.textContent = 'Deleted update.';
+  load();
+};
+
+document.getElementById('postForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  statusEl.textContent = 'Publishing...';
+  const payload = {
+    title: document.getElementById('title').value,
+    body: document.getElementById('body').value,
+    category: document.getElementById('category').value,
+    author: document.getElementById('author').value,
+    pinned: document.getElementById('pinned').checked,
+    broadcast: document.getElementById('broadcast').checked,
+  };
+  const res = await fetch('/api/commissioner/posts', {
+    method: 'POST', headers: headers(), body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    statusEl.textContent = err.error || 'Could not publish update.';
+    return;
+  }
+  document.getElementById('title').value = '';
+  document.getElementById('body').value = '';
+  document.getElementById('pinned').checked = false;
+  statusEl.textContent = 'Published to Commissioner\\'s Room!';
+  load();
+});
+
+load();
+</script>
+</body>
+</html>`;
+}

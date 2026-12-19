@@ -9,6 +9,8 @@ import { Devices, type Device } from './devices.js';
 import { GroupMeBridge } from './chat/groupme.js';
 import { chatWebPage } from './chat/page.js';
 import { ChatStore } from './chat/store.js';
+import { registerCommissionerRoutes } from './commissioner/routes.js';
+import { CommissionerStore } from './commissioner/store.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
@@ -33,7 +35,7 @@ import { yahooSetup } from './yahoo/setup.js';
 import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
-  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme'>>;
+  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme' | 'commissionerPin'>>;
   db: Db;
   /** Defaults to the devices paired with this bridge. */
   verifyDeviceToken?: (token: string) => Device | null;
@@ -165,6 +167,7 @@ export async function buildBridge({
       ? new GroupMeBridge({ config: config.groupme, fetch, log: app.log })
       : null;
   const chat = new ChatStore(db, now);
+  const commissioner = new CommissionerStore(db, now);
   const live = new LiveHub({
     yahoo: replayed ?? combined,
     following: replayed ? (deviceId) => replayFollowing(saved(deviceId), replayed.matchups) : saved,
@@ -179,6 +182,21 @@ export async function buildBridge({
     log: app.log,
     cadence,
   });
+  registerCommissionerRoutes(app, {
+    store: commissioner,
+    ...(config.commissionerPin ? { pin: config.commissionerPin } : {}),
+    onBroadcast: (post) => {
+      const summary = `🏛️ ${post.title}: ${post.body}`.slice(0, 140);
+      live.injectExternalChat({
+        ...(post.leagueId !== 'all' ? { leagueId: post.leagueId } : {}),
+        userId: 'commissioner',
+        userName: post.author,
+        teamName: "Commissioner's Room",
+        text: summary,
+      });
+    },
+  });
+
   if (groupme) {
     app.post('/webhooks/groupme', async (req, reply) => {
       const q = (req.query as Record<string, unknown> | undefined)?.secret;

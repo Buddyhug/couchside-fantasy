@@ -101,6 +101,9 @@ sealed interface Screen {
     /** NFL 32-team color theme picker. */
     data object NflThemes : Screen
 
+    /** Commissioner's Room league updates. */
+    data object CommissionerRoom : Screen
+
     /** Chillio-style Movie detail screen. */
     class MovieDetail(val sourceId: String, val movie: XtreamVodStream) : Screen
 
@@ -230,6 +233,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.Pair -> PairScreen(fantasy, onClose = { navigator.pop() })
         Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
+        Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, navigator)
         is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, onClose = { navigator.pop() })
