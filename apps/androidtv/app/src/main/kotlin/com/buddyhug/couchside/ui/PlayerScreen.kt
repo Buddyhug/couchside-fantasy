@@ -84,7 +84,9 @@ import com.buddyhug.couchside.core.fantasy.FantasyLayout
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameMatch
+import com.buddyhug.couchside.core.fantasy.HomeChannelText
 import com.buddyhug.couchside.core.fantasy.IslandColumn
+import com.buddyhug.couchside.core.fantasy.LeagueInfo
 import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.Move
@@ -95,11 +97,14 @@ import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.guide.NowNext
 import com.buddyhug.couchside.fantasy.FantasyModel
+import com.buddyhug.couchside.home.MatchupHomeChannel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.playback.LivePlayback
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.time.Instant
 
@@ -203,6 +208,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var lastInactivesAlertId by remember { mutableStateOf<String?>(null) }
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
+    var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
@@ -275,10 +281,15 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             multiviewAudio = Multiview.pickAudio(multiviewAudio, multiviewTiles, now)
         }
     }
-    BackHandler(enabled = overlay && (moving || multiviewOpen || overrideCard != null || guideOpen || chatOpen || panelOpen)) {
+    LaunchedEffect(matchup) {
+        val current = matchup ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) { MatchupHomeChannel.publish(context, current) }
+    }
+    BackHandler(enabled = overlay && (moving || multiviewOpen || leaguePicker != null || overrideCard != null || guideOpen || chatOpen || panelOpen)) {
         when {
             moving -> moving = false
             multiviewOpen -> multiviewOpen = false
+            leaguePicker != null -> leaguePicker = null
             overrideCard != null -> overrideCard = null
             guideOpen -> guideOpen = false
             chatOpen -> chatOpen = false
@@ -323,6 +334,28 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             MenuAction(if (settings.leagueTheme) "Look: Doo Doo & Chuckles" else "Look: Standard") {
                 fantasy.setLeagueTheme(!settings.leagueTheme)
                 menus = emptyList()
+            },
+            MenuAction("Switch league") {
+                menus = emptyList()
+                scope.launch {
+                    val found = try {
+                        fantasy.leagues()
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    if (found.isNotEmpty()) {
+                        leaguePicker = found
+                    } else {
+                        activeAlert = OverlayAlert(
+                            id = "no-leagues-${System.currentTimeMillis()}",
+                            badge = "ℹ",
+                            title = "No other leagues found",
+                            subtitle = "Check your Yahoo or Sleeper setup on the bridge",
+                            createdAt = Instant.now(),
+                            durationMs = 4_000L,
+                        )
+                    }
+                }
             },
         )
     }
@@ -703,6 +736,27 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             title = "Pick channel · ${card.game.away.abbr} vs ${card.game.home.abbr}",
             actions = actions,
             onDismiss = { overrideCard = null },
+        )
+    }
+
+    leaguePicker?.let { leagues ->
+        val currentLeagueId = fantasyState.following?.leagueId
+        ActionMenu(
+            title = "Switch league",
+            actions = leagues.map { lg ->
+                MenuAction(picked(HomeChannelText.leagueLabel(lg), lg.leagueId == currentLeagueId)) {
+                    leaguePicker = null
+                    scope.launch {
+                        try {
+                            fantasy.follow(lg)
+                        } catch (_: Exception) {
+                            // Keep current league on error.
+                        }
+                    }
+                }
+            },
+            onDismiss = { leaguePicker = null },
+            focused = leagues.indexOfFirst { it.leagueId == currentLeagueId }.coerceAtLeast(0),
         )
     }
 }
