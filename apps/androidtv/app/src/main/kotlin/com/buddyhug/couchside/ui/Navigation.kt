@@ -223,7 +223,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             },
             onClose = { navigator.pop() },
         )
-        is Screen.Search -> SearchScreen(screen, model, navigator)
+        is Screen.Search -> SearchScreen(screen, model, fantasy, navigator)
         is Screen.Player -> PlayerScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
         is Screen.SourceEditor -> SourceEditorScreen(screen.sourceId, model, navigator)
