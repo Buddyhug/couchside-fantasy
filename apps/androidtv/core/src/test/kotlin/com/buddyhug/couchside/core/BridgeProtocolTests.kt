@@ -316,7 +316,7 @@ class BridgeSettingsTest {
     @Test
     fun `a later version's values take their defaults, and a damaged file all of them`() {
         val settings = com.buddyhug.couchside.core.fantasy.BridgeSettings.fromJson(
-            """{"address":"http://example.com:8787","layout":"Floating","islandSpot":"MiddleLeft","chat":true}""",
+            """{"address":"http://example.com:8787","layout":"Floating","islandSpot":"SomewhereElse","chat":true}""",
         )
         assertEquals("http://example.com:8787", settings.address)
         assertEquals(com.buddyhug.couchside.core.fantasy.OverlayLayout.Overlay, settings.layout)

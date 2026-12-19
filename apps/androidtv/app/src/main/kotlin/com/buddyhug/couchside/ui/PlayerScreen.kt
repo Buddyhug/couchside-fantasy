@@ -896,10 +896,17 @@ private fun FantasyLayer(
         )
     }
 
+    val topBarVisible = side || panelOpen || chatOpen || guideOpen
     val islandBox = if (side) {
         FantasyLayout.dockedIsland(island.islandColumn, islandHeight)
     } else {
-        FantasyLayout.island(island.islandSpot, islandWidth, islandHeight)
+        FantasyLayout.island(
+            island.islandSpot,
+            islandWidth,
+            islandHeight,
+            topBarVisible = topBarVisible,
+            guideVisible = guideOpen,
+        )
     }
     val spec = tween<Float>(450)
     val ix by animateFloatAsState(islandBox.x, spec, label = "islandX")

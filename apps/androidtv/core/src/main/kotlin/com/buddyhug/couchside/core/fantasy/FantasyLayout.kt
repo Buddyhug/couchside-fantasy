@@ -5,10 +5,11 @@ import kotlin.math.roundToInt
 /** The overlay's two layouts (the mockup's L). */
 enum class OverlayLayout { Overlay, SideBySide }
 
-/** The island's six spots over the picture. */
+/** The island's nine spots over the picture (3×3: top edge, middle, bottom edge). */
 enum class IslandSpot(val column: Int, val row: Int) {
     TopLeft(0, 0), TopCenter(1, 0), TopRight(2, 0),
-    BottomLeft(0, 1), BottomCenter(1, 1), BottomRight(2, 1),
+    MiddleLeft(0, 1), MiddleCenter(1, 1), MiddleRight(2, 1),
+    BottomLeft(0, 2), BottomCenter(1, 2), BottomRight(2, 2),
 }
 
 /** Side by side: the column the island sits at the top of. */
@@ -36,12 +37,16 @@ object FantasyLayout {
     /** Between the island and the widget under it in a column. */
     const val UNDER_ISLAND = 16f
 
-    // The overlay: the panel floats on the right, the island's top and bottom spots,
+    // The overlay: the panel floats on the right, the island's top/bottom edges,
     // and the Fantasy Guide strip along the bottom.
     const val PANEL_WIDTH = 460f
     const val PANEL_BOTTOM = 250f
-    const val ISLAND_TOP = 150f
-    const val ISLAND_BOTTOM = 262f
+    /** Island top margin when no top bar is showing, and when the top bar is visible. */
+    const val ISLAND_TOP = 36f
+    const val ISLAND_TOP_WITH_BAR = 96f
+    /** Island bottom margin when the Guide strip is closed, and when it is open. */
+    const val ISLAND_BOTTOM = 36f
+    const val ISLAND_BOTTOM_WITH_GUIDE = 262f
     const val GUIDE_HEIGHT = 212f
 
     data class Box(val x: Float, val y: Float, val width: Float, val height: Float) {
@@ -56,25 +61,37 @@ object FantasyLayout {
     val overlayChat = Box(MARGIN, TOP, COLUMN, HEIGHT - PANEL_BOTTOM - TOP)
 
     /** The island of [width] × [height] at [spot] over the picture. */
-    fun island(spot: IslandSpot, width: Float, height: Float): Box {
+    fun island(
+        spot: IslandSpot,
+        width: Float,
+        height: Float,
+        topBarVisible: Boolean = false,
+        guideVisible: Boolean = false,
+    ): Box {
         val x = when (spot.column) {
             0 -> MARGIN
             1 -> (WIDTH - width) / 2
             else -> WIDTH - width - MARGIN
         }
-        val y = if (spot.row == 0) ISLAND_TOP else HEIGHT - height - ISLAND_BOTTOM
+        val topMargin = if (topBarVisible) ISLAND_TOP_WITH_BAR else ISLAND_TOP
+        val bottomMargin = if (guideVisible) ISLAND_BOTTOM_WITH_GUIDE else ISLAND_BOTTOM
+        val y = when (spot.row) {
+            0 -> topMargin
+            1 -> (HEIGHT - height) / 2
+            else -> HEIGHT - height - bottomMargin
+        }
         return Box(x, y, width, height)
     }
 
-    /** The spot a move goes to: left and right along the row, up and down between the rows. At an edge it stays. */
+    /** The spot a move goes to: left and right along the row, up and down between rows. At an edge it stays. */
     fun move(spot: IslandSpot, move: Move): IslandSpot {
         var column = spot.column
         var row = spot.row
         when (move) {
             Move.Left -> column = (column - 1).coerceAtLeast(0)
             Move.Right -> column = (column + 1).coerceAtMost(2)
-            Move.Up -> row = 0
-            Move.Down -> row = 1
+            Move.Up -> row = (row - 1).coerceAtLeast(0)
+            Move.Down -> row = (row + 1).coerceAtMost(2)
         }
         return IslandSpot.entries.first { it.column == column && it.row == row }
     }

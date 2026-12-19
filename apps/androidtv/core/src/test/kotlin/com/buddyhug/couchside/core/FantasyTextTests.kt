@@ -214,18 +214,22 @@ class FantasyLayoutTest {
     }
 
     @Test
-    fun `the island's six spots`() {
-        assertEquals(FantasyLayout.Box(760f, 150f, 400f, 60f), FantasyLayout.island(IslandSpot.TopCenter, 400f, 60f))
-        assertEquals(FantasyLayout.Box(36f, 150f, 400f, 60f), FantasyLayout.island(IslandSpot.TopLeft, 400f, 60f))
-        assertEquals(FantasyLayout.Box(1484f, 758f, 400f, 60f), FantasyLayout.island(IslandSpot.BottomRight, 400f, 60f))
+    fun `the island's nine spots`() {
+        assertEquals(FantasyLayout.Box(760f, 36f, 400f, 60f), FantasyLayout.island(IslandSpot.TopCenter, 400f, 60f))
+        assertEquals(FantasyLayout.Box(36f, 96f, 400f, 60f), FantasyLayout.island(IslandSpot.TopLeft, 400f, 60f, topBarVisible = true))
+        assertEquals(FantasyLayout.Box(760f, 510f, 400f, 60f), FantasyLayout.island(IslandSpot.MiddleCenter, 400f, 60f))
+        assertEquals(FantasyLayout.Box(1484f, 984f, 400f, 60f), FantasyLayout.island(IslandSpot.BottomRight, 400f, 60f))
+        assertEquals(FantasyLayout.Box(1484f, 758f, 400f, 60f), FantasyLayout.island(IslandSpot.BottomRight, 400f, 60f, guideVisible = true))
     }
 
     @Test
     fun `moving the island`() {
         assertEquals(IslandSpot.TopLeft, FantasyLayout.move(IslandSpot.TopLeft, Move.Left))
         assertEquals(IslandSpot.TopRight, FantasyLayout.move(IslandSpot.TopCenter, Move.Right))
-        assertEquals(IslandSpot.BottomRight, FantasyLayout.move(IslandSpot.TopRight, Move.Down))
+        assertEquals(IslandSpot.MiddleRight, FantasyLayout.move(IslandSpot.TopRight, Move.Down))
+        assertEquals(IslandSpot.BottomRight, FantasyLayout.move(IslandSpot.MiddleRight, Move.Down))
         assertEquals(IslandSpot.BottomRight, FantasyLayout.move(IslandSpot.BottomRight, Move.Down))
-        assertEquals(IslandSpot.TopCenter, FantasyLayout.move(IslandSpot.BottomCenter, Move.Up))
+        assertEquals(IslandSpot.MiddleCenter, FantasyLayout.move(IslandSpot.BottomCenter, Move.Up))
+        assertEquals(IslandSpot.TopCenter, FantasyLayout.move(IslandSpot.MiddleCenter, Move.Up))
     }
 }
