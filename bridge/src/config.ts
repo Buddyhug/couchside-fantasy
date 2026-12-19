@@ -79,6 +79,8 @@ export const envSchema = z.object({
   GROUPME_WEBHOOK_SECRET: z.string().optional(),
   // Optional Commissioner's Room PIN for posting/editing league updates
   COMMISSIONER_PIN: z.string().optional(),
+  // Optional Admin Dashboard token for Cloud Management (/admin)
+  ADMIN_TOKEN: z.string().optional(),
 });
 
 export type Config = {
@@ -116,6 +118,7 @@ export type Config = {
     webhookSecret: string | undefined;
   };
   commissionerPin: string | undefined;
+  adminToken: string | undefined;
 };
 
 export class ConfigError extends Error {
@@ -175,5 +178,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       webhookSecret: e.GROUPME_WEBHOOK_SECRET,
     },
     commissionerPin: e.COMMISSIONER_PIN,
+    adminToken: e.ADMIN_TOKEN,
   };
 }
