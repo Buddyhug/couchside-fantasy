@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { page } from './pages.js';
 import { normalizeCode, PairingError, type Pairings } from './pairings.js';
 import { errorMessage, pairedMessage, type PairingSockets } from './sockets.js';
@@ -13,10 +13,16 @@ export type PairingRoutesDeps = {
 
 const TRY_AGAIN_ON_TV = 'To try again, scan the code on the TV.';
 const FAILED_ON_PHONE = "Sign-in didn't finish on the phone. Scan the code to try again.";
+const PAIRED_FOR_DEMO = [
+  'Your TV is paired with this bridge.',
+  "It's replaying a recorded game day with a made-up league, so there's no Yahoo sign-in.",
+  'You can close this page.',
+];
 
 /**
  * POST /pair for the TV, then the phone's side: GET /pair to type a code, GET /pair/:code
  * on to Yahoo's sign-in, and GET /oauth/yahoo/callback back from it (docs/bridge-api.md).
+ * With replay's demo league, GET /pair/:code pairs the TV itself, and nothing goes to Yahoo.
  * Codes, states and tokens never reach a log or another site: the logs show route
  * patterns, and every page is sent without a referrer.
  */
@@ -25,10 +31,10 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
   const notSetUpPage = page('Not set up yet', [notSetUp]);
   const expiredPage = page('Link expired', ['This sign-in link has expired or was already used.', 'Start again on the TV.']);
 
-  app.post('/pair', async (_req, reply) => {
+  app.post('/pair', async (req, reply) => {
     void reply.header('Cache-Control', 'no-store');
     if (!pairings) return reply.code(503).send({ error: 'pairing_unavailable', message: notSetUp });
-    const started = pairings.start();
+    const started = pairings.start(askedAt(req));
     if (!started) {
       return reply.code(429).send({ error: 'rate_limited', message: 'Too many pairings are open. Try again in a few minutes.' });
     }
@@ -50,10 +56,16 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
 
   app.get<{ Params: { code: string } }>('/pair/:code', async (req, reply) => {
     if (!pairings) return html(reply, 503, notSetUpPage);
-    const signIn = pairings.signInUrl(req.params.code);
-    if (!signIn) {
-      return html(reply, 404, page('Code expired', ['This code has expired or was already used.', 'Start again on the TV to get a new one.']));
+    const codeExpiredPage = page('Code expired', ['This code has expired or was already used.', 'Start again on the TV to get a new one.']);
+    if (!pairings.signsIn) {
+      const finished = pairings.finishWithoutSignIn(req.params.code);
+      if (!finished) return html(reply, 404, codeExpiredPage);
+      sockets.finish(finished.pairingId, pairedMessage(finished.deviceToken), 'paired');
+      req.log.info('pairing finished, for the demo league');
+      return html(reply, 200, page('Paired', PAIRED_FOR_DEMO));
     }
+    const signIn = pairings.signInUrl(req.params.code);
+    if (!signIn) return html(reply, 404, codeExpiredPage);
     return reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer').redirect(signIn);
   });
 
@@ -87,6 +99,14 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
       return html(reply, 502, page('Not signed in', [whyYahooSaidNo(err.reason), TRY_AGAIN_ON_TV]));
     }
   });
+}
+
+/**
+ * The address the TV reached the bridge at, such as http://192.168.1.20:8787: where a
+ * pairing's link points when PUBLIC_URL isn't set, as with the demo league.
+ */
+function askedAt(req: FastifyRequest): string {
+  return `${req.protocol}://${req.host}`;
 }
 
 function whyYahooSaidNo(reason: PairingError['reason']): string {

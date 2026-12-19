@@ -5,6 +5,7 @@ import { count, dayAndTime, fail, parseFrom } from './cli/common.js';
 import { ConfigError, loadConfig, type Config } from './config.js';
 import { openDb } from './db/index.js';
 import { EspnGameFeed } from './feed/espn.js';
+import { DemoLeague } from './replay/demo-league.js';
 import { Replay } from './replay/player.js';
 import { openRecording, RecordingFormatError } from './replay/recording.js';
 import { RecordedLeagues } from './replay/yahoo-answers.js';
@@ -15,16 +16,22 @@ const HELP = `Runs the bridge.
   npm run dev -- --replay FILE               A recorded game day instead, at 5 times the speed.
   npm run dev -- --replay FILE --speed 1     In real time (0.1 to 100).
   npm run dev -- --replay FILE --from 16:25  From 4:25 PM on the recorded day (or a full ISO time).
+  npm run dev -- --replay FILE --demo-league A made-up league instead of Yahoo, for trying the TV.
 
 A recording with Yahoo's answers in it (npm run record, once a paired device follows a
 team) stands in for Yahoo too, and every device follows its matchup. With one that has
-only ESPN's scoreboard, Yahoo is read live.`;
+only ESPN's scoreboard, Yahoo is read live.
+
+--demo-league needs no Yahoo account or .env: a TV pairs as soon as the phone opens the
+code's link, and follows a made-up matchup, Couch Potatoes against Taco <Tuesday> & Co,
+whose players are on the recorded day's teams and score as their games go.`;
 
 const { values } = parseArgs({
   options: {
     replay: { type: 'string' },
     speed: { type: 'string' },
     from: { type: 'string' },
+    'demo-league': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 });
@@ -49,7 +56,7 @@ function readConfig(): Config {
 }
 
 /** Replay mode (HANDOFF 4.1): a recorded game day stands in for ESPN, on its own clock. */
-async function openReplay(path: string, signal: AbortSignal): Promise<Replay> {
+async function openReplay(path: string, signal: AbortSignal, demo: DemoLeague | undefined): Promise<Replay> {
   const speed = values.speed === undefined ? 5 : Number(values.speed);
   if (!(speed >= 0.1 && speed <= 100)) fail('--speed takes a number from 0.1 to 100.');
   const recording = await openRecording(path).catch((err: unknown) => {
@@ -58,23 +65,31 @@ async function openReplay(path: string, signal: AbortSignal): Promise<Replay> {
   });
   const started = Date.parse(recording.header.started);
   const from = values.from === undefined ? undefined : (parseFrom(values.from, started) ?? fail('--from takes a time like 16:25, or a full ISO time.'));
-  const replay = new Replay(recording, { speed, from, signal });
-  const yahoo = replay.hasYahoo ? `with Yahoo's answers for ${count(replay.matchups.length, 'matchup')}` : "with ESPN's scoreboard only; Yahoo is read live";
+  const replay = new Replay(recording, { speed, from, signal, observe: demo && ((games, at) => demo.observe(games, at)) });
+  const yahoo = demo
+    ? 'with the made-up demo league: TVs pair without Yahoo'
+    : replay.hasYahoo
+      ? `with Yahoo's answers for ${count(replay.matchups.length, 'matchup')}`
+      : "with ESPN's scoreboard only; Yahoo is read live";
   console.log(`Replaying ${path}, recorded ${dayAndTime(started)}, at ${speed}x${from === undefined ? '' : ` from ${dayAndTime(from)}`}, ${yahoo}.`);
   if (from !== undefined) console.log('Devices can connect once it has read the recording up to then.');
   return replay;
 }
 
+if (values['demo-league'] && !values.replay) fail('--demo-league plays out over a recorded game day: add --replay FILE.');
+
 const config = readConfig();
 const stopReplay = new AbortController();
-const replay = values.replay ? await openReplay(values.replay, stopReplay.signal) : undefined;
+const demoLeague = values['demo-league'] ? new DemoLeague() : undefined;
+const replay = values.replay ? await openReplay(values.replay, stopReplay.signal, demoLeague) : undefined;
 const db = openDb(config.dataDir);
 const { app, live } = await buildBridge({
   config,
   db,
   feed: replay ? undefined : new EspnGameFeed(),
   liveNow: replay ? () => replay.now() : undefined,
-  recordedYahoo: replay?.hasYahoo ? new RecordedLeagues(replay, replay.matchups) : undefined,
+  recordedYahoo: replay?.hasYahoo && !demoLeague ? new RecordedLeagues(replay, replay.matchups) : undefined,
+  demoLeague,
 });
 
 let stopping = false;
@@ -93,7 +108,11 @@ process.on('SIGTERM', (signal) => void stop(signal));
 if (replay) {
   void replay
     .run(
-      (games) => live.setGames(games),
+      (games) => {
+        live.setGames(games);
+        // The demo league's points moved with these games: send them now, not at Yahoo's pace.
+        if (demoLeague) void live.refresh();
+      },
       () => void live.refresh(),
     )
     .then(

@@ -12,7 +12,8 @@ export type DeviceRoutesDeps = {
   authenticate: (req: FastifyRequest) => string | null;
   /** Null until .env has the Yahoo settings, unless a replay stands in for Yahoo. */
   leagues: LeagueLister | null;
-  settings: DeviceSettingsStore | null;
+  /** Where a device's pick is kept. Replay's demo league keeps none. */
+  settings: Pick<DeviceSettingsStore, 'save'> | null;
   /** What .env still needs, while `leagues` is null. */
   missing: readonly string[];
   /** Called after a device's settings are saved, so its live data follows the new league or team. */

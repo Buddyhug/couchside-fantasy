@@ -44,7 +44,7 @@ Pairing sends your phone's browser to `PUBLIC_URL`, so the bridge needs an https
 
 A TV pairs through a phone: it shows a QR code, the phone opens it and signs in to Yahoo, and the bridge gives the TV a device token. The steps and messages are in [docs/bridge-api.md](../docs/bridge-api.md#pairing).
 
-**What .env needs:** `PUBLIC_URL`, `TOKEN_ENCRYPTION_KEY`, `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET` ([.env.example](.env.example) says how to make each). Until all four are set, `POST /pair` answers 503 and names the ones missing, and the bridge says so when it starts.
+**What .env needs:** `PUBLIC_URL`, `TOKEN_ENCRYPTION_KEY`, `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET` ([.env.example](.env.example) says how to make each). Until all four are set, `POST /pair` answers 503 and names the ones missing, and the bridge says so when it starts. To try a TV before then, replay a game day with the [demo league](#the-demo-league-try-the-tv-with-no-yahoo-account).
 
 - **The Yahoo app** at [developer.yahoo.com/apps](https://developer.yahoo.com/apps/) needs Fantasy Sports: Read, and its redirect URI must be exactly `<PUBLIC_URL>/oauth/yahoo/callback`.
 - **PUBLIC_URL** is the bridge's HTTPS address as your phone reaches it. Yahoo sends the phone's browser there; Yahoo's servers never call it, so an address only your own devices reach, such as Tailscale's, works.
@@ -109,6 +109,24 @@ npm run dev -- --replay test/fixtures/sundays/2026-12-10.jsonl.br --speed 5
 
 The games then come from the recording at 5 times the speed (`--speed 1` is real time), and the matchup's players follow them. `--from 16:25` starts later in the day: the bridge first reads the recording up to then, a few seconds for a whole Sunday, and lets devices connect once it's there, so the first thing a TV gets is the board as it stood at 4:25. If that's after the recording ends, the day as it ended. When the recording holds Yahoo's answers, it stands in for Yahoo too: no sign-in or `.env` is needed, `GET /leagues` lists the recorded leagues, and each device follows a recorded matchup (its own team if the recording has it, otherwise the first). With a recording of ESPN's scoreboard alone, Yahoo is read live. The TV apps' tests check themselves against `test/fixtures/protocol/snapshot.json`, which is what the bridge sends for the made-up matchup.
 
+### The demo league: try the TV with no Yahoo account
+
+Until there's a Yahoo app, or a recording with Yahoo in it, `--demo-league` has the replay play out a made-up league instead:
+
+```sh
+npm run dev -- --replay test/fixtures/sundays/2026-12-10.jsonl.br --demo-league
+```
+
+It needs no `.env`. On the TV, enter the bridge's address in the Fantasy tab and choose Pair this TV, then open the link under the QR code, on a phone or on the PC (`http://localhost:8787/pair/<code>`): that pairs the TV, with no sign-in. Every device then follows one matchup, `Couch Potatoes` against `Taco <Tuesday> & Co`. Their made-up players are dealt to the NFL teams playing on the recorded day, across the early, late and night games, each against the other team's player in the same slot and the same game. Their points follow those games as the replay goes:
+
+- each touchdown, field goal, extra point and two-point try as a team's score moves, given to one of that team's players or to nobody of ours, with 4 more to its quarterback for a pass;
+- yards for each red-zone trip, and for each quarter played;
+- each defense by the points it has allowed, as Yahoo scores them.
+
+So the snapshot, each `matchup` change, the win chance and its line play out as on a Sunday, at the replay's speed. A recording always plays out the same way, from the start or from `--from`. The projections are each team's own, split among its starters as with Yahoo's. `src/replay/demo-league.ts` has the rules.
+
+Without `PUBLIC_URL`, the link under the QR code uses the address the TV reached the bridge at, such as `http://192.168.1.20:8787/pair/…`, so a phone on the same Wi-Fi can open it. The demo league never calls Yahoo, even with `.env` set up for it, and keeps no league pick, so a TV that follows a real team still follows it afterwards. A TV paired for the demo has no Yahoo sign-in, so a bridge that reads Yahoo asks it to pair again. Without `TOKEN_ENCRYPTION_KEY`, a TV still waiting for its token when the bridge restarts waits until its code runs out, then pairs again with a new one.
+
 ## Replay a game day
 
 ```sh
@@ -126,7 +144,7 @@ Yahoo's answers come one line per poll, under the source `yahoo.api`: each answe
 
 | Path | What it does |
 |---|---|
-| `src/index.ts` | Entry point: reads config, opens SQLite, starts the HTTP and WebSocket server, with ESPN's scoreboard or a replay (`--replay`) for the games |
+| `src/index.ts` | Entry point: reads config, opens SQLite, starts the HTTP and WebSocket server, with ESPN's scoreboard or a replay (`--replay`) for the games, and the demo league (`--demo-league`) in place of Yahoo |
 | `src/live/` | The live hub: each device's snapshot, then the games and matchup as they change; polls Yahoo and the feed while devices are connected |
 | `src/app.ts` | Fastify app: routes, logging rules and the `/ws` upgrade |
 | `src/config.ts` | Environment variables, checked with zod. Mirrors `.env.example`; a test keeps the two in step |
@@ -142,7 +160,7 @@ Yahoo's answers come one line per poll, under the source `yahoo.api`: each answe
 | `src/devices.ts` | Paired devices and their token check |
 | `src/secrets.ts` | Random tokens, their hashes, and sealing with `TOKEN_ENCRYPTION_KEY` |
 | `src/feed/` | The `Game` model from docs/bridge-api.md, the `GameFeed` interface, and the ESPN scoreboard adapter |
-| `src/replay/` | Recording format, the game-day recorders (ESPN's scoreboard in `recorder.ts`, Yahoo in `yahoo-recorder.ts`), and replay on a virtual clock, with the recorded Yahoo answers served in place of Yahoo (`yahoo-answers.ts`) |
+| `src/replay/` | Recording format, the game-day recorders (ESPN's scoreboard in `recorder.ts`, Yahoo in `yahoo-recorder.ts`), and replay on a virtual clock, with the recorded Yahoo answers served in place of Yahoo (`yahoo-answers.ts`), or a made-up league played out over the recording (`demo-league.ts`) |
 | `src/setup/` | What `npm run check` looks at (`check.ts`), and the league picking behind `npm run follow` (`follow.ts`) |
 | `src/cli/` | `npm run record`, `npm run replay`, `npm run pair`, `npm run follow` and `npm run check` |
 | `test/` | Vitest tests. `test/fixtures/` holds scrubbed real-world samples |

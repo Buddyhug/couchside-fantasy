@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { Db } from '../db/index.js';
 import type { Devices } from '../devices.js';
-import { hashToken, newToken, seal, unseal } from '../secrets.js';
+import { hashToken, newToken, SealError, seal, unseal } from '../secrets.js';
 import { authorizeUrl, exchangeCode, YahooAuthError, type Fetch, type YahooApp, type YahooTokens } from '../yahoo/oauth.js';
 import type { YahooTokenStore } from '../yahoo/tokens.js';
 
@@ -38,14 +38,16 @@ export class PairingError extends Error {
 
 export type PairingsDeps = {
   db: Db;
-  /** TOKEN_ENCRYPTION_KEY. */
+  /** TOKEN_ENCRYPTION_KEY, or for the demo league without one, a key made for the run. */
   key: Buffer;
-  /** PUBLIC_URL, where phones reach the bridge. */
-  publicUrl: string;
-  yahoo: YahooApp;
-  tokens: YahooTokenStore;
+  /** PUBLIC_URL, where phones reach the bridge. Without it, each pairing's link uses the address the TV asked at. */
+  publicUrl?: string;
+  /**
+   * The phone's sign-in. Left out only for replay's demo league, where the phone opening
+   * the link pairs the TV with no sign-in at all (finishWithoutSignIn).
+   */
+  yahoo?: { app: YahooApp; tokens: YahooTokenStore; fetch: Fetch };
   devices: Devices;
-  fetch: Fetch;
   now: () => number;
   /** How long a code works. Tests shorten it. */
   ttlMs?: number;
@@ -60,9 +62,19 @@ export type PairingsDeps = {
 export class Pairings {
   constructor(private readonly deps: PairingsDeps) {}
 
-  /** A new pairing for a TV, or null when too many are open. */
-  start(): PairingStarted | null {
-    const { db, publicUrl, now } = this.deps;
+  /** Whether a phone signs in to Yahoo to pair the TV: always, but for replay's demo league. */
+  get signsIn(): boolean {
+    return this.deps.yahoo !== undefined;
+  }
+
+  /**
+   * A new pairing for a TV, or null when too many are open. Its link is under PUBLIC_URL,
+   * or without one, under `askedAt`: the address the TV reached the bridge at.
+   */
+  start(askedAt?: string): PairingStarted | null {
+    const { db, now } = this.deps;
+    const publicUrl = this.deps.publicUrl ?? askedAt;
+    if (publicUrl === undefined) throw new Error('A pairing link needs PUBLIC_URL, or the address the TV asked at');
     this.dropExpired();
     if ((db.prepare('SELECT count(*) FROM pairings').pluck().get() as number) >= MAX_OPEN_PAIRINGS) return null;
 
@@ -87,17 +99,45 @@ export class Pairings {
    * to come back with. Null when the code is unknown, expired or already used.
    */
   signInUrl(code: string): string | null {
+    const { db, yahoo } = this.deps;
+    const pairingId = yahoo ? this.openPairing(code) : null;
+    if (!yahoo || !pairingId) return null;
+    const state = newToken();
+    db.prepare('UPDATE pairings SET state_hash = ? WHERE id = ?').run(hashToken(state), pairingId);
+    return authorizeUrl(yahoo.app, state);
+  }
+
+  /**
+   * Replay's demo league: the phone opened the link, and that pairs the TV, with no
+   * sign-in. The new device has no Yahoo tokens, so outside the demo it reads nothing
+   * and is asked to pair again. Its token waits, sealed, for the TV, as after a sign-in.
+   * Null when the code is unknown, expired or already used.
+   */
+  finishWithoutSignIn(code: string): { pairingId: string; deviceToken: string } | null {
+    const { db, key, devices } = this.deps;
+    if (this.signsIn) throw new Error('Only the demo league pairs without signing in');
+    return db.transaction(() => {
+      const pairingId = this.openPairing(code);
+      if (!pairingId) return null;
+      const { deviceId, deviceToken } = devices.add();
+      db.prepare('UPDATE pairings SET device_id = ?, device_token = ?, state_hash = NULL WHERE id = ?').run(
+        deviceId,
+        seal(key, deviceToken, pairingContext(pairingId)),
+        pairingId,
+      );
+      return { pairingId, deviceToken };
+    })();
+  }
+
+  /** The open, unfinished pairing with this code, as typed, or null. */
+  private openPairing(code: string): string | null {
     const normalized = normalizeCode(code);
     if (!normalized) return null;
-    const { db } = this.deps;
-    const pairingId = db
+    const pairingId = this.deps.db
       .prepare('SELECT id FROM pairings WHERE code = ? AND device_id IS NULL AND expires_at > ?')
       .pluck()
       .get(normalized, this.nowIso()) as string | undefined;
-    if (!pairingId) return null;
-    const state = newToken();
-    db.prepare('UPDATE pairings SET state_hash = ? WHERE id = ?').run(hashToken(state), pairingId);
-    return authorizeUrl(this.deps.yahoo, state);
+    return pairingId ?? null;
   }
 
   /** The open, unfinished pairing a phone's sign-in state belongs to, or null. */
@@ -114,12 +154,12 @@ export class Pairings {
    * with them, and keeps the device's token, sealed, for the TV. Throws PairingError.
    */
   async complete(state: string, code: string): Promise<{ pairingId: string; deviceToken: string }> {
-    const { db, key, yahoo, tokens, devices, fetch, now } = this.deps;
-    if (!this.pairingForState(state)) throw expired();
+    const { db, key, yahoo, devices, now } = this.deps;
+    if (!yahoo || !this.pairingForState(state)) throw expired();
 
     let yahooTokens: YahooTokens;
     try {
-      yahooTokens = await exchangeCode(yahoo, code, fetch, now());
+      yahooTokens = await exchangeCode(yahoo.app, code, yahoo.fetch, now());
     } catch (err) {
       if (err instanceof YahooAuthError) throw new PairingError(err.message, err.reason);
       throw err;
@@ -130,7 +170,7 @@ export class Pairings {
       const pairingId = this.pairingForState(state);
       if (!pairingId) throw expired();
       const { deviceId, deviceToken } = devices.add();
-      tokens.save(deviceId, yahooTokens);
+      yahoo.tokens.save(deviceId, yahooTokens);
       db.prepare('UPDATE pairings SET device_id = ?, device_token = ?, state_hash = NULL WHERE id = ?').run(
         deviceId,
         seal(key, deviceToken, pairingContext(pairingId)),
@@ -148,13 +188,23 @@ export class Pairings {
     return row ? { pairingId: row.id, expiresAt: Date.parse(row.expires_at) } : null;
   }
 
-  /** The device token waiting for a pairing's TV, once the phone has finished, or null. */
+  /**
+   * The device token waiting for a pairing's TV, once the phone has finished, or null.
+   * Also null for one sealed under another key, as by an earlier run of the demo league:
+   * nobody can open it, so that TV waits for its code to run out and starts again.
+   */
   waitingDeviceToken(pairingId: string): string | null {
     const sealed = this.deps.db
       .prepare('SELECT device_token FROM pairings WHERE id = ? AND expires_at > ?')
       .pluck()
       .get(pairingId, this.nowIso()) as string | null | undefined;
-    return sealed ? unseal(this.deps.key, sealed, pairingContext(pairingId)) : null;
+    if (!sealed) return null;
+    try {
+      return unseal(this.deps.key, sealed, pairingContext(pairingId));
+    } catch (err) {
+      if (err instanceof SealError) return null;
+      throw err;
+    }
   }
 
   /**

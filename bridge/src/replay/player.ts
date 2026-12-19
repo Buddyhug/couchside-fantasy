@@ -15,6 +15,11 @@ export type ReplayOptions = {
   signal?: AbortSignal;
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /**
+   * Sees every scoreboard as it's read, in order and before `run`'s onGames, those
+   * before `from` included: for what has to follow the whole day, as the demo league does.
+   */
+  observe?: (games: Game[], at: number) => void;
 };
 
 export type ReplaySummary = {
@@ -47,6 +52,7 @@ export class Replay implements GameFeed, RecordedAnswers {
   readonly #signal: AbortSignal | undefined;
   readonly #wallNow: () => number;
   readonly #sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  readonly #observe: ((games: Game[], at: number) => void) | undefined;
   #games: Game[] = [];
   readonly #yahoo = new Map<string, JsonObject>();
   #clock: { recorded: number; wall: number } | undefined;
@@ -67,6 +73,7 @@ export class Replay implements GameFeed, RecordedAnswers {
     this.#signal = options.signal;
     this.#wallNow = options.now ?? Date.now;
     this.#sleep = options.sleep ?? ((ms, signal) => delay(ms, undefined, { signal }));
+    this.#observe = options.observe;
     let markStarted!: () => void;
     this.started = new Promise<void>((resolve) => {
       markStarted = resolve;
@@ -147,6 +154,7 @@ export class Replay implements GameFeed, RecordedAnswers {
         }
         const previous = this.#games;
         this.#games = games;
+        this.#observe?.(games, at);
         if (live) onGames?.(games, at, previous);
       }
       // `from` is after the last entry: the day as it ended.
