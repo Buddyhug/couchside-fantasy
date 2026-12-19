@@ -88,6 +88,8 @@ import com.buddyhug.couchside.core.fantasy.IslandColumn
 import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.Move
+import com.buddyhug.couchside.core.fantasy.Multiview
+import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
@@ -189,6 +191,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         FantasyGuide.cards(fantasyState.games.values, matchup, fantasyState.matches)
     }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
+    var multiviewOpen by rememberSaveable { mutableStateOf(false) }
+    var multiviewFocus by rememberSaveable { mutableIntStateOf(0) }
+    var multiviewAudio by remember { mutableStateOf(MultiviewAudio()) }
     var chatOpen by rememberSaveable { mutableStateOf(false) }
     var selectedTaunt by rememberSaveable { mutableIntStateOf(0) }
     var guideOpen by rememberSaveable { mutableStateOf(false) }
@@ -252,9 +257,27 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         delay(current.durationMs)
         if (activeAlert?.id == current.id) activeAlert = null
     }
-    BackHandler(enabled = overlay && (moving || overrideCard != null || guideOpen || chatOpen || panelOpen)) {
+    val streamCap = remember(model.sources) { Multiview.streamLimit(model.sources) }
+    val multiviewTiles = remember(fantasyState.games, matchup, fantasyState.matches, streamCap) {
+        Multiview.tiles(fantasyState.games.values, matchup, fantasyState.matches, streamCap)
+    }
+    LaunchedEffect(multiviewOpen) {
+        if (multiviewOpen) {
+            model.prefetchWholeLists()
+            playback.stop()
+        } else {
+            playback.start()
+        }
+    }
+    LaunchedEffect(multiviewOpen, multiviewTiles, now) {
+        if (multiviewOpen) {
+            multiviewAudio = Multiview.pickAudio(multiviewAudio, multiviewTiles, now)
+        }
+    }
+    BackHandler(enabled = overlay && (moving || multiviewOpen || overrideCard != null || guideOpen || chatOpen || panelOpen)) {
         when {
             moving -> moving = false
+            multiviewOpen -> multiviewOpen = false
             overrideCard != null -> overrideCard = null
             guideOpen -> guideOpen = false
             chatOpen -> chatOpen = false
@@ -267,6 +290,15 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         listOf(
             MenuAction(if (guideOpen) "Hide Fantasy Guide" else "Fantasy Guide") {
                 guideOpen = !guideOpen
+                menus = emptyList()
+            },
+            MenuAction(if (multiviewOpen) "Exit Red Zone Multiview" else "Red Zone Multiview") {
+                multiviewOpen = !multiviewOpen
+                if (multiviewOpen) {
+                    guideOpen = false
+                    panelOpen = false
+                    chatOpen = false
+                }
                 menus = emptyList()
             },
             MenuAction(if (chatOpen) "Hide Trash Talk" else "Trash Talk") {
@@ -407,6 +439,12 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     when {
                         okHeld -> okHeld = false
                         moving -> moving = false
+                        overlay && multiviewOpen -> {
+                            val tile = multiviewTiles.getOrNull(multiviewFocus)
+                            if (tile != null && tile.usesStream) {
+                                multiviewAudio = Multiview.selectManually(tile.game.id, Instant.now())
+                            }
+                        }
                         overlay && guideOpen -> guideCards.getOrNull(guideSelected)?.let(::tuneGuideCard)
                         overlay && chatOpen -> {
                             val (rawLabel, kind) = QUICK_TAUNTS[selectedTaunt.coerceIn(QUICK_TAUNTS.indices)]
@@ -448,6 +486,23 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         KeyEvent.KEYCODE_DPAD_RIGHT -> moveIsland(Move.Right)
                         KeyEvent.KEYCODE_DPAD_UP -> moveIsland(Move.Up)
                         KeyEvent.KEYCODE_DPAD_DOWN -> moveIsland(Move.Down)
+                        else -> return@onKeyEvent false
+                    }
+                    return@onKeyEvent true
+                }
+                if (overlay && multiviewOpen) {
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> if (multiviewFocus % 2 == 1) multiviewFocus -= 1
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (multiviewFocus % 2 == 0 && multiviewFocus + 1 < multiviewTiles.size) multiviewFocus += 1
+                        KeyEvent.KEYCODE_DPAD_UP -> if (multiviewFocus >= 2) multiviewFocus -= 2
+                        KeyEvent.KEYCODE_DPAD_DOWN -> if (multiviewFocus < 2 && multiviewFocus + 2 < multiviewTiles.size) multiviewFocus += 2
+                        KeyEvent.KEYCODE_MENU -> {
+                            val tile = multiviewTiles.getOrNull(multiviewFocus)
+                            multiviewOpen = false
+                            if (tile != null && tile.match != null) {
+                                tuneGameById(tile.game.id)
+                            }
+                        }
                         else -> return@onKeyEvent false
                     }
                     return@onKeyEvent true
@@ -559,34 +614,46 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 // type, and showed when a line wrapped: space lines by their own size.
                 LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
             ) {
-                FantasyLayer(
-                    fantasyState,
-                    matchup,
-                    side = side,
-                    panelOpen = panelOpen,
-                    chatOpen = chatOpen,
-                    chatMessages = visibleChat,
-                    chatList = chatList,
-                    selectedTaunt = selectedTaunt,
-                    myDelaySec = effectiveDelaySec,
-                    guideOpen = guideOpen,
-                    guideCards = guideCards,
-                    guideSelected = guideSelected,
-                    guideList = guideList,
-                    guideNotice = guideNotice,
-                    activeAlert = activeAlert,
-                    tab = tab,
-                    lists = lists,
-                    moving = moving,
-                    bannerVisible = bannerVisible,
-                    gameOnScreen = gameOnScreen,
-                    bug = bug,
-                    pictureBottom = { y + h },
-                    pictureX = { x },
-                    channel = channel,
-                    now = now,
-                    island = settings,
-                )
+                if (multiviewOpen) {
+                    MultiviewView(
+                        tiles = multiviewTiles,
+                        activeAudioGameId = multiviewAudio.activeGameId,
+                        focusedIndex = multiviewFocus,
+                        streamCap = streamCap,
+                        model = model,
+                        http = http,
+                        now = now,
+                    )
+                } else {
+                    FantasyLayer(
+                        fantasyState,
+                        matchup,
+                        side = side,
+                        panelOpen = panelOpen,
+                        chatOpen = chatOpen,
+                        chatMessages = visibleChat,
+                        chatList = chatList,
+                        selectedTaunt = selectedTaunt,
+                        myDelaySec = effectiveDelaySec,
+                        guideOpen = guideOpen,
+                        guideCards = guideCards,
+                        guideSelected = guideSelected,
+                        guideList = guideList,
+                        guideNotice = guideNotice,
+                        activeAlert = activeAlert,
+                        tab = tab,
+                        lists = lists,
+                        moving = moving,
+                        bannerVisible = bannerVisible,
+                        gameOnScreen = gameOnScreen,
+                        bug = bug,
+                        pictureBottom = { y + h },
+                        pictureX = { x },
+                        channel = channel,
+                        now = now,
+                        island = settings,
+                    )
+                }
             }
         }
         AnimatedVisibility(

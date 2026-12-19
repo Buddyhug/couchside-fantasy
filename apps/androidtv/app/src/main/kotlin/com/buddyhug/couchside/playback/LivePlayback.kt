@@ -35,7 +35,13 @@ import okhttp3.OkHttpClient
  * thread.
  */
 @OptIn(UnstableApi::class)
-class LivePlayback(context: Context, http: OkHttpClient, private val preferences: TrackPreferences) {
+class LivePlayback(
+    context: Context,
+    http: OkHttpClient,
+    private val preferences: TrackPreferences,
+    handleAudioFocus: Boolean = true,
+    maxVideoHeight: Int? = null,
+) {
     sealed interface State {
         data object Loading : State
 
@@ -66,9 +72,20 @@ class LivePlayback(context: Context, http: OkHttpClient, private val preferences
         )
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-            /* handleAudioFocus = */ true,
+            /* handleAudioFocus = */ handleAudioFocus,
         )
         .build()
+        .apply {
+            if (maxVideoHeight != null) {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setMaxVideoSize(1920, maxVideoHeight)
+                    .build()
+            }
+        }
+
+    fun setMuted(muted: Boolean) {
+        player.volume = if (muted) 0f else 1f
+    }
 
     /** The stream's audio tracks the Shield can play. Picking between them means two or more. */
     var audioTracks: List<TrackChoice> by mutableStateOf(emptyList())
