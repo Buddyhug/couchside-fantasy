@@ -71,6 +71,12 @@ export const envSchema = z.object({
   SLEEPER_USERNAME: z.string().optional(),
   LIGHTS_WEBHOOK_URL: sourceUrl.optional(),
   LIGHTS_MIN_POINTS: z.coerce.number().min(0.1).max(50).default(4.0),
+  // Optional GroupMe two-way chat bridge (webhook and/or LAN polling)
+  GROUPME_BOT_ID: z.string().optional(),
+  GROUPME_GROUP_ID: z.string().optional(),
+  GROUPME_ACCESS_TOKEN: z.string().optional(),
+  GROUPME_LEAGUE_ID: z.string().optional(),
+  GROUPME_WEBHOOK_SECRET: z.string().optional(),
 });
 
 export type Config = {
@@ -99,6 +105,13 @@ export type Config = {
   lights: {
     webhookUrl: string | undefined;
     minPoints: number;
+  };
+  groupme: {
+    botId: string | undefined;
+    groupId: string | undefined;
+    accessToken: string | undefined;
+    leagueId: string | undefined;
+    webhookSecret: string | undefined;
   };
 };
 
@@ -150,6 +163,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     lights: {
       webhookUrl: e.LIGHTS_WEBHOOK_URL,
       minPoints: e.LIGHTS_MIN_POINTS,
+    },
+    groupme: {
+      botId: e.GROUPME_BOT_ID,
+      groupId: e.GROUPME_GROUP_ID,
+      accessToken: e.GROUPME_ACCESS_TOKEN,
+      leagueId: e.GROUPME_LEAGUE_ID,
+      webhookSecret: e.GROUPME_WEBHOOK_SECRET,
     },
   };
 }

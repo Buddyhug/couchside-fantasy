@@ -3,7 +3,7 @@ import { addWinPoint, firstReason, scoringReason } from '../calc/history.js';
 import { buildMatchup } from '../calc/matchup.js';
 import type { Matchup, WinPoint } from '../calc/types.js';
 import type { ChatStore } from '../chat/store.js';
-import type { ChatKind, Play, Presence, PresenceDevice } from '../chat/types.js';
+import type { ChatKind, ChatMessage, Play, Presence, PresenceDevice } from '../chat/types.js';
 import type { Game, GameFeed } from '../feed/types.js';
 import { matchChannels, type ChannelMatch } from '../match/channels.js';
 import type { GuideBook } from '../match/guides.js';
@@ -91,6 +91,8 @@ export type LiveHubDeps = {
   chat?: ChatStore;
   /** Called for each emitted play (e.g. smart-light TD webhook). */
   onPlay?: (play: Play) => void;
+  /** Called for each chat message sent by a Couchside client (e.g. GroupMe bridge). */
+  onChat?: (message: ChatMessage) => void;
   /** Times on the win-chance line and kickoff windows. A replay's clock while replaying. */
   now?: () => number;
   log: { warn(details: object, message: string): void };
@@ -314,6 +316,37 @@ export class LiveHub {
     if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
     const encoded = chatMessage(result.message);
     for (const conn of this.leagueConnections(info.leagueId)) send(conn, encoded);
+    this.deps.onChat?.(result.message);
+  }
+
+  /**
+   * Injects a chat message from an external bridge (such as GroupMe) into [leagueId]
+   * (or the first active league if omitted) and broadcasts it to all connected devices.
+   */
+  injectExternalChat(input: { leagueId?: string; userId: string; userName: string; teamName: string; text: string }): ChatMessage | null {
+    if (!this.deps.chat) return null;
+    const targetLeague = input.leagueId ?? this.firstActiveLeagueId();
+    if (!targetLeague) return null;
+    const result = this.deps.chat.send({
+      leagueId: targetLeague,
+      userId: input.userId,
+      userName: input.userName,
+      teamName: input.teamName,
+      text: input.text,
+      kind: 'text',
+    });
+    if (!result.ok) return null;
+    const encoded = chatMessage(result.message);
+    for (const conn of this.leagueConnections(targetLeague)) send(conn, encoded);
+    return result.message;
+  }
+
+  private firstActiveLeagueId(): string | undefined {
+    for (const conn of this.connections) {
+      const f = this.deps.following(conn.deviceId);
+      if (f) return f.leagueId;
+    }
+    return undefined;
   }
 
   private handleChatReact(peer: Peer, deviceId: string, message: Record<string, unknown>): void {

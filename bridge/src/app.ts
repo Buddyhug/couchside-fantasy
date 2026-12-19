@@ -6,6 +6,7 @@ import { isDbHealthy, type Db } from './db/index.js';
 import { registerDeviceRoutes } from './device-routes.js';
 import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
+import { GroupMeBridge } from './chat/groupme.js';
 import { chatWebPage } from './chat/page.js';
 import { ChatStore } from './chat/store.js';
 import type { GameFeed } from './feed/types.js';
@@ -32,7 +33,7 @@ import { yahooSetup } from './yahoo/setup.js';
 import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
-  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights'>>;
+  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme'>>;
   db: Db;
   /** Defaults to the devices paired with this bridge. */
   verifyDeviceToken?: (token: string) => Device | null;
@@ -159,6 +160,10 @@ export async function buildBridge({
   const lights = config.lights?.webhookUrl
     ? new LightsNotifier({ url: config.lights.webhookUrl, minPoints: config.lights.minPoints, fetch, log: app.log })
     : null;
+  const groupme =
+    config.groupme && (config.groupme.botId || config.groupme.groupId || config.groupme.accessToken)
+      ? new GroupMeBridge({ config: config.groupme, fetch, log: app.log })
+      : null;
   const chat = new ChatStore(db, now);
   const live = new LiveHub({
     yahoo: replayed ?? combined,
@@ -169,11 +174,44 @@ export async function buildBridge({
     overrides: overrides ?? new DbOverrides(db, now),
     chat,
     ...(lights ? { onPlay: (play) => void lights.notify(play) } : {}),
+    ...(groupme?.canPost ? { onChat: (msg) => void groupme.postFromCouchside(msg) } : {}),
     now: liveNow ?? now,
     log: app.log,
     cadence,
   });
-  app.addHook('onClose', async () => live.close());
+  if (groupme) {
+    app.post('/webhooks/groupme', async (req, reply) => {
+      const q = (req.query as Record<string, unknown> | undefined)?.secret;
+      const provided = typeof q === 'string' ? q : typeof req.headers['x-groupme-secret'] === 'string' ? req.headers['x-groupme-secret'] : undefined;
+      if (!groupme.verifyWebhookSecret(provided)) return reply.code(403).send({ error: 'forbidden' });
+      const incoming = groupme.handleWebhook(req.body);
+      if (incoming) {
+        live.injectExternalChat({
+          ...(groupme.leagueId ? { leagueId: groupme.leagueId } : {}),
+          userId: incoming.userId,
+          userName: incoming.name,
+          teamName: incoming.name,
+          text: incoming.text,
+        });
+      }
+      return reply.code(204).send();
+    });
+    if (groupme.canPoll) {
+      groupme.startPolling((incoming) => {
+        live.injectExternalChat({
+          ...(groupme.leagueId ? { leagueId: groupme.leagueId } : {}),
+          userId: incoming.userId,
+          userName: incoming.name,
+          teamName: incoming.name,
+          text: incoming.text,
+        });
+      });
+    }
+  }
+  app.addHook('onClose', async () => {
+    groupme?.stopPolling();
+    live.close();
+  });
 
   const verifyDevice = (token: string): Device | null => (verifyDeviceToken ? verifyDeviceToken(token) : devices.verify(token));
 
