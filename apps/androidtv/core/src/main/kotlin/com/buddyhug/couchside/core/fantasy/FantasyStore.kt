@@ -53,11 +53,15 @@ data class FantasyState(
     val matchup: Matchup? = null,
     /** This week's games, by id. */
     val games: Map<String, Game> = emptyMap(),
+    /** Each game's matched channels on the bridge's sources, best first. */
+    val matches: List<ChannelMatch> = emptyList(),
     val problem: BridgeProblem? = null,
     /** Newest first. */
     val changes: List<PointsChange> = emptyList(),
 ) {
     fun game(id: String?): Game? = id?.let { games[it] }
+
+    fun matchesFor(gameId: String): List<ChannelMatch> = matches.filter { it.gameId == gameId }
 }
 
 object Fantasy {
@@ -71,6 +75,7 @@ object Fantasy {
             following = message.following,
             matchup = message.matchup,
             games = message.games.associateBy { it.id },
+            matches = message.matches,
             problem = null,
             // A reconnect brings the same matchup back: the feed carries on.
             changes = if (sameMatchup(state.matchup, message.matchup)) state.changes else emptyList(),
@@ -85,6 +90,7 @@ object Fantasy {
             },
         )
         is ServerMessage.GameChanged -> state.copy(games = state.games + (message.game.id to message.game))
+        is ServerMessage.MatchesChanged -> state.copy(matches = message.matches)
         is ServerMessage.Error -> state.copy(problem = BridgeProblem(message.code, message.message))
         is ServerMessage.Unsupported -> state.copy(
             problem = BridgeProblem(

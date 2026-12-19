@@ -12,10 +12,13 @@ import com.buddyhug.couchside.core.checkM3USource
 import com.buddyhug.couchside.core.checkXtreamSource
 import com.buddyhug.couchside.core.channels.ChannelEditException
 import com.buddyhug.couchside.core.channels.ChannelEdits
+import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.GuideChoice
 import com.buddyhug.couchside.core.channels.RecentChannel
 import com.buddyhug.couchside.core.channels.RecentChannels
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.fantasy.ChannelMatch
+import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.guide.ChannelGuide
 import com.buddyhug.couchside.core.guide.GuideCache
 import com.buddyhug.couchside.core.guide.GuideProgram
@@ -299,6 +302,27 @@ class AppModel(
         SourceKind.XTREAM -> xtreamLists.cached(source.id)
         SourceKind.M3U -> playlists.cached(source.id)
         SourceKind.APP -> LoadedChannels.EMPTY
+    }
+
+    /**
+     * Resolves a bridge [ChannelMatch] to a playable `(source, channel)` on this TV,
+     * checking cached lists first and loading matching sources if needed.
+     */
+    suspend fun resolveMatch(match: ChannelMatch): Pair<SourceConfig, LiveChannel>? {
+        val candidates = sources
+            .filter { FantasyGuide.sourceMatches(match.sourceId, it.kind, it.id) }
+            .sortedBy { it.priority }
+        for (source in candidates) {
+            val loaded = cachedWholeList(source) ?: try {
+                wholeList(source)
+            } catch (_: Exception) {
+                continue
+            }
+            val found = loaded.findMatch(match) ?: continue
+            val edited = EditedChannelList(loaded.list, edits(source)).channel(found.id)
+            return source to (edited?.let { found.withEdits(it) } ?: found)
+        }
+        return null
     }
 
     /**

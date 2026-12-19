@@ -11,7 +11,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -74,6 +76,8 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
+import com.buddyhug.couchside.core.fantasy.FantasyGuide
+import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyLayout
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.Game
@@ -116,14 +120,16 @@ private const val WATCHED_AFTER_MS = 5_000L
  */
 @Composable
 fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, http: OkHttpClient, onClose: () -> Unit) {
-    val source = model.source(screen.sourceId)
-    val channels = screen.channels
+    var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
+    var activeChannels by remember { mutableStateOf(screen.channels) }
+    var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
+    val source = model.source(activeSourceId)
+    val channels = activeChannels
     if (source == null || channels.isEmpty()) {
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(channels.indices)) }
-    val channel = channels[index]
+    val channel = channels[index.coerceIn(channels.indices)]
     val context = LocalContext.current
     val playback = remember { LivePlayback(context, http, model.trackPreferences) }
     // The menus open, the top one last: Back closes the top one.
@@ -138,7 +144,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
 
     // Holding up or down runs through the channels; only the one it stops on opens.
     var switched by remember { mutableStateOf(false) }
-    LaunchedEffect(channel.id) {
+    LaunchedEffect(source.id, channel.id) {
         val opened = !switched
         if (switched) delay(400)
         switched = true
@@ -170,23 +176,64 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     val now by rememberSecondClock(overlay)
     val guide by rememberGuide(model, source, channel)
     val program = guide?.nowNext(now)?.now
-    val gameOnScreen = remember(program, fantasyState.games) {
-        program?.let { GameMatch.gameFor(it.title, it.summary, fantasyState.games.values)?.id }
+    val gameOnScreen = remember(source.id, source.kind, channel, program, fantasyState.games, fantasyState.matches) {
+        fantasyState.matches.firstOrNull {
+            FantasyGuide.sourceMatches(it.sourceId, source.kind, source.id) && channel.matchesBridge(it)
+        }?.gameId ?: program?.let { GameMatch.gameFor(it.title, it.summary, fantasyState.games.values)?.id }
+    }
+    val guideCards = remember(fantasyState.games, matchup, fantasyState.matches) {
+        FantasyGuide.cards(fantasyState.games.values, matchup, fantasyState.matches)
     }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
+    var guideOpen by rememberSaveable { mutableStateOf(false) }
+    var guideSelected by rememberSaveable { mutableIntStateOf(0) }
+    var guideNotice by remember { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
     val lists = remember { List(3) { LazyListState() } }
+    val guideList = remember { LazyListState() }
     val scope = rememberCoroutineScope()
     val side = overlay && settings.layout == OverlayLayout.SideBySide
-    BackHandler(enabled = overlay && (moving || panelOpen)) {
-        if (moving) moving = false else panelOpen = false
+    LaunchedEffect(guideOpen) {
+        if (guideOpen) {
+            model.prefetchWholeLists()
+            val onScreenIdx = guideCards.indexOfFirst { it.game.id == gameOnScreen }
+            guideSelected = when {
+                onScreenIdx >= 0 -> onScreenIdx
+                guideCards.isEmpty() -> 0
+                else -> guideSelected.coerceIn(guideCards.indices)
+            }
+            if (guideCards.isNotEmpty()) guideList.scrollToItem(guideSelected)
+        } else {
+            guideNotice = null
+        }
+    }
+    LaunchedEffect(guideCards.size) {
+        if (guideCards.isEmpty()) guideSelected = 0
+        else if (guideSelected > guideCards.lastIndex) guideSelected = guideCards.lastIndex
+    }
+    LaunchedEffect(guideNotice) {
+        if (guideNotice != null) {
+            delay(3_500)
+            guideNotice = null
+        }
+    }
+    BackHandler(enabled = overlay && (moving || guideOpen || panelOpen)) {
+        when {
+            moving -> moving = false
+            guideOpen -> guideOpen = false
+            else -> panelOpen = false
+        }
     }
     val fantasyActions = if (!overlay) {
         emptyList()
     } else {
         listOf(
+            MenuAction(if (guideOpen) "Hide Fantasy Guide" else "Fantasy Guide") {
+                guideOpen = !guideOpen
+                menus = emptyList()
+            },
             MenuAction(if (side) "Layout: Side by side" else "Layout: Overlay") {
                 fantasy.setLayout(if (side) OverlayLayout.Overlay else OverlayLayout.SideBySide)
                 menus = emptyList()
@@ -212,8 +259,47 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
 
     fun step(by: Int) {
         index = Math.floorMod(index + by, channels.size)
-        screen.onChannel(channels[index].id)
+        if (activeSourceId == screen.sourceId) screen.onChannel(channels[index].id)
         bannerShows += 1
+    }
+
+    fun tuneGuideCard(card: FantasyGuideCard) {
+        if (card.matches.isEmpty()) {
+            guideNotice = "No channel matched for ${card.game.away.abbr} vs ${card.game.home.abbr}"
+            return
+        }
+        val best = card.bestMatch
+        if (best != null && best.sourceId.equals("app", ignoreCase = true) && card.matches.all { it.sourceId.equals("app", ignoreCase = true) }) {
+            guideNotice = "Open this game in ${best.channelName.ifBlank { "its streaming app" }}"
+            return
+        }
+        scope.launch {
+            var resolved: Pair<SourceConfig, LiveChannel>? = null
+            for (match in card.matches) {
+                resolved = model.resolveMatch(match)
+                if (resolved != null) break
+            }
+            if (resolved == null) {
+                guideNotice = "Matched channel (${best?.channelName ?: "unknown"}) isn't in your TV's sources"
+                return@launch
+            }
+            val (targetSource, targetChannel) = resolved
+            val existingIdx = if (targetSource.id == activeSourceId) {
+                activeChannels.indexOfFirst { it.id == targetChannel.id }
+            } else {
+                -1
+            }
+            if (existingIdx >= 0) {
+                index = existingIdx
+            } else {
+                activeSourceId = targetSource.id
+                activeChannels = listOf(targetChannel)
+                index = 0
+            }
+            if (activeSourceId == screen.sourceId) screen.onChannel(targetChannel.id)
+            bannerShows += 1
+            guideOpen = false
+        }
     }
 
     fun moveIsland(move: Move) {
@@ -243,6 +329,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     when {
                         okHeld -> okHeld = false
                         moving -> moving = false
+                        overlay && guideOpen -> guideCards.getOrNull(guideSelected)?.let(::tuneGuideCard)
                         playback.state is LivePlayback.State.Failed -> playback.retry()
                         bannerVisible && hasOptions -> menus = listOf(PlayerMenu.OPTIONS)
                         else -> bannerShows += 1
@@ -263,6 +350,22 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         KeyEvent.KEYCODE_DPAD_RIGHT -> moveIsland(Move.Right)
                         KeyEvent.KEYCODE_DPAD_UP -> moveIsland(Move.Up)
                         KeyEvent.KEYCODE_DPAD_DOWN -> moveIsland(Move.Down)
+                        else -> return@onKeyEvent false
+                    }
+                    return@onKeyEvent true
+                }
+                if (overlay && guideOpen) {
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> if (guideSelected > 0) {
+                            guideSelected -= 1
+                            scope.launch { guideList.animateScrollToItem(guideSelected) }
+                        }
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (guideSelected < guideCards.lastIndex) {
+                            guideSelected += 1
+                            scope.launch { guideList.animateScrollToItem(guideSelected) }
+                        }
+                        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_GUIDE -> guideOpen = false
+                        KeyEvent.KEYCODE_DPAD_UP -> Unit
                         else -> return@onKeyEvent false
                     }
                     return@onKeyEvent true
@@ -289,6 +392,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         if (playback.captionTracks.isNotEmpty()) menus = listOf(PlayerMenu.CAPTIONS) else bannerShows += 1
                     KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK ->
                         if (playback.audioTracks.size > 1) menus = listOf(PlayerMenu.AUDIO) else bannerShows += 1
+                    KeyEvent.KEYCODE_GUIDE -> if (overlay) guideOpen = !guideOpen else bannerShows += 1
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay) panelOpen = true else bannerShows += 1
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay) fantasy.setIsland(open = !settings.islandOpen) else bannerShows += 1
                     KeyEvent.KEYCODE_INFO -> bannerShows += 1
@@ -301,10 +405,12 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         val units = OverlayUnits(maxWidth.value / FantasyLayout.WIDTH)
         val bug = if (overlay) fantasyState.game(gameOnScreen) else null
         val frame = if (side) {
+            val under = (if (bug != null) FantasyLayout.UNDER_ISLAND + SCOREBUG_HEIGHT else 0f) +
+                (if (guideOpen) FantasyLayout.UNDER_ISLAND + FantasyLayout.GUIDE_HEIGHT else 0f)
             FantasyLayout.picture(
                 leftOpen = settings.islandColumn == IslandColumn.Left,
                 rightOpen = panelOpen || settings.islandColumn == IslandColumn.Right,
-                under = if (bug != null) FantasyLayout.UNDER_ISLAND + SCOREBUG_HEIGHT else 0f,
+                under = under,
             )
         } else {
             FantasyLayout.fullScreen
@@ -348,6 +454,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     matchup,
                     side = side,
                     panelOpen = panelOpen,
+                    guideOpen = guideOpen,
+                    guideCards = guideCards,
+                    guideSelected = guideSelected,
+                    guideList = guideList,
+                    guideNotice = guideNotice,
                     tab = tab,
                     lists = lists,
                     moving = moving,
@@ -403,6 +514,11 @@ private fun FantasyLayer(
     matchup: Matchup,
     side: Boolean,
     panelOpen: Boolean,
+    guideOpen: Boolean,
+    guideCards: List<FantasyGuideCard>,
+    guideSelected: Int,
+    guideList: LazyListState,
+    guideNotice: String?,
     tab: Int,
     lists: List<LazyListState>,
     moving: Boolean,
@@ -420,9 +536,10 @@ private fun FantasyLayer(
     var islandSize by remember { mutableStateOf(IntSize.Zero) }
     val islandWidth = units.fromPx(islandSize.width, density)
     val islandHeight = units.fromPx(islandSize.height, density)
+    val islandLeft = side && island.islandColumn == IslandColumn.Left
     val islandRight = side && island.islandColumn == IslandColumn.Right
 
-    if (side || panelOpen) {
+    if (side || panelOpen || guideOpen) {
         FantasyTopBar(channel.number, channel.name, matchup.leagueName, now, Modifier.fillMaxWidth())
     }
 
@@ -469,12 +586,34 @@ private fun FantasyLayer(
         val (mine, theirs) = Lineup.inGame(matchup, bug.id)
         val place = Modifier.offset {
             val bugX = if (side) pictureX() else FantasyLayout.MARGIN
-            val bugY = if (side) pictureBottom() + FantasyLayout.UNDER_ISLAND else FantasyLayout.HEIGHT - SCOREBUG_BOTTOM - SCOREBUG_HEIGHT
+            val bugY = when {
+                side -> pictureBottom() + FantasyLayout.UNDER_ISLAND
+                guideOpen -> FantasyLayout.HEIGHT - SCOREBUG_ABOVE_GUIDE - SCOREBUG_HEIGHT
+                else -> FantasyLayout.HEIGHT - SCOREBUG_BOTTOM - SCOREBUG_HEIGHT
+            }
             IntOffset(units.dp(bugX).roundToPx(), units.dp(bugY).roundToPx())
         }
         AnimatedVisibility(side || !bannerVisible, place, enter = fadeIn(), exit = fadeOut()) {
             ScoreBug(bug, mine.count { it.isPlaying }, theirs.count { it.isPlaying }, now)
         }
+    }
+
+    val guideBox = FantasyLayout.guideStrip(side = side, leftOpen = islandLeft, rightOpen = panelOpen || islandRight)
+    AnimatedVisibility(
+        guideOpen,
+        Modifier.offset(units.dp(guideBox.x), units.dp(guideBox.y)),
+        enter = fadeIn() + slideInVertically { it / 3 },
+        exit = fadeOut() + slideOutVertically { it / 3 },
+    ) {
+        FantasyGuideStrip(
+            cards = guideCards,
+            selected = guideSelected,
+            gameOnScreen = gameOnScreen,
+            listState = guideList,
+            notice = guideNotice,
+            now = now,
+            modifier = Modifier.size(units.dp(guideBox.width), units.dp(guideBox.height)),
+        )
     }
 }
 

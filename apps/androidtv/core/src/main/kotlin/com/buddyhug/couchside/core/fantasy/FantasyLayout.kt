@@ -36,11 +36,13 @@ object FantasyLayout {
     /** Between the island and the widget under it in a column. */
     const val UNDER_ISLAND = 16f
 
-    // The overlay: the panel floats on the right, and the island's top and bottom spots.
+    // The overlay: the panel floats on the right, the island's top and bottom spots,
+    // and the Fantasy Guide strip along the bottom.
     const val PANEL_WIDTH = 460f
     const val PANEL_BOTTOM = 250f
     const val ISLAND_TOP = 150f
     const val ISLAND_BOTTOM = 262f
+    const val GUIDE_HEIGHT = 212f
 
     data class Box(val x: Float, val y: Float, val width: Float, val height: Float) {
         val right: Float get() = x + width
@@ -104,6 +106,13 @@ object FantasyLayout {
         val w = width.roundToInt().toFloat()
         val h = height.roundToInt().toFloat()
         return Box((left + (right - left - w) / 2).roundToInt().toFloat(), TOP, w, h)
+    }
+
+    /** The Fantasy Guide strip along the bottom: full width in Overlay, or between the open columns in Side by side. */
+    fun guideStrip(side: Boolean, leftOpen: Boolean, rightOpen: Boolean): Box {
+        val left = if (side && leftOpen) MARGIN + COLUMN + GAP else MARGIN
+        val right = if (side && rightOpen) WIDTH - MARGIN - COLUMN - GAP else WIDTH - MARGIN
+        return Box(left, HEIGHT - BOTTOM - GUIDE_HEIGHT, (right - left).coerceAtLeast(0f), GUIDE_HEIGHT)
     }
 
     /** The whole screen: the overlay's picture. */

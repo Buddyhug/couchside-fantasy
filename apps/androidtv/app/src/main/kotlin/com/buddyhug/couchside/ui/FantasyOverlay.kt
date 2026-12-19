@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -59,10 +61,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.BridgeLink
+import com.buddyhug.couchside.core.fantasy.FantasyGuide
+import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Game
+import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.PointsChange
@@ -671,6 +676,194 @@ const val SCOREBUG_HEIGHT = 60f
 
 /** How far over the bottom the scorebug sits in the overlay: the mockup's, with no guide along the bottom. */
 const val SCOREBUG_BOTTOM = 48f
+
+/** How far over the bottom the scorebug sits in the overlay when the Fantasy Guide strip is open. */
+const val SCOREBUG_ABOVE_GUIDE = 262f
+
+/**
+ * The Fantasy Guide strip along the bottom (HANDOFF §1, §4.3; mockup's `.guide`).
+ * Every game across the bridge's sources, ranked by how many of your starters are in it.
+ * Left and right move the focus; OK tunes to the game's best matched channel.
+ */
+@Composable
+fun FantasyGuideStrip(
+    cards: List<FantasyGuideCard>,
+    selected: Int,
+    gameOnScreen: String?,
+    listState: LazyListState,
+    notice: String?,
+    now: Instant,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = u.dp(10f)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(u.dp(14f)),
+        ) {
+            Text("Fantasy Guide", color = c.text, fontSize = u.sp(16f), fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(
+                notice ?: "Ranked by your players · OK to tune · Back to close",
+                color = if (notice != null) c.hot else c.mute,
+                fontSize = u.sp(12.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (cards.isEmpty()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(u.dp(166f))
+                    .clip(RoundedCornerShape(u.dp(14f)))
+                    .background(c.panel)
+                    .border(1.dp, c.line, RoundedCornerShape(u.dp(14f)))
+                    .padding(horizontal = u.dp(18f)),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text("No NFL games on the scoreboard right now.", color = c.mute, fontSize = u.sp(14f))
+            }
+        } else {
+            LazyRow(
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(u.dp(14f)),
+            ) {
+                itemsIndexed(cards, key = { _, card -> card.game.id }) { index, card ->
+                    GuideCard(
+                        card = card,
+                        focused = index == selected,
+                        active = card.game.id == gameOnScreen,
+                        now = now,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean, now: Instant) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    val shape = RoundedCornerShape(u.dp(14f))
+    val borderColor = when {
+        focused -> c.accent
+        active -> c.accent.copy(alpha = 0.7f)
+        else -> c.line
+    }
+    val borderWidth = if (focused) 2.dp else 1.dp
+    val tint = when {
+        focused -> c.accent.copy(alpha = 0.16f)
+        active -> c.accent.copy(alpha = 0.10f)
+        else -> Color.Transparent
+    }
+    val best = card.bestMatch
+    val badge = buildString {
+        append(FantasyGuide.sourceBadge(best))
+        if (card.matches.size > 1) append(" +${card.matches.size - 1}")
+    }
+    val isApp = best?.sourceId.equals("app", ignoreCase = true)
+    val zone = ZoneId.systemDefault()
+    val metaLeft = buildString {
+        append(FantasyText.clock(card.game, now, zone))
+        if (best != null && FantasyGuide.channelNumber(best.channelNumber) != null && best.channelName.isNotBlank()) {
+            append(" · ")
+            append(best.channelName)
+        }
+    }
+
+    Column(
+        Modifier
+            .width(u.dp(290f))
+            .height(u.dp(166f))
+            .clip(shape)
+            .background(c.panel)
+            .background(tint)
+            .border(borderWidth, borderColor, shape)
+            .padding(horizontal = u.dp(14f), vertical = u.dp(12f)),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                badge,
+                color = if (isApp) Color(0xFFFFD54A) else if (best != null) c.text else c.mute,
+                fontSize = u.sp(10.5f),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clip(RoundedCornerShape(u.dp(6f)))
+                    .background(if (isApp) Color(0x1AFFD54A) else c.chip)
+                    .padding(horizontal = u.dp(7f), vertical = u.dp(2f)),
+            )
+            Spacer(Modifier.width(u.dp(8f)))
+            Text(
+                FantasyGuide.statusLabel(card.game),
+                color = if (card.game.isOn) c.hot else c.mute,
+                fontSize = u.sp(11f),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(u.dp(8f)))
+        Text(
+            FantasyGuide.matchupLine(card.game),
+            color = c.text,
+            fontSize = u.sp(17f),
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(u.dp(4f)))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                metaLeft,
+                color = c.mute,
+                fontSize = u.sp(12f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (card.mine.isNotEmpty()) {
+                Spacer(Modifier.width(u.dp(8f)))
+                Text("${card.mine.size} yours", color = c.accent, fontSize = u.sp(12f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(u.dp(10f)))
+        val chips = card.mine.map { it to true } + card.opp.map { it to false }
+        if (chips.isNotEmpty()) {
+            val shown = chips.take(4)
+            Row(horizontalArrangement = Arrangement.spacedBy(u.dp(5f)), verticalAlignment = Alignment.CenterVertically) {
+                for ((player, mine) in shown) {
+                    val fg = if (mine) c.accent else c.opp
+                    Text(
+                        FantasyGuide.shortName(player.name),
+                        color = fg,
+                        fontSize = u.sp(10.5f),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(u.dp(6f)))
+                            .background(fg.copy(alpha = 0.14f))
+                            .padding(horizontal = u.dp(7f), vertical = u.dp(3f)),
+                    )
+                }
+                if (chips.size > shown.size) {
+                    Text(
+                        "+${chips.size - shown.size}",
+                        color = c.mute,
+                        fontSize = u.sp(10.5f),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun BugTeam(abbr: String, score: Int, game: Game) {

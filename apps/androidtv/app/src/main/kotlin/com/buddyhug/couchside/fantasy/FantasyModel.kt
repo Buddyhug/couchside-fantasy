@@ -133,6 +133,10 @@ class FantasyModel(
     fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
         update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }
 
+    /** Tells the bridge to pin [channelId] on [sourceId] for [gameId], or null to clear the manual pick. */
+    fun sendMatchOverride(gameId: String, sourceId: String?, channelId: String?): Boolean =
+        socket?.send(BridgeProtocol.matchOverride(gameId, sourceId, channelId)) == true
+
     private fun update(change: (BridgeSettings) -> BridgeSettings) {
         val next = change(settings)
         if (next == settings) return

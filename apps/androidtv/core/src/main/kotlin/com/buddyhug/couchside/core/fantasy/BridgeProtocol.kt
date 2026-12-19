@@ -14,13 +14,21 @@ import kotlinx.serialization.json.put
 /** A message from the bridge over the WebSocket (docs/bridge-api.md, "Server → client"). */
 sealed interface ServerMessage {
     /** Everything, on connect and reconnect, and when the device's settings or the week change. It replaces all state. */
-    data class Snapshot(val following: Following?, val matchup: Matchup?, val games: List<Game>) : ServerMessage
+    data class Snapshot(
+        val following: Following?,
+        val matchup: Matchup?,
+        val games: List<Game>,
+        val matches: List<ChannelMatch> = emptyList(),
+    ) : ServerMessage
 
     /** The whole matchup, whenever anything in it changes. Null once the team has no matchup. */
     data class MatchupChanged(val matchup: Matchup?) : ServerMessage
 
     /** One game that changed: it replaces the game with its id, or joins the week's games. */
     data class GameChanged(val game: Game) : ServerMessage
+
+    /** Every game's channels on the bridge's sources, after a guide read, override, or schedule change. */
+    data class MatchesChanged(val matches: List<ChannelMatch>) : ServerMessage
 
     /** Pairing finished. Only on a pairing socket, which then closes. */
     data class Paired(val deviceToken: String) : ServerMessage
@@ -54,6 +62,7 @@ object BridgeProtocol {
         val following: Following? = null,
         val matchup: Matchup? = null,
         val games: List<Game> = emptyList(),
+        val matches: List<ChannelMatch> = emptyList(),
     )
 
     fun decode(text: String): ServerMessage {
@@ -69,7 +78,7 @@ object BridgeProtocol {
         return try {
             when (type) {
                 "snapshot" -> json.decodeFromJsonElement<SnapshotPayload>(message)
-                    .let { ServerMessage.Snapshot(it.following, it.matchup, it.games) }
+                    .let { ServerMessage.Snapshot(it.following, it.matchup, it.games, it.matches) }
                 "matchup" -> {
                     val matchup = message["matchup"] ?: return ServerMessage.Ignored(type, "no matchup")
                     ServerMessage.MatchupChanged(if (matchup is JsonNull) null else json.decodeFromJsonElement<Matchup>(matchup))
@@ -77,6 +86,10 @@ object BridgeProtocol {
                 "game" -> {
                     val game = message["game"] ?: return ServerMessage.Ignored(type, "no game")
                     ServerMessage.GameChanged(json.decodeFromJsonElement<Game>(game))
+                }
+                "matches" -> {
+                    val matches = message["matches"] ?: return ServerMessage.Ignored(type, "no matches")
+                    ServerMessage.MatchesChanged(json.decodeFromJsonElement<List<ChannelMatch>>(matches))
                 }
                 "paired" -> message.string("deviceToken")?.let { ServerMessage.Paired(it) }
                     ?: ServerMessage.Ignored(type, "no device token")
@@ -96,6 +109,19 @@ object BridgeProtocol {
         put("device", "tv")
         put("appVersion", appVersion)
         if (delaySec != null) put("delaySec", delaySec)
+    }.toString()
+
+    /** Picks a game's channel by hand on the bridge, or with null [channelId] goes back to the matched channels. */
+    fun matchOverride(gameId: String, sourceId: String?, channelId: String?): String = buildJsonObject {
+        put("t", "match.override")
+        put("v", VERSION)
+        put("gameId", gameId)
+        if (channelId == null) {
+            put("channelId", JsonNull)
+        } else {
+            if (sourceId != null) put("sourceId", sourceId)
+            put("channelId", channelId)
+        }
     }.toString()
 
     private fun JsonObject.string(key: String): String? =

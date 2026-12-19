@@ -6,6 +6,8 @@ import com.buddyhug.couchside.core.channels.EditedChannel
 import com.buddyhug.couchside.core.channels.GuideChoice
 import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.fantasy.ChannelMatch
+import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.m3u.M3UChannel
 import com.buddyhug.couchside.core.m3u.M3UPlaylist
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
@@ -62,6 +64,15 @@ data class LiveChannel(
 
     /** The channel with the person's edits to it. */
     fun withEdits(edited: EditedChannel) = copy(editedName = edited.name, editedNumber = edited.number, guide = edited.guide)
+
+    /** Whether this channel is the one a bridge [ChannelMatch] points to (within a matching source). */
+    fun matchesBridge(match: ChannelMatch): Boolean {
+        if (id == match.channelId) return true
+        if ((origin as? Origin.M3U)?.channel?.guideId == match.channelId) return true
+        if (sourceName.equals(match.channelName, ignoreCase = true)) return true
+        val num = FantasyGuide.channelNumber(match.channelNumber)
+        return num != null && number == num
+    }
 }
 
 /** What a channel list shows: one folder's channels, or a source's favorites. */
@@ -90,6 +101,25 @@ class LoadedChannels(
 
     /** The channels to play for these, with their edits. */
     fun live(edited: List<EditedChannel>): List<LiveChannel> = edited.mapNotNull { channel -> channels[channel.id]?.withEdits(channel) }
+
+    /** Finds the local channel matching a bridge [ChannelMatch], if this source carries it. */
+    fun findMatch(match: ChannelMatch): LiveChannel? {
+        channels[match.channelId]?.let { return it }
+        val all = channels.values
+        all.firstOrNull { ch ->
+            (ch.origin as? LiveChannel.Origin.M3U)?.channel?.guideId == match.channelId
+        }?.let { return it }
+        val num = FantasyGuide.channelNumber(match.channelNumber)
+        if (num != null) {
+            all.firstOrNull { it.sourceName.equals(match.channelName, ignoreCase = true) && it.number == num }
+                ?.let { return it }
+        }
+        all.firstOrNull { it.sourceName.equals(match.channelName, ignoreCase = true) }?.let { return it }
+        if (num != null) {
+            all.firstOrNull { it.number == num }?.let { return it }
+        }
+        return null
+    }
 
     companion object {
         val EMPTY = LoadedChannels(ChannelList(emptyList()), emptyMap(), isWhole = true)
