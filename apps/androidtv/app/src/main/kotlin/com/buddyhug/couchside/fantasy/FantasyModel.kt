@@ -141,6 +141,10 @@ class FantasyModel(
 
     fun setToastSpot(spot: ToastSpot) = update { it.copy(toastSpot = spot) }
 
+    fun setNflTeamTheme(teamCode: String?) = update {
+        it.copy(nflTeamTheme = teamCode?.trim()?.uppercase()?.takeIf { c -> c.isNotEmpty() })
+    }
+
     fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
         update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }
 

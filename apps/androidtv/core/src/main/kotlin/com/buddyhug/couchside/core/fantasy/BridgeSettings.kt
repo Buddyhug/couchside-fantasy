@@ -26,6 +26,8 @@ data class BridgeSettings(
     val swearFilter: Boolean = false,
     /** Where floating chat & alert bubbles appear over the video. */
     val toastSpot: ToastSpot = ToastSpot.TopCenter,
+    /** Selected NFL team code (e.g. "KC", "PHI", "DET"), or null for Default Couchside Dark. */
+    val nflTeamTheme: String? = null,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 
