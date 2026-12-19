@@ -215,6 +215,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.Guide -> GuideScreen(
             screen,
             model,
+            fantasy,
             onPlay = { channels, index ->
                 navigator.push(
                     Screen.Player(screen.sourceId, channels, index, onChannel = { screen.focusKey.value = it }),

@@ -66,6 +66,8 @@ private const val LOOK = "fantasy:look"
 private const val FLOAT_OVER_APPS = "fantasy:float_over_apps"
 private const val NFL_THEME = "fantasy:nfl_theme"
 private const val COMMISH = "fantasy:commissioner"
+private const val CLOUD_SAVE = "fantasy:cloud_save"
+private const val CLOUD_RESTORE = "fantasy:cloud_restore"
 private const val UNPAIR = "fantasy:unpair"
 
 private val clockTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
@@ -87,7 +89,7 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
         add(BRIDGE_ADDRESS)
         if (bridge != null) add(PAIR)
         if (paired) addAll(listOf(LEAGUE, UNPAIR))
-        addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS, NFL_THEME, COMMISH))
+        addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS, NFL_THEME, COMMISH, CLOUD_SAVE, CLOUD_RESTORE))
     }
     FocusFallback(focus, keys, tabKey)
     // Forget this TV's sign-in takes its own row away, and the Shield would hand
@@ -220,6 +222,40 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                 trailing = if (count > 0) "$count updates" else "Open",
                 modifier = Modifier.remembersFocus(focus, COMMISH),
             )
+        }
+        if (bridge != null) {
+            item(key = CLOUD_SAVE) {
+                val scope = rememberCoroutineScope()
+                var status by remember { mutableStateOf<String?>(null) }
+                ListRow(
+                    "☁️ Save TV Settings to Cloud",
+                    onClick = {
+                        scope.launch {
+                            status = "Saving…"
+                            status = if (fantasy.savePreferencesToCloud()) "Saved to bridge cloud profile!" else "Could not save (check bridge / ADMIN_TOKEN)"
+                        }
+                    },
+                    subtitle = status ?: "Back up NFL theme, island spot, chat position & swear filter",
+                    trailing = "Backup",
+                    modifier = Modifier.remembersFocus(focus, CLOUD_SAVE),
+                )
+            }
+            item(key = CLOUD_RESTORE) {
+                val scope = rememberCoroutineScope()
+                var status by remember { mutableStateOf<String?>(null) }
+                ListRow(
+                    "☁️ Restore TV Settings from Cloud",
+                    onClick = {
+                        scope.launch {
+                            status = "Restoring…"
+                            status = if (fantasy.restorePreferencesFromCloud()) "Restored TV preferences!" else "No cloud backup found yet"
+                        }
+                    },
+                    subtitle = status ?: "Pull saved UI preferences from your Couchside bridge",
+                    trailing = "Restore",
+                    modifier = Modifier.remembersFocus(focus, CLOUD_RESTORE),
+                )
+            }
         }
         if (paired) {
             item(key = UNPAIR) {

@@ -141,6 +141,66 @@ class FantasyModel(
         if (fetched != null) commissionerPosts = fetched
     }
 
+    /** Saves non-secret TV UI preferences to the bridge's Cloud Management store. */
+    suspend fun savePreferencesToCloud(profileId: String = "shield-tv"): Boolean {
+        val base = bridge ?: return false
+        val url = base.newBuilder().addPathSegments("api/admin/backups/$profileId").build()
+        val s = settings
+        val payload = """{"nflTeamTheme":${s.nflTeamTheme?.let { "\"$it\"" } ?: "null"},"layout":"${s.layout.name}","leagueTheme":${s.leagueTheme},"islandSpot":"${s.islandSpot.name}","toastSpot":"${s.toastSpot.name}","swearFilter":${s.swearFilter},"autoFollow":${s.autoFollow},"spoilerShield":${s.spoilerShield}}"""
+        return withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .put(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .build()
+                http.newCall(req).execute().use { it.isSuccessful }
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    /** Restores non-secret TV UI preferences from the bridge's Cloud Management store. */
+    suspend fun restorePreferencesFromCloud(profileId: String = "shield-tv"): Boolean {
+        val base = bridge ?: return false
+        val url = base.newBuilder().addPathSegments("api/admin/backups/$profileId").build()
+        val raw = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) null else res.body.string()
+                }
+            } catch (_: Exception) {
+                null
+            }
+        } ?: return false
+        return try {
+            val root = kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject ?: return false
+            val prefs = root["preferences"] as? kotlinx.serialization.json.JsonObject ?: return false
+            fun str(k: String): String? = (prefs[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+            fun bool(k: String): Boolean? = (prefs[k] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()
+            update { cur ->
+                cur.copy(
+                    nflTeamTheme = str("nflTeamTheme") ?: cur.nflTeamTheme,
+                    layout = str("layout")?.let { runCatching { OverlayLayout.valueOf(it) }.getOrNull() } ?: cur.layout,
+                    leagueTheme = bool("leagueTheme") ?: cur.leagueTheme,
+                    islandSpot = str("islandSpot")?.let { runCatching { IslandSpot.valueOf(it) }.getOrNull() } ?: cur.islandSpot,
+                    toastSpot = str("toastSpot")?.let { runCatching { ToastSpot.valueOf(it) }.getOrNull() } ?: cur.toastSpot,
+                    swearFilter = bool("swearFilter") ?: cur.swearFilter,
+                    autoFollow = bool("autoFollow") ?: cur.autoFollow,
+                    spoilerShield = bool("spoilerShield") ?: cur.spoilerShield,
+                )
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Couchside is out of sight: close the socket unless the floating overlay is still active. */
     fun stop() {
         visible = false

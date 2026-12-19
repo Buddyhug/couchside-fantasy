@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -55,10 +56,12 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.channels.EditedChannelList
+import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.guide.GuideCell
 import com.buddyhug.couchside.core.guide.GuideFocus
 import com.buddyhug.couchside.core.guide.GuideGrid
 import com.buddyhug.couchside.core.guide.GuideProgram
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
@@ -93,9 +96,11 @@ private val SPAN: Duration = Duration.ofHours(2)
 fun GuideScreen(
     screen: Screen.Guide,
     model: AppModel,
+    fantasy: FantasyModel,
     onPlay: (List<LiveChannel>, Int) -> Unit,
     onClose: () -> Unit,
 ) {
+    val fantasyState by fantasy.store.state.collectAsState()
     val source = model.source(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { onClose() }
@@ -218,6 +223,7 @@ fun GuideScreen(
                 else -> GuideGridView(
                     screen,
                     model,
+                    fantasyState,
                     source,
                     list,
                     onPlay = { index ->
@@ -238,6 +244,7 @@ fun GuideScreen(
 private fun GuideGridView(
     screen: Screen.Guide,
     model: AppModel,
+    fantasyState: FantasyState,
     source: SourceConfig,
     channels: List<LiveChannel>,
     onPlay: (Int) -> Unit,
@@ -305,8 +312,32 @@ private fun GuideGridView(
     // The focused row stays third from the top, where it can.
     LaunchedEffect(focus.row) { listState.scrollToItem((focus.row - 2).coerceAtLeast(0)) }
 
+    fun fantasyBadgeFor(channelId: String): Pair<String, Boolean>? {
+        val matchup = fantasyState.matchup ?: return null
+        val match = fantasyState.matches.firstOrNull { it.channelId == channelId } ?: return null
+        val game = fantasyState.game(match.gameId)
+        val mine = matchup.me.startersIn(match.gameId).size
+        val opp = matchup.opp.startersIn(match.gameId).size
+        if (mine == 0 && opp == 0 && game?.redZone != true) return null
+        val label = buildString {
+            if (game?.redZone == true) append("🔴 RZ ")
+            else append("🏈 ")
+            if (mine > 0) append("$mine YOURS")
+            if (mine > 0 && opp > 0) append(" · ")
+            if (opp > 0) append("$opp OPP")
+        }.trim()
+        return label to (game?.redZone == true)
+    }
+
     Column(Modifier.fillMaxSize().focusRequester(requester).focusable().onKeyEvent(::handle)) {
-        ProgramDetails(channels[focus.row], focusedCell, now, times, zone)
+        ProgramDetails(
+            channels[focus.row],
+            focusedCell,
+            now,
+            times,
+            zone,
+            fantasyBadge = fantasyBadgeFor(channels[focus.row].id),
+        )
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val timeline = maxWidth - CHANNEL_WIDTH - CHANNEL_GAP
             val minute = timeline / SPAN.toMinutes().toFloat()
@@ -332,6 +363,7 @@ private fun GuideGridView(
                             now = now,
                             numbered = numbered,
                             times = times,
+                            fantasyBadge = fantasyBadgeFor(channel.id),
                             onPrograms = { programs[channel.id] = it },
                         )
                     }
@@ -343,10 +375,17 @@ private fun GuideGridView(
 
 /** The focused program's channel, title, times and description in a Chillio frosted-glass hero card. */
 @Composable
-private fun ProgramDetails(channel: LiveChannel, cell: GuideCell?, now: Instant, times: DateTimeFormatter, zone: ZoneId) {
+private fun ProgramDetails(
+    channel: LiveChannel,
+    cell: GuideCell?,
+    now: Instant,
+    times: DateTimeFormatter,
+    zone: ZoneId,
+    fantasyBadge: Pair<String, Boolean>? = null,
+) {
     val program = cell?.program
     val isLive = program != null && program.start <= now && now < program.end
-    val progress = if (isLive && program != null) {
+    val progress = if (isLive) {
         (minutes(program.start, now) / minutes(program.start, program.end).coerceAtLeast(1f)).coerceIn(0f, 1f)
     } else null
 
@@ -409,6 +448,18 @@ private fun ProgramDetails(channel: LiveChannel, cell: GuideCell?, now: Instant,
                     if (cell != null) {
                         Text("·", color = Palette.dim, fontSize = 13.sp)
                         Text(whenText(cell, now, times, zone), color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    if (fantasyBadge != null) {
+                        Text(
+                            fantasyBadge.first,
+                            color = if (fantasyBadge.second) Color.White else Color.Black,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (fantasyBadge.second) Palette.hot else Palette.gold)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
                     }
                 }
                 Text(
@@ -512,6 +563,7 @@ private fun GuideRow(
     now: Instant,
     numbered: Boolean,
     times: DateTimeFormatter,
+    fantasyBadge: Pair<String, Boolean>? = null,
     onPrograms: (List<GuideProgram>) -> Unit,
 ) {
     val guide by rememberGuide(model, source, channel)
@@ -570,6 +622,16 @@ private fun GuideRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (fantasyBadge != null) {
+                    Text(
+                        fantasyBadge.first,
+                        color = if (fantasyBadge.second) Palette.hot else Palette.gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         Spacer(Modifier.width(CHANNEL_GAP))
