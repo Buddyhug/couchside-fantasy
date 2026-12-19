@@ -2,8 +2,11 @@ import { addWinPoint, firstReason, scoringReason } from '../calc/history.js';
 import { buildMatchup } from '../calc/matchup.js';
 import type { Matchup, WinPoint } from '../calc/types.js';
 import type { Game, GameFeed } from '../feed/types.js';
+import { matchChannels, type ChannelMatch } from '../match/channels.js';
+import type { GuideBook } from '../match/guides.js';
+import { MemoryOverrides, type OverrideStore } from '../match/overrides.js';
 import { NO_PLAYER_PROJECTIONS, type ProjectionSource } from '../projections/types.js';
-import { errorMessage, gameMessage, matchupMessage, snapshotMessage, type Following } from '../ws/messages.js';
+import { errorMessage, gameMessage, matchesMessage, matchupMessage, snapshotMessage, type Following } from '../ws/messages.js';
 import { YahooApiError } from '../yahoo/api.js';
 import type { ScoreboardMatchup, YahooMatchup } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
@@ -66,6 +69,10 @@ export type LiveHubDeps = {
   projections?: ProjectionSource;
   /** Polled while devices are connected. Leave it out when games are pushed with setGames, as a replay does. */
   feed?: GameFeed;
+  /** Your sources' channels and guides, for matching games to channels (HANDOFF 4.3). None: no matches. */
+  guides?: GuideBook;
+  /** Channels picked by hand (match.override). Kept in memory for this run by default. */
+  overrides?: OverrideStore;
   /** Times on the win-chance line and kickoff windows. A replay's clock while replaying. */
   now?: () => number;
   log: { warn(details: object, message: string): void };
@@ -115,8 +122,14 @@ export class LiveHub {
   private readonly watches = new Map<string, Watch>();
   private readonly cadence: Cadence;
   private readonly now: () => number;
+  private readonly overrides: OverrideStore;
   private games: Game[] = [];
   private gamesAt: number | undefined;
+  /** Each game's channels, as last worked out, and the `matches` message they make. */
+  private matches: ChannelMatch[] = [];
+  private matchesSent: string | undefined;
+  /** What matching reads of the games (which, when, who): scores and clocks don't move a match. */
+  private matchedGames: string | undefined;
   private feedTimer: NodeJS.Timeout | undefined;
   private feedReading: Promise<void> | undefined;
   private feedFailing = false;
@@ -125,6 +138,7 @@ export class LiveHub {
   constructor(private readonly deps: LiveHubDeps) {
     this.cadence = { ...CADENCE, ...deps.cadence };
     this.now = deps.now ?? Date.now;
+    this.overrides = deps.overrides ?? new MemoryOverrides();
   }
 
   /** A paired device connected: its snapshot goes out once the first reads are in, then its deltas. */
@@ -160,7 +174,70 @@ export class LiveHub {
       this.rebuild(watch, !newWeek);
       this.hurry(watch);
     }
-    if (newWeek) for (const conn of this.connections) if (conn.ready) void this.sendSnapshot(conn);
+    if (newWeek) {
+      this.rematch(false);
+      for (const conn of this.connections) if (conn.ready) void this.sendSnapshot(conn);
+    } else {
+      this.rematch(true);
+    }
+  }
+
+  /** The guides changed: sends the matches if that moved any. */
+  guidesChanged(): void {
+    this.rematch(true, true);
+  }
+
+  /**
+   * A message from a paired device's socket (docs/bridge-api.md, Client → server). Only
+   * `match.override` is acted on so far; the rest wait for Phase 4. A bad override gets
+   * an `error` naming the field, never echoing what was sent.
+   */
+  receive(peer: Peer, deviceId: string, data: string): void {
+    let message: unknown;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return reply(peer, errorMessage('bad_request', "That message wasn't JSON."));
+    }
+    if (!isObject(message) || message.t !== 'match.override') return;
+    const problem = this.override(message, deviceId);
+    if (problem) reply(peer, errorMessage('bad_request', problem));
+  }
+
+  /** Saves a device's channel pick and sends the matches it changes. Returns what's wrong with it, if anything. */
+  private override(message: Record<string, unknown>, deviceId: string): string | undefined {
+    const { gameId, sourceId, channelId } = message;
+    if (!isId(gameId)) return 'match.override needs a gameId.';
+    if (!this.games.some((g) => g.id === gameId)) return "match.override's gameId isn't one of this week's games.";
+    if (channelId === null) {
+      this.overrides.set(gameId, null, deviceId);
+      this.rematch(true, true);
+      return undefined;
+    }
+    if (!isId(sourceId)) return 'match.override needs a sourceId.';
+    if (!isId(channelId)) return 'match.override needs a channelId, or null to go back to the matched channels.';
+    const source = this.deps.guides?.guides().find((g) => g.sourceId === sourceId);
+    if (!source) return "match.override's sourceId isn't one of the bridge's sources.";
+    if (!source.channels.some((c) => c.id === channelId)) return "match.override's channelId isn't in that source's channel list.";
+    this.overrides.set(gameId, { sourceId, channelId }, deviceId);
+    this.rematch(true, true);
+    return undefined;
+  }
+
+  /**
+   * Works each game's channels out again when the games or guides changed, and sends
+   * them to every device when they moved. `sendIt` false: a snapshot will carry them.
+   */
+  private rematch(sendIt: boolean, force = false): void {
+    const games = JSON.stringify(this.games.map((g) => [g.id, g.kickoff, g.home.abbr, g.away.abbr]));
+    if (!force && games === this.matchedGames) return;
+    this.matchedGames = games;
+    const guides = this.deps.guides?.guides() ?? [];
+    this.matches = guides.length > 0 ? matchChannels(this.games, guides, this.overrides.all()) : [];
+    const message = matchesMessage(this.matches);
+    if (message === this.matchesSent) return;
+    this.matchesSent = message;
+    if (sendIt) for (const conn of this.connections) if (conn.ready) send(conn, message);
   }
 
   /**
@@ -179,6 +256,7 @@ export class LiveHub {
     this.closed = true;
     clearTimeout(this.feedTimer);
     for (const watch of this.watches.values()) clearTimeout(watch.timer);
+    this.deps.guides?.idle?.();
   }
 
   private async sendSnapshot(conn: Connection): Promise<void> {
@@ -186,6 +264,8 @@ export class LiveHub {
     conn.pending = pending;
     conn.ready = false;
     const watch = this.join(conn.deviceId);
+    // A guide read can take minutes: the snapshot doesn't wait, and the matches follow when it's done.
+    this.deps.guides?.wake?.().catch(() => undefined);
     await within(Promise.all([this.wakeFeed(), watch ? this.wake(watch) : undefined]), this.cadence.firstReadWaitMs);
     // Superseded by a later snapshot, or gone.
     if (conn.pending !== pending || !this.connections.has(conn)) return;
@@ -193,7 +273,7 @@ export class LiveHub {
     const following = this.deps.following(conn.deviceId);
     const signedOut = watch?.signedOut.has(conn.deviceId) ?? false;
     conn.ready = true;
-    send(conn, snapshotMessage({ following, matchup: watch && !signedOut ? watch.matchup : null, games: this.games }));
+    send(conn, snapshotMessage({ following, matchup: watch && !signedOut ? watch.matchup : null, games: this.games, matches: this.matches }));
     const problem = signedOut ? SIGNED_OUT : following && !this.deps.yahoo ? NOT_SET_UP : watch?.problem;
     if (problem) send(conn, errorMessage(problem.code, problem.message));
   }
@@ -205,6 +285,7 @@ export class LiveHub {
     if (this.connections.size === 0) {
       clearTimeout(this.feedTimer);
       this.feedTimer = undefined;
+      this.deps.guides?.idle?.();
     }
   }
 
@@ -484,6 +565,15 @@ export class LiveHub {
 function send(conn: Connection, message: string): void {
   if (conn.peer.readyState === OPEN) conn.peer.send(message);
 }
+
+function reply(peer: Peer, message: string): void {
+  if (peer.readyState === OPEN) peer.send(message);
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** An id a device sent: a string, not empty, and not long enough to be anything else. */
+const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
 
 /** Waits for `work`, but no longer than `ms`, and never fails: the snapshot goes out regardless. */
 async function within(work: Promise<unknown>, ms: number): Promise<void> {

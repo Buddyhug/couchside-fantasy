@@ -132,22 +132,22 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
 | `t` | Payload | Notes |
 |---|---|---|
-| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. (A bridge replaying a recording with Yahoo in it sets `following` to a recorded matchup: the device's own team if the recording has it, otherwise the recording's first. One replaying with the [demo league](#replays-demo-league) sets it to the demo league's matchup.) `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches`, `chat` and `presence` stay empty until Phases 3 and 4. |
+| `snapshot` | `{following, matchup, games, matches, chat:{recent:ChatMessage[]}, presence:Presence[]}` | On connect and after reconnect, once the first reads are in (at most 8 seconds). Again when the device's settings change, and when the feed moves on to another week. Replace all state. `following` is `{leagueId, teamId}` from `PUT /device/settings`, or null: show the league picker. (A bridge replaying a recording with Yahoo in it sets `following` to a recorded matchup: the device's own team if the recording has it, otherwise the recording's first. One replaying with the [demo league](#replays-demo-league) sets it to the demo league's matchup.) `matchup` is null until the device follows a team, when its team plays nobody this week, or when Yahoo couldn't be read (an `error` follows). `matches` is every game's channels on the bridge's own sources, as below; empty until their guides are first read, or when .env has no sources. `chat` and `presence` stay empty until Phase 4. |
 | `matchup` | `{matchup}` | Whole object; it's small. Sent whenever anything in it changes: points, a player's state, the game clock moving a projected final. Null once the team has no matchup. Clears any Yahoo `error` the TV is showing. |
 | `game` | `{game}` | Upsert one game. Sent for each game that changed, before the `matchup` it changed. |
-| `matches` | `{matches: ChannelMatch[]}` | After an EPG refresh or a manual override. |
+| `matches` | `{matches: ChannelMatch[]}` | Every game's channels, whole, whenever any of them change: after a guide read, a `match.override`, or when a game is added or moves. Each game's come best first: a pick by hand (`isManual`, confidence 1), then by source priority, quality and confidence; at most 10 a game, and none for a game no guide lists. The sources are the bridge's (.env's XTREAM_* and M3U_URL, or a replay's recorded ones), read when a device connects and hourly while one is, so every device gets the same matches. |
 | `play` | `{play}` | **Clients apply the spoiler shield:** show at `wallTime + streamDelaySec`. |
 | `chat` | `{message}` | Same shield rule when `refPlayId` is set. |
 | `react` | `{messageId, reactions}` | |
 | `presence` | `{presence: Presence[]}` | Whole list; it's small. |
 | `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
-| `error` | `{code, message}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. Each is sent once, not on every failed read. While pairing: `pairing_failed`, `pairing_expired`. |
+| `error` | `{code, message}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. Each is sent once, not on every failed read. `bad_request`: a message from the device the bridge turned down, such as a `match.override` for a channel it doesn't have; the message names the field, never its value. While pairing: `pairing_failed`, `pairing_expired`. |
 
 **Pace:** while a device following a matchup is connected, the bridge reads it from Yahoo every 25 seconds while one of its starters is playing and every 5 minutes otherwise. It reads the rosters only when the score moved or 2 minutes have passed, and the game feed every 8 seconds while a game is on or within 15 minutes of kickoff. Devices following the same team share the reads. With nobody connected, nothing is polled. The [demo league](#replays-demo-league) reads nothing: its matchup is sent again as each of the replay's scoreboards moves it.
 
 ### Client → server
 
-The bridge doesn't act on these yet: it starts with the chat in Phase 4.
+The bridge acts on `match.override` only so far; the rest wait for the chat in Phase 4, and are ignored until then.
 
 | `t` | Payload | Notes |
 |---|---|---|
@@ -155,7 +155,7 @@ The bridge doesn't act on these yet: it starts with the chat in Phase 4.
 | `watching` | `{gameId?, channelLabel?, delaySec}` | On every channel change and multiview audio change. |
 | `chat.send` | `{text, kind?, refPlayId?}` | Server checks length, rate limit and membership. |
 | `chat.react` | `{messageId, emoji}` | |
-| `match.override` | `{gameId, sourceId, channelId}` | Saved and always wins. |
+| `match.override` | `{gameId, sourceId, channelId}` | Picks a game's channel by hand: kept in the bridge's database, shared by every device, and always first. `channelId: null` goes back to the matched channels. The game must be one of the week's, and the channel one in that source's channel list; otherwise `error` `bad_request`. Answered by `matches` when it changes them. A replay keeps picks for that run only. |
 
 ## Live Activity (APNs) content state
 
