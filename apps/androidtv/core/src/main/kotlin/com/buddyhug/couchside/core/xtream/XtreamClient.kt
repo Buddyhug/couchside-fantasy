@@ -49,6 +49,56 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
     suspend fun liveCategories(): List<XtreamCategory> =
         list(listOf("action" to "get_live_categories"), XtreamCategory::fromJson)
 
+    /** The VOD movie categories, in the server's order. */
+    suspend fun vodCategories(): List<XtreamCategory> =
+        list(listOf("action" to "get_vod_categories"), XtreamCategory::fromJson)
+
+    /** VOD movies in [categoryId], or all of them when null. */
+    suspend fun vodStreams(categoryId: String? = null): List<XtreamVodStream> {
+        if (categoryId != null) {
+            return list(listOf("action" to "get_vod_streams", "category_id" to categoryId), XtreamVodStream::fromJson)
+        }
+        val download = http.download(credentials.apiUrl(listOf("action" to "get_vod_streams")))
+        try {
+            checkStatus(download.status)
+            return readList(download.file, XtreamVodStream::fromJson)
+        } finally {
+            download.file.delete()
+        }
+    }
+
+    /** Movie details (plot, backdrop, cast, duration) from `get_vod_info`. */
+    suspend fun vodInfo(vodId: Int): XtreamVodInfo {
+        val root = parse(get(listOf("action" to "get_vod_info", "vod_id" to vodId.toString()))) as? JsonObject
+            ?: return XtreamVodInfo()
+        return XtreamVodInfo.fromJson(root)
+    }
+
+    /** The TV series categories, in the server's order. */
+    suspend fun seriesCategories(): List<XtreamCategory> =
+        list(listOf("action" to "get_series_categories"), XtreamCategory::fromJson)
+
+    /** TV series in [categoryId], or all of them when null. */
+    suspend fun series(categoryId: String? = null): List<XtreamSeries> {
+        if (categoryId != null) {
+            return list(listOf("action" to "get_series", "category_id" to categoryId), XtreamSeries::fromJson)
+        }
+        val download = http.download(credentials.apiUrl(listOf("action" to "get_series")))
+        try {
+            checkStatus(download.status)
+            return readList(download.file, XtreamSeries::fromJson)
+        } finally {
+            download.file.delete()
+        }
+    }
+
+    /** Series seasons and episodes from `get_series_info`. */
+    suspend fun seriesInfo(seriesId: Int): XtreamSeriesInfo {
+        val root = parse(get(listOf("action" to "get_series_info", "series_id" to seriesId.toString()))) as? JsonObject
+            ?: return XtreamSeriesInfo()
+        return XtreamSeriesInfo.fromJson(root)
+    }
+
     /**
      * The live channels in one category, or all of them when [categoryId] is
      * null. All of them can run to tens of thousands of channels and tens of

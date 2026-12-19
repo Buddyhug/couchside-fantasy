@@ -112,3 +112,159 @@ data class XtreamLiveStream(
         }
     }
 }
+
+/** A VOD movie from `get_vod_streams`. */
+data class XtreamVodStream(
+    val id: Int,
+    val name: String,
+    val iconUrl: String? = null,
+    val rating: String? = null,
+    val categoryId: String? = null,
+    val containerExtension: String? = null,
+    val added: Long? = null,
+) {
+    companion object {
+        internal fun fromJson(json: JsonObject): XtreamVodStream? {
+            val id = json.lenientInt("stream_id") ?: return null
+            return XtreamVodStream(
+                id = id,
+                name = json.lenientString("name") ?: "Movie $id",
+                iconUrl = json.lenientString("stream_icon")?.toHttpUrlOrNull()?.toString(),
+                rating = json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" },
+                categoryId = json.lenientString("category_id"),
+                containerExtension = json.lenientString("container_extension"),
+                added = json.lenientString("added")?.toLongOrNull(),
+            )
+        }
+    }
+}
+
+/** Movie details from `get_vod_info`. */
+data class XtreamVodInfo(
+    val plot: String? = null,
+    val genre: String? = null,
+    val cast: String? = null,
+    val releaseDate: String? = null,
+    val duration: String? = null,
+    val backdropUrl: String? = null,
+    val containerExtension: String? = null,
+) {
+    companion object {
+        internal fun fromJson(root: JsonObject): XtreamVodInfo {
+            val info = root["info"] as? JsonObject
+            val movieData = root["movie_data"] as? JsonObject
+            return XtreamVodInfo(
+                plot = info?.lenientString("plot") ?: info?.lenientString("description"),
+                genre = info?.lenientString("genre"),
+                cast = info?.lenientString("cast") ?: info?.lenientString("actors"),
+                releaseDate = info?.lenientString("releasedate") ?: info?.lenientString("release_date"),
+                duration = info?.lenientString("duration"),
+                backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("movie_image")?.toHttpUrlOrNull()?.toString(),
+                containerExtension = movieData?.lenientString("container_extension"),
+            )
+        }
+    }
+}
+
+/** A TV series from `get_series`. */
+data class XtreamSeries(
+    val id: Int,
+    val name: String,
+    val coverUrl: String? = null,
+    val backdropUrl: String? = null,
+    val plot: String? = null,
+    val genre: String? = null,
+    val rating: String? = null,
+    val releaseDate: String? = null,
+    val categoryId: String? = null,
+) {
+    companion object {
+        internal fun fromJson(json: JsonObject): XtreamSeries? {
+            val id = json.lenientInt("series_id") ?: return null
+            return XtreamSeries(
+                id = id,
+                name = json.lenientString("name") ?: "Series $id",
+                coverUrl = json.lenientString("cover")?.toHttpUrlOrNull()?.toString(),
+                backdropUrl = firstHttpUrl(json["backdrop_path"]),
+                plot = json.lenientString("plot"),
+                genre = json.lenientString("genre"),
+                rating = json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" },
+                releaseDate = json.lenientString("releaseDate") ?: json.lenientString("release_date"),
+                categoryId = json.lenientString("category_id"),
+            )
+        }
+    }
+}
+
+/** One episode of a TV series from `get_series_info`. */
+data class XtreamEpisode(
+    val id: String,
+    val episodeNum: Int,
+    val title: String,
+    val season: Int,
+    val containerExtension: String? = null,
+    val plot: String? = null,
+    val duration: String? = null,
+    val coverUrl: String? = null,
+)
+
+/** Full series details and seasons/episodes from `get_series_info`. */
+data class XtreamSeriesInfo(
+    val plot: String? = null,
+    val genre: String? = null,
+    val cast: String? = null,
+    val releaseDate: String? = null,
+    val backdropUrl: String? = null,
+    val episodesBySeason: Map<Int, List<XtreamEpisode>> = emptyMap(),
+) {
+    val seasons: List<Int> get() = episodesBySeason.keys.sorted()
+
+    companion object {
+        internal fun fromJson(root: JsonObject): XtreamSeriesInfo {
+            val info = root["info"] as? JsonObject
+            val seasonsMap = linkedMapOf<Int, MutableList<XtreamEpisode>>()
+            val episodesEl = root["episodes"]
+            if (episodesEl is JsonObject) {
+                for ((seasonKey, listEl) in episodesEl) {
+                    val seasonNum = seasonKey.toIntOrNull() ?: continue
+                    val arr = listEl as? kotlinx.serialization.json.JsonArray ?: continue
+                    for (item in arr) {
+                        val obj = item as? JsonObject ?: continue
+                        val epId = obj.lenientString("id") ?: continue
+                        val epNum = obj.lenientInt("episode_num") ?: (seasonsMap[seasonNum]?.size?.plus(1) ?: 1)
+                        val epInfo = obj["info"] as? JsonObject
+                        seasonsMap.getOrPut(seasonNum) { mutableListOf() }.add(
+                            XtreamEpisode(
+                                id = epId,
+                                episodeNum = epNum,
+                                title = obj.lenientString("title") ?: "Episode $epNum",
+                                season = seasonNum,
+                                containerExtension = obj.lenientString("container_extension"),
+                                plot = epInfo?.lenientString("plot"),
+                                duration = epInfo?.lenientString("duration"),
+                                coverUrl = epInfo?.lenientString("movie_image")?.toHttpUrlOrNull()?.toString(),
+                            ),
+                        )
+                    }
+                }
+            }
+            val sorted = seasonsMap.entries
+                .sortedBy { it.key }
+                .associate { (season, eps) -> season to eps.sortedBy { it.episodeNum } }
+            return XtreamSeriesInfo(
+                plot = info?.lenientString("plot"),
+                genre = info?.lenientString("genre"),
+                cast = info?.lenientString("cast"),
+                releaseDate = info?.lenientString("releaseDate") ?: info?.lenientString("release_date"),
+                backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("cover")?.toHttpUrlOrNull()?.toString(),
+                episodesBySeason = sorted,
+            )
+        }
+    }
+}
+
+private fun firstHttpUrl(element: kotlinx.serialization.json.JsonElement?): String? = when (element) {
+    is kotlinx.serialization.json.JsonArray -> element.firstNotNullOfOrNull { firstHttpUrl(it) }
+    is kotlinx.serialization.json.JsonPrimitive -> if (element.isString) element.content.trim().toHttpUrlOrNull()?.toString() else null
+    else -> null
+}
