@@ -110,6 +110,16 @@ class EditedChannelList(val list: ChannelList, val edits: ChannelEdits) {
     fun channel(id: String): EditedChannel? = list.channel(id)?.let(::editedChannel)
 
     /**
+     * The channel with this key, if Live TV shows it: it isn't hidden, and
+     * it's a favorite or in a folder that isn't hidden.
+     */
+    fun shownChannel(id: String): EditedChannel? {
+        val channel = channel(id) ?: return null
+        if (channel.isHidden) return null
+        return channel.takeIf { it.isFavorite || folder(it.folderId)?.isHidden == false }
+    }
+
+    /**
      * The folder a channel shows in: the one it was moved to, while the
      * source still lists that folder, or else the source's.
      */

@@ -47,6 +47,13 @@ data class LiveChannel(
             is Origin.M3U -> origin.channel.number
         }
 
+    /** The folder the source lists it in: its Xtream category, or its playlist group ("" for none). */
+    val sourceFolderId: String
+        get() = when (origin) {
+            is Origin.Xtream -> origin.stream.categoryId.orEmpty()
+            is Origin.M3U -> origin.channel.group.orEmpty()
+        }
+
     val iconUrl: String?
         get() = when (origin) {
             is Origin.Xtream -> origin.stream.iconUrl

@@ -13,6 +13,8 @@ import com.buddyhug.couchside.core.checkXtreamSource
 import com.buddyhug.couchside.core.channels.ChannelEditException
 import com.buddyhug.couchside.core.channels.ChannelEdits
 import com.buddyhug.couchside.core.channels.GuideChoice
+import com.buddyhug.couchside.core.channels.RecentChannel
+import com.buddyhug.couchside.core.channels.RecentChannels
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.guide.ChannelGuide
 import com.buddyhug.couchside.core.guide.GuideCache
@@ -27,6 +29,7 @@ import com.buddyhug.couchside.core.xtream.XtreamCredentials
 import com.buddyhug.couchside.core.xtream.XtreamException
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.data.ChannelEditStore
+import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +51,7 @@ import kotlin.time.Duration.Companion.minutes
 class AppModel(
     private val store: SourceStore,
     private val editStore: ChannelEditStore,
+    private val recentStore: RecentChannelStore,
     private val http: HttpGetting,
     /** Where shared loads run, so a screen that closes doesn't stop them for the next. */
     private val scope: CoroutineScope,
@@ -65,6 +69,10 @@ class AppModel(
 
     /** Set when channel edits couldn't be read or saved. */
     var editsProblem: String? by mutableStateOf(null)
+        private set
+
+    /** The channels played lately, the latest first, for Recent in Live TV. */
+    var recent: RecentChannels by mutableStateOf(RecentChannels())
         private set
 
     /** Xtream channels' guides, shared by all the channel lists. */
@@ -94,6 +102,7 @@ class AppModel(
         val kept = editStore.load()
         channelEdits = kept.edits
         if (kept.unreadable > 0) editsProblem = "Couldn't read some of your channel changes. Make them again."
+        recent = recentStore.load().onlySources(sources.mapTo(HashSet()) { it.id })
     }
 
     fun source(id: String): SourceConfig? = sources.firstOrNull { it.id == id }
@@ -159,7 +168,44 @@ class AppModel(
             channelEdits = channelEdits - source.id
             editStore.save(source.id, null)
         }
+        keepRecent(recent.withoutSource(source.id))
     }
+
+    /** Remembers that [channel] is playing, for Recent in Live TV. */
+    fun played(source: SourceConfig, channel: LiveChannel) {
+        keepRecent(recent.played(RecentChannel(source.id, channel.id, channel.sourceFolderId)))
+    }
+
+    /** Takes a channel off Recent. */
+    fun forgetRecent(entry: RecentChannel) {
+        keepRecent(recent.without(entry.sourceId, entry.channelId))
+    }
+
+    private fun keepRecent(updated: RecentChannels) {
+        if (updated == recent) return
+        recent = updated
+        recentStore.save(updated)
+    }
+
+    /**
+     * Channels a recent one is among, as the source gives them: the source's
+     * whole list when it's loaded, or else the folder the source lists the
+     * channel in, so a big provider doesn't send every channel for it.
+     */
+    suspend fun recentList(source: SourceConfig, entry: RecentChannel): LoadedChannels =
+        cachedWholeList(source)?.takeIf { it.channel(entry.channelId) != null } ?: when (source.kind) {
+            SourceKind.XTREAM -> xtreamFolder(source, entry.folderId)
+            SourceKind.M3U -> playlist(source)
+            SourceKind.APP -> LoadedChannels.EMPTY
+        }
+
+    /** What [recentList] gives, if it loaded a moment ago. */
+    fun cachedRecentList(source: SourceConfig, entry: RecentChannel): LoadedChannels? =
+        cachedWholeList(source)?.takeIf { it.channel(entry.channelId) != null } ?: when (source.kind) {
+            SourceKind.XTREAM -> xtreamFolders.cached(source.id to entry.folderId)
+            SourceKind.M3U -> playlists.cached(source.id)
+            SourceKind.APP -> LoadedChannels.EMPTY
+        }
 
     /** What the person changed about a source's channels. */
     fun edits(source: SourceConfig): ChannelEdits = channelEdits[source.id] ?: ChannelEdits.NONE
@@ -217,14 +263,17 @@ class AppModel(
      */
     suspend fun channels(source: SourceConfig, content: ChannelListContent): LoadedChannels =
         if (source.kind == SourceKind.XTREAM && content is ChannelListContent.Folder && !needsWholeList(source, content)) {
-            val folderId = content.folder.id
-            xtreamFolders.get(source.id to folderId) {
-                val folders = folders(source)
-                val streams = xtreamClient(source).liveStreams(folderId)
-                withContext(Dispatchers.Default) { LoadedChannels.of(folders, streams, folderId) }
-            }
+            xtreamFolder(source, content.folder.id)
         } else {
             wholeList(source)
+        }
+
+    /** One Xtream category's channels, all of them in that folder. */
+    private suspend fun xtreamFolder(source: SourceConfig, folderId: String): LoadedChannels =
+        xtreamFolders.get(source.id to folderId) {
+            val folders = folders(source)
+            val streams = xtreamClient(source).liveStreams(folderId)
+            withContext(Dispatchers.Default) { LoadedChannels.of(folders, streams, folderId) }
         }
 
     /**

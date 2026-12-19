@@ -100,6 +100,7 @@ fun HomeScreen(model: AppModel, navigator: Navigator) {
         when (tab) {
             LIVE_TV -> LiveTvList(
                 model,
+                navigator,
                 focus,
                 onSearch = { openSearch(navigator, model) },
                 onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
@@ -137,15 +138,16 @@ private fun TabChip(label: String, selected: Boolean, onSelect: () -> Unit, modi
 }
 
 /**
- * Search, then each source's favorites and folders, which are Xtream
- * categories or M3U groups, as the person has edited them, and the way into
- * the editor. Selecting a folder opens its channels. Holding OK on one
- * offers to hide it.
+ * Search, the channels played lately, then each source's favorites and
+ * folders, which are Xtream categories or M3U groups, as the person has
+ * edited them, and the way into the editor. Selecting a folder opens its
+ * channels. Holding OK on one offers to hide it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun LiveTvList(
     model: AppModel,
+    navigator: Navigator,
     focus: FocusMemory,
     onSearch: () -> Unit,
     onOpen: (SourceConfig, ChannelListContent) -> Unit,
@@ -161,6 +163,17 @@ private fun LiveTvList(
     var attempt by remember { mutableIntStateOf(0) }
     var menuFor by remember { mutableStateOf<Pair<SourceConfig, EditedFolder>?>(null) }
     var editProblem by remember { mutableStateOf<String?>(null) }
+    val recent = rememberRecent(model)
+    var recentMenuFor by remember { mutableStateOf<RecentShown?>(null) }
+    val clock = rememberMinuteClock()
+
+    // Back from a channel played from Recent: focus goes to the channel watched last, which is first now.
+    var backFromRecent by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!backFromRecent) return@LaunchedEffect
+        backFromRecent = false
+        recent.rows.firstOrNull()?.let { focus.moveTo(it.key) }
+    }
 
     LaunchedEffect(model.sources, attempt) {
         for (source in model.sources) {
@@ -192,6 +205,7 @@ private fun LiveTvList(
                 add(TAB_LIVE)
                 add(TAB_SOURCES)
                 add(SEARCH)
+                recent.rows.forEach { add(it.key) }
                 for (source in model.sources) {
                     if (model.edits(source).favorites.isNotEmpty()) add(favoritesKey(source))
                     shown[source.id]?.forEach { add(folderKey(source, it.id)) }
@@ -202,7 +216,7 @@ private fun LiveTvList(
         }
     }
     val settled by remember {
-        derivedStateOf { model.sources.all { folders.containsKey(it.id) || problems.containsKey(it.id) } }
+        derivedStateOf { recent.settled && model.sources.all { folders.containsKey(it.id) || problems.containsKey(it.id) } }
     }
     FocusFallback(focus, keys, TAB_LIVE, settled)
 
@@ -220,6 +234,27 @@ private fun LiveTvList(
                 subtitle = "Find a channel by name or number, in every source",
                 modifier = Modifier.remembersFocus(focus, SEARCH),
             )
+        }
+        val recentRows = recent.rows
+        if (recentRows.isNotEmpty()) {
+            item(key = "header:recent") { SectionHeader("Recent") }
+            item(key = "recent") {
+                RecentCards(
+                    recentRows,
+                    model,
+                    focus,
+                    clock,
+                    onPlay = { row ->
+                        // Up and down in the player move through the source's other channels in Recent.
+                        val rows = recentRows.filter { it.source.id == row.source.id }
+                        backFromRecent = true
+                        navigator.push(
+                            Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}),
+                        )
+                    },
+                    onMenu = { recentMenuFor = it },
+                )
+            }
         }
         for (source in model.sources) {
             item(key = "header:${source.id}") { SectionHeader(source.label) }
@@ -277,6 +312,26 @@ private fun LiveTvList(
                 }
             }
         }
+    }
+
+    recentMenuFor?.let { row ->
+        ActionMenu(
+            row.channel.name,
+            recentMenu(
+                row,
+                model,
+                navigator,
+                onProblem = { editProblem = it },
+                onForget = {
+                    // Its card goes away: focus goes to the next one.
+                    val rows = recent.rows
+                    val position = rows.indexOfFirst { it.key == row.key }
+                    val next = rows.getOrNull(position + 1) ?: rows.getOrNull(position - 1)
+                    focus.moveTo(next?.key ?: SEARCH)
+                },
+            ),
+            onDismiss = { recentMenuFor = null },
+        )
     }
 
     menuFor?.let { (source, folder) ->

@@ -8,6 +8,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.OkHttpGetting
+import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.model.AppModel
 import kotlinx.coroutines.MainScope
@@ -37,7 +38,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
 
     val model: AppModel by lazy {
         val scope = MainScope()
-        AppModel(SourceStore(this), ChannelEditStore(this, scope), OkHttpGetting(http, cacheDir), scope)
+        AppModel(SourceStore(this), ChannelEditStore(this, scope), RecentChannelStore(this, scope), OkHttpGetting(http, cacheDir), scope)
     }
 
     /** Channel logos come through the same client. */

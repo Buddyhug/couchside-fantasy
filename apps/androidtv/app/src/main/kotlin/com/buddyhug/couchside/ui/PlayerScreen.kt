@@ -58,6 +58,9 @@ import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import java.time.Instant
 
+/** How long a channel reached with up or down is on before it counts as watched. */
+private const val WATCHED_AFTER_MS = 5_000L
+
 /**
  * A live channel, full screen. Up and down change the channel within the
  * list it came from; OK shows what's on, or tries again after a problem;
@@ -86,6 +89,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
     // Holding up or down runs through the channels; only the one it stops on opens.
     var switched by remember { mutableStateOf(false) }
     LaunchedEffect(channel.id) {
+        val opened = !switched
         if (switched) delay(400)
         switched = true
         val url = model.streamUrl(channel, source)
@@ -93,6 +97,10 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
             playback.fail("Couldn't make a stream address for this channel.")
         } else {
             playback.play(url, userAgent = source.player?.userAgent)
+            // For Recent in Live TV: the channel opened counts at once, and one reached with
+            // up or down once it's been on a while, so flicking past channels doesn't fill it.
+            if (!opened) delay(WATCHED_AFTER_MS)
+            model.played(source, channel)
         }
     }
 
