@@ -12,7 +12,7 @@ class MainActivity : ComponentActivity() {
         val app = application as CouchsideApplication
         setContent {
             CouchsideTheme {
-                CouchsideApp(app.model, app.fantasy, app.http)
+                CouchsideApp(app.model, app.fantasy, app.streamHttp)
             }
         }
     }

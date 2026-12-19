@@ -14,7 +14,10 @@ import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import kotlinx.coroutines.MainScope
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import java.util.concurrent.TimeUnit
 
 /** Holds what lives as long as the app: the HTTP client and the model. */
@@ -28,6 +31,35 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request()
+                chain.proceed(
+                    if (request.header("User-Agent") != null) request
+                    else request.newBuilder().header("User-Agent", USER_AGENT).build(),
+                )
+            }
+            .build()
+    }
+
+    /**
+     * Dedicated HTTP client for live video streams (single player and multiview).
+     * Uses its own Dispatcher and ConnectionPool so live segments never queue
+     * behind Coil logos, EPG fetches, or channel-list downloads on the same host,
+     * forces HTTP/1.1 to avoid Nginx/Xtream HTTP/2 flow-control stalls, and uses
+     * a short keep-alive window so stale edge sockets don't hang reads.
+     */
+    val streamHttp: OkHttpClient by lazy {
+        val dispatcher = Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 16
+        }
+        OkHttpClient.Builder()
+            .dispatcher(dispatcher)
+            .connectionPool(ConnectionPool(8, 30, TimeUnit.SECONDS))
+            .protocols(listOf(Protocol.HTTP_1_1))
+            .retryOnConnectionFailure(true)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val request = chain.request()
                 chain.proceed(
