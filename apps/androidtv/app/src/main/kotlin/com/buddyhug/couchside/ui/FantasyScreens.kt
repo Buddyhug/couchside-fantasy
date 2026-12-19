@@ -61,6 +61,7 @@ private const val PAIR = "fantasy:pair"
 private const val LEAGUE = "fantasy:league"
 private const val LAYOUT = "fantasy:layout"
 private const val LOOK = "fantasy:look"
+private const val NFL_THEME = "fantasy:nfl_theme"
 private const val UNPAIR = "fantasy:unpair"
 
 private val clockTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
@@ -80,7 +81,7 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
         add(BRIDGE_ADDRESS)
         if (bridge != null) add(PAIR)
         if (paired) addAll(listOf(LEAGUE, UNPAIR))
-        addAll(listOf(LAYOUT, LOOK))
+        addAll(listOf(LAYOUT, LOOK, NFL_THEME))
     }
     FocusFallback(focus, keys, tabKey)
     // Forget this TV's sign-in takes its own row away, and the Shield would hand
@@ -164,6 +165,16 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                 },
                 trailing = if (settings.leagueTheme) "💩😂" else "Standard",
                 modifier = Modifier.remembersFocus(focus, LOOK),
+            )
+        }
+        item(key = NFL_THEME) {
+            val activeTheme = NflTeamThemes.byCode(settings.nflTeamTheme)
+            ListRow(
+                "NFL Team Theme",
+                onClick = { navigator.push(Screen.NflThemes) },
+                subtitle = "Style accents, glass panels, and Fantasy highlights with any of the 32 NFL teams",
+                trailing = activeTheme.fullName,
+                modifier = Modifier.remembersFocus(focus, NFL_THEME),
             )
         }
         if (paired) {

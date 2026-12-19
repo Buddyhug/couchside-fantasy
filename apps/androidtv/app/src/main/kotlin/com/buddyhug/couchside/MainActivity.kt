@@ -11,7 +11,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as CouchsideApplication
         setContent {
-            CouchsideTheme {
+            CouchsideTheme(teamCode = app.fantasy.settings.nflTeamTheme) {
                 CouchsideApp(app.model, app.fantasy, app.streamHttp)
             }
         }
