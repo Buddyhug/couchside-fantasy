@@ -2,6 +2,7 @@ package com.buddyhug.couchside.playback
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.CaptioningManager
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 
 /**
  * Plays one live channel at a time through ExoPlayer. A stream can be
@@ -65,6 +67,7 @@ class LivePlayback(
     private var userAgent: String? = null
 
     private val streamHttp: OkHttpClient = http.newBuilder()
+        .protocols(listOf(Protocol.HTTP_1_1))
         .retryOnConnectionFailure(true)
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -73,10 +76,10 @@ class LivePlayback(
     private val loadControl = DefaultLoadControl.Builder()
         .setAllocator(DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
         .setBufferDurationsMs(
-            /* minBufferMs = */ 15_000,
-            /* maxBufferMs = */ 30_000,
-            /* bufferForPlaybackMs = */ 2_000,
-            /* bufferForPlaybackAfterRebufferMs = */ 3_000,
+            /* minBufferMs = */ 20_000,
+            /* maxBufferMs = */ 45_000,
+            /* bufferForPlaybackMs = */ 1_500,
+            /* bufferForPlaybackAfterRebufferMs = */ 2_500,
         )
         .setPrioritizeTimeOverSizeThresholds(true)
         .setBackBuffer(/* backBufferDurationMs = */ 0, /* retainBackBufferFromKeyframe = */ false)
@@ -138,8 +141,14 @@ class LivePlayback(
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
-                Player.STATE_READY -> state = State.Playing
-                Player.STATE_BUFFERING -> if (state !is State.Failed) state = State.Loading
+                Player.STATE_READY -> {
+                    Log.i("CouchsidePlayback", "READY buffered=${player.totalBufferedDuration}ms")
+                    state = State.Playing
+                }
+                Player.STATE_BUFFERING -> {
+                    Log.i("CouchsidePlayback", "BUFFERING buffered=${player.totalBufferedDuration}ms")
+                    if (state !is State.Failed) state = State.Loading
+                }
                 Player.STATE_ENDED ->
                     if (!reconnect()) state = State.Failed("The channel stopped sending. Press OK to try again.")
                 else -> Unit

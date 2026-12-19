@@ -136,7 +136,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
     var activeChannels by remember { mutableStateOf(screen.channels) }
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
-    var preferHls by rememberSaveable { mutableStateOf(false) }
+    var preferHls by rememberSaveable { mutableStateOf(true) }
     val source = model.source(activeSourceId)
     val channels = activeChannels
     if (source == null || channels.isEmpty()) {
