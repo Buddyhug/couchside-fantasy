@@ -6,6 +6,8 @@ import { isDbHealthy, type Db } from './db/index.js';
 import { registerDeviceRoutes } from './device-routes.js';
 import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
+import { chatWebPage } from './chat/page.js';
+import { ChatStore } from './chat/store.js';
 import type { GameFeed } from './feed/types.js';
 import { LiveHub, type Cadence } from './live/hub.js';
 import type { GuideBook } from './match/guides.js';
@@ -110,6 +112,10 @@ export async function buildBridge({
     return reply.code(ok ? 200 : 503).send({ ok, version: VERSION });
   });
 
+  app.get('/chat', async (_req, reply) => {
+    return reply.type('text/html; charset=utf-8').send(chatWebPage({ demoLeague: Boolean(demoLeague) }));
+  });
+
   const devices = new Devices(db, now);
   const yahoo = yahooSetup(config);
   let pairings: Pairings | null = null;
@@ -141,6 +147,7 @@ export async function buildBridge({
   const saved = (deviceId: string): Following | null => settings?.following(deviceId) ?? null;
   // A replay's stand-in for Yahoo: the made-up league, or Yahoo's recorded answers.
   const replayed = demoLeague ?? recordedYahoo;
+  const chat = new ChatStore(db, now);
   const live = new LiveHub({
     yahoo: replayed ?? leagues,
     following: replayed ? (deviceId) => replayFollowing(saved(deviceId), replayed.matchups) : saved,
@@ -148,6 +155,7 @@ export async function buildBridge({
     feed,
     guides,
     overrides: overrides ?? new DbOverrides(db, now),
+    chat,
     now: liveNow ?? now,
     log: app.log,
     cadence,

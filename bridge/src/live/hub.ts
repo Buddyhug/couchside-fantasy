@@ -1,12 +1,26 @@
+import { randomUUID } from 'node:crypto';
 import { addWinPoint, firstReason, scoringReason } from '../calc/history.js';
 import { buildMatchup } from '../calc/matchup.js';
 import type { Matchup, WinPoint } from '../calc/types.js';
+import type { ChatStore } from '../chat/store.js';
+import type { ChatKind, Play, Presence, PresenceDevice } from '../chat/types.js';
 import type { Game, GameFeed } from '../feed/types.js';
 import { matchChannels, type ChannelMatch } from '../match/channels.js';
 import type { GuideBook } from '../match/guides.js';
 import { MemoryOverrides, type OverrideStore } from '../match/overrides.js';
 import { NO_PLAYER_PROJECTIONS, type ProjectionSource } from '../projections/types.js';
-import { errorMessage, gameMessage, matchesMessage, matchupMessage, snapshotMessage, type Following } from '../ws/messages.js';
+import {
+  chatMessage,
+  errorMessage,
+  gameMessage,
+  matchesMessage,
+  matchupMessage,
+  playMessage,
+  presenceMessage,
+  reactMessage,
+  snapshotMessage,
+  type Following,
+} from '../ws/messages.js';
 import { YahooApiError } from '../yahoo/api.js';
 import type { ScoreboardMatchup, YahooMatchup } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
@@ -73,6 +87,8 @@ export type LiveHubDeps = {
   guides?: GuideBook;
   /** Channels picked by hand (match.override). Kept in memory for this run by default. */
   overrides?: OverrideStore;
+  /** League chat and reactions (Phase 4). When omitted, chat.send / chat.react are ignored. */
+  chat?: ChatStore;
   /** Times on the win-chance line and kickoff windows. A replay's clock while replaying. */
   now?: () => number;
   log: { warn(details: object, message: string): void };
@@ -106,7 +122,19 @@ type Watch = {
   again?: Promise<void>;
 };
 
-type Connection = { peer: Peer; deviceId: string; ready: boolean; pending?: object };
+type Connection = {
+  peer: Peer;
+  deviceId: string;
+  ready: boolean;
+  pending?: object;
+  /** Set once the client sends `hello` or `watching`, for league presence. */
+  presence?: {
+    device: PresenceDevice;
+    gameId?: string;
+    channelLabel?: string;
+    delaySec?: number;
+  };
+};
 
 /**
  * The live side of the bridge (HANDOFF 4.1, `ws/`): each paired device gets one snapshot
@@ -188,9 +216,8 @@ export class LiveHub {
   }
 
   /**
-   * A message from a paired device's socket (docs/bridge-api.md, Client → server). Only
-   * `match.override` is acted on so far; the rest wait for Phase 4. A bad override gets
-   * an `error` naming the field, never echoing what was sent.
+   * A message from a paired device's socket (docs/bridge-api.md, Client → server).
+   * Handles `match.override`, `hello`, `watching`, `chat.send`, and `chat.react`.
    */
   receive(peer: Peer, deviceId: string, data: string): void {
     let message: unknown;
@@ -199,9 +226,132 @@ export class LiveHub {
     } catch {
       return reply(peer, errorMessage('bad_request', "That message wasn't JSON."));
     }
-    if (!isObject(message) || message.t !== 'match.override') return;
-    const problem = this.override(message, deviceId);
-    if (problem) reply(peer, errorMessage('bad_request', problem));
+    if (!isObject(message) || typeof message.t !== 'string') return;
+    switch (message.t) {
+      case 'match.override': {
+        const problem = this.override(message, deviceId);
+        if (problem) reply(peer, errorMessage('bad_request', problem));
+        return;
+      }
+      case 'hello':
+        this.handleHello(peer, deviceId, message);
+        return;
+      case 'watching':
+        this.handleWatching(peer, deviceId, message);
+        return;
+      case 'chat.send':
+        this.handleChatSend(peer, deviceId, message);
+        return;
+      case 'chat.react':
+        this.handleChatReact(peer, deviceId, message);
+        return;
+      default:
+        return;
+    }
+  }
+
+  private connectionOf(peer: Peer): Connection | undefined {
+    for (const conn of this.connections) if (conn.peer === peer) return conn;
+    return undefined;
+  }
+
+  private leagueOf(deviceId: string): { leagueId: string; teamId: string; teamName: string } | undefined {
+    const following = this.deps.following(deviceId);
+    if (!following) return undefined;
+    const watch = this.watches.get(`${following.leagueId}|${following.teamId}`);
+    const teamName = watch?.matchup?.me.teamName ?? following.teamId;
+    return { leagueId: following.leagueId, teamId: following.teamId, teamName };
+  }
+
+  private handleHello(peer: Peer, deviceId: string, message: Record<string, unknown>): void {
+    const conn = this.connectionOf(peer);
+    if (!conn) return;
+    const device = message.device === 'phone' || message.device === 'web' ? message.device : 'tv';
+    const delaySec = typeof message.delaySec === 'number' && Number.isFinite(message.delaySec) ? Math.max(0, Math.round(message.delaySec)) : undefined;
+    conn.presence = {
+      ...conn.presence,
+      device,
+      ...(delaySec !== undefined ? { delaySec } : {}),
+    };
+    const info = this.leagueOf(deviceId);
+    if (info) this.broadcastPresence(info.leagueId);
+  }
+
+  private handleWatching(peer: Peer, deviceId: string, message: Record<string, unknown>): void {
+    const conn = this.connectionOf(peer);
+    if (!conn) return;
+    const gameId = isId(message.gameId) ? message.gameId : undefined;
+    const channelLabel = typeof message.channelLabel === 'string' && message.channelLabel.trim() ? message.channelLabel.trim().slice(0, 80) : undefined;
+    const delaySec = typeof message.delaySec === 'number' && Number.isFinite(message.delaySec) ? Math.max(0, Math.round(message.delaySec)) : conn.presence?.delaySec;
+    conn.presence = {
+      device: conn.presence?.device ?? 'tv',
+      ...(gameId ? { gameId } : {}),
+      ...(channelLabel ? { channelLabel } : {}),
+      ...(delaySec !== undefined ? { delaySec } : {}),
+    };
+    const info = this.leagueOf(deviceId);
+    if (info) this.broadcastPresence(info.leagueId);
+  }
+
+  private handleChatSend(peer: Peer, deviceId: string, message: Record<string, unknown>): void {
+    if (!this.deps.chat) return;
+    const info = this.leagueOf(deviceId);
+    if (!info) return reply(peer, errorMessage('bad_request', 'Follow a league before sending chat messages.'));
+    if (typeof message.text !== 'string') return reply(peer, errorMessage('bad_request', 'chat.send needs text.'));
+    const kind = message.kind === undefined ? undefined : (message.kind as ChatKind);
+    const refPlayId = isId(message.refPlayId) ? message.refPlayId : undefined;
+    const result = this.deps.chat.send({
+      leagueId: info.leagueId,
+      userId: info.teamId,
+      userName: info.teamName,
+      teamName: info.teamName,
+      text: message.text,
+      ...(kind !== undefined ? { kind } : {}),
+      ...(refPlayId ? { refPlayId } : {}),
+    });
+    if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
+    const encoded = chatMessage(result.message);
+    for (const conn of this.leagueConnections(info.leagueId)) send(conn, encoded);
+  }
+
+  private handleChatReact(peer: Peer, deviceId: string, message: Record<string, unknown>): void {
+    if (!this.deps.chat) return;
+    const info = this.leagueOf(deviceId);
+    if (!info) return reply(peer, errorMessage('bad_request', 'Follow a league before reacting to chat messages.'));
+    if (!isId(message.messageId)) return reply(peer, errorMessage('bad_request', 'chat.react needs a messageId.'));
+    if (typeof message.emoji !== 'string') return reply(peer, errorMessage('bad_request', 'chat.react needs an emoji.'));
+    const result = this.deps.chat.react(info.leagueId, message.messageId, info.teamId, message.emoji);
+    if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
+    const encoded = reactMessage(result.messageId, result.reactions);
+    for (const conn of this.leagueConnections(info.leagueId)) send(conn, encoded);
+  }
+
+  private leagueConnections(leagueId: string): Connection[] {
+    return [...this.connections].filter((c) => c.ready && this.deps.following(c.deviceId)?.leagueId === leagueId);
+  }
+
+  private presenceFor(leagueId: string): Presence[] {
+    const list: Presence[] = [];
+    for (const conn of this.connections) {
+      if (!conn.presence) continue;
+      const info = this.leagueOf(conn.deviceId);
+      if (!info || info.leagueId !== leagueId) continue;
+      list.push({
+        userId: info.teamId,
+        name: info.teamName,
+        teamName: info.teamName,
+        device: conn.presence.device,
+        ...(conn.presence.gameId ? { gameId: conn.presence.gameId } : {}),
+        ...(conn.presence.channelLabel ? { channelLabel: conn.presence.channelLabel } : {}),
+        ...(conn.presence.delaySec !== undefined ? { delaySec: conn.presence.delaySec } : {}),
+      });
+    }
+    return list;
+  }
+
+  private broadcastPresence(leagueId: string): void {
+    const encoded = presenceMessage(this.presenceFor(leagueId));
+    for (const conn of this.leagueConnections(leagueId)) send(conn, encoded);
   }
 
   /** Saves a device's channel pick and sends the matches it changes. Returns what's wrong with it, if anything. */
@@ -273,13 +423,27 @@ export class LiveHub {
     const following = this.deps.following(conn.deviceId);
     const signedOut = watch?.signedOut.has(conn.deviceId) ?? false;
     conn.ready = true;
-    send(conn, snapshotMessage({ following, matchup: watch && !signedOut ? watch.matchup : null, games: this.games, matches: this.matches }));
+    const recent = following && !signedOut && this.deps.chat ? this.deps.chat.recent(following.leagueId) : [];
+    const presence = following && !signedOut ? this.presenceFor(following.leagueId) : [];
+    send(
+      conn,
+      snapshotMessage({
+        following,
+        matchup: watch && !signedOut ? watch.matchup : null,
+        games: this.games,
+        matches: this.matches,
+        chat: { recent },
+        presence,
+      }),
+    );
     const problem = signedOut ? SIGNED_OUT : following && !this.deps.yahoo ? NOT_SET_UP : watch?.problem;
     if (problem) send(conn, errorMessage(problem.code, problem.message));
   }
 
   private disconnect(conn: Connection): void {
+    const leagueId = conn.presence ? this.deps.following(conn.deviceId)?.leagueId : undefined;
     this.connections.delete(conn);
+    if (leagueId) this.broadcastPresence(leagueId);
     if ([...this.connections].some((c) => c.deviceId === conn.deviceId)) return;
     for (const watch of this.watches.values()) this.leave(watch, conn.deviceId);
     if (this.connections.size === 0) {
@@ -468,11 +632,19 @@ export class LiveHub {
   }
 
   private publish(watch: Watch, matchup: Matchup | null): void {
+    const before = watch.matchup;
     watch.matchup = matchup;
     const message = matchupMessage(matchup);
     if (message === watch.sent) return;
     watch.sent = message;
-    for (const conn of this.followers(watch)) if (conn.ready) send(conn, message);
+    const followers = this.followers(watch);
+    for (const conn of followers) if (conn.ready) send(conn, message);
+    if (this.deps.chat && before && matchup && before.week === matchup.week && before.me.teamId === matchup.me.teamId) {
+      for (const play of detectPlays(before, matchup, new Date(this.now()).toISOString())) {
+        const encoded = playMessage(play);
+        for (const conn of followers) if (conn.ready) send(conn, encoded);
+      }
+    }
   }
 
   /** Yahoo gave no data: tell the followers, once per problem, and say when to try again. */
@@ -574,6 +746,47 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 /** An id a device sent: a string, not empty, and not long enough to be anything else. */
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
+
+/** Emits `play` events for starters entering the red zone or gaining >= 1.0 fantasy point. */
+function detectPlays(before: Matchup, after: Matchup, wallTime: string): Play[] {
+  const plays: Play[] = [];
+  for (const [side, prevTeam, nextTeam] of [
+    ['me', before.me, after.me],
+    ['opp', before.opp, after.opp],
+  ] as const) {
+    const prevById = new Map(prevTeam.roster.map((p) => [p.id, p]));
+    for (const p of nextTeam.roster) {
+      if (p.slot === 'BN' || p.slot === 'IR') continue;
+      const prev = prevById.get(p.id);
+      if (!prev) continue;
+      if (prev.state !== 'redzone' && p.state === 'redzone' && p.gameId) {
+        plays.push({
+          id: randomUUID(),
+          gameId: p.gameId,
+          wallTime,
+          kind: 'redzone',
+          playerId: p.id,
+          side,
+          text: `${p.name} is in the red zone`,
+        });
+      }
+      const delta = Math.round((p.points - prev.points) * 10) / 10;
+      if (delta >= 1.0 && p.gameId) {
+        plays.push({
+          id: randomUUID(),
+          gameId: p.gameId,
+          wallTime,
+          kind: 'score',
+          playerId: p.id,
+          side,
+          text: `${p.name} +${delta.toFixed(1)}`,
+          fantasyPoints: delta,
+        });
+      }
+    }
+  }
+  return plays;
+}
 
 /** Waits for `work`, but no longer than `ms`, and never fails: the snapshot goes out regardless. */
 async function within(work: Promise<unknown>, ms: number): Promise<void> {
