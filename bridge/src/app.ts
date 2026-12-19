@@ -8,6 +8,8 @@ import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
 import type { GameFeed } from './feed/types.js';
 import { LiveHub, type Cadence } from './live/hub.js';
+import type { GuideBook } from './match/guides.js';
+import { DbOverrides, type OverrideStore } from './match/overrides.js';
 import type { DemoLeague } from './replay/demo-league.js';
 import type { RecordedLeagues } from './replay/yahoo-answers.js';
 import type { Following } from './ws/messages.js';
@@ -55,6 +57,10 @@ export type AppDeps = {
    * matchup, and nothing calls Yahoo or writes what a device follows.
    */
   demoLeague?: DemoLeague;
+  /** Your sources' channels and guides, for matching games to channels: .env's sources live, or a replay's recorded ones. */
+  guides?: GuideBook;
+  /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
+  overrides?: OverrideStore;
 };
 
 /** The demo league's picks aren't kept: every device follows its one matchup, and what a device followed before stays as it was. */
@@ -80,6 +86,8 @@ export async function buildBridge({
   cadence,
   recordedYahoo,
   demoLeague,
+  guides,
+  overrides,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -138,6 +146,8 @@ export async function buildBridge({
     following: replayed ? (deviceId) => replayFollowing(saved(deviceId), replayed.matchups) : saved,
     projections,
     feed,
+    guides,
+    overrides: overrides ?? new DbOverrides(db, now),
     now: liveNow ?? now,
     log: app.log,
     cadence,
@@ -198,6 +208,9 @@ export async function buildBridge({
     }
     socket.on('error', (err) => app.log.warn({ err, deviceId: client.deviceId }, 'websocket error'));
     claim(client.deviceId);
+    socket.on('message', (data, isBinary) => {
+      if (!isBinary) live.receive(socket, client.deviceId, data.toString());
+    });
     live.connect(socket, client.deviceId).catch((err: unknown) => app.log.warn({ err }, 'could not send the snapshot'));
   });
 

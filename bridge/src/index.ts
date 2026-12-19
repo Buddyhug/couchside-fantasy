@@ -4,7 +4,10 @@ import { buildBridge } from './app.js';
 import { count, dayAndTime, fail, parseFrom } from './cli/common.js';
 import { ConfigError, loadConfig, type Config } from './config.js';
 import { openDb } from './db/index.js';
+import { guideSources } from './epg/sources.js';
 import { EspnGameFeed } from './feed/espn.js';
+import { LiveGuides, type GuideBook } from './match/guides.js';
+import { MemoryOverrides } from './match/overrides.js';
 import { DemoLeague } from './replay/demo-league.js';
 import { Replay } from './replay/player.js';
 import { openRecording, RecordingFormatError } from './replay/recording.js';
@@ -83,14 +86,33 @@ const stopReplay = new AbortController();
 const demoLeague = values['demo-league'] ? new DemoLeague() : undefined;
 const replay = values.replay ? await openReplay(values.replay, stopReplay.signal, demoLeague) : undefined;
 const db = openDb(config.dataDir);
-const { app, live } = await buildBridge({
+
+/**
+ * The guides games are matched to channels with: a replay's recorded ones, or else the
+ * sources in .env, read while devices are connected. `live` is set just below, before
+ * any device can connect and so before any read.
+ */
+let live: Awaited<ReturnType<typeof buildBridge>>['live'] | undefined;
+function guideBook(): GuideBook | undefined {
+  if (replay) return replay.hasGuides ? replay : undefined;
+  const { sources, problems } = guideSources(config);
+  for (const problem of problems) console.warn(`Your sources in .env: ${problem} Games won't be matched to that source's channels.`);
+  if (sources.length === 0) return undefined;
+  return new LiveGuides({ sources, fetch: globalThis.fetch, log: { warn: (details, message) => console.warn(message, details) }, onChange: () => live?.guidesChanged() });
+}
+
+const bridge = await buildBridge({
   config,
   db,
   feed: replay ? undefined : new EspnGameFeed(),
   liveNow: replay ? () => replay.now() : undefined,
   recordedYahoo: replay?.hasYahoo && !demoLeague ? new RecordedLeagues(replay, replay.matchups) : undefined,
   demoLeague,
+  guides: guideBook(),
+  overrides: replay ? new MemoryOverrides() : undefined,
 });
+const { app } = bridge;
+live = bridge.live;
 
 let stopping = false;
 async function stop(signal: NodeJS.Signals): Promise<void> {
@@ -109,11 +131,12 @@ if (replay) {
   void replay
     .run(
       (games) => {
-        live.setGames(games);
+        live!.setGames(games);
         // The demo league's points moved with these games: send them now, not at Yahoo's pace.
-        if (demoLeague) void live.refresh();
+        if (demoLeague) void live!.refresh();
       },
-      () => void live.refresh(),
+      () => void live!.refresh(),
+      () => live!.guidesChanged(),
     )
     .then(
       ({ entries, stopped }) => app.log.info({ entries, stopped }, stopped ? 'replay stopped' : 'replay finished; the last games stay'),

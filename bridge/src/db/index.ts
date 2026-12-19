@@ -64,6 +64,21 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 3,
+    name: 'channel overrides',
+    sql: `
+      -- A channel picked by hand for a game (match.override, HANDOFF 4.3). It always comes
+      -- first. The sources are the bridge's own (.env), so one pick serves every device.
+      CREATE TABLE channel_overrides (
+        game_id    TEXT PRIMARY KEY,
+        source_id  TEXT NOT NULL,
+        channel_id TEXT NOT NULL,
+        device_id  TEXT REFERENCES devices (id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

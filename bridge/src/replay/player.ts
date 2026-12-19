@@ -1,6 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import { ESPN_SCOREBOARD_SOURCE, normalizeEspnScoreboard } from '../feed/espn.js';
 import type { Game, GameFeed } from '../feed/types.js';
+import type { SourceGuide } from '../match/channels.js';
+import type { GuideBook } from '../match/guides.js';
 import type { JsonObject } from '../yahoo/json.js';
 import { isAnswer, type Recording } from './recording.js';
 import { readYahooAnswers, YAHOO_SOURCE, type RecordedAnswers } from './yahoo-answers.js';
@@ -32,6 +35,12 @@ export type ReplaySummary = {
 
 type OnGames = (games: Game[], at: number, previous: Game[]) => void;
 type OnYahoo = (at: number) => void;
+type OnGuides = (at: number) => void;
+
+/** A recorded guide read's source id: guide-recorder.ts's guideSourceIds. */
+const GUIDE_SOURCE = /^guide:([^:]+):(channels|programs)$/;
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A quiet stretch longer than this gets skipped... */
 const QUIET_GAP_MS = 60_000;
@@ -44,7 +53,7 @@ const QUIET_LEAD_MS = 5_000;
  * Yahoo's recorded answers, when it has them, for RecordedYahooApi. The rest of the
  * bridge reads `now()` instead of the wall clock while replaying.
  */
-export class Replay implements GameFeed, RecordedAnswers {
+export class Replay implements GameFeed, RecordedAnswers, GuideBook {
   readonly #recording: Recording;
   readonly #speed: number;
   readonly #from: number | undefined;
@@ -55,6 +64,8 @@ export class Replay implements GameFeed, RecordedAnswers {
   readonly #observe: ((games: Game[], at: number) => void) | undefined;
   #games: Game[] = [];
   readonly #yahoo = new Map<string, JsonObject>();
+  readonly #channels = new Map<string, GuideChannel[]>();
+  readonly #programs = new Map<string, GuideProgram[]>();
   #clock: { recorded: number; wall: number } | undefined;
   /**
    * Settles once playback starts: at the first entry, or with `from` once the entries
@@ -107,13 +118,48 @@ export class Replay implements GameFeed, RecordedAnswers {
     return this.#yahoo.get(path);
   }
 
+  /** Whether the recording holds its sources' guides (npm run record with sources in .env), so games can be matched to channels. */
+  get hasGuides(): boolean {
+    return this.#guideIds().length > 0;
+  }
+
+  /**
+   * Each recorded source's channel list and programs as of the point the replay has
+   * reached: the latest read of each, in the header's order, which is their priority.
+   */
+  guides(): SourceGuide[] {
+    return this.#guideIds().flatMap((id, i) => {
+      const channels = this.#channels.get(id);
+      return channels ? [{ sourceId: id, priority: i + 1, channels, programs: this.#programs.get(id) ?? [] }] : [];
+    });
+  }
+
+  #guideIds(): string[] {
+    return this.#recording.header.sources.flatMap((s) => {
+      const guide = GUIDE_SOURCE.exec(s.id);
+      return guide?.[1] && guide[2] === 'channels' ? [guide[1]] : [];
+    });
+  }
+
+  /** Takes in a recorded guide read. Returns whether it was one. */
+  #guideEntry(source: string, body: unknown): boolean {
+    const guide = GUIDE_SOURCE.exec(source);
+    if (!guide) return false;
+    const [, id = '', kind] = guide;
+    if (!isObject(body)) return true;
+    if (kind === 'channels' && Array.isArray(body.channels)) this.#channels.set(id, body.channels as GuideChannel[]);
+    if (kind === 'programs' && Array.isArray(body.programs)) this.#programs.set(id, body.programs as GuideProgram[]);
+    return true;
+  }
+
   /**
    * Plays to the end, or until the signal fires. Calls onGames after each scoreboard is
-   * applied, and onYahoo after each poll's worth of Yahoo answers. Playback starts at the
+   * applied, and onYahoo after each poll's worth of Yahoo answers, and onGuides after each
+   * recorded guide read. Playback starts at the
    * first entry, or with `from` once the entries before it are read: the state those set
    * up is handed over then, through the same callbacks, and the clock starts.
    */
-  async run(onGames?: OnGames, onYahoo?: OnYahoo): Promise<ReplaySummary> {
+  async run(onGames?: OnGames, onYahoo?: OnYahoo, onGuides?: OnGuides): Promise<ReplaySummary> {
     let entries = 0;
     let endedAt: number | undefined;
     try {
@@ -124,7 +170,7 @@ export class Replay implements GameFeed, RecordedAnswers {
         const live = at >= (this.#from ?? -Infinity);
         if (live) {
           // At `from` when entries before it were read through to get here.
-          if (!this.#clock) this.#start(entries > 0 ? (this.#from ?? at) : at, onGames, onYahoo);
+          if (!this.#clock) this.#start(entries > 0 ? (this.#from ?? at) : at, onGames, onYahoo, onGuides);
           if (this.#skipQuiet && !this.#anyGameOn() && at - this.now() > QUIET_GAP_MS) this.#jumpTo(at - QUIET_LEAD_MS);
           const waitMs = (at - this.now()) / this.#speed;
           if (waitMs > 0) {
@@ -145,6 +191,10 @@ export class Replay implements GameFeed, RecordedAnswers {
           if (live) onYahoo?.(at);
           continue;
         }
+        if (isAnswer(entry) && this.#guideEntry(entry.source, entry.body)) {
+          if (live) onGuides?.(at);
+          continue;
+        }
         if (entry.source !== ESPN_SCOREBOARD_SOURCE || !isAnswer(entry)) continue;
         let games: Game[];
         try {
@@ -158,7 +208,7 @@ export class Replay implements GameFeed, RecordedAnswers {
         if (live) onGames?.(games, at, previous);
       }
       // `from` is after the last entry: the day as it ended.
-      if (!this.#clock) this.#start(this.now(), onGames, onYahoo);
+      if (!this.#clock) this.#start(this.now(), onGames, onYahoo, onGuides);
       return { entries, endedAt, stopped: false };
     } finally {
       // Stopped or failed before starting: nobody waits for a start that won't come.
@@ -170,10 +220,11 @@ export class Replay implements GameFeed, RecordedAnswers {
    * Starts the clock at `recorded`, so reading up to `from` takes none of the replay's
    * time, and hands over the state the entries read so far set up.
    */
-  #start(recorded: number, onGames?: OnGames, onYahoo?: OnYahoo): void {
+  #start(recorded: number, onGames?: OnGames, onYahoo?: OnYahoo, onGuides?: OnGuides): void {
     this.#clock = { recorded, wall: this.#wallNow() };
     if (this.#games.length > 0) onGames?.(this.#games, recorded, []);
     if (this.#yahoo.size > 0) onYahoo?.(recorded);
+    if (this.#channels.size > 0) onGuides?.(recorded);
     this.#markStarted();
   }
 
