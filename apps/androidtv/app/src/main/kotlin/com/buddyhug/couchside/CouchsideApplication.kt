@@ -11,6 +11,7 @@ import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
+import com.buddyhug.couchside.data.WatchProgressStore
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import kotlinx.coroutines.MainScope
@@ -72,7 +73,14 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
 
     val model: AppModel by lazy {
         val scope = MainScope()
-        AppModel(SourceStore(this), ChannelEditStore(this, scope), RecentChannelStore(this, scope), OkHttpGetting(http, cacheDir), scope)
+        AppModel(
+            SourceStore(this),
+            ChannelEditStore(this, scope),
+            RecentChannelStore(this, scope),
+            OkHttpGetting(http, cacheDir),
+            scope,
+            watchProgressStore = WatchProgressStore(this),
+        )
     }
 
     /** The fantasy bridge: pairing, the matchup over its WebSocket, and the overlay's settings. */

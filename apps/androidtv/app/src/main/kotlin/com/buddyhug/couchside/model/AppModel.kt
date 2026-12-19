@@ -27,13 +27,20 @@ import com.buddyhug.couchside.core.m3u.M3UAddress
 import com.buddyhug.couchside.core.m3u.M3UClient
 import com.buddyhug.couchside.core.m3u.M3UException
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
+import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
 import com.buddyhug.couchside.core.xtream.XtreamException
+import com.buddyhug.couchside.core.xtream.XtreamSeries
+import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
+import com.buddyhug.couchside.core.xtream.XtreamVodInfo
+import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
+import com.buddyhug.couchside.data.WatchProgress
+import com.buddyhug.couchside.data.WatchProgressStore
 import com.buddyhug.couchside.playback.TrackPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +66,7 @@ class AppModel(
     private val http: HttpGetting,
     /** Where shared loads run, so a screen that closes doesn't stop them for the next. */
     private val scope: CoroutineScope,
+    private val watchProgressStore: WatchProgressStore? = null,
 ) {
     /** The saved sources, in priority order. */
     var sources: List<SourceConfig> by mutableStateOf(emptyList())
@@ -77,6 +85,16 @@ class AppModel(
 
     /** The audio and captions picked last in the player, for the channels after. */
     val trackPreferences = TrackPreferences()
+
+    var watchProgress: List<WatchProgress> by mutableStateOf(watchProgressStore?.load().orEmpty())
+        private set
+
+    fun saveWatchProgress(item: WatchProgress) {
+        val store = watchProgressStore ?: return
+        watchProgress = store.save(item)
+    }
+
+    fun progressFor(key: String): WatchProgress? = watchProgress.firstOrNull { it.key == key }
 
     /** The channels played lately, the latest first, for Recent in Live TV. */
     var recent: RecentChannels by mutableStateOf(RecentChannels())
@@ -393,6 +411,35 @@ class AppModel(
         val again = Instant.now().plus(Duration.ofMinutes(if (guide == null) 5 else 30))
         return ChannelGuide(guide?.let(programs) ?: emptyList(), again)
     }
+
+    private val vodCatCache = mutableMapOf<String, List<XtreamCategory>>()
+    private val vodListCache = mutableMapOf<Pair<String, String>, List<XtreamVodStream>>()
+    private val seriesCatCache = mutableMapOf<String, List<XtreamCategory>>()
+    private val seriesListCache = mutableMapOf<Pair<String, String>, List<XtreamSeries>>()
+
+    suspend fun vodCategories(source: SourceConfig): List<XtreamCategory> =
+        vodCatCache[source.id] ?: xtreamClient(source).vodCategories().also { vodCatCache[source.id] = it }
+
+    suspend fun vodStreams(source: SourceConfig, categoryId: String): List<XtreamVodStream> =
+        vodListCache[source.id to categoryId] ?: xtreamClient(source).vodStreams(categoryId).also { vodListCache[source.id to categoryId] = it }
+
+    suspend fun vodInfo(source: SourceConfig, vodId: Int): XtreamVodInfo =
+        xtreamClient(source).vodInfo(vodId)
+
+    suspend fun seriesCategories(source: SourceConfig): List<XtreamCategory> =
+        seriesCatCache[source.id] ?: xtreamClient(source).seriesCategories().also { seriesCatCache[source.id] = it }
+
+    suspend fun series(source: SourceConfig, categoryId: String): List<XtreamSeries> =
+        seriesListCache[source.id to categoryId] ?: xtreamClient(source).series(categoryId).also { seriesListCache[source.id to categoryId] = it }
+
+    suspend fun seriesInfo(source: SourceConfig, seriesId: Int): XtreamSeriesInfo =
+        xtreamClient(source).seriesInfo(seriesId)
+
+    fun vodStreamUrl(source: SourceConfig, vodId: Int, extension: String?): String? =
+        source.xtream?.vodStreamUrl(vodId, extension)
+
+    fun seriesEpisodeUrl(source: SourceConfig, episodeId: String, extension: String?): String? =
+        source.xtream?.seriesEpisodeUrl(episodeId, extension)
 
     /** Where to play a channel from. It can carry a login: don't log it. */
     fun streamUrl(channel: LiveChannel, source: SourceConfig): String? = when (val origin = channel.origin) {

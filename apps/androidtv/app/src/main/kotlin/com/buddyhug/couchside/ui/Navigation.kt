@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import com.buddyhug.couchside.core.channels.SourceChannel
+import com.buddyhug.couchside.core.xtream.XtreamSeries
+import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
@@ -95,6 +97,30 @@ sealed interface Screen {
 
     /** The leagues to follow. */
     data object Leagues : Screen
+
+    /** Chillio-style Movie detail screen. */
+    class MovieDetail(val sourceId: String, val movie: XtreamVodStream) : Screen
+
+    /** Chillio-style Series detail screen (seasons & episodes). */
+    class SeriesDetail(val sourceId: String, val series: XtreamSeries) : Screen
+
+    /** VOD Movie / Episode player with seek, pause, and Continue Watching. */
+    class VodPlayer(
+        val sourceId: String,
+        val progressKey: String,
+        val kind: String,
+        val itemId: String,
+        val title: String,
+        val subtitle: String? = null,
+        val imageUrl: String? = null,
+        val extension: String? = null,
+        val streamUrl: String,
+        val startPositionMs: Long = 0L,
+        val nextEpisodeTitle: String? = null,
+        val nextEpisodeUrl: String? = null,
+        val nextEpisodeId: String? = null,
+        val nextEpisodeExt: String? = null,
+    ) : Screen
 }
 
 /** The screens open now, the last one showing. Each keeps its saved state until it closes. */
@@ -200,5 +226,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.GuidePicker -> GuidePickerScreen(screen, model, navigator)
         Screen.Pair -> PairScreen(fantasy, onClose = { navigator.pop() })
         Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
+        is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)
+        is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, navigator)
+        is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, onClose = { navigator.pop() })
     }
 }

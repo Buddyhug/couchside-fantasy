@@ -1,21 +1,28 @@
 package com.buddyhug.couchside.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,9 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +49,7 @@ import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.EditedFolder
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
@@ -48,9 +58,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private const val LIVE_TV = 0
-private const val SOURCES = 1
-private const val FANTASY = 2
+private const val MOVIES = 1
+private const val SHOWS = 2
+private const val SOURCES = 3
+private const val FANTASY = 4
 private const val TAB_LIVE = "tab:live"
+private const val TAB_MOVIES = "tab:movies"
+private const val TAB_SHOWS = "tab:shows"
 private const val TAB_SOURCES = "tab:sources"
 private const val TAB_FANTASY = "tab:fantasy"
 private const val ADD_XTREAM = "add:xtream"
@@ -74,29 +88,52 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     var tab by rememberSaveable { mutableIntStateOf(LIVE_TV) }
     val focus = rememberFocusMemory(TAB_LIVE)
     val liveTab = remember { FocusRequester() }
+    val moviesTab = remember { FocusRequester() }
+    val showsTab = remember { FocusRequester() }
     val sourcesTab = remember { FocusRequester() }
     val fantasyTab = remember { FocusRequester() }
+    val fantasyState by fantasy.store.state.collectAsState()
+    val liveMatchup = if (fantasy.paired) fantasyState.matchup else null
 
-    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Wordmark()
-            Spacer(Modifier.width(36.dp))
-            // Up from the list lands on the tab that's showing.
+            Spacer(Modifier.weight(1f))
+            // Chillio-style floating frosted-glass navigation capsule.
             Row(
-                Modifier.focusRestorer(
-                    when (tab) {
-                        LIVE_TV -> liveTab
-                        SOURCES -> sourcesTab
-                        else -> fantasyTab
-                    },
-                ),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x18FFFFFF))
+                    .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .focusRestorer(
+                        when (tab) {
+                            LIVE_TV -> liveTab
+                            MOVIES -> moviesTab
+                            SHOWS -> showsTab
+                            SOURCES -> sourcesTab
+                            else -> fantasyTab
+                        },
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 TabChip(
                     "Live TV",
                     selected = tab == LIVE_TV,
                     onSelect = { tab = LIVE_TV },
                     Modifier.focusRequester(liveTab).remembersFocus(focus, TAB_LIVE),
+                )
+                TabChip(
+                    "Movies",
+                    selected = tab == MOVIES,
+                    onSelect = { tab = MOVIES },
+                    Modifier.focusRequester(moviesTab).remembersFocus(focus, TAB_MOVIES),
+                )
+                TabChip(
+                    "Shows",
+                    selected = tab == SHOWS,
+                    onSelect = { tab = SHOWS },
+                    Modifier.focusRequester(showsTab).remembersFocus(focus, TAB_SHOWS),
                 )
                 TabChip(
                     "Sources",
@@ -111,6 +148,32 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
                     Modifier.focusRequester(fantasyTab).remembersFocus(focus, TAB_FANTASY),
                 )
             }
+            Spacer(Modifier.weight(1f))
+            if (liveMatchup != null) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xD90B0E14))
+                        .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3CF0A0)))
+                    Text(
+                        "${FantasyText.points(liveMatchup.me.points)} – ${FantasyText.points(liveMatchup.opp.points)}",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        "${liveMatchup.winChance}%",
+                        color = Color(0xFF3CF0A0),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(18.dp))
         when (tab) {
@@ -122,6 +185,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
                 onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
                 onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
             )
+            MOVIES -> MoviesTab(model, navigator)
+            SHOWS -> ShowsTab(model, navigator)
             FANTASY -> FantasyList(fantasy, focus, TAB_FANTASY, navigator)
             else -> SourcesList(
                 model,
