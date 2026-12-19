@@ -69,6 +69,27 @@ data class Game(
 }
 
 @Serializable
+enum class ChannelQuality {
+    @SerialName("uhd") Uhd,
+    @SerialName("hd") Hd,
+    @SerialName("sd") Sd,
+    Unknown,
+}
+
+/** One channel on one of the bridge's sources that carries a game (docs/bridge-api.md). */
+@Serializable
+data class ChannelMatch(
+    val gameId: String,
+    val sourceId: String,
+    val channelId: String,
+    val channelNumber: Double? = null,
+    val channelName: String,
+    val confidence: Double = 0.0,
+    val isManual: Boolean = false,
+    val quality: ChannelQuality? = null,
+)
+
+@Serializable
 enum class PlayerState {
     @SerialName("pre") Pre,
     @SerialName("live") Live,
