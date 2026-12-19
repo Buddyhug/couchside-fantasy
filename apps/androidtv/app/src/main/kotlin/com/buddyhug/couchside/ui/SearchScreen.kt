@@ -1,27 +1,41 @@
 package com.buddyhug.couchside.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelEdits
 import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.ChannelSearchResult
@@ -32,6 +46,11 @@ import com.buddyhug.couchside.core.channels.SearchQuery
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.channels.search
 import com.buddyhug.couchside.core.channels.searchFolders
+import com.buddyhug.couchside.core.fantasy.FantasyPlayer
+import com.buddyhug.couchside.core.fantasy.FantasyText
+import com.buddyhug.couchside.core.xtream.XtreamSeries
+import com.buddyhug.couchside.core.xtream.XtreamVodStream
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
@@ -67,11 +86,19 @@ internal fun openSearch(navigator: Navigator, model: AppModel) {
     navigator.push(Screen.EnterText(searchEntry(search)))
 }
 
+private enum class SearchScope(val label: String) {
+    ALL("All"),
+    LIVE("Live TV"),
+    MOVIES("Movies"),
+    SHOWS("Shows"),
+    FANTASY("Fantasy"),
+}
+
 /** Typing what to search for. */
 private fun searchEntry(screen: Screen.Search) = TextEntry(
-    "Search channels and folders",
+    "Search Live TV, Movies, Shows & Fantasy",
     screen.query.value,
-    hint = "A name, or part of one, such as espn. Or a channel's number.",
+    hint = "Channel, movie, show, or fantasy player (e.g. espn, batman, allen)",
 ) {
     screen.query.value = it.trim()
     screen.focusKey.value = FIRST_RESULT
@@ -104,9 +131,13 @@ internal class SearchResults(val query: String, val rows: List<Found>, val total
  * it. Holding OK on a channel offers to favorite it or go to its folder.
  */
 @Composable
-fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
+fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     val query by screen.query
     val sources = model.sources
+    val fantasyState by fantasy.store.state.collectAsState()
+    val uiScope = rememberCoroutineScope()
+    var scopeFilter by remember { mutableStateOf(SearchScope.ALL) }
+    var vodVersion by remember { mutableIntStateOf(0) }
     // Shown at once when they loaded a moment ago, such as on the way back from a channel.
     val lists = remember {
         mutableStateMapOf<String, LoadedChannels>().apply {
@@ -138,6 +169,24 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
                     throw e
                 } catch (e: Exception) {
                     problems[source.id] = problemText(e)
+                }
+            }
+            if (source.kind == SourceKind.XTREAM) {
+                launch {
+                    try {
+                        if (model.cachedVodMovies(source.id).isEmpty()) {
+                            val cats = model.vodCategories(source).take(3)
+                            for (c in cats) model.vodStreams(source, c.id)
+                            vodVersion += 1
+                        }
+                        if (model.cachedSeriesList(source.id).isEmpty()) {
+                            val scats = model.seriesCategories(source).take(3)
+                            for (c in scats) model.series(source, c.id)
+                            vodVersion += 1
+                        }
+                    } catch (_: Exception) {
+                        // VOD search is best-effort alongside Live TV.
+                    }
                 }
             }
         }
@@ -183,15 +232,81 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
         }
     }
 
+    val movieMatches: List<Pair<SourceConfig, XtreamVodStream>> = remember(query, sources, vodVersion) {
+        if (query.length < 2) emptyList()
+        else sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
+            model.cachedVodMovies(src.id)
+                .filter { it.name.contains(query, ignoreCase = true) }
+                .take(15)
+                .map { src to it }
+        }
+    }
+    val showMatches: List<Pair<SourceConfig, XtreamSeries>> = remember(query, sources, vodVersion) {
+        if (query.length < 2) emptyList()
+        else sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
+            model.cachedSeriesList(src.id)
+                .filter { it.name.contains(query, ignoreCase = true) }
+                .take(15)
+                .map { src to it }
+        }
+    }
+    val fantasyMatches: List<Pair<Boolean, FantasyPlayer>> = remember(query, fantasyState.matchup) {
+        val m = fantasyState.matchup
+        if (query.length < 2 || m == null) emptyList()
+        else (m.me.roster.map { true to it } + m.opp.roster.map { false to it })
+            .filter { (_, p) -> p.name.contains(query, ignoreCase = true) || p.nflTeam.equals(query, ignoreCase = true) }
+            .take(12)
+    }
+
+    val showLive = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.LIVE
+    val showMovies = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.MOVIES
+    val showShows = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.SHOWS
+    val showFantasy = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.FANTASY
+    val hasAnyResults = (showLive && rows.isNotEmpty()) ||
+        (showMovies && movieMatches.isNotEmpty()) ||
+        (showShows && showMatches.isNotEmpty()) ||
+        (showFantasy && fantasyMatches.isNotEmpty())
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Palette.panel.copy(alpha = 0.72f), Color(0xFF060910), Color(0xFF04060A)),
+                ),
+            ),
+    ) {
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
-        ScreenTitle("Search", subtitle = "Live TV")
+        ScreenTitle("Search", subtitle = "Live TV · Movies · Shows · Fantasy")
         Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FieldRow(
-                "Search channels and folders",
+                "Search Live TV, Movies, Shows & Fantasy",
                 query,
                 onClick = { navigator.push(Screen.EnterText(searchEntry(screen))) },
                 modifier = Modifier.remembersFocus(focus, SEARCH_FIELD),
             )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(SearchScope.entries, key = { it.name }) { sc ->
+                    val selected = scopeFilter == sc
+                    Surface(
+                        onClick = { scopeFilter = sc },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = if (selected) Palette.accent else Color(0x99121826),
+                            focusedContainerColor = Color.White,
+                            contentColor = if (selected) Color.Black else Color.White,
+                            focusedContentColor = Color.Black,
+                        ),
+                    ) {
+                        Text(
+                            sc.label,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
             playProblem?.let { ProblemText(it) }
             if (sources.isEmpty()) Message("Add a source to search its channels.")
             for (source in sources) {
@@ -209,21 +324,23 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
                 )
             }
             when {
-                query.isEmpty() -> Message("Type a channel's name or number, or a folder's name, to find it in every source.")
-                loading.isNotEmpty() -> Loading("Loading channels from ${loading.joinToString { it.label }}…")
-                !upToDate && rows.isEmpty() -> Loading("Searching…")
-                // When no source could be searched, the problems above say so.
-                rows.isEmpty() -> when {
+                query.isEmpty() -> Message("Type a channel, movie, show, or fantasy player to search everywhere at once.")
+                loading.isNotEmpty() && !hasAnyResults -> Loading("Loading channels from ${loading.joinToString { it.label }}…")
+                !upToDate && !hasAnyResults -> Loading("Searching…")
+                !hasAnyResults -> when {
                     problems.isEmpty() -> Message("Nothing matches “$query”.")
                     problems.size < sources.size -> Message("Nothing matches “$query” in your other sources.")
                 }
                 else -> {
-                    val total = current?.total ?: rows.size
+                    val total = (if (showLive) current?.total ?: rows.size else 0) +
+                        (if (showMovies) movieMatches.size else 0) +
+                        (if (showShows) showMatches.size else 0) +
+                        (if (showFantasy) fantasyMatches.size else 0)
                     SectionHeader(if (total == 1) "1 match" else "$total matches")
                 }
             }
         }
-        if (rows.isNotEmpty()) {
+        if (hasAnyResults) {
             val numbered = remember(rows) { rows.any { it is Found.Channel && it.channel.number != null } }
             LazyColumn(
                 state = listState,
@@ -231,43 +348,94 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, navigator: Navigator) {
                 contentPadding = PaddingValues(top = 8.dp, bottom = 27.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(rows, key = { it.key }) { row ->
-                    when (row) {
-                        is Found.Channel -> ChannelRow(
-                            row.channel,
-                            row.source,
-                            model,
-                            clock,
-                            numbered,
+                if (showFantasy && fantasyMatches.isNotEmpty()) {
+                    item(key = "hdr:fantasy") { SectionHeader("🏈 Fantasy Players (${fantasyMatches.size})") }
+                    items(fantasyMatches, key = { (mine, p) -> "fp:$mine:${p.id}" }) { (mine, p) ->
+                        val canWatch = p.gameId != null && fantasyState.matchesFor(p.gameId!!).isNotEmpty()
+                        ListRow(
+                            "${p.name} (${p.pos} · ${p.nflTeam})",
                             onClick = {
-                                if (model.streamUrl(row.channel, row.source) == null) {
-                                    playProblem = "Couldn't make a stream address for this channel."
-                                } else {
-                                    playProblem = null
-                                    play(row, rows, navigator, screen)
+                                val gId = p.gameId ?: return@ListRow
+                                val match = fantasyState.matchesFor(gId).firstOrNull() ?: return@ListRow
+                                uiScope.launch {
+                                    val (src, ch) = model.resolveMatch(match) ?: return@launch
+                                    navigator.push(Screen.Player(src.id, listOf(ch), 0, onChannel = {}))
                                 }
                             },
-                            onLongClick = { menuFor = row },
-                            modifier = Modifier.remembersFocus(focus, row.key),
-                            detail = channelDetail(row, several),
-                        )
-                        is Found.Folder -> ListRow(
-                            row.result.folder.name,
-                            onClick = {
-                                val folder = row.result.folder
-                                navigator.push(Screen.Channels(row.source.id, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))))
+                            subtitle = buildString {
+                                append(if (mine) "Your team" else "Opponent")
+                                if (!p.line.isNullOrBlank()) append(" · ${p.line}")
+                                if (canWatch) append(" · OK to watch game")
                             },
-                            subtitle = if (several) "Folder · ${row.source.label}" else "Folder",
-                            modifier = Modifier.remembersFocus(focus, row.key),
+                            trailing = "${FantasyText.points(p.points)} pts",
                         )
                     }
                 }
-                val total = current?.total ?: 0
-                if (total > rows.size) {
-                    item(key = "more") { Footnote("Showing ${rows.size} of $total. Type more of the name to find the others.") }
+                if (showMovies && movieMatches.isNotEmpty()) {
+                    item(key = "hdr:movies") { SectionHeader("🎬 Movies (${movieMatches.size})") }
+                    items(movieMatches, key = { (src, m) -> "mv:${src.id}:${m.id}" }) { (src, movie) ->
+                        ListRow(
+                            movie.name,
+                            onClick = { navigator.push(Screen.MovieDetail(src.id, movie)) },
+                            subtitle = "Movie · ${src.label}",
+                            trailing = movie.rating?.let { "★ $it" } ?: "Open",
+                        )
+                    }
+                }
+                if (showShows && showMatches.isNotEmpty()) {
+                    item(key = "hdr:shows") { SectionHeader("📺 Shows (${showMatches.size})") }
+                    items(showMatches, key = { (src, s) -> "sh:${src.id}:${s.id}" }) { (src, show) ->
+                        ListRow(
+                            show.name,
+                            onClick = { navigator.push(Screen.SeriesDetail(src.id, show)) },
+                            subtitle = "TV Show · ${src.label}",
+                            trailing = show.rating?.let { "★ $it" } ?: "Open",
+                        )
+                    }
+                }
+                if (showLive && rows.isNotEmpty()) {
+                    if (scopeFilter == SearchScope.ALL && (fantasyMatches.isNotEmpty() || movieMatches.isNotEmpty() || showMatches.isNotEmpty())) {
+                        item(key = "hdr:live") { SectionHeader("📡 Live TV (${current?.total ?: rows.size})") }
+                    }
+                    items(rows, key = { it.key }) { row ->
+                        when (row) {
+                            is Found.Channel -> ChannelRow(
+                                row.channel,
+                                row.source,
+                                model,
+                                clock,
+                                numbered,
+                                onClick = {
+                                    if (model.streamUrl(row.channel, row.source) == null) {
+                                        playProblem = "Couldn't make a stream address for this channel."
+                                    } else {
+                                        playProblem = null
+                                        play(row, rows, navigator, screen)
+                                    }
+                                },
+                                onLongClick = { menuFor = row },
+                                modifier = Modifier.remembersFocus(focus, row.key),
+                                detail = channelDetail(row, several),
+                            )
+                            is Found.Folder -> ListRow(
+                                row.result.folder.name,
+                                onClick = {
+                                    val folder = row.result.folder
+                                    navigator.push(Screen.Channels(row.source.id, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))))
+                                },
+                                subtitle = if (several) "Folder · ${row.source.label}" else "Folder",
+                                modifier = Modifier.remembersFocus(focus, row.key),
+                            )
+                        }
+                    }
+                    val total = current?.total ?: 0
+                    if (total > rows.size) {
+                        item(key = "more") { Footnote("Showing ${rows.size} of $total. Type more of the name to find the others.") }
+                    }
                 }
             }
         }
+    }
     }
 
     menuFor?.let { row ->

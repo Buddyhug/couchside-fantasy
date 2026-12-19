@@ -458,6 +458,9 @@ class AppModel(
     suspend fun vodStreams(source: SourceConfig, categoryId: String): List<XtreamVodStream> =
         vodListCache[source.id to categoryId] ?: xtreamClient(source).vodStreams(categoryId).also { vodListCache[source.id to categoryId] = it }
 
+    fun cachedVodMovies(sourceId: String): List<XtreamVodStream> =
+        vodListCache.entries.filter { it.key.first == sourceId }.flatMap { it.value }.distinctBy { it.id }
+
     fun cachedVodInfo(source: SourceConfig, vodId: Int): XtreamVodInfo? = vodInfoCache[source.id to vodId]
 
     suspend fun vodInfo(source: SourceConfig, vodId: Int): XtreamVodInfo =
@@ -468,6 +471,9 @@ class AppModel(
 
     suspend fun series(source: SourceConfig, categoryId: String): List<XtreamSeries> =
         seriesListCache[source.id to categoryId] ?: xtreamClient(source).series(categoryId).also { seriesListCache[source.id to categoryId] = it }
+
+    fun cachedSeriesList(sourceId: String): List<XtreamSeries> =
+        seriesListCache.entries.filter { it.key.first == sourceId }.flatMap { it.value }.distinctBy { it.id }
 
     fun cachedSeriesInfo(source: SourceConfig, seriesId: Int): XtreamSeriesInfo? = seriesInfoCache[source.id to seriesId]
 
