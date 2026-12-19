@@ -123,6 +123,18 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_commish_league_time ON commissioner_posts (league_id, pinned DESC, created_at DESC);
     `,
   },
+  {
+    id: 6,
+    name: 'cloud settings backups',
+    sql: `
+      -- Non-secret TV UI preferences synced for cloud management (NFL team theme, island/chat layout).
+      CREATE TABLE cloud_backups (
+        profile_id TEXT PRIMARY KEY,
+        payload    TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

@@ -6,6 +6,7 @@ import { isDbHealthy, type Db } from './db/index.js';
 import { registerDeviceRoutes } from './device-routes.js';
 import { DeviceSettingsStore } from './device-settings.js';
 import { Devices, type Device } from './devices.js';
+import { registerAdminRoutes } from './admin/routes.js';
 import { GroupMeBridge } from './chat/groupme.js';
 import { chatWebPage } from './chat/page.js';
 import { ChatStore } from './chat/store.js';
@@ -35,7 +36,7 @@ import { yahooSetup } from './yahoo/setup.js';
 import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
-  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme' | 'commissionerPin'>>;
+  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme' | 'commissionerPin' | 'adminToken'>>;
   db: Db;
   /** Defaults to the devices paired with this bridge. */
   verifyDeviceToken?: (token: string) => Device | null;
@@ -195,6 +196,21 @@ export async function buildBridge({
         text: summary,
       });
     },
+  });
+
+  registerAdminRoutes(app, {
+    db,
+    ...(config.adminToken ? { adminToken: config.adminToken } : {}),
+    ...(config.publicUrl ? { publicUrl: config.publicUrl } : {}),
+    demoLeague: Boolean(demoLeague),
+    integrations: {
+      yahoo: yahoo.ready,
+      sleeper: Boolean(config.sleeperUsername),
+      groupme: Boolean(groupme),
+      lights: Boolean(lights),
+      commissionerPin: Boolean(config.commissionerPin),
+    },
+    now,
   });
 
   if (groupme) {
