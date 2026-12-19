@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<tv generator-info-name="Made up for the bridge's tests: Sunday 20 December 2026">
+  <channel id="kbbb.example">
+    <display-name>4.1 KBBB</display-name>
+    <display-name>KBBB Sports 4</display-name>
+    <icon src="http://dvr.example.com:8089/tmc/Images/kbbb.png"/>
+  </channel>
+  <channel id="waaa.example">
+    <display-name>WAAA Hometown 2</display-name>
+  </channel>
+  <channel id="biggame.example">
+    <display-name>Big Game Network</display-name>
+  </channel>
+  <channel id="redzone.example">
+    <display-name>NFL RedZone</display-name>
+  </channel>
+  <channel id="news.example">
+    <display-name>Hometown News 24</display-name>
+  </channel>
+  <channel id="soccer.example">
+    <display-name>World Football Channel</display-name>
+  </channel>
+  <!-- Bare ampersands in an attribute and a name: read past, or the rest of the guide is lost. -->
+  <channel id="sports&more.example">
+    <display-name>Sports & More</display-name>
+  </channel>
+
+  <!-- The early window: 1 PM Eastern is 18:00 UTC. -->
+  <programme start="20261220160000 +0000" stop="20261220180000 +0000" channel="kbbb.example">
+    <title lang="en">The Pregame Hour</title>
+    <desc lang="en">Previews of the Bills and the Jets, and every early game.</desc>
+    <category lang="en">Sports</category>
+  </programme>
+  <programme start="20261220180000 +0000" stop="20261220211500 +0000" channel="kbbb.example">
+    <title lang="en">NFL Football</title>
+    <title lang="es">Fútbol Americano de la NFL</title>
+    <sub-title lang="en">Buffalo Bills at New York Jets</sub-title>
+    <category lang="en">Sports</category>
+    <category lang="en">Football</category>
+    <category lang="en">Sports</category>
+  </programme>
+  <programme start="20261220211500 +0000" stop="20261220214500 +0000" channel="kbbb.example">
+    <title lang="en">Bills Postgame Show</title>
+  </programme>
+  <programme start="2026-12-20 19:00" stop="20261220200000 +0000" channel="kbbb.example">
+    <title lang="en">A start time no one can read</title>
+  </programme>
+
+  <!-- The same kickoff written in Eastern time. -->
+  <programme start="20261220130000 -0500" stop="20261220161000 -0500" channel="waaa.example">
+    <title lang="en">NFL Football: Bengals at Steelers</title>
+    <category lang="en">Football</category>
+  </programme>
+  <programme start="20261220212500 +0000" stop="20261221003000 +0000" channel="waaa.example">
+    <title lang="en">NFL Football</title>
+    <sub-title lang="en">Kansas City Chiefs at Denver Broncos</sub-title>
+    <desc lang="en"><![CDATA[<Live> from Denver: the Chiefs and   the Broncos.]]></desc>
+  </programme>
+  <programme start="20261222011500 +0000" stop="20261222041500 +0000" channel="waaa.example">
+    <title lang="en">NFL Football</title>
+    <sub-title lang="en">Philadelphia Eagles at Washington Commanders</sub-title>
+  </programme>
+
+  <programme start="20261220180000" channel="biggame.example">
+    <title lang="en">Sunday Whip-Around</title>
+    <category lang="en">Football</category>
+  </programme>
+  <programme start="20261221012000 +0000" stop="20261221043000 +0000" channel="biggame.example">
+    <title lang="en">NFL Football</title>
+    <sub-title lang="en">Green Bay Packers at Chicago Bears</sub-title>
+  </programme>
+  <programme start="20261220170000 +0000" stop="20261220180000 +0000" channel="biggame.example">
+    <desc lang="en">No title, so it can't be shown.</desc>
+  </programme>
+
+  <programme start="20261220180000 +0000" stop="20261221010000 +0000" channel="redzone.example">
+    <title lang="en">NFL RedZone</title>
+  </programme>
+
+  <!-- A bare ampersand, as IPTV guides often have: read past. -->
+  <programme start="20261220180000 +0000" stop="20261220190000 +0000" channel="news.example">
+    <title lang="en">Law & Order</title>
+  </programme>
+  <programme start="20261220190000 +0000" stop="20261220200000 +0000" channel="news.example">
+    <title lang="en">Hometown News &amp; Weather</title>
+  </programme>
+  <programme start="20261220200000 +0000" stop="20261220210000 +0000" channel="sports&more.example">
+    <title lang="en">Fishing Weekly</title>
+  </programme>
+
+  <programme start="20261220150000 +0000" stop="20261220170000 +0000" channel="soccer.example">
+    <title lang="en">Premier League Football</title>
+  </programme>
+</tv>

@@ -75,7 +75,7 @@ npm ci --ignore-scripts   # the first time, and after pulling changes
 npm run record
 ```
 
-Start it in the morning, or the night before. It waits for the first kickoff, records every change to ESPN's NFL scoreboard (scores, clock, who has the ball, down and distance, red zone) and to Yahoo's fantasy matchups ([below](#yahoo-in-the-recording)), and stops by itself after the day's last game. Leave the window open. Ctrl+C stops early, and everything recorded until then is kept.
+Start it in the morning, or the night before. It waits for the first kickoff, records every change to ESPN's NFL scoreboard (scores, clock, who has the ball, down and distance, red zone) and to Yahoo's fantasy matchups ([below](#yahoo-in-the-recording)), keeps your sources' channel lists and NFL listings ([below](#your-guides-in-the-recording)), and stops by itself after the day's last game. Leave the window open. Ctrl+C stops early, and everything recorded until then is kept.
 
 - **How often it checks:** every 5 minutes while kickoff is more than 2 hours away, every minute after that, and every 10 seconds from 20 minutes before kickoff until the games end. Answers that haven't changed aren't kept.
 - **When it stops:** once no game is on and the next kickoff is more than 16 hours away. So a recording started for Saturday games carries on into Sunday, and Sunday's stops after the night game instead of waiting for Monday's.
@@ -93,9 +93,40 @@ Once `.env` has the four Yahoo values and a paired device has picked its team, t
  1:47 PM  Fantasy, week 15: Couch Potatoes 23.4, Taco Tuesday 11.2
 ```
 
-If `.env` isn't complete or no device follows a team yet, it says so and records ESPN's scoreboard alone. `--no-yahoo` asks for that. If Yahoo signs out every device following a team, recording that team's matchup stops with a note to pair again. The rest of the day is still recorded.
+If `.env` isn't complete or no device follows a team yet, it says so and leaves Yahoo out. `--no-yahoo` asks for that. If Yahoo signs out every device following a team, recording that team's matchup stops with a note to pair again. The rest of the day is still recorded.
 
 Recordings leave out who the managers are: their names, Yahoo ids and email addresses. Team and league names stay, as their owners wrote them. Recordings in `data/` are never committed, and fixtures made from one have to be scrubbed like any other (test/fixtures/README.md).
+
+### Your guides in the recording
+
+Phase 3 matches each game to the channel showing it, using your own sources' channel lists and TV guides. To build and check that on a weekday, the recorder keeps them too. Add your sources to `.env` yourself: they hold your login, so they never go in a message, a log or a commit.
+
+```sh
+# An Xtream Codes source: the server as your provider gives it (a whole link works),
+# with its username and password.
+XTREAM_SERVER=
+XTREAM_USERNAME=
+XTREAM_PASSWORD=
+# And/or an M3U playlist, such as Channels DVR's, and its XMLTV guide.
+# Leave XMLTV_URL empty when the playlist names its guide, as Channels DVR's does.
+M3U_URL=
+XMLTV_URL=
+```
+
+Then try them with `npm run check`. Its Guides section says whether the Xtream login works, how many live channels each source has, how far ahead its guide runs, and the first few NFL listings of the coming week. It also notes what would trip matching up, such as listings on guide channels that no channel in the list points to. A big guide can take a few minutes to read; `npm run check -- --no-guides` skips it.
+
+On game day, `npm run record` reads each source when the day starts and again 30 minutes before each kickoff, at least an hour apart. Each time it keeps:
+
+- each source's live channels: their names, numbers, groups and guide ids, never their links;
+- the programs in its guide that could be about the NFL, on from an hour before the read to 16 hours after, and how many programs the guide had in all.
+
+Each is kept only when it changed since the last read, and a read that fails is noted with what went wrong. The scoreboard carries on while a guide is read. It prints a line per source:
+
+```
+ 8:00 AM  Guides, Xtream at your.provider.example: 3120 live channels; 41 NFL listings for the day, of 98000 programs in its guide.
+```
+
+The recording names each source by its server only, never a link or a login. `--no-guides` leaves the guides out. A guide sample from a recording has to be scrubbed before it becomes a fixture: made-up channel names and ids, and no links (test/fixtures/README.md).
 
 ## Watch it live
 

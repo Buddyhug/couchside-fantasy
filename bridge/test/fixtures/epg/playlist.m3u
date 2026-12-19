@@ -1,0 +1,29 @@
+#EXTM3U url-tvg="http://dvr.example.com:8089/devices/ANY/guide/xmltv"
+
+#EXTINF:-1 channel-id="2.1" channel-number="2.1" tvg-chno="2.1" tvg-id="waaa.example" tvg-name="WAAA" tvg-logo="http://dvr.example.com:8089/tmc/Images/waaa.png" group-title="Local",WAAA Hometown 2
+http://dvr.example.com:8089/devices/ANY/channels/2.1/hls/master.m3u8
+
+#EXTINF:-1 channel-id="4.1" channel-number="4.1" tvg-chno="4.1" tvg-id="kbbb.example" group-title="Local",KBBB Sports 4
+http://dvr.example.com:8089/devices/ANY/channels/4.1/hls/master.m3u8
+
+#EXTINF:-1 channel-id="6070" channel-number="6070" tvg-id="biggame.example" group-title="TV Everywhere, Sports",Big Game Network HD
+http://dvr.example.com:8089/devices/ANY/channels/6070/hls/master.m3u8
+
+#EXTINF:-1 tvg-chno="9.1",Weather Now
+/devices/ANY/channels/9.1/hls/master.m3u8
+
+#EXTGRP:Sports
+#EXTINF:-1 tvg-id="redzone.example",NFL RedZone
+http://dvr.example.com:8089/devices/ANY/channels/7001/hls/master.m3u8
+
+#EXTINF:-1 group-title="Movies",A Film Night
+http://iptv.example.com/movie/made-up-user/made-up-pass/555.mkv
+
+#EXTINF:-1 group-title="Series",A Series S01E01
+http://iptv.example.com/series/made-up-user/made-up-pass/777.mkv
+
+#EXTINF:-1 tvg-name="Name Only"
+http://dvr.example.com:8089/devices/ANY/channels/8.1/hls/master.m3u8
+
+#EXTINF:-1,
+http://dvr.example.com:8089/devices/ANY/channels/9.9/hls/master.m3u8
