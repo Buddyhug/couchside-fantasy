@@ -72,9 +72,11 @@ import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.Matchup
+import com.buddyhug.couchside.core.fantasy.MondayRecap
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.PointsChange
 import com.buddyhug.couchside.core.fantasy.Presence
+import com.buddyhug.couchside.core.fantasy.RecapOutcome
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.Standing
 import com.buddyhug.couchside.core.fantasy.Tag
@@ -233,7 +235,8 @@ fun FantasyPanel(
                 Side(matchup.opp.teamName, "💩 ", matchup.opp.points, matchup.opp.projectedFinal, c.text, Alignment.End, Modifier.weight(1f))
             }
             WinBar(matchup)
-            NeedBox(matchup)
+            val recap = remember(matchup) { MondayRecap.of(matchup) }
+            if (recap != null) MondayRecapBox(recap) else NeedBox(matchup)
             WinChanceToday(matchup)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
@@ -330,6 +333,46 @@ private fun WinBar(matchup: Matchup) {
         Row(Modifier.padding(top = u.dp(6f))) {
             Text("Win chance ${matchup.winChance}%", color = c.mute, fontSize = u.sp(12f), modifier = Modifier.weight(1f))
             Text(FantasyText.progress(matchup.me), color = c.mute, fontSize = u.sp(12f))
+        }
+    }
+}
+
+@Composable
+private fun MondayRecapBox(recap: MondayRecap) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    val shape = RoundedCornerShape(u.dp(12f))
+    val tone = when (recap.outcome) {
+        RecapOutcome.Won -> c.accent
+        RecapOutcome.Lost -> c.opp
+        RecapOutcome.Tied -> c.text
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = u.dp(12f))
+            .clip(shape)
+            .background(c.chip)
+            .border(1.dp, c.line, shape)
+            .padding(horizontal = u.dp(12f), vertical = u.dp(10f)),
+        verticalArrangement = Arrangement.spacedBy(u.dp(4f)),
+    ) {
+        Text("MONDAY RECAP", color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.8f))
+        Text(recap.headline, color = tone, fontSize = u.sp(13.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        recap.mvp?.let {
+            Text("MVP · ${it.name} (${FantasyText.points(it.points)})", color = c.text, fontSize = u.sp(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        recap.dud?.let {
+            Text("Dud · ${it.name} (${FantasyText.points(it.points)})", color = c.mute, fontSize = u.sp(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        recap.benchRegret?.let {
+            Text(
+                "Bench regret · ${it.benchPlayer.name} (+${FantasyText.points(it.extraPoints)} over ${FantasyGuide.shortName(it.starter.name)})",
+                color = c.opp,
+                fontSize = u.sp(11.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

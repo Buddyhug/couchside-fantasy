@@ -93,6 +93,7 @@ function team(side: Side, placed: readonly Placed[], projected: ReadonlyMap<stri
       points: round1(player.points),
       projected: perPlayer && projection !== undefined ? round1(projection) : null,
       remaining: perPlayer && rest !== undefined ? round1(rest) : null,
+      ...(player.status ? { injuryStatus: player.status } : {}),
       state,
     };
   });
