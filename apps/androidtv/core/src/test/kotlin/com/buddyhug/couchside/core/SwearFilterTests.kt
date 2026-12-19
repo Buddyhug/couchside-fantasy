@@ -27,8 +27,11 @@ class SwearFilterTest {
         val msgs = listOf(ChatMessage("1", "L1", "u1", "Mike", "Taco", "Damn, that sucked!", "2026-12-20T18:30:00Z"))
         assertEquals("****, that sucked!", SwearFilter.clean(msgs, enabled = true).first().text)
 
-        val saved = BridgeSettings(swearFilter = true).toJson()
-        assertTrue(BridgeSettings.fromJson(saved).swearFilter)
+        val saved = BridgeSettings(swearFilter = true, toastSpot = com.buddyhug.couchside.core.fantasy.ToastSpot.BottomRight).toJson()
+        val loaded = BridgeSettings.fromJson(saved)
+        assertTrue(loaded.swearFilter)
+        assertEquals(com.buddyhug.couchside.core.fantasy.ToastSpot.BottomRight, loaded.toastSpot)
         assertFalse(BridgeSettings.fromJson("{}").swearFilter)
+        assertEquals(com.buddyhug.couchside.core.fantasy.ToastSpot.TopCenter, BridgeSettings.fromJson("{}").toastSpot)
     }
 }

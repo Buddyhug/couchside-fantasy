@@ -15,6 +15,16 @@ enum class IslandSpot(val column: Int, val row: Int) {
 /** Side by side: the column the island sits at the top of. */
 enum class IslandColumn { Left, Right }
 
+/** Where floating chat & alert bubbles appear over the player. */
+enum class ToastSpot(val label: String) {
+    TopLeft("Top left"),
+    TopCenter("Top center"),
+    TopRight("Top right"),
+    BottomLeft("Bottom left"),
+    BottomCenter("Bottom center"),
+    BottomRight("Bottom right"),
+}
+
 enum class Move { Left, Right, Up, Down }
 
 /**
