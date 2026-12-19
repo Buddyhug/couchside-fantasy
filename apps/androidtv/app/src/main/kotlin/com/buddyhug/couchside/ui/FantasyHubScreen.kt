@@ -114,8 +114,8 @@ fun FantasyHubScreen(
             ),
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp),
-            contentPadding = PaddingValues(top = 92.dp, bottom = 48.dp),
+            modifier = Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 86.dp),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item("hero") {
