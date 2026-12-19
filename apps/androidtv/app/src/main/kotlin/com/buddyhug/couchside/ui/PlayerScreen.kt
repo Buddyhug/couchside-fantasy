@@ -75,7 +75,9 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
+import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyLayout
@@ -86,6 +88,7 @@ import com.buddyhug.couchside.core.fantasy.IslandColumn
 import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.Move
+import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.guide.NowNext
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -188,6 +191,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var guideOpen by rememberSaveable { mutableStateOf(false) }
     var guideSelected by rememberSaveable { mutableIntStateOf(0) }
     var guideNotice by remember { mutableStateOf<String?>(null) }
+    var activeAlert by remember { mutableStateOf<OverlayAlert?>(null) }
+    var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
+    var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
@@ -219,9 +225,15 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             guideNotice = null
         }
     }
-    BackHandler(enabled = overlay && (moving || guideOpen || panelOpen)) {
+    LaunchedEffect(activeAlert?.id) {
+        val current = activeAlert ?: return@LaunchedEffect
+        delay(current.durationMs)
+        if (activeAlert?.id == current.id) activeAlert = null
+    }
+    BackHandler(enabled = overlay && (moving || overrideCard != null || guideOpen || panelOpen)) {
         when {
             moving -> moving = false
+            overrideCard != null -> overrideCard = null
             guideOpen -> guideOpen = false
             else -> panelOpen = false
         }
@@ -232,6 +244,12 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         listOf(
             MenuAction(if (guideOpen) "Hide Fantasy Guide" else "Fantasy Guide") {
                 guideOpen = !guideOpen
+                menus = emptyList()
+            },
+            MenuAction(if (settings.autoFollow) "Auto-follow red zone: On" else "Auto-follow red zone: Off") {
+                val next = !settings.autoFollow
+                fantasy.setAutoFollow(next)
+                activeAlert = AlertCenter.autoFollowToggle(next, Instant.now())
                 menus = emptyList()
             },
             MenuAction(if (side) "Layout: Side by side" else "Layout: Overlay") {
@@ -263,24 +281,24 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         bannerShows += 1
     }
 
-    fun tuneGuideCard(card: FantasyGuideCard) {
-        if (card.matches.isEmpty()) {
-            guideNotice = "No channel matched for ${card.game.away.abbr} vs ${card.game.home.abbr}"
+    fun tuneMatchList(matches: List<ChannelMatch>, label: String, closeGuide: Boolean = false) {
+        if (matches.isEmpty()) {
+            guideNotice = "No channel matched for $label"
             return
         }
-        val best = card.bestMatch
-        if (best != null && best.sourceId.equals("app", ignoreCase = true) && card.matches.all { it.sourceId.equals("app", ignoreCase = true) }) {
+        val best = matches.first()
+        if (matches.all { it.sourceId.equals("app", ignoreCase = true) }) {
             guideNotice = "Open this game in ${best.channelName.ifBlank { "its streaming app" }}"
             return
         }
         scope.launch {
             var resolved: Pair<SourceConfig, LiveChannel>? = null
-            for (match in card.matches) {
+            for (match in matches) {
                 resolved = model.resolveMatch(match)
                 if (resolved != null) break
             }
             if (resolved == null) {
-                guideNotice = "Matched channel (${best?.channelName ?: "unknown"}) isn't in your TV's sources"
+                guideNotice = "Matched channel (${best.channelName}) isn't in your TV's sources"
                 return@launch
             }
             val (targetSource, targetChannel) = resolved
@@ -298,8 +316,37 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             }
             if (activeSourceId == screen.sourceId) screen.onChannel(targetChannel.id)
             bannerShows += 1
-            guideOpen = false
+            if (closeGuide) guideOpen = false
         }
+    }
+
+    fun tuneGuideCard(card: FantasyGuideCard) {
+        tuneMatchList(card.matches, "${card.game.away.abbr} vs ${card.game.home.abbr}", closeGuide = true)
+    }
+
+    fun tuneGameById(gameId: String) {
+        val matches = fantasyState.matchesFor(gameId)
+        val g = fantasyState.game(gameId)
+        val label = g?.let { "${it.away.abbr} vs ${it.home.abbr}" } ?: "that game"
+        tuneMatchList(matches, label, closeGuide = false)
+    }
+
+    LaunchedEffect(fantasyState, overlay) {
+        if (!overlay) {
+            previousFantasy = null
+            activeAlert = null
+            return@LaunchedEffect
+        }
+        val decision = AlertCenter.evaluate(
+            before = previousFantasy,
+            after = fantasyState,
+            gameOnScreen = gameOnScreen,
+            autoFollow = settings.autoFollow,
+            now = Instant.now(),
+        )
+        previousFantasy = fantasyState
+        decision.alert?.let { activeAlert = it }
+        decision.autoTuneGameId?.let(::tuneGameById)
     }
 
     fun moveIsland(move: Move) {
@@ -330,6 +377,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         okHeld -> okHeld = false
                         moving -> moving = false
                         overlay && guideOpen -> guideCards.getOrNull(guideSelected)?.let(::tuneGuideCard)
+                        overlay && activeAlert?.watchGameId != null -> {
+                            val watchId = activeAlert!!.watchGameId!!
+                            activeAlert = null
+                            tuneGameById(watchId)
+                        }
                         playback.state is LivePlayback.State.Failed -> playback.retry()
                         bannerVisible && hasOptions -> menus = listOf(PlayerMenu.OPTIONS)
                         else -> bannerShows += 1
@@ -339,8 +391,14 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 if (ok) {
                     if (event.nativeKeyEvent.repeatCount > 0 && overlay && !okHeld && !moving) {
-                        moving = true
-                        okHeld = true
+                        if (guideOpen) {
+                            val card = guideCards.getOrNull(guideSelected)
+                            if (card != null && card.matches.isNotEmpty()) overrideCard = card
+                            okHeld = true
+                        } else {
+                            moving = true
+                            okHeld = true
+                        }
                     }
                     return@onKeyEvent true
                 }
@@ -365,6 +423,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                             scope.launch { guideList.animateScrollToItem(guideSelected) }
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_GUIDE -> guideOpen = false
+                        KeyEvent.KEYCODE_MENU -> guideCards.getOrNull(guideSelected)?.takeIf { it.matches.isNotEmpty() }?.let { overrideCard = it }
                         KeyEvent.KEYCODE_DPAD_UP -> Unit
                         else -> return@onKeyEvent false
                     }
@@ -459,6 +518,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     guideSelected = guideSelected,
                     guideList = guideList,
                     guideNotice = guideNotice,
+                    activeAlert = activeAlert,
                     tab = tab,
                     lists = lists,
                     moving = moving,
@@ -484,6 +544,38 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     }
 
     PlayerMenus(menus, channel, playback, fantasyActions, onMenus = { menus = it })
+
+    overrideCard?.let { card ->
+        val actions = buildList {
+            for (m in card.matches) {
+                val label = buildString {
+                    if (m.isManual) append("★ ")
+                    append(FantasyGuide.sourceBadge(m))
+                    if (FantasyGuide.channelNumber(m.channelNumber) != null && m.channelName.isNotBlank()) {
+                        append(" · ")
+                        append(m.channelName)
+                    }
+                }
+                add(MenuAction(label) {
+                    fantasy.sendMatchOverride(card.game.id, m.sourceId, m.channelId)
+                    overrideCard = null
+                    tuneMatchList(listOf(m), "${card.game.away.abbr} vs ${card.game.home.abbr}", closeGuide = true)
+                })
+            }
+            if (card.bestMatch?.isManual == true) {
+                add(MenuAction("Reset to automatic match") {
+                    fantasy.sendMatchOverride(card.game.id, null, null)
+                    overrideCard = null
+                    guideNotice = "Reset ${card.game.away.abbr} vs ${card.game.home.abbr} to automatic match"
+                })
+            }
+        }
+        ActionMenu(
+            title = "Pick channel · ${card.game.away.abbr} vs ${card.game.home.abbr}",
+            actions = actions,
+            onDismiss = { overrideCard = null },
+        )
+    }
 }
 
 /** The keys the open panel takes for itself. */
@@ -519,6 +611,7 @@ private fun FantasyLayer(
     guideSelected: Int,
     guideList: LazyListState,
     guideNotice: String?,
+    activeAlert: OverlayAlert?,
     tab: Int,
     lists: List<LazyListState>,
     moving: Boolean,
@@ -614,6 +707,19 @@ private fun FantasyLayer(
             now = now,
             modifier = Modifier.size(units.dp(guideBox.width), units.dp(guideBox.height)),
         )
+    }
+
+    AnimatedVisibility(
+        activeAlert != null,
+        Modifier.fillMaxWidth().padding(top = units.dp(if (side) TOAST_TOP_SIDE else TOAST_TOP_OVERLAY)),
+        enter = fadeIn() + slideInVertically { -it / 2 },
+        exit = fadeOut() + slideOutVertically { -it / 2 },
+    ) {
+        activeAlert?.let { alert ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                AlertToast(alert)
+            }
+        }
     }
 }
 

@@ -70,6 +70,7 @@ import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.Matchup
+import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.PointsChange
 import com.buddyhug.couchside.core.fantasy.Standing
 import com.buddyhug.couchside.core.fantasy.Tag
@@ -679,6 +680,64 @@ const val SCOREBUG_BOTTOM = 48f
 
 /** How far over the bottom the scorebug sits in the overlay when the Fantasy Guide strip is open. */
 const val SCOREBUG_ABOVE_GUIDE = 262f
+
+const val TOAST_TOP_OVERLAY = 214f
+const val TOAST_TOP_SIDE = 14f
+
+/**
+ * Pop-up alert over the player (HANDOFF §4.4; mockup's `.toast`): red-zone prompt
+ * with a Watch chip, scoring play, or auto-follow toggle.
+ */
+@Composable
+fun AlertToast(alert: OverlayAlert, modifier: Modifier = Modifier) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    val shape = RoundedCornerShape(u.dp(16f))
+    val border = if (alert.isRedZone) c.hot.copy(alpha = 0.6f) else c.line
+    val badgeColor = when {
+        alert.isRedZone -> c.hot
+        alert.isOpponent -> c.opp
+        else -> c.accent
+    }
+    Row(
+        modifier
+            .widthIn(max = u.dp(760f))
+            .shadow(u.dp(18f), shape)
+            .clip(shape)
+            .background(c.island)
+            .border(if (alert.isRedZone) 1.5.dp else 1.dp, border, shape)
+            .padding(horizontal = u.dp(18f), vertical = u.dp(12f)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(u.dp(14f)),
+    ) {
+        Text(
+            alert.badge,
+            color = badgeColor,
+            fontSize = u.sp(22f),
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(alert.title, color = c.text, fontSize = u.sp(14.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (alert.subtitle.isNotBlank()) {
+                Text(alert.subtitle, color = c.mute, fontSize = u.sp(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (alert.watchGameId != null) {
+            Text(
+                "OK · Watch",
+                color = Color.White,
+                fontSize = u.sp(12f),
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(u.dp(9f)))
+                    .background(c.hot)
+                    .padding(horizontal = u.dp(12f), vertical = u.dp(7f)),
+            )
+        }
+    }
+}
 
 /**
  * The Fantasy Guide strip along the bottom (HANDOFF §1, §4.3; mockup's `.guide`).
