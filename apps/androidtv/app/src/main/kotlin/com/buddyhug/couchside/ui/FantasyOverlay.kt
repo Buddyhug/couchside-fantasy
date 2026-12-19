@@ -72,12 +72,15 @@ import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.Lineup
+import com.buddyhug.couchside.core.fantasy.LiveRecap
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.MondayRecap
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.PointsChange
 import com.buddyhug.couchside.core.fantasy.Presence
 import com.buddyhug.couchside.core.fantasy.RecapOutcome
+import com.buddyhug.couchside.core.fantasy.RootingCall
+import com.buddyhug.couchside.core.fantasy.RootingRadar
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.Standing
 import com.buddyhug.couchside.core.fantasy.Tag
@@ -242,6 +245,10 @@ fun FantasyPanel(
             WinBar(matchup)
             val recap = remember(matchup) { MondayRecap.of(matchup) }
             if (recap != null) MondayRecapBox(recap) else NeedBox(matchup)
+            val rootingCall = remember(matchup, state.games, gameOnScreen) {
+                RootingRadar.forGame(matchup, state.game(gameOnScreen))?.takeIf { it.isConflict }
+            }
+            if (rootingCall != null) RootingRadarBanner(rootingCall)
             WinChanceToday(matchup)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
@@ -264,6 +271,7 @@ fun FantasyPanel(
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        val liveRecap = remember(matchup, state.changes) { LiveRecap.of(matchup, state.changes) }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = u.dp(10f)),
@@ -271,6 +279,9 @@ fun FantasyPanel(
         ) {
             when (tab) {
                 2 -> {
+                    if (liveRecap != null) {
+                        item(key = "feed:recap") { LiveRecapBox(liveRecap) }
+                    }
                     item(key = "feed:header") { SectionLine("Scoring plays", "newest first") }
                     if (state.changes.isEmpty()) {
                         item(key = "feed:empty") {
@@ -400,9 +411,80 @@ private fun NeedBox(matchup: Matchup) {
         FantasyText.pace(matchup)?.let {
             Text(it, color = c.mute, fontSize = u.sp(12.5f), lineHeight = u.sp(18f), modifier = Modifier.padding(top = u.dp(2f)))
         }
+        FantasyText.needEquivalents(matchup)?.let {
+            Text(it, color = c.accent2, fontSize = u.sp(11.5f), fontWeight = FontWeight.SemiBold, lineHeight = u.sp(16f), modifier = Modifier.padding(top = u.dp(4f)))
+        }
         val players = (matchup.me.roster + matchup.opp.roster).associateBy { it.id }
         TagRow("Counting on", matchup.countingOn.mapNotNull { players[it] }, c.accent)
         TagRow("Root against", matchup.rootAgainst.mapNotNull { players[it] }, c.opp)
+    }
+}
+
+@Composable
+private fun RootingRadarBanner(call: RootingCall) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    val shape = RoundedCornerShape(u.dp(10f))
+    Column(
+        Modifier
+            .padding(top = u.dp(8f))
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.accent2.copy(alpha = 0.12f))
+            .border(1.dp, c.accent2.copy(alpha = 0.35f), shape)
+            .padding(horizontal = u.dp(11f), vertical = u.dp(7f)),
+    ) {
+        Text("ROOTING RADAR · CONFLICT ON SCREEN", color = c.accent2, fontSize = u.sp(9.5f), fontWeight = FontWeight.ExtraBold, letterSpacing = u.sp(0.7f))
+        Text(call.headline, color = c.text, fontSize = u.sp(12f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun LiveRecapBox(recap: LiveRecap) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    val shape = RoundedCornerShape(u.dp(12f))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = u.dp(10f), vertical = u.dp(8f))
+            .clip(shape)
+            .background(c.chip)
+            .border(1.dp, c.line, shape)
+            .padding(horizontal = u.dp(12f), vertical = u.dp(9f)),
+        verticalArrangement = Arrangement.spacedBy(u.dp(4f)),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("WHAT YOU MISSED", color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.8f))
+            if (recap.leadChanges > 0) {
+                Text(
+                    "${recap.leadChanges} lead change${if (recap.leadChanges == 1) "" else "s"}",
+                    color = c.accent2,
+                    fontSize = u.sp(10.5f),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        recap.biggestSwing?.let { swing ->
+            val sign = if (swing.deltaPct > 0) "+" else ""
+            Text(
+                "Biggest swing: ${swing.reason} ($sign${swing.deltaPct}% → ${swing.toPct}%)",
+                color = if (swing.deltaPct > 0) c.accent else c.opp,
+                fontSize = u.sp(11.5f),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        recap.topPlays.take(2).forEach { play ->
+            Text(
+                "${if (play.mine) "▲" else "▼"} ${play.name} ${FantasyText.delta(play.delta)}",
+                color = if (play.mine) c.text else c.mute,
+                fontSize = u.sp(11.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -962,7 +1044,10 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (card.mine.isNotEmpty()) {
+            if (card.mine.isNotEmpty() && card.opp.isNotEmpty()) {
+                Spacer(Modifier.width(u.dp(8f)))
+                Text("⚡ ${card.mine.size}v${card.opp.size}", color = c.accent2, fontSize = u.sp(11.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            } else if (card.mine.isNotEmpty()) {
                 Spacer(Modifier.width(u.dp(8f)))
                 Text("${card.mine.size} yours", color = c.accent, fontSize = u.sp(12f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }

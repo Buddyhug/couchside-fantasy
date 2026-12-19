@@ -16,6 +16,7 @@ import com.buddyhug.couchside.core.fantasy.LeagueInfo
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.PairStart
 import com.buddyhug.couchside.core.fantasy.ServerMessage
+import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.data.BridgeStore
@@ -24,6 +25,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -74,6 +78,9 @@ class FantasyModel(
 ) {
     val store = FantasyStore()
 
+    private val _remoteCommands = MutableSharedFlow<ServerMessage.RemoteCommand>(extraBufferCapacity = 16)
+    val remoteCommands: SharedFlow<ServerMessage.RemoteCommand> = _remoteCommands.asSharedFlow()
+
     var settings by mutableStateOf(bridgeStore.load())
         private set
 
@@ -90,7 +97,10 @@ class FantasyModel(
     private val saving = Dispatchers.IO.limitedParallelism(1)
 
     private var visible = false
+    private var floatingOverlayActive = false
     private var socket: WebSocket? = null
+
+    private val shouldStayConnected: Boolean get() = visible || floatingOverlayActive
 
     /** Bumped for each socket, so a closed one's late callbacks are ignored. */
     private var generation = 0
@@ -131,10 +141,16 @@ class FantasyModel(
         if (fetched != null) commissionerPosts = fetched
     }
 
-    /** Couchside is out of sight: close the socket, so the bridge stops polling Yahoo for this TV. */
+    /** Couchside is out of sight: close the socket unless the floating overlay is still active. */
     fun stop() {
         visible = false
-        disconnect()
+        if (!shouldStayConnected) disconnect()
+    }
+
+    /** Called by FloatingIslandService when running over another TV app. */
+    fun setFloatingOverlayActive(active: Boolean) {
+        floatingOverlayActive = active
+        if (shouldStayConnected) connect() else disconnect()
     }
 
     /**
@@ -162,13 +178,19 @@ class FantasyModel(
 
     fun setAutoFollow(on: Boolean) = update { it.copy(autoFollow = on) }
 
+    fun setAutoFollowOpponents(on: Boolean) = update { it.copy(autoFollowOpponents = on) }
+
     fun setSpoilerShield(on: Boolean) = update { it.copy(spoilerShield = on) }
 
-    fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 120)) }
+    fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 180)) }
 
     fun setSwearFilter(on: Boolean) = update { it.copy(swearFilter = on) }
 
     fun setToastSpot(spot: ToastSpot) = update { it.copy(toastSpot = spot) }
+
+    fun setStreamGuardian(mode: StreamGuardianMode) = update { it.copy(streamGuardian = mode) }
+
+    fun setFloatingIslandOverApps(on: Boolean) = update { it.copy(floatingIslandOverApps = on) }
 
     fun setNflTeamTheme(teamCode: String?) = update {
         it.copy(nflTeamTheme = teamCode?.trim()?.uppercase()?.takeIf { c -> c.isNotEmpty() })
@@ -210,7 +232,7 @@ class FantasyModel(
     }
 
     private fun connect() {
-        if (!visible || socket != null) return
+        if (!shouldStayConnected || socket != null) return
         val bridge = bridge
         val token = settings.deviceToken
         if (bridge == null || token == null) {
@@ -239,7 +261,7 @@ class FantasyModel(
     /** The socket dropped: try again a little later, longer each time, up to 30 seconds. */
     private fun lost(reason: String) {
         socket = null
-        if (!visible) return
+        if (!shouldStayConnected) return
         failures++
         val seconds = BACKOFF[(failures - 1).coerceAtMost(BACKOFF.lastIndex)]
         val wait = (seconds * 1000 * (1 + Random.nextDouble(0.0, 0.2))).toLong()
@@ -263,7 +285,13 @@ class FantasyModel(
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             val message = BridgeProtocol.decode(text)
-            onMain(id) { store.apply(message) }
+            onMain(id) {
+                if (message is ServerMessage.RemoteCommand) {
+                    _remoteCommands.tryEmit(message)
+                } else {
+                    store.apply(message)
+                }
+            }
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

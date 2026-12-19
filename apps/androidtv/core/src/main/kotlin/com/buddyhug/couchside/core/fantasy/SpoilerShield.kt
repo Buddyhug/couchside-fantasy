@@ -45,20 +45,38 @@ object SpoilerShield {
         return !stamped.plusSeconds(delaySec.toLong()).isAfter(now)
     }
 
-    /** Filters chat messages, holding ones linked to a play (`refPlayId != null`) unless sent by [myTeamId]. */
+    /**
+     * Filters chat messages until the stream catches up, never holding own messages.
+     * When [holdAllOthers] is true (Universal Spoiler Shield), plain Trash Talk and
+     * GroupMe messages from others are held too so "TD!!" texts never beat the video.
+     */
     fun visibleMessages(
         messages: List<ChatMessage>,
         myTeamId: String?,
         delaySec: Int,
         now: Instant,
+        holdAllOthers: Boolean = false,
     ): List<ChatMessage> = messages.filter { msg ->
-        if (msg.refPlayId == null) true
-        else isReleased(msg.wallTime, delaySec, now, isOwn = myTeamId != null && msg.userId == myTeamId)
+        val isOwn = myTeamId != null && msg.userId == myTeamId
+        if (!holdAllOthers && msg.refPlayId == null) true
+        else isReleased(msg.wallTime, delaySec, now, isOwn = isOwn)
     }
 
     /** Filters bridge plays until the stream catches up. */
     fun visiblePlays(plays: List<Play>, delaySec: Int, now: Instant): List<Play> =
         plays.filter { isReleased(it.wallTime, delaySec, now) }
+
+    /** Filters scoring point-change entries until the stream catches up. */
+    fun visibleChanges(changes: List<PointsChange>, delaySec: Int, now: Instant): List<PointsChange> {
+        if (delaySec <= 0) return changes
+        return changes.filter { !it.at.plusSeconds(delaySec.toLong()).isAfter(now) }
+    }
+
+    /** Estimates stream delay in seconds from a snap calibration tap, clamped to 0..180s. */
+    fun calibrateSnap(feedSnapAt: Instant, pressedAt: Instant): Int {
+        val diff = pressedAt.epochSecond - feedSnapAt.epochSecond
+        return diff.toInt().coerceIn(0, 180)
+    }
 
     /** Human-readable delay comparison for presence ("12 s ahead of you" / "8 s behind you"). */
     fun presenceDelta(myDelaySec: Int, otherDelaySec: Int?): String? {
@@ -66,5 +84,105 @@ object SpoilerShield {
         val diff = myDelaySec - otherDelaySec
         if (abs(diff) < 3) return null
         return if (diff > 0) "$diff s ahead of you" else "${-diff} s behind you"
+    }
+}
+
+/**
+ * Universal Spoiler Shield timeline buffer: records timestamped snapshots of [Matchup]
+ * and per-game [Game] states as they arrive from the bridge, and serves the delayed view
+ * matching `streamDelaySec + pauseExtraSec` so scores, win probabilities, red-zone badges,
+ * scorebugs, and GroupMe/Trash Talk stay aligned with a delayed IPTV broadcast.
+ */
+class SpoilerBuffer(private val maxHistoryPerStream: Int = 120) {
+    private data class Stamped<T>(val arrivedAt: Instant, val value: T)
+
+    private var matchupKey: String? = null
+    private val matchupHistory = ArrayDeque<Stamped<Matchup>>()
+    private val gameHistory = HashMap<String, ArrayDeque<Stamped<Game>>>()
+
+    /** Records the latest raw state arrived at [arrivedAt]. Safe to call repeatedly with identical state. */
+    fun record(state: FantasyState, arrivedAt: Instant) {
+        val matchup = state.matchup
+        if (matchup == null) {
+            matchupKey = null
+            matchupHistory.clear()
+        } else {
+            val key = "${matchup.week}|${matchup.me.teamId}|${matchup.opp.teamId}"
+            if (key != matchupKey) {
+                matchupKey = key
+                matchupHistory.clear()
+                // Seed the new matchup immediately so the TV never blanks out for 35s on connect/switch.
+                matchupHistory.addLast(Stamped(Instant.EPOCH, matchup))
+            } else if (matchupHistory.lastOrNull()?.value != matchup) {
+                matchupHistory.addLast(Stamped(arrivedAt, matchup))
+                while (matchupHistory.size > maxHistoryPerStream) matchupHistory.removeFirst()
+            }
+        }
+
+        val currentGameIds = state.games.keys
+        gameHistory.keys.retainAll(currentGameIds)
+        for ((id, game) in state.games) {
+            val queue = gameHistory.getOrPut(id) {
+                ArrayDeque<Stamped<Game>>().also { it.addLast(Stamped(Instant.EPOCH, game)) }
+            }
+            if (queue.lastOrNull()?.value != game) {
+                queue.addLast(Stamped(arrivedAt, game))
+                while (queue.size > maxHistoryPerStream) queue.removeFirst()
+            }
+        }
+    }
+
+    /** Returns the spoiler-safe view of [raw] at [now] given [delaySec] and any accumulated [pauseExtraSec]. */
+    fun displayed(
+        raw: FantasyState,
+        delaySec: Int,
+        now: Instant,
+        pauseExtraSec: Int = 0,
+    ): FantasyState {
+        val totalDelay = (delaySec + pauseExtraSec).coerceAtLeast(0)
+        if (totalDelay <= 0) return raw
+
+        val cutoff = now.minusSeconds(totalDelay.toLong())
+        val shownMatchup = matchupHistory.lastOrNull { !it.arrivedAt.isAfter(cutoff) }?.value
+            ?: matchupHistory.firstOrNull()?.value
+            ?: raw.matchup
+
+        val shownGames = if (gameHistory.isEmpty()) {
+            raw.games
+        } else {
+            raw.games.mapValues { (id, latest) ->
+                val queue = gameHistory[id]
+                queue?.lastOrNull { !it.arrivedAt.isAfter(cutoff) }?.value
+                    ?: queue?.firstOrNull()?.value
+                    ?: latest
+            }
+        }
+
+        val shownPlays = SpoilerShield.visiblePlays(raw.plays, totalDelay, now)
+        val shownChanges = SpoilerShield.visibleChanges(raw.changes, totalDelay, now)
+        val shownChat = SpoilerShield.visibleMessages(
+            messages = raw.chat,
+            myTeamId = raw.following?.teamId,
+            delaySec = totalDelay,
+            now = now,
+            holdAllOthers = true,
+        )
+        val hiddenChatCount = (raw.chat.size - shownChat.size).coerceAtLeast(0)
+        val shownUnread = (raw.unreadChat - hiddenChatCount).coerceAtLeast(0)
+
+        return raw.copy(
+            matchup = shownMatchup,
+            games = shownGames,
+            plays = shownPlays,
+            changes = shownChanges,
+            chat = shownChat,
+            unreadChat = shownUnread,
+        )
+    }
+
+    fun clear() {
+        matchupKey = null
+        matchupHistory.clear()
+        gameHistory.clear()
     }
 }

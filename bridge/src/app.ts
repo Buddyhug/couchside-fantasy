@@ -26,6 +26,7 @@ import type { Following } from './ws/messages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
 import { registerPairingRoutes } from './pairing/routes.js';
 import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
+import { SleeperProjectionSource } from './projections/sleeper.js';
 import type { ProjectionSource } from './projections/types.js';
 import { VERSION } from './version.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
@@ -155,9 +156,16 @@ export async function buildBridge({
   const saved = (deviceId: string): Following | null => settings?.following(deviceId) ?? null;
   // A replay's stand-in for Yahoo: the made-up league, or Yahoo's recorded answers.
   const replayed = demoLeague ?? recordedYahoo;
+  const sleeperPlayers =
+    projections instanceof SleeperProjectionSource
+      ? (id: string) => {
+          const hit = projections.lookupCachedPlayer(id);
+          return hit ? { player_id: id, ...hit } : undefined;
+        }
+      : () => undefined;
   const sleeper =
     !replayed && config.sleeperUsername
-      ? new SleeperLeagues({ api: new SleeperApi(fetch), username: config.sleeperUsername, players: () => undefined })
+      ? new SleeperLeagues({ api: new SleeperApi(fetch), username: config.sleeperUsername, players: sleeperPlayers })
       : null;
   const combined = !replayed && (leagues || sleeper) ? new CombinedLeagues(leagues, sleeper) : null;
   const lights = config.lights?.webhookUrl
@@ -177,7 +185,7 @@ export async function buildBridge({
     guides,
     overrides: overrides ?? new DbOverrides(db, now),
     chat,
-    ...(lights ? { onPlay: (play) => void lights.notify(play) } : {}),
+    ...(lights ? { onPlay: (play, delaySec) => void lights.notify(play, (delaySec ?? 0) * 1000) } : {}),
     ...(groupme?.canPost ? { onChat: (msg) => void groupme.postFromCouchside(msg) } : {}),
     now: liveNow ?? now,
     log: app.log,
@@ -244,6 +252,7 @@ export async function buildBridge({
   }
   app.addHook('onClose', async () => {
     groupme?.stopPolling();
+    lights?.close();
     live.close();
   });
 

@@ -343,6 +343,22 @@ class AppModel(
         return null
     }
 
+    /** Finds the highest-priority NFL RedZone channel across this TV's playable sources. */
+    suspend fun resolveRedZone(): Pair<SourceConfig, LiveChannel>? {
+        val playable = sources.filter { it.kind != SourceKind.APP }.sortedBy { it.priority }
+        for (source in playable) {
+            val loaded = cachedWholeList(source) ?: try {
+                wholeList(source)
+            } catch (_: Exception) {
+                continue
+            }
+            val best = loaded.findRedZone() ?: continue
+            val edited = EditedChannelList(loaded.list, edits(source)).channel(best.id)
+            return source to (edited?.let { best.withEdits(it) } ?: best)
+        }
+        return null
+    }
+
     /**
      * Starts loading every source's whole list, such as while a search is
      * being typed, so it's there to look through. A load that fails is

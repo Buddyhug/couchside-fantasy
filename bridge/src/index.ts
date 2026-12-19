@@ -8,6 +8,7 @@ import { guideSources } from './epg/sources.js';
 import { EspnGameFeed } from './feed/espn.js';
 import { LiveGuides, type GuideBook } from './match/guides.js';
 import { MemoryOverrides } from './match/overrides.js';
+import { SleeperProjectionSource } from './projections/sleeper.js';
 import { DemoLeague } from './replay/demo-league.js';
 import { Replay } from './replay/player.js';
 import { openRecording, RecordingFormatError } from './replay/recording.js';
@@ -105,6 +106,7 @@ const bridge = await buildBridge({
   config,
   db,
   feed: replay ? undefined : new EspnGameFeed(),
+  projections: replay ? undefined : new SleeperProjectionSource(),
   liveNow: replay ? () => replay.now() : undefined,
   recordedYahoo: replay?.hasYahoo && !demoLeague ? new RecordedLeagues(replay, replay.matchups) : undefined,
   demoLeague,

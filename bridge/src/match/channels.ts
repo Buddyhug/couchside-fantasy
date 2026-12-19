@@ -219,6 +219,68 @@ function toMatch(game: Game, sourceId: string, channel: GuideChannel, confidence
   return match;
 }
 
+/** Dedicated pseudo-gameId for NFL RedZone shortcut matches. */
+export const REDZONE_GAME_ID = 'redzone';
+
+const REDZONE_RE = /\b(?:NFL\s*)?Red\s*Zone\b/i;
+const COLLEGE_RE = /\b(?:college|NCAA)\b/i;
+
+/**
+ * Finds NFL RedZone channels across all configured guides, ranked by source priority
+ * and stream quality (UHD > HD > SD), for the one-click RedZone shortcut.
+ */
+export function findRedZoneMatches(guides: readonly SourceGuide[]): ChannelMatch[] {
+  const found: Array<{ priority: number; channel: GuideChannel; sourceId: string }> = [];
+  for (const guide of guides) {
+    const redZoneGuideIds = new Set<string>();
+    for (const p of guide.programs) {
+      const title = p.subTitle ? `${p.title} ${p.subTitle}` : p.title;
+      if (REDZONE_RE.test(title) && !COLLEGE_RE.test(title)) {
+        redZoneGuideIds.add(p.channel);
+      }
+    }
+    for (const ch of guide.channels) {
+      const nameMatch = REDZONE_RE.test(ch.name) && !COLLEGE_RE.test(ch.name);
+      const progMatch = ch.guideId !== undefined && redZoneGuideIds.has(ch.guideId);
+      if (nameMatch || progMatch) {
+        found.push({ priority: guide.priority, channel: ch, sourceId: guide.sourceId });
+      }
+    }
+  }
+  const rankQ = (name: string) => {
+    const q = qualityOf(name);
+    return q === undefined ? 3 : QUALITY_RANK[q];
+  };
+  found.sort(
+    (a, b) =>
+      a.priority - b.priority ||
+      rankQ(a.channel.name) - rankQ(b.channel.name) ||
+      a.channel.name.localeCompare(b.channel.name),
+  );
+  const seen = new Set<string>();
+  const out: ChannelMatch[] = [];
+  for (const item of found) {
+    const key = `${item.sourceId}|${item.channel.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const match: ChannelMatch = {
+      gameId: REDZONE_GAME_ID,
+      sourceId: item.sourceId,
+      channelId: item.channel.id,
+      channelName: item.channel.name,
+      confidence: 1,
+      isManual: false,
+    };
+    const number = item.channel.number === undefined ? NaN : Number(item.channel.number);
+    if (Number.isFinite(number)) match.channelNumber = number;
+    const quality = qualityOf(item.channel.name);
+    if (quality) match.quality = quality;
+    out.push(match);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
 /** Source priority, then quality, then score, then channel number and name, so the order never wobbles. */
 function order(a: Candidate, b: Candidate): number {
   const rank = (c: Candidate) => {

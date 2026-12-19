@@ -18,8 +18,10 @@ import {
   playMessage,
   presenceMessage,
   reactMessage,
+  remoteMessage,
   snapshotMessage,
   type Following,
+  type RemoteAction,
 } from '../ws/messages.js';
 import { YahooApiError } from '../yahoo/api.js';
 import type { ScoreboardMatchup, YahooMatchup } from '../yahoo/matchup.js';
@@ -89,8 +91,8 @@ export type LiveHubDeps = {
   overrides?: OverrideStore;
   /** League chat and reactions (Phase 4). When omitted, chat.send / chat.react are ignored. */
   chat?: ChatStore;
-  /** Called for each emitted play (e.g. smart-light TD webhook). */
-  onPlay?: (play: Play) => void;
+  /** Called for each emitted play (e.g. smart-light TD webhook), with the TV's reported Spoiler Shield delay. */
+  onPlay?: (play: Play, delaySec?: number) => void;
   /** Called for each chat message sent by a Couchside client (e.g. GroupMe bridge). */
   onChat?: (message: ChatMessage) => void;
   /** Times on the win-chance line and kickoff windows. A replay's clock while replaying. */
@@ -249,6 +251,9 @@ export class LiveHub {
       case 'chat.react':
         this.handleChatReact(peer, deviceId, message);
         return;
+      case 'remote.command':
+        this.handleRemoteCommand(peer, deviceId, message);
+        return;
       default:
         return;
     }
@@ -359,6 +364,35 @@ export class LiveHub {
     if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
     const encoded = reactMessage(result.messageId, result.reactions);
     for (const conn of this.leagueConnections(info.leagueId)) send(conn, encoded);
+  }
+
+  /** Relays a validated phone-remote command only to connected TVs authenticated as the same [deviceId]. */
+  private handleRemoteCommand(peer: Peer, deviceId: string, message: Record<string, unknown>): void {
+    const action = typeof message.action === 'string' && REMOTE_ACTIONS.has(message.action as RemoteAction)
+      ? (message.action as RemoteAction)
+      : undefined;
+    if (!action) return reply(peer, errorMessage('bad_request', 'remote.command needs a valid action.'));
+    const gameId = isId(message.gameId) ? message.gameId : undefined;
+    if (action === 'tune_game' && !gameId) return reply(peer, errorMessage('bad_request', 'tune_game needs a gameId.'));
+    const delayDeltaSec =
+      typeof message.delayDeltaSec === 'number' && Number.isFinite(message.delayDeltaSec)
+        ? Math.max(-60, Math.min(60, Math.round(message.delayDeltaSec)))
+        : undefined;
+    const delaySec =
+      typeof message.delaySec === 'number' && Number.isFinite(message.delaySec)
+        ? Math.max(0, Math.min(180, Math.round(message.delaySec)))
+        : undefined;
+    const encoded = remoteMessage({
+      action,
+      ...(gameId ? { gameId } : {}),
+      ...(delayDeltaSec !== undefined ? { delayDeltaSec } : {}),
+      ...(delaySec !== undefined ? { delaySec } : {}),
+    });
+    for (const conn of this.connections) {
+      if (!conn.ready || conn.peer === peer || conn.deviceId !== deviceId) continue;
+      if (conn.presence && conn.presence.device !== 'tv') continue;
+      send(conn, encoded);
+    }
   }
 
   private leagueConnections(leagueId: string): Connection[] {
@@ -675,12 +709,24 @@ export class LiveHub {
     const followers = this.followers(watch);
     for (const conn of followers) if (conn.ready) send(conn, message);
     if (this.deps.chat && before && matchup && before.week === matchup.week && before.me.teamId === matchup.me.teamId) {
+      const delaySec = this.tvDelaySec(watch.following.leagueId);
       for (const play of detectPlays(before, matchup, new Date(this.now()).toISOString())) {
         const encoded = playMessage(play);
         for (const conn of followers) if (conn.ready) send(conn, encoded);
-        this.deps.onPlay?.(play);
+        this.deps.onPlay?.(play, delaySec);
       }
     }
+  }
+
+  /** Reported Spoiler Shield delay (seconds) for connected TVs in [leagueId], or 0 if none reported. */
+  tvDelaySec(leagueId: string): number {
+    let maxDelay = 0;
+    for (const conn of this.connections) {
+      if (conn.presence?.device !== 'tv' || conn.presence.delaySec === undefined) continue;
+      if (this.deps.following(conn.deviceId)?.leagueId !== leagueId) continue;
+      if (conn.presence.delaySec > maxDelay) maxDelay = conn.presence.delaySec;
+    }
+    return maxDelay;
   }
 
   /** Yahoo gave no data: tell the followers, once per problem, and say when to try again. */
@@ -779,6 +825,19 @@ function reply(peer: Peer, message: string): void {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const REMOTE_ACTIONS = new Set<RemoteAction>([
+  'tune_game',
+  'tune_redzone',
+  'toggle_panel',
+  'toggle_chat',
+  'toggle_guide',
+  'toggle_multiview',
+  'toggle_layout',
+  'toggle_island',
+  'adjust_delay',
+  'set_delay',
+]);
 
 /** An id a device sent: a string, not empty, and not long enough to be anything else. */
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;

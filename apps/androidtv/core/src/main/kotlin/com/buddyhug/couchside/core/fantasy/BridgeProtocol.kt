@@ -44,6 +44,14 @@ sealed interface ServerMessage {
     /** Connected league members and what they're watching. */
     data class PresenceChanged(val presence: List<Presence>) : ServerMessage
 
+    /** One-shot remote control command from the owner's paired phone/web companion. */
+    data class RemoteCommand(
+        val action: String,
+        val gameId: String? = null,
+        val delayDeltaSec: Int? = null,
+        val delaySec: Int? = null,
+    ) : ServerMessage
+
     /** Pairing finished. Only on a pairing socket, which then closes. */
     data class Paired(val deviceToken: String) : ServerMessage
 
@@ -126,6 +134,15 @@ object BridgeProtocol {
                 "presence" -> {
                     val presence = message["presence"] ?: return ServerMessage.Ignored(type, "no presence")
                     ServerMessage.PresenceChanged(json.decodeFromJsonElement<List<Presence>>(presence))
+                }
+                "remote" -> {
+                    val action = message.string("action") ?: return ServerMessage.Ignored(type, "no action")
+                    ServerMessage.RemoteCommand(
+                        action = action,
+                        gameId = message.string("gameId"),
+                        delayDeltaSec = (message["delayDeltaSec"] as? JsonPrimitive)?.intOrNull,
+                        delaySec = (message["delaySec"] as? JsonPrimitive)?.intOrNull,
+                    )
                 }
                 "paired" -> message.string("deviceToken")?.let { ServerMessage.Paired(it) }
                     ?: ServerMessage.Ignored(type, "no device token")
