@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,11 +72,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val CHANNEL_WIDTH = 248.dp
-private val CHANNEL_GAP = 8.dp
-private val ROW_HEIGHT = 50.dp
-private val ROW_GAP = 6.dp
-private val CELL_GAP = 3.dp
+private val CHANNEL_WIDTH = 264.dp
+private val CHANNEL_GAP = 10.dp
+private val ROW_HEIGHT = 58.dp
+private val ROW_GAP = 8.dp
+private val CELL_GAP = 5.dp
 
 /** How much of the timeline shows at once. */
 private val SPAN: Duration = Duration.ofHours(2)
@@ -136,60 +138,98 @@ fun GuideScreen(
         is ChannelListContent.Folder -> edits.folderNames[content.folder.id] ?: content.folder.name
     }
 
-    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 20.dp)) {
-        Text(
-            "Guide · $title · ${source.label}".uppercase(),
-            color = Palette.mute,
-            fontSize = 12.sp,
-            letterSpacing = 1.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        playProblem?.let { ProblemText(it) }
-        val shownProblem = problem
-        when {
-            shownProblem != null -> {
-                val retry = remember { FocusRequester() }
-                LaunchedEffect(shownProblem) {
-                    withFrameNanos { }
-                    try {
-                        retry.requestFocus()
-                    } catch (e: IllegalStateException) {
-                        // Gone before it could take focus.
-                    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Palette.panel.copy(alpha = 0.72f),
+                        Color(0xFF060910),
+                        Color(0xFF04060A),
+                    ),
+                ),
+            ),
+    ) {
+        Column(Modifier.fillMaxSize().padding(start = 44.dp, end = 44.dp, top = 20.dp, bottom = 18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0x88141B29))
+                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.accent))
+                    Text(
+                        "TV GUIDE  ·  $title  ·  ${source.label}".uppercase(),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Message(shownProblem)
-                ActionButton(
-                    "Try again",
-                    onClick = {
-                        problem = null
-                        attempt += 1
-                    },
-                    modifier = Modifier.focusRequester(retry),
+                Text(
+                    "OK Watch  ·  ←/→ Timeline  ·  ↑/↓ Channels",
+                    color = Palette.mute,
+                    fontSize = 12.sp,
+                    maxLines = 1,
                 )
             }
-            list == null -> Loading()
-            list.isEmpty() -> Message(
-                if (content == ChannelListContent.Favorites) {
-                    "No favorites to show. Hold down OK on a channel to add it."
-                } else {
-                    "No channels here."
-                },
-            )
-            else -> GuideGridView(
-                screen,
-                model,
-                source,
-                list,
-                onPlay = { index ->
-                    if (model.streamUrl(list[index], source) == null) {
-                        playProblem = "Couldn't make a stream address for this channel."
-                    } else {
-                        playProblem = null
-                        onPlay(list, index)
+            playProblem?.let { ProblemText(it) }
+            val shownProblem = problem
+            when {
+                shownProblem != null -> {
+                    val retry = remember { FocusRequester() }
+                    LaunchedEffect(shownProblem) {
+                        withFrameNanos { }
+                        try {
+                            retry.requestFocus()
+                        } catch (e: IllegalStateException) {
+                            // Gone before it could take focus.
+                        }
                     }
-                },
-            )
+                    Message(shownProblem)
+                    ActionButton(
+                        "Try again",
+                        onClick = {
+                            problem = null
+                            attempt += 1
+                        },
+                        modifier = Modifier.focusRequester(retry),
+                    )
+                }
+                list == null -> Loading()
+                list.isEmpty() -> Message(
+                    if (content == ChannelListContent.Favorites) {
+                        "No favorites to show. Hold down OK on a channel to add it."
+                    } else {
+                        "No channels here."
+                    },
+                )
+                else -> GuideGridView(
+                    screen,
+                    model,
+                    source,
+                    list,
+                    onPlay = { index ->
+                        if (model.streamUrl(list[index], source) == null) {
+                            playProblem = "Couldn't make a stream address for this channel."
+                        } else {
+                            playProblem = null
+                            onPlay(list, index)
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -301,44 +341,130 @@ private fun GuideGridView(
     }
 }
 
-/** The focused program's channel, title, times and description, over the grid. */
+/** The focused program's channel, title, times and description in a Chillio frosted-glass hero card. */
 @Composable
 private fun ProgramDetails(channel: LiveChannel, cell: GuideCell?, now: Instant, times: DateTimeFormatter, zone: ZoneId) {
-    Column(Modifier.fillMaxWidth().height(112.dp).padding(top = 8.dp)) {
-        Text(
-            listOfNotNull(channel.number, channel.name).joinToString("  "),
-            color = Palette.mute,
-            fontSize = 14.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val program = cell?.program
-        Text(
-            program?.title ?: "No guide for this time",
-            color = if (program != null) Palette.text else Palette.mute,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (cell != null) {
-            Text(whenText(cell, now, times, zone), color = Palette.accent, fontSize = 14.sp, maxLines = 1)
-        }
-        program?.summary?.let {
-            Text(it, color = Palette.dim, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val program = cell?.program
+    val isLive = program != null && program.start <= now && now < program.end
+    val progress = if (isLive && program != null) {
+        (minutes(program.start, now) / minutes(program.start, program.end).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    } else null
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 10.dp)
+            .height(126.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        Palette.accent.copy(alpha = 0.16f),
+                        Palette.panel.copy(alpha = 0.90f),
+                        Color(0xCC0D1320),
+                    ),
+                ),
+            )
+            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(20.dp))
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 76.dp, height = 56.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x990A0E16))
+                    .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(14.dp))
+                    .padding(6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ChannelLogo(channel.iconUrl, Modifier.fillMaxSize())
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isLive) {
+                        Text(
+                            "● LIVE",
+                            color = Color.Black,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Palette.accent)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                    Text(
+                        listOfNotNull(channel.number, channel.name).joinToString("  ·  "),
+                        color = Palette.mute,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (cell != null) {
+                        Text("·", color = Palette.dim, fontSize = 13.sp)
+                        Text(whenText(cell, now, times, zone), color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                Text(
+                    program?.title ?: "No guide data for this time",
+                    color = if (program != null) Color.White else Palette.mute,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                program?.summary?.let {
+                    Text(it, color = Color(0xFFB8C4D6), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (progress != null) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .fillMaxWidth(0.45f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x2EFFFFFF)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(progress)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Palette.accent),
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 /**
- * The half hours across the top of the timeline, and a mark under them at
- * the moment, when the timeline shows it. A line down the grid would run
- * through the programs' titles.
+ * The half hours across the top of the timeline, and a glowing mark at NOW.
  */
 @Composable
 private fun Ruler(viewStart: Instant, minute: Dp, now: Instant, times: DateTimeFormatter) {
-    Row(Modifier.fillMaxWidth().height(28.dp)) {
-        Spacer(Modifier.width(CHANNEL_WIDTH + CHANNEL_GAP))
+    Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .width(CHANNEL_WIDTH)
+                .padding(start = 10.dp),
+        ) {
+            Text(
+                "NOW  ${times.format(now)}",
+                color = Palette.accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+            )
+        }
+        Spacer(Modifier.width(CHANNEL_GAP))
         Box(Modifier.fillMaxSize().clipToBounds()) {
             var mark = viewStart
             val end = viewStart.plus(SPAN)
@@ -347,8 +473,12 @@ private fun Ruler(viewStart: Instant, minute: Dp, now: Instant, times: DateTimeF
                     times.format(mark),
                     color = Palette.mute,
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    modifier = Modifier.offset(x = minute * minutes(viewStart, mark)).padding(start = 4.dp),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = minute * minutes(viewStart, mark))
+                        .padding(start = 6.dp),
                 )
                 mark = mark.plus(GuideGrid.SLOT)
             }
@@ -356,10 +486,10 @@ private fun Ruler(viewStart: Instant, minute: Dp, now: Instant, times: DateTimeF
                 Box(
                     Modifier
                         .align(Alignment.BottomStart)
-                        .offset(x = minute * minutes(viewStart, now) - 1.dp)
-                        .width(3.dp)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .offset(x = minute * minutes(viewStart, now) - 2.dp)
+                        .width(4.dp)
+                        .height(9.dp)
+                        .clip(RoundedCornerShape(999.dp))
                         .background(Palette.accent),
                 )
             }
@@ -389,7 +519,8 @@ private fun GuideRow(
     LaunchedEffect(programs) { programs?.let(onPrograms) }
     val rowCells = remember(programs, from, to) { GuideGrid.cells(programs.orEmpty(), from, to, zone) }
     val focusedIndex = focusedTime?.let { GuideGrid.cellAt(rowCells, it) } ?: -1
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(14.dp)
+    val rowFocused = focusedTime != null
 
     Row(Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
         Row(
@@ -397,17 +528,48 @@ private fun GuideRow(
                 .width(CHANNEL_WIDTH)
                 .fillMaxHeight()
                 .clip(shape)
-                .background(if (focusedTime != null) Palette.panelFocused else Palette.panel)
+                .background(if (rowFocused) Palette.panelFocused else Palette.panel.copy(alpha = 0.82f))
+                .border(
+                    width = if (rowFocused) 1.5.dp else 1.dp,
+                    color = if (rowFocused) Palette.accent.copy(alpha = 0.85f) else Color(0x1CFFFFFF),
+                    shape = shape,
+                )
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ChannelLogo(channel.iconUrl, Modifier.size(width = 54.dp, height = 36.dp))
+            if (rowFocused) {
+                Box(
+                    Modifier
+                        .width(3.dp)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Palette.accent),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 50.dp, height = 36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0x66060910))
+                    .padding(3.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ChannelLogo(channel.iconUrl, Modifier.fillMaxSize())
+            }
             Spacer(Modifier.width(10.dp))
-            Column {
-                if (numbered) {
-                    Text(channel.number.orEmpty(), color = Palette.mute, fontSize = 12.sp, maxLines = 1)
+            Column(Modifier.weight(1f)) {
+                if (numbered && !channel.number.isNullOrBlank()) {
+                    Text(channel.number.orEmpty(), color = if (rowFocused) Palette.accent else Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
-                Text(channel.name, color = Palette.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    channel.name,
+                    color = if (rowFocused) Color.White else Palette.text,
+                    fontSize = 14.sp,
+                    fontWeight = if (rowFocused) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         Spacer(Modifier.width(CHANNEL_GAP))
@@ -422,10 +584,7 @@ private fun GuideRow(
                     focused = index == focusedIndex,
                     now = now,
                     times = times,
-                    // A program that started before the view keeps its title in sight.
                     inset = (-x).coerceAtLeast(0.dp),
-                    // Unbounded, so a program longer than the view keeps its width
-                    // past the view's edge instead of being squeezed to fit it.
                     modifier = Modifier
                         .offset(x = x)
                         .wrapContentWidth(Alignment.Start, unbounded = true)
@@ -438,8 +597,7 @@ private fun GuideRow(
 }
 
 /**
- * A program, or a stretch without one. A program on now has a bar along its
- * bottom up to the moment, so the bars in every row end at the same place.
+ * A program cell in the Chillio frosted-glass grid, with glowing focus border and live progress bar.
  */
 @Composable
 private fun ProgramCell(
@@ -450,30 +608,54 @@ private fun ProgramCell(
     inset: Dp,
     modifier: Modifier,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(12.dp)
     val program = cell.program
-    val color = when {
+    val isLive = program != null && cell.start <= now && now < cell.end
+    val bgColor = when {
         focused -> Palette.panelFocused
-        program == null -> Color.Transparent
-        else -> Palette.panel
+        program == null -> Color(0x220E121A)
+        isLive -> Palette.panel.copy(alpha = 0.94f)
+        else -> Palette.panel.copy(alpha = 0.72f)
     }
     Box(
         modifier
             .clip(shape)
-            .background(color)
-            .border(if (focused) 2.dp else 1.dp, if (focused) Palette.accent else Palette.line, shape),
+            .background(bgColor)
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) Palette.accent else Color(0x1CFFFFFF),
+                shape = shape,
+            ),
     ) {
         if (program != null) {
-            Column(Modifier.align(Alignment.CenterStart).padding(start = 10.dp + inset, end = 6.dp)) {
-                Text(program.title, color = Palette.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(times.format(program.start), color = Palette.dim, fontSize = 12.sp, maxLines = 1)
+            Column(Modifier.align(Alignment.CenterStart).padding(start = 12.dp + inset, end = 8.dp)) {
+                Text(
+                    program.title,
+                    color = if (focused) Color.White else Palette.text,
+                    fontSize = 14.sp,
+                    fontWeight = if (focused || isLive) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isLive) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.accent))
+                    }
+                    Text(
+                        times.format(program.start),
+                        color = if (focused) Palette.accent else Palette.mute,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
             }
-            if (cell.start <= now && now < cell.end) {
+            if (isLive) {
                 Box(
                     Modifier
                         .align(Alignment.BottomStart)
-                        .fillMaxWidth(minutes(cell.start, now) / minutes(cell.start, cell.end))
+                        .fillMaxWidth((minutes(cell.start, now) / minutes(cell.start, cell.end).coerceAtLeast(1f)).coerceIn(0f, 1f))
                         .height(3.dp)
+                        .clip(RoundedCornerShape(999.dp))
                         .background(Palette.accent),
                 )
             }
