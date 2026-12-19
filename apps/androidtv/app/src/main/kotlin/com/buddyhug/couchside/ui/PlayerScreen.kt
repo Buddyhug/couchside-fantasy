@@ -90,6 +90,7 @@ import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.Move
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
+import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.guide.NowNext
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
@@ -188,6 +189,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         FantasyGuide.cards(fantasyState.games.values, matchup, fantasyState.matches)
     }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
+    var chatOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedTaunt by rememberSaveable { mutableIntStateOf(0) }
     var guideOpen by rememberSaveable { mutableStateOf(false) }
     var guideSelected by rememberSaveable { mutableIntStateOf(0) }
     var guideNotice by remember { mutableStateOf<String?>(null) }
@@ -198,9 +201,28 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
     val lists = remember { List(3) { LazyListState() } }
+    val chatList = remember { LazyListState() }
     val guideList = remember { LazyListState() }
     val scope = rememberCoroutineScope()
     val side = overlay && settings.layout == OverlayLayout.SideBySide
+    val effectiveDelaySec = SpoilerShield.effectiveDelaySec(
+        enabled = settings.spoilerShield,
+        overrideSec = settings.delayOverrideSec,
+        measuredSec = null,
+        kind = source.kind,
+    )
+    val visibleChat = remember(fantasyState.chat, fantasyState.following, effectiveDelaySec, now) {
+        SpoilerShield.visibleMessages(fantasyState.chat, fantasyState.following?.teamId, effectiveDelaySec, now)
+    }
+    LaunchedEffect(overlay, gameOnScreen, channel.name, effectiveDelaySec) {
+        if (overlay) fantasy.sendWatching(gameOnScreen, channel.name, effectiveDelaySec)
+    }
+    LaunchedEffect(chatOpen, visibleChat.size) {
+        if (chatOpen) {
+            fantasy.store.markChatRead()
+            if (visibleChat.isNotEmpty()) chatList.animateScrollToItem(visibleChat.lastIndex)
+        }
+    }
     LaunchedEffect(guideOpen) {
         if (guideOpen) {
             model.prefetchWholeLists()
@@ -230,11 +252,12 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         delay(current.durationMs)
         if (activeAlert?.id == current.id) activeAlert = null
     }
-    BackHandler(enabled = overlay && (moving || overrideCard != null || guideOpen || panelOpen)) {
+    BackHandler(enabled = overlay && (moving || overrideCard != null || guideOpen || chatOpen || panelOpen)) {
         when {
             moving -> moving = false
             overrideCard != null -> overrideCard = null
             guideOpen -> guideOpen = false
+            chatOpen -> chatOpen = false
             else -> panelOpen = false
         }
     }
@@ -246,10 +269,18 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 guideOpen = !guideOpen
                 menus = emptyList()
             },
+            MenuAction(if (chatOpen) "Hide Trash Talk" else "Trash Talk") {
+                chatOpen = !chatOpen
+                menus = emptyList()
+            },
             MenuAction(if (settings.autoFollow) "Auto-follow red zone: On" else "Auto-follow red zone: Off") {
                 val next = !settings.autoFollow
                 fantasy.setAutoFollow(next)
                 activeAlert = AlertCenter.autoFollowToggle(next, Instant.now())
+                menus = emptyList()
+            },
+            MenuAction(if (settings.spoilerShield) "Spoiler shield: On (${effectiveDelaySec}s)" else "Spoiler shield: Off") {
+                fantasy.setSpoilerShield(!settings.spoilerShield)
                 menus = emptyList()
             },
             MenuAction(if (side) "Layout: Side by side" else "Layout: Overlay") {
@@ -377,6 +408,15 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         okHeld -> okHeld = false
                         moving -> moving = false
                         overlay && guideOpen -> guideCards.getOrNull(guideSelected)?.let(::tuneGuideCard)
+                        overlay && chatOpen -> {
+                            val (rawLabel, kind) = QUICK_TAUNTS[selectedTaunt.coerceIn(QUICK_TAUNTS.indices)]
+                            val text = if (kind == "gloat") {
+                                if (settings.leagueTheme) "Chuckle 😂🤣" else "Let's go!! 🔥"
+                            } else {
+                                rawLabel
+                            }
+                            fantasy.sendChat(text, kind = kind)
+                        }
                         overlay && activeAlert?.watchGameId != null -> {
                             val watchId = activeAlert!!.watchGameId!!
                             activeAlert = null
@@ -429,6 +469,17 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     }
                     return@onKeyEvent true
                 }
+                if (overlay && chatOpen) {
+                    val rows = with(density) { 104.dp.toPx() }
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_UP -> scope.launch { chatList.animateScrollBy(-rows) }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> scope.launch { chatList.animateScrollBy(rows) }
+                        KeyEvent.KEYCODE_DPAD_LEFT -> if (selectedTaunt > 0) selectedTaunt -= 1
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (selectedTaunt < QUICK_TAUNTS.lastIndex) selectedTaunt += 1 else chatOpen = false
+                        else -> Unit
+                    }
+                    if (code in PANEL_KEYS) return@onKeyEvent true
+                }
                 if (overlay && panelOpen) {
                     val rows = with(density) { 104.dp.toPx() }
                     when (code) {
@@ -467,7 +518,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             val under = (if (bug != null) FantasyLayout.UNDER_ISLAND + SCOREBUG_HEIGHT else 0f) +
                 (if (guideOpen) FantasyLayout.UNDER_ISLAND + FantasyLayout.GUIDE_HEIGHT else 0f)
             FantasyLayout.picture(
-                leftOpen = settings.islandColumn == IslandColumn.Left,
+                leftOpen = chatOpen || settings.islandColumn == IslandColumn.Left,
                 rightOpen = panelOpen || settings.islandColumn == IslandColumn.Right,
                 under = under,
             )
@@ -513,6 +564,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     matchup,
                     side = side,
                     panelOpen = panelOpen,
+                    chatOpen = chatOpen,
+                    chatMessages = visibleChat,
+                    chatList = chatList,
+                    selectedTaunt = selectedTaunt,
+                    myDelaySec = effectiveDelaySec,
                     guideOpen = guideOpen,
                     guideCards = guideCards,
                     guideSelected = guideSelected,
@@ -606,6 +662,11 @@ private fun FantasyLayer(
     matchup: Matchup,
     side: Boolean,
     panelOpen: Boolean,
+    chatOpen: Boolean,
+    chatMessages: List<com.buddyhug.couchside.core.fantasy.ChatMessage>,
+    chatList: LazyListState,
+    selectedTaunt: Int,
+    myDelaySec: Int,
     guideOpen: Boolean,
     guideCards: List<FantasyGuideCard>,
     guideSelected: Int,
@@ -632,8 +693,27 @@ private fun FantasyLayer(
     val islandLeft = side && island.islandColumn == IslandColumn.Left
     val islandRight = side && island.islandColumn == IslandColumn.Right
 
-    if (side || panelOpen || guideOpen) {
+    if (side || panelOpen || chatOpen || guideOpen) {
         FantasyTopBar(channel.number, channel.name, matchup.leagueName, now, Modifier.fillMaxWidth())
+    }
+
+    val chatBox = if (side) FantasyLayout.dockedChat(if (islandLeft) islandHeight else null) else FantasyLayout.overlayChat
+    AnimatedVisibility(
+        chatOpen,
+        Modifier.offset(units.dp(chatBox.x), units.dp(chatBox.y)),
+        enter = fadeIn() + slideInHorizontally { -it / 4 },
+        exit = fadeOut() + slideOutHorizontally { -it / 4 },
+    ) {
+        ChatPanel(
+            messages = chatMessages,
+            presence = state.presence,
+            myTeamId = state.following?.teamId,
+            myDelaySec = myDelaySec,
+            spoilerShield = island.spoilerShield,
+            selectedTaunt = selectedTaunt,
+            listState = chatList,
+            modifier = Modifier.size(units.dp(chatBox.width), units.dp(chatBox.height)),
+        )
     }
 
     val panelBox = if (side) FantasyLayout.dockedPanel(if (islandRight) islandHeight else null) else FantasyLayout.overlayPanel
@@ -691,7 +771,7 @@ private fun FantasyLayer(
         }
     }
 
-    val guideBox = FantasyLayout.guideStrip(side = side, leftOpen = islandLeft, rightOpen = panelOpen || islandRight)
+    val guideBox = FantasyLayout.guideStrip(side = side, leftOpen = chatOpen || islandLeft, rightOpen = panelOpen || islandRight)
     AnimatedVisibility(
         guideOpen,
         Modifier.offset(units.dp(guideBox.x), units.dp(guideBox.y)),
@@ -702,6 +782,8 @@ private fun FantasyLayer(
             cards = guideCards,
             selected = guideSelected,
             gameOnScreen = gameOnScreen,
+            presence = state.presence,
+            myTeamId = state.following?.teamId,
             listState = guideList,
             notice = guideNotice,
             now = now,

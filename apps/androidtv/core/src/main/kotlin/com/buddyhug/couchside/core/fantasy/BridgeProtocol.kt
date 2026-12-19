@@ -19,6 +19,8 @@ sealed interface ServerMessage {
         val matchup: Matchup?,
         val games: List<Game>,
         val matches: List<ChannelMatch> = emptyList(),
+        val chatRecent: List<ChatMessage> = emptyList(),
+        val presence: List<Presence> = emptyList(),
     ) : ServerMessage
 
     /** The whole matchup, whenever anything in it changes. Null once the team has no matchup. */
@@ -29,6 +31,18 @@ sealed interface ServerMessage {
 
     /** Every game's channels on the bridge's sources, after a guide read, override, or schedule change. */
     data class MatchesChanged(val matches: List<ChannelMatch>) : ServerMessage
+
+    /** A scoring or red-zone play stamped with wallTime for the spoiler shield. */
+    data class PlayArrived(val play: Play) : ServerMessage
+
+    /** One league chat message. */
+    data class ChatArrived(val message: ChatMessage) : ServerMessage
+
+    /** Updated reaction counts on a chat message. */
+    data class Reacted(val messageId: String, val reactions: Map<String, Int>) : ServerMessage
+
+    /** Connected league members and what they're watching. */
+    data class PresenceChanged(val presence: List<Presence>) : ServerMessage
 
     /** Pairing finished. Only on a pairing socket, which then closes. */
     data class Paired(val deviceToken: String) : ServerMessage
@@ -58,11 +72,16 @@ object BridgeProtocol {
     }
 
     @Serializable
+    private class ChatPayload(val recent: List<ChatMessage> = emptyList())
+
+    @Serializable
     private class SnapshotPayload(
         val following: Following? = null,
         val matchup: Matchup? = null,
         val games: List<Game> = emptyList(),
         val matches: List<ChannelMatch> = emptyList(),
+        val chat: ChatPayload = ChatPayload(),
+        val presence: List<Presence> = emptyList(),
     )
 
     fun decode(text: String): ServerMessage {
@@ -78,7 +97,7 @@ object BridgeProtocol {
         return try {
             when (type) {
                 "snapshot" -> json.decodeFromJsonElement<SnapshotPayload>(message)
-                    .let { ServerMessage.Snapshot(it.following, it.matchup, it.games, it.matches) }
+                    .let { ServerMessage.Snapshot(it.following, it.matchup, it.games, it.matches, it.chat.recent, it.presence) }
                 "matchup" -> {
                     val matchup = message["matchup"] ?: return ServerMessage.Ignored(type, "no matchup")
                     ServerMessage.MatchupChanged(if (matchup is JsonNull) null else json.decodeFromJsonElement<Matchup>(matchup))
@@ -90,6 +109,23 @@ object BridgeProtocol {
                 "matches" -> {
                     val matches = message["matches"] ?: return ServerMessage.Ignored(type, "no matches")
                     ServerMessage.MatchesChanged(json.decodeFromJsonElement<List<ChannelMatch>>(matches))
+                }
+                "play" -> {
+                    val play = message["play"] ?: return ServerMessage.Ignored(type, "no play")
+                    ServerMessage.PlayArrived(json.decodeFromJsonElement<Play>(play))
+                }
+                "chat" -> {
+                    val chat = message["message"] ?: return ServerMessage.Ignored(type, "no message")
+                    ServerMessage.ChatArrived(json.decodeFromJsonElement<ChatMessage>(chat))
+                }
+                "react" -> {
+                    val id = message.string("messageId") ?: return ServerMessage.Ignored(type, "no messageId")
+                    val reactions = message["reactions"] ?: return ServerMessage.Ignored(type, "no reactions")
+                    ServerMessage.Reacted(id, json.decodeFromJsonElement<Map<String, Int>>(reactions))
+                }
+                "presence" -> {
+                    val presence = message["presence"] ?: return ServerMessage.Ignored(type, "no presence")
+                    ServerMessage.PresenceChanged(json.decodeFromJsonElement<List<Presence>>(presence))
                 }
                 "paired" -> message.string("deviceToken")?.let { ServerMessage.Paired(it) }
                     ?: ServerMessage.Ignored(type, "no device token")
@@ -122,6 +158,32 @@ object BridgeProtocol {
             if (sourceId != null) put("sourceId", sourceId)
             put("channelId", channelId)
         }
+    }.toString()
+
+    /** Reports what this TV is currently watching and its stream delay, for league presence. */
+    fun watching(gameId: String?, channelLabel: String?, delaySec: Int?): String = buildJsonObject {
+        put("t", "watching")
+        put("v", VERSION)
+        if (gameId != null) put("gameId", gameId)
+        if (channelLabel != null) put("channelLabel", channelLabel)
+        if (delaySec != null) put("delaySec", delaySec)
+    }.toString()
+
+    /** Sends a league chat message, quick taunt, or gloat. */
+    fun chatSend(text: String, kind: String = "text", refPlayId: String? = null): String = buildJsonObject {
+        put("t", "chat.send")
+        put("v", VERSION)
+        put("text", text)
+        put("kind", kind)
+        if (refPlayId != null) put("refPlayId", refPlayId)
+    }.toString()
+
+    /** Toggles an emoji reaction on a chat message. */
+    fun chatReact(messageId: String, emoji: String): String = buildJsonObject {
+        put("t", "chat.react")
+        put("v", VERSION)
+        put("messageId", messageId)
+        put("emoji", emoji)
     }.toString()
 
     private fun JsonObject.string(key: String): String? =

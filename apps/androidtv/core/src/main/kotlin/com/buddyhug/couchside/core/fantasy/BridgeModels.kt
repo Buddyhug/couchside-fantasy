@@ -186,3 +186,74 @@ data class Matchup(
     val rootAgainst: List<String> = emptyList(),
     val winHistory: List<WinPoint> = emptyList(),
 )
+
+@Serializable
+enum class PlayKind {
+    @SerialName("score") Score,
+    @SerialName("redzone") RedZone,
+    @SerialName("big") Big,
+    @SerialName("turnover") Turnover,
+    Unknown,
+}
+
+@Serializable
+enum class PlaySide {
+    @SerialName("me") Me,
+    @SerialName("opp") Opp,
+    Unknown,
+}
+
+/** A scoring or red-zone play stamped with wallTime for the client spoiler shield (docs/bridge-api.md). */
+@Serializable
+data class Play(
+    val id: String,
+    val gameId: String,
+    val wallTime: String,
+    val kind: PlayKind = PlayKind.Unknown,
+    val playerId: String? = null,
+    val side: PlaySide? = null,
+    val text: String = "",
+    val fantasyPoints: Double? = null,
+)
+
+@Serializable
+enum class ChatKind {
+    @SerialName("text") Text,
+    @SerialName("taunt") Taunt,
+    @SerialName("gloat") Gloat,
+    @SerialName("event") Event,
+    Unknown,
+}
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val leagueId: String,
+    val userId: String,
+    val userName: String,
+    val teamName: String = "",
+    val text: String,
+    val wallTime: String,
+    val kind: ChatKind = ChatKind.Text,
+    val refPlayId: String? = null,
+    val reactions: Map<String, Int> = emptyMap(),
+)
+
+@Serializable
+enum class PresenceDevice {
+    @SerialName("tv") Tv,
+    @SerialName("phone") Phone,
+    @SerialName("web") Web,
+    Unknown,
+}
+
+@Serializable
+data class Presence(
+    val userId: String,
+    val name: String,
+    val teamName: String = "",
+    val gameId: String? = null,
+    val channelLabel: String? = null,
+    val delaySec: Int? = null,
+    val device: PresenceDevice = PresenceDevice.Tv,
+)

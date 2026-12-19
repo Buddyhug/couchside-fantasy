@@ -132,12 +132,25 @@ class FantasyModel(
 
     fun setAutoFollow(on: Boolean) = update { it.copy(autoFollow = on) }
 
+    fun setSpoilerShield(on: Boolean) = update { it.copy(spoilerShield = on) }
+
+    fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 120)) }
+
     fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
         update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }
 
     /** Tells the bridge to pin [channelId] on [sourceId] for [gameId], or null to clear the manual pick. */
     fun sendMatchOverride(gameId: String, sourceId: String?, channelId: String?): Boolean =
         socket?.send(BridgeProtocol.matchOverride(gameId, sourceId, channelId)) == true
+
+    fun sendWatching(gameId: String?, channelLabel: String?, delaySec: Int?): Boolean =
+        socket?.send(BridgeProtocol.watching(gameId, channelLabel, delaySec)) == true
+
+    fun sendChat(text: String, kind: String = "text", refPlayId: String? = null): Boolean =
+        socket?.send(BridgeProtocol.chatSend(text, kind, refPlayId)) == true
+
+    fun sendReaction(messageId: String, emoji: String): Boolean =
+        socket?.send(BridgeProtocol.chatReact(messageId, emoji)) == true
 
     private fun update(change: (BridgeSettings) -> BridgeSettings) {
         val next = change(settings)

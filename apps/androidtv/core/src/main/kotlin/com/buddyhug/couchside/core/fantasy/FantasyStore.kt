@@ -55,6 +55,14 @@ data class FantasyState(
     val games: Map<String, Game> = emptyMap(),
     /** Each game's matched channels on the bridge's sources, best first. */
     val matches: List<ChannelMatch> = emptyList(),
+    /** Recent league chat messages, oldest first. */
+    val chat: List<ChatMessage> = emptyList(),
+    /** Connected leaguemates and what they're watching. */
+    val presence: List<Presence> = emptyList(),
+    /** Recent plays from the bridge (newest first), held by the spoiler shield before display. */
+    val plays: List<Play> = emptyList(),
+    /** Unread chat count shown on the floating island while chat is closed. */
+    val unreadChat: Int = 0,
     val problem: BridgeProblem? = null,
     /** Newest first. */
     val changes: List<PointsChange> = emptyList(),
@@ -62,6 +70,9 @@ data class FantasyState(
     fun game(id: String?): Game? = id?.let { games[it] }
 
     fun matchesFor(gameId: String): List<ChannelMatch> = matches.filter { it.gameId == gameId }
+
+    fun watchersOf(gameId: String): List<Presence> =
+        presence.filter { it.gameId == gameId && it.userId != following?.teamId }
 }
 
 object Fantasy {
@@ -76,6 +87,8 @@ object Fantasy {
             matchup = message.matchup,
             games = message.games.associateBy { it.id },
             matches = message.matches,
+            chat = message.chatRecent,
+            presence = message.presence,
             problem = null,
             // A reconnect brings the same matchup back: the feed carries on.
             changes = if (sameMatchup(state.matchup, message.matchup)) state.changes else emptyList(),
@@ -91,6 +104,16 @@ object Fantasy {
         )
         is ServerMessage.GameChanged -> state.copy(games = state.games + (message.game.id to message.game))
         is ServerMessage.MatchesChanged -> state.copy(matches = message.matches)
+        is ServerMessage.PlayArrived -> state.copy(plays = (listOf(message.play) + state.plays).take(MAX_CHANGES))
+        is ServerMessage.ChatArrived -> {
+            val isOwn = message.message.userId == state.following?.teamId
+            val updated = (state.chat.filterNot { it.id == message.message.id } + message.message).takeLast(50)
+            state.copy(chat = updated, unreadChat = if (isOwn) state.unreadChat else state.unreadChat + 1)
+        }
+        is ServerMessage.Reacted -> state.copy(
+            chat = state.chat.map { if (it.id == message.messageId) it.copy(reactions = message.reactions) else it },
+        )
+        is ServerMessage.PresenceChanged -> state.copy(presence = message.presence)
         is ServerMessage.Error -> state.copy(problem = BridgeProblem(message.code, message.message))
         is ServerMessage.Unsupported -> state.copy(
             problem = BridgeProblem(
@@ -128,6 +151,8 @@ class FantasyStore(private val clock: () -> Instant = Instant::now) {
     fun apply(message: ServerMessage) = mutable.update { Fantasy.reduce(it, message, clock()) }
 
     fun link(link: BridgeLink) = mutable.update { it.copy(link = link) }
+
+    fun markChatRead() = mutable.update { if (it.unreadChat == 0) it else it.copy(unreadChat = 0) }
 
     /** Unpaired or signed out: nothing of the old matchup stays. */
     fun clear(link: BridgeLink = BridgeLink.Off) {

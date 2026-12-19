@@ -18,6 +18,10 @@ data class BridgeSettings(
     val islandOpen: Boolean = false,
     /** Auto-follow red-zone alerts (the mockup's A): switches channels when your starter enters the red zone. */
     val autoFollow: Boolean = false,
+    /** Spoiler shield (HANDOFF 4.5): holds plays and play-linked chat until your stream catches up. */
+    val spoilerShield: Boolean = true,
+    /** Manual stream-delay override in seconds; 0 means use measured HLS delay or per-source default. */
+    val delayOverrideSec: Int = 0,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 
