@@ -136,6 +136,8 @@ class FantasyModel(
 
     fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 120)) }
 
+    fun setSwearFilter(on: Boolean) = update { it.copy(swearFilter = on) }
+
     fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
         update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }
 
