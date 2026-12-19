@@ -48,12 +48,14 @@ class MenuAction(val label: String, val color: Color = Palette.text, val onClick
 
 /**
  * A row's actions over the screen, as holding OK opens on other TV apps.
- * Picking one closes the menu first. Back closes it.
+ * Focus starts on the first action, or the one at [focused]. Picking one
+ * closes the menu first. Back closes it.
  */
 @Composable
-fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit) {
+fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit, focused: Int = 0) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val first = remember { FocusRequester() }
+        val start = if (focused in actions.indices) focused else 0
         Panel(Modifier.width(460.dp)) {
             Text(title, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             actions.forEachIndexed { index, action ->
@@ -63,7 +65,7 @@ fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit) 
                         onDismiss()
                         action.onClick()
                     },
-                    modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                    modifier = Modifier.fillMaxWidth().then(if (index == start) Modifier.focusRequester(first) else Modifier),
                     color = action.color,
                 )
             }
