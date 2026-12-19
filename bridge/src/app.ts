@@ -9,11 +9,15 @@ import { Devices, type Device } from './devices.js';
 import { chatWebPage } from './chat/page.js';
 import { ChatStore } from './chat/store.js';
 import type { GameFeed } from './feed/types.js';
+import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
 import type { GuideBook } from './match/guides.js';
 import { DbOverrides, type OverrideStore } from './match/overrides.js';
 import type { DemoLeague } from './replay/demo-league.js';
 import type { RecordedLeagues } from './replay/yahoo-answers.js';
+import { SleeperLeagues } from './sleeper/adapter.js';
+import { SleeperApi } from './sleeper/api.js';
+import { CombinedLeagues } from './sleeper/combined.js';
 import type { Following } from './ws/messages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
 import { registerPairingRoutes } from './pairing/routes.js';
@@ -28,7 +32,7 @@ import { yahooSetup } from './yahoo/setup.js';
 import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
-  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo'>>;
+  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights'>>;
   db: Db;
   /** Defaults to the devices paired with this bridge. */
   verifyDeviceToken?: (token: string) => Device | null;
@@ -147,15 +151,24 @@ export async function buildBridge({
   const saved = (deviceId: string): Following | null => settings?.following(deviceId) ?? null;
   // A replay's stand-in for Yahoo: the made-up league, or Yahoo's recorded answers.
   const replayed = demoLeague ?? recordedYahoo;
+  const sleeper =
+    !replayed && config.sleeperUsername
+      ? new SleeperLeagues({ api: new SleeperApi(fetch), username: config.sleeperUsername, players: () => undefined })
+      : null;
+  const combined = !replayed && (leagues || sleeper) ? new CombinedLeagues(leagues, sleeper) : null;
+  const lights = config.lights?.webhookUrl
+    ? new LightsNotifier({ url: config.lights.webhookUrl, minPoints: config.lights.minPoints, fetch, log: app.log })
+    : null;
   const chat = new ChatStore(db, now);
   const live = new LiveHub({
-    yahoo: replayed ?? leagues,
+    yahoo: replayed ?? combined,
     following: replayed ? (deviceId) => replayFollowing(saved(deviceId), replayed.matchups) : saved,
     projections,
     feed,
     guides,
     overrides: overrides ?? new DbOverrides(db, now),
     chat,
+    ...(lights ? { onPlay: (play) => void lights.notify(play) } : {}),
     now: liveNow ?? now,
     log: app.log,
     cadence,
@@ -178,7 +191,7 @@ export async function buildBridge({
       if (device) claim(device.deviceId);
       return device?.deviceId ?? null;
     },
-    leagues: replayed ?? leagues,
+    leagues: replayed ?? combined,
     settings: demoLeague ? NOT_KEPT : settings,
     missing: yahoo.missing,
     onSettingsSaved: (deviceId) => live.settingsChanged(deviceId),

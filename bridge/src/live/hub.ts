@@ -89,6 +89,8 @@ export type LiveHubDeps = {
   overrides?: OverrideStore;
   /** League chat and reactions (Phase 4). When omitted, chat.send / chat.react are ignored. */
   chat?: ChatStore;
+  /** Called for each emitted play (e.g. smart-light TD webhook). */
+  onPlay?: (play: Play) => void;
   /** Times on the win-chance line and kickoff windows. A replay's clock while replaying. */
   now?: () => number;
   log: { warn(details: object, message: string): void };
@@ -643,6 +645,7 @@ export class LiveHub {
       for (const play of detectPlays(before, matchup, new Date(this.now()).toISOString())) {
         const encoded = playMessage(play);
         for (const conn of followers) if (conn.ready) send(conn, encoded);
+        this.deps.onPlay?.(play);
       }
     }
   }
