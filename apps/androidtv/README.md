@@ -2,12 +2,13 @@
 
 The Android TV app, for the NVIDIA Shield. Since December 11, 2026 the Shield is the main TV and the Apple TV app ([../tvos/README.md](../tvos/README.md)) is paused. It's the same lean Couchside, in Kotlin: live TV from your own sources, now and next, and the player come first, then the fantasy overlay ([HANDOFF.md §4.4](../../HANDOFF.md)).
 
-**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
+**Status:** Phase 0. Add a source, either an Xtream login (typed, or read out of a pasted link) or an M3U playlist with an XMLTV guide, such as Channels DVR. Browse its folders and channels with what's on now and next, and play a channel. Edit the channel list: hide, rename, renumber and reorder folders and channels, add favorites, and pick another guide when a match is wrong ([below](#editing-channels)). Sources are saved on the Shield, encrypted. It builds on every push ([CI](#building)).
 
 Tried on the Shield on December 11, 2026, against a made-up test server on the PC: adding both kinds of source, folders, now and next, playing a channel, changing channels, a channel the server refuses, and removing a source. Not yet with a real provider.
 
+The channel editor was tried on December 13, 2026 on the PC's Android emulator, with its screen set to 1920×1080, against the same test server: every kind of edit for both kinds of source, moving with the D-pad, both guide pickers, undoing, and edits kept after Couchside restarts. Not yet on the Shield itself.
+
 Not built yet:
-- The channel editor the Apple TV app has (hide, rename, renumber, reorder, favorites).
 - A full guide grid. The channel list shows only now and next.
 - Movies, series and app-only sources.
 
@@ -15,14 +16,14 @@ Not built yet:
 
 | Path | What it is |
 |---|---|
-| `core/` | The logic with no screen: the Xtream and M3U/XMLTV clients, now and next, channel lists. It's a Kotlin port of `CouchsideKit`, and its tests read CouchsideKit's fixtures (`apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/`), so both apps are checked against the same answers. Plain JVM, so its tests run anywhere. |
+| `core/` | The logic with no screen: the Xtream and M3U/XMLTV clients, now and next, channel lists and their edits. It's a Kotlin port of `CouchsideKit`, and its tests read CouchsideKit's fixtures (`apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/`), so both apps are checked against the same answers. Plain JVM, so its tests run anywhere. |
 | `app/` | The Android TV app: Jetpack Compose with TV Material, Media3 (ExoPlayer) for playback, OkHttp for the network and Coil for logos. |
-| `app/.../data/` | `SourceStore` (the encrypted sources file) and `OkHttpGetting` (core's HTTP on OkHttp). |
-| `app/.../model/` | `AppModel`: the saved sources, and the folders, channels and guides loaded from them. |
+| `app/.../data/` | `SourceStore` (the encrypted sources file), `ChannelEditStore` (each source's channel edits) and `OkHttpGetting` (core's HTTP on OkHttp). |
+| `app/.../model/` | `AppModel`: the saved sources and their edits, and the folders, channels and guides loaded from them. |
 | `app/.../playback/` | `LivePlayback`: ExoPlayer for one live channel, with the retries described below. |
-| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, adding a source, source details, typing. |
+| `app/.../ui/` | The screens: welcome, home (Live TV and Sources), channel list, player, adding a source, source details, typing, and the channel editor (`SourceEditorScreen`, `FolderEditorScreen`, `ChannelEditorScreen`, `GuidePickerScreen`, with their shared parts in `EditorParts.kt`). |
 
-The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), and it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
+The core has a few things CouchsideKit doesn't yet: it reads links with the login in their path (`/playlist/<username>/<password>/m3u_plus`), it reads gzip-compressed XMLTV guides, it decodes long channel lists off the main thread, it asks again as other players when a server turns Couchside away (`PlayerAgent`, below), it tries a provider's link the other way, as a playlist or as an Xtream login, when the first way is turned away (`NewSource.kt`, below), it stops reading an answer held in memory at 16 MB (`MAX_RESPONSE_BYTES`, below), it reads an Xtream server's whole channel list from a file a channel at a time, so that limit doesn't apply to it (`liveStreams()` with no folder), and it skips a saved guide choice it doesn't know rather than losing the source's other edits (`ChannelEdits.fromStorageBytes`). With that, `XtreamException.LoginRejected` keeps the HTTP status it came with, and an Xtream 4xx is worded as a refusal rather than "try again in a minute". Bring them to CouchsideKit when the Apple TV app picks up again.
 
 ## Building
 
@@ -76,9 +77,26 @@ Each field opens a typing screen. The Shield's keyboard works with the remote, b
 
 **Big playlists.** An answer Couchside holds in memory stops at 16 MB (`MAX_RESPONSE_BYTES` and `readAtMost` in `Http.kt`). A provider's playlist that lists every movie and series too can run to 100 MB, and a 91 MB one once made the Shield run out of memory and close Couchside. A playlist over the limit is now a problem that says so, and when its link carries an Xtream login, Couchside adds that login instead, the same way as above, since an Xtream login loads its channels a folder at a time. Guides go to a file and are read from there, so the limit doesn't apply to them.
 
+## Editing channels
+
+A source's channel list can be edited on the Shield without changing the source. In Live TV, **Edit folders and channels** under a source opens the editor. Holding down OK on a folder or channel in Live TV offers the quick changes: hide it, add it to Favorites, or edit it.
+
+- **Folders** (Xtream categories, M3U groups): show or hide, rename, put in order.
+- **Channels:** show or hide, rename, renumber, put in order, move to another folder, add to Favorites. A folder's shown channels can be numbered in order from a starting number.
+- **Guide**, when a channel's match is wrong: another channel's guide (Xtream), another channel in the source's XMLTV guide (M3U), or none. The picker lists 300 at a time, and searching finds the others.
+- **Undo:** for a channel, a folder, or every change to a source.
+
+To move a folder or channel, hold down OK on it and choose Move, then press up or down and it follows. OK puts it down, and Back puts it back. `MoveMode` in the core keeps the order while it moves.
+
+It's the Apple TV app's editor ([../tvos/README.md](../tvos/README.md#editing-channels)), with the same rules for how edits apply (`EditedChannelList`), the same keys for channels (`ChannelKey`) and the same JSON, and the core runs the Swift tests, ported. What's different on the Shield:
+- **Where edits are kept.** Each source's edits are a file of their own in the app's no-backup folder (`channel-edits/<source id>.json`), written off the main thread. One source's edits are still capped at 256 KB, but there's no cap on every source's together: that one comes from tvOS's small settings store, and Android doesn't clear an app's files when space runs low. Removing a source removes its file. Android backup is off, so uninstalling Couchside loses them.
+- **Loading.** The Apple TV app loads an Xtream source's whole channel list. The Shield keeps loading a folder at a time, and loads the whole list only when an edit needs it: for Favorites, for a folder with channels moved into it, and for the guide picker. A provider with thousands of channels sends that list as one answer bigger than the 16 MB limit (below), so it goes to a file and is read a channel at a time.
+- **The remote.** Holding down OK takes the place of holding down the touch surface, and the D-pad moves a folder or channel. The editor's questions and menus open over the screen.
+
 ## The remote
 
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
+- **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
 - **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK, Left, Right or Info shows the channel banner for 4 seconds. When a channel won't play, OK tries it again.
 
 ## Playback
@@ -90,4 +108,5 @@ Xtream channels are asked for as MPEG-TS when the provider allows it, since ExoP
 - Sources, logins included, are saved in one file in the app's no-backup folder, encrypted with AES-GCM under a key that lives in the Android Keystore and never leaves the Shield. Android backup is off.
 - No login shows on screen. A pasted link shows only its server, and the password shows as dots.
 - `XtreamCredentials` leaves the login out of `toString()`. Stream and API addresses carry it, so they never go into logs or error messages.
+- Channel edits aren't encrypted, because they hold no login: they name channels by their Xtream stream id or a hash of their stream address's path (`ChannelKey`), never by the address.
 - Plain `http://` is allowed, because most IPTV servers and Channels DVR use it.

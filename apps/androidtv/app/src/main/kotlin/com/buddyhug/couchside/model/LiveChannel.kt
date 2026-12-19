@@ -2,15 +2,25 @@ package com.buddyhug.couchside.model
 
 import com.buddyhug.couchside.core.channels.ChannelKey
 import com.buddyhug.couchside.core.channels.ChannelList
+import com.buddyhug.couchside.core.channels.EditedChannel
+import com.buddyhug.couchside.core.channels.GuideChoice
+import com.buddyhug.couchside.core.channels.SourceChannel
+import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.m3u.M3UChannel
 import com.buddyhug.couchside.core.m3u.M3UPlaylist
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
 
-/** A channel from any kind of source, as the channel lists show it. */
+/** A channel from any kind of source, as the channel lists show it, with the person's edits. */
 data class LiveChannel(
     /** Its key in the source's channel list ([ChannelKey]). */
     val id: String,
     val origin: Origin,
+    /** The name given in Couchside, shown in place of the source's. */
+    val editedName: String? = null,
+    /** The number given in Couchside, shown in place of the source's. */
+    val editedNumber: String? = null,
+    /** The guide picked by hand, if one was. */
+    val guide: GuideChoice? = null,
 ) {
     sealed interface Origin {
         data class Xtream(val stream: XtreamLiveStream) : Origin
@@ -19,15 +29,20 @@ data class LiveChannel(
         data class M3U(val channel: M3UChannel) : Origin
     }
 
+    /** The name to show. */
     val name: String
+        get() = editedName ?: sourceName
+
+    /** The name the source gives it. */
+    val sourceName: String
         get() = when (origin) {
             is Origin.Xtream -> origin.stream.name
             is Origin.M3U -> origin.channel.name
         }
 
-    /** The number the source gives it, such as 4 or 2.1. */
+    /** The number to show, such as 4 or 2.1. */
     val number: String?
-        get() = when (origin) {
+        get() = editedNumber ?: when (origin) {
             is Origin.Xtream -> origin.stream.number?.toString()
             is Origin.M3U -> origin.channel.number
         }
@@ -37,20 +52,63 @@ data class LiveChannel(
             is Origin.Xtream -> origin.stream.iconUrl
             is Origin.M3U -> origin.channel.logoUrl
         }
+
+    /** The channel with the person's edits to it. */
+    fun withEdits(edited: EditedChannel) = copy(editedName = edited.name, editedNumber = edited.number, guide = edited.guide)
 }
 
-/** An M3U source's playlist as folders and channels. */
-internal class LoadedPlaylist(val list: ChannelList, private val channels: Map<String, LiveChannel>) {
-    /** A folder's channels, in playlist order. */
+/** What a channel list shows: one folder's channels, or a source's favorites. */
+sealed interface ChannelListContent {
+    data class Folder(val folder: SourceFolder) : ChannelListContent
+
+    data object Favorites : ChannelListContent
+}
+
+/**
+ * Channels as a source gives them: a [ChannelList] for the person's edits
+ * to apply to, and each channel to play. It's an M3U source's playlist, an
+ * Xtream source's whole list, or one Xtream folder's channels.
+ */
+class LoadedChannels(
+    val list: ChannelList,
+    private val channels: Map<String, LiveChannel>,
+    /** Whether it has every channel the source has, not just one folder's. */
+    val isWhole: Boolean,
+) {
+    /** A folder's channels as the source gives them, in its order. */
     fun channels(folderId: String): List<LiveChannel> = list.channels(folderId).mapNotNull { channels[it.id] }
 
+    /** The channel with this key, as the source gives it. */
+    fun channel(id: String): LiveChannel? = channels[id]
+
+    /** The channels to play for these, with their edits. */
+    fun live(edited: List<EditedChannel>): List<LiveChannel> = edited.mapNotNull { channel -> channels[channel.id]?.withEdits(channel) }
+
     companion object {
-        fun of(playlist: M3UPlaylist): LoadedPlaylist {
+        val EMPTY = LoadedChannels(ChannelList(emptyList()), emptyMap(), isWhole = true)
+
+        fun of(playlist: M3UPlaylist): LoadedChannels {
             val channels = HashMap<String, LiveChannel>()
             for ((key, channel) in ChannelKey.m3u(playlist.channels).zip(playlist.channels)) {
-                channels[key] = LiveChannel(key, LiveChannel.Origin.M3U(channel))
+                channels.putIfAbsent(key, LiveChannel(key, LiveChannel.Origin.M3U(channel)))
             }
-            return LoadedPlaylist(ChannelList.of(playlist), channels)
+            return LoadedChannels(ChannelList.of(playlist), channels, isWhole = true)
+        }
+
+        /**
+         * An Xtream source's [folders] and [streams]. Each stream is in its
+         * own category, or in [folderId] when they're that folder's: a
+         * folder's channels stay in it, whatever their categories say.
+         */
+        fun of(folders: List<SourceFolder>, streams: List<XtreamLiveStream>, folderId: String? = null): LoadedChannels {
+            val channels = HashMap<String, LiveChannel>()
+            val sourceChannels = ArrayList<SourceChannel>(streams.size)
+            for (stream in streams) {
+                val key = ChannelKey.xtream(stream)
+                if (channels.putIfAbsent(key, LiveChannel(key, LiveChannel.Origin.Xtream(stream))) != null) continue
+                sourceChannels += SourceChannel(key, stream.name, stream.number?.toString(), folderId ?: stream.categoryId.orEmpty())
+            }
+            return LoadedChannels(ChannelList(folders, sourceChannels), channels, isWhole = folderId == null)
         }
     }
 }

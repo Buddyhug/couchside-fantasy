@@ -42,11 +42,12 @@ fun rememberMinuteClock(): State<Instant> = produceState(Instant.now()) {
  * A channel's guide, loaded when it's first shown and again each time it
  * goes stale, for as long as it's on screen. Guides are cached for every
  * list, so a row that scrolls back into view doesn't ask the server again.
- * Stays null for a source without a guide.
+ * Stays null for a source without a guide. A guide picked for the channel
+ * by hand loads in place of its own.
  */
 @Composable
 fun rememberGuide(model: AppModel, source: SourceConfig, channel: LiveChannel): State<ChannelGuide?> =
-    produceState<ChannelGuide?>(null, source.id, channel.id) {
+    produceState<ChannelGuide?>(null, source.id, channel.id, channel.guide) {
         while (true) {
             val latest = try {
                 model.guide(channel, source)
