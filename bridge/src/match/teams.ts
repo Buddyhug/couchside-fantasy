@@ -4,7 +4,8 @@
  * `abbr` is ESPN's, as the game feed gives it (`TeamRef.abbr`). `place` and `nickname`
  * are how listings usually write a team; `aliases` holds the other names they use. Two
  * places are shared, New York and Los Angeles, so a place alone never settles which
- * team a listing means. Checked against the 2026 season's teams.
+ * team a listing means. All 32 abbreviations and nicknames were checked against ESPN's
+ * scoreboard on 14 Dec 2026 (the feed fixtures and the 10 Dec recording).
  */
 export type NflTeam = { abbr: string; place: string; nickname: string; aliases: string[] };
 

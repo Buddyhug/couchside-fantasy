@@ -128,6 +128,17 @@ Each is kept only when it changed since the last read, and a read that fails is 
 
 The recording names each source by its server only, never a link or a login. `--no-guides` leaves the guides out. A guide sample from a recording has to be scrubbed before it becomes a fixture: made-up channel names and ids, and no links (test/fixtures/README.md).
 
+### Check the matcher against a recorded day
+
+Phase 3's checklist wants each game matched to the right channel for 90% of a Sunday's games. After a game day recorded with your guides:
+
+```sh
+npm run matches -- data/recordings/2026-12-20_08-00.jsonl.br
+npm run matches -- data/recordings/2026-12-20_08-00.jsonl.br --why   # what each pick scored on
+```
+
+It lists each game the guides covered with its channels, best first (HANDOFF 4.3 has the rules), and for a game without one, the listings that came closest and why they fell short. Check each pick against what was really on. It reads only the recording.
+
 ## Watch it live
 
 A paired device that connects to `/ws` gets a `snapshot`: the matchup it follows and this week's games. After that it gets a `game` for every game that changes and the whole `matchup` whenever anything in it does (docs/bridge-api.md). The bridge reads ESPN's scoreboard and Yahoo only while a device is connected, at the pace HANDOFF 4.1 sets.

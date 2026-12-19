@@ -1,0 +1,233 @@
+/**
+ * Game ↔ channel matching (HANDOFF 4.3): which channels, on which sources, show each
+ * game, from each source's channel list and the programs in its guide.
+ *
+ * A program is a candidate for a game when it's on between 30 minutes before kickoff and
+ * 4 hours after. It scores:
+ *   +3  both teams in the title or subtitle (+2 when one of them is only in the description)
+ *   +1  a football or NFL category
+ *   +1  the channel's group is a sports or NFL group
+ *   +1  the channel's name says UHD or 4K
+ *   −5  the title, subtitle or a category says pregame, postgame, highlights, replay or
+ *       classic (HANDOFF's list), or RedZone, whip-around, college or NCAA: those name
+ *       teams without being their game, and college teams share NFL nicknames
+ * and is a match at 3 or more. Both teams have to be named, whatever the rest adds up to.
+ * A team named only by its place or abbreviation ("Los Angeles at Dallas") could be
+ * another sport's, so then the program also has to say football or NFL somewhere.
+ */
+import { onBetween } from '../epg/nfl.js';
+import type { GuideChannel, GuideProgram } from '../epg/types.js';
+import type { Game, TeamRef } from '../feed/types.js';
+import { NFL_TEAMS } from './teams.js';
+
+/** docs/bridge-api.md's ChannelMatch. */
+export type ChannelMatch = {
+  gameId: string;
+  sourceId: string;
+  channelId: string;
+  channelNumber?: number;
+  channelName: string;
+  confidence: number;
+  isManual: boolean;
+  quality?: 'uhd' | 'hd' | 'sd';
+};
+
+/** One source's channels and guide, as the matcher reads them. */
+export type SourceGuide = {
+  sourceId: string;
+  /** Source.priority: the lower number wins. */
+  priority: number;
+  channels: readonly GuideChannel[];
+  programs: readonly GuideProgram[];
+};
+
+/** A channel picked by hand for a game (match.override). It always comes first. */
+export type ChannelOverride = { gameId: string; sourceId: string; channelId: string };
+
+/** How one program on one channel scored for a game, and why, for tuning and for npm run matches. */
+export type Candidate = {
+  sourceId: string;
+  priority: number;
+  channel: GuideChannel;
+  program: GuideProgram;
+  score: number;
+  reasons: string[];
+  accepted: boolean;
+};
+
+const MINUTE = 60_000;
+/** Programs on from this long before kickoff... */
+export const BEFORE_KICKOFF_MS = 30 * MINUTE;
+/** ...to this long after are candidates (HANDOFF 4.3, step 1). */
+export const AFTER_KICKOFF_MS = 240 * MINUTE;
+/** The score a match needs (HANDOFF 4.3, step 4). */
+export const ACCEPT_AT = 3;
+/** Both teams in the title, a football category, a sports group and UHD. Confidence is a share of this. */
+const TOP_SCORE = 6;
+/** The most matches kept for one game: an IPTV provider can list the same game on dozens of local channels. */
+const MAX_PER_GAME = 10;
+
+const NOT_THE_GAME = /\b(?:pre-?game|post-?game|highlights?|replay|classic|red ?zone|whip-?around|college|NCAA)\b/i;
+const FOOTBALL = /\b(?:NFL|football)\b/i;
+const SPORTS_GROUP = /\b(?:sports?|NFL)\b/i;
+const UHD = /\b(?:4K|UHD)\b/i;
+const HD = /\b(?:FHD|HD|1080[pi]?|720p)\b/i;
+const SD = /\bSD\b/i;
+const QUALITY_RANK = { uhd: 0, hd: 1, sd: 2 } as const;
+const NEVER = /(?!)/;
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * How listings name a team. A nickname or alias ("Bengals", "Niners") is sure; a place
+ * ("Cincinnati") or an abbreviation ("CIN", matched in capitals only) could be someone else.
+ */
+type TeamWords = { sure: RegExp; unsure: RegExp[] };
+
+function teamWords(ref: TeamRef): TeamWords {
+  const team = NFL_TEAMS.find((t) => t.abbr === ref.abbr);
+  // ESPN's names are its own text: an empty one would make a pattern that matches everything.
+  const names = (team ? [team.nickname, ...team.aliases] : [ref.name]).map((n) => n.trim()).filter(Boolean);
+  const abbr = ref.abbr.trim();
+  return {
+    sure: names.length > 0 ? new RegExp(`\\b(?:${names.map(escape).join('|')})\\b`, 'i') : NEVER,
+    unsure: [...(team ? [new RegExp(`\\b${escape(team.place)}\\b`, 'i')] : []), ...(abbr ? [new RegExp(`\\b${escape(abbr)}\\b`)] : [])],
+  };
+}
+
+function named(text: string | undefined, words: TeamWords): 'sure' | 'unsure' | undefined {
+  if (!text) return undefined;
+  if (words.sure.test(text)) return 'sure';
+  return words.unsure.some((w) => w.test(text)) ? 'unsure' : undefined;
+}
+
+/** A program's score for a game, before the channel's part. Undefined when it doesn't name both teams. */
+function programScore(program: GuideProgram, home: TeamWords, away: TeamWords): { score: number; reasons: string[] } | undefined {
+  const headline = program.subTitle ? `${program.title} ${program.subTitle}` : program.title;
+  const homeInTitle = named(headline, home);
+  const awayInTitle = named(headline, away);
+  const homeAnywhere = homeInTitle ?? named(program.desc, home);
+  const awayAnywhere = awayInTitle ?? named(program.desc, away);
+  if (!homeAnywhere || !awayAnywhere) return undefined;
+
+  const footballCategory = (program.categories ?? []).some((c) => FOOTBALL.test(c));
+  const saysFootball = footballCategory || FOOTBALL.test(headline) || (program.desc !== undefined && FOOTBALL.test(program.desc));
+  if ((homeAnywhere === 'unsure' || awayAnywhere === 'unsure') && !saysFootball) return undefined;
+
+  const reasons: string[] = [];
+  let score: number;
+  if (homeInTitle && awayInTitle) {
+    score = 3;
+    reasons.push('both teams in the title');
+  } else {
+    score = 2;
+    reasons.push('both teams, one only in the description');
+  }
+  if (footballCategory) {
+    score += 1;
+    reasons.push('a football category');
+  }
+  const notTheGame = NOT_THE_GAME.exec(headline) ?? (program.categories ?? []).map((c) => NOT_THE_GAME.exec(c)).find(Boolean);
+  if (notTheGame) {
+    score -= 5;
+    reasons.push(`not the game itself ("${notTheGame[0]}")`);
+  }
+  return { score, reasons };
+}
+
+/** A channel's quality, from its name. */
+export function qualityOf(name: string): ChannelMatch['quality'] {
+  if (UHD.test(name)) return 'uhd';
+  if (HD.test(name)) return 'hd';
+  if (SD.test(name)) return 'sd';
+  return undefined;
+}
+
+/**
+ * Every program that names both teams and is on around the game's kickoff, scored, on
+ * each channel that carries it: one candidate per channel, its best. Accepted ones first.
+ */
+export function candidatesFor(game: Game, guides: readonly SourceGuide[]): Candidate[] {
+  const kickoff = Date.parse(game.kickoff);
+  const home = teamWords(game.home);
+  const away = teamWords(game.away);
+  const found: Candidate[] = [];
+
+  for (const guide of guides) {
+    const carriers = new Map<string, GuideChannel[]>();
+    for (const channel of guide.channels) {
+      if (!channel.guideId) continue;
+      const list = carriers.get(channel.guideId) ?? [];
+      list.push(channel);
+      carriers.set(channel.guideId, list);
+    }
+    const best = new Map<string, Candidate>();
+    for (const program of guide.programs) {
+      const channels = carriers.get(program.channel);
+      if (!channels || !onBetween(program, kickoff - BEFORE_KICKOFF_MS, kickoff + AFTER_KICKOFF_MS)) continue;
+      const scored = programScore(program, home, away);
+      if (!scored) continue;
+      for (const channel of channels) {
+        let score = scored.score;
+        const reasons = [...scored.reasons];
+        if (channel.group && SPORTS_GROUP.test(channel.group)) {
+          score += 1;
+          reasons.push('a sports group');
+        }
+        if (UHD.test(channel.name)) {
+          score += 1;
+          reasons.push('a UHD channel');
+        }
+        const before = best.get(channel.id);
+        if (!before || score > before.score) {
+          best.set(channel.id, { sourceId: guide.sourceId, priority: guide.priority, channel, program, score, reasons, accepted: score >= ACCEPT_AT });
+        }
+      }
+    }
+    found.push(...best.values());
+  }
+  return found.sort((a, b) => Number(b.accepted) - Number(a.accepted) || order(a, b));
+}
+
+/**
+ * Each game's channels, best first (HANDOFF 4.3, step 5): a manual pick, then by source
+ * priority, quality and confidence. Games no source shows have no matches.
+ */
+export function matchChannels(games: readonly Game[], guides: readonly SourceGuide[], overrides: readonly ChannelOverride[] = []): ChannelMatch[] {
+  const matches: ChannelMatch[] = [];
+  for (const game of games) {
+    const picked = overrides.find((o) => o.gameId === game.id);
+    const pickedChannel = picked ? guides.find((g) => g.sourceId === picked.sourceId)?.channels.find((c) => c.id === picked.channelId) : undefined;
+    const forGame: ChannelMatch[] = [];
+    if (picked && pickedChannel) forGame.push(toMatch(game, picked.sourceId, pickedChannel, 1, true));
+    for (const candidate of candidatesFor(game, guides)) {
+      if (!candidate.accepted || forGame.length >= MAX_PER_GAME) continue;
+      if (picked && candidate.sourceId === picked.sourceId && candidate.channel.id === picked.channelId) continue;
+      forGame.push(toMatch(game, candidate.sourceId, candidate.channel, Math.min(1, candidate.score / TOP_SCORE), false));
+    }
+    matches.push(...forGame);
+  }
+  return matches;
+}
+
+function toMatch(game: Game, sourceId: string, channel: GuideChannel, confidence: number, isManual: boolean): ChannelMatch {
+  const match: ChannelMatch = { gameId: game.id, sourceId, channelId: channel.id, channelName: channel.name, confidence: Math.round(confidence * 100) / 100, isManual };
+  const number = channel.number === undefined ? NaN : Number(channel.number);
+  if (Number.isFinite(number)) match.channelNumber = number;
+  const quality = qualityOf(channel.name);
+  if (quality) match.quality = quality;
+  return match;
+}
+
+/** Source priority, then quality, then score, then channel number and name, so the order never wobbles. */
+function order(a: Candidate, b: Candidate): number {
+  const rank = (c: Candidate) => {
+    const q = qualityOf(c.channel.name);
+    return q === undefined ? 3 : QUALITY_RANK[q];
+  };
+  const number = (c: Candidate) => {
+    const n = c.channel.number === undefined ? NaN : Number(c.channel.number);
+    return Number.isFinite(n) ? n : Infinity;
+  };
+  return a.priority - b.priority || rank(a) - rank(b) || b.score - a.score || number(a) - number(b) || a.channel.name.localeCompare(b.channel.name);
+}

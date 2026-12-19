@@ -16,6 +16,7 @@
     "pair": "tsx src/cli/pair.ts",
     "follow": "tsx src/cli/follow.ts",
     "check": "tsx src/cli/check.ts",
+    "matches": "tsx src/cli/matches.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json"

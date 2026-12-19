@@ -95,7 +95,7 @@ Everything in the mockup is fake data driven by a small simulator in its `<scrip
 | `yahoo/` | OAuth 2.0 authorization-code flow and token refresh, plus league, team, roster, matchup and player-points fetches. Normalize to the models in `docs/bridge-api.md`. *Built: sign-in and pairing, `GET /leagues`, and the week's matchup with both rosters and their points. Yahoo's API projects each team's week but not each player's (§10, question 7).* |
 | `feed/` | A `GameFeed` interface plus one adapter. Each game exposes: id, teams, score, quarter, clock, status, possession, down, distance, yard line, red-zone flag, kickoff time. **Prototype adapter:** an unofficial public scoreboard JSON (ESPN's is the common choice). It's unofficial and can change without warning, so keep it behind the interface so a licensed feed can replace it. |
 | `epg/` | Fetch and parse XMLTV and M3U from each configured source, refreshed hourly. *Built: reading each source in `.env` (an Xtream login, or an M3U playlist with its XMLTV guide), with `npm run check` showing what they list and `npm run record` keeping their channel lists and NFL listings on game days. The hourly refresh comes with live matching.* |
-| `match/` | Map **player → game** (via the player's NFL team in that week's schedule) and **game → channels** (see 4.3). *Player → game built.* |
+| `match/` | Map **player → game** (via the player's NFL team in that week's schedule) and **game → channels** (see 4.3). *Player → game built. Game → channels built (`bridge/src/match/channels.ts`), with `npm run matches` scoring a recorded day; not sent to devices yet.* |
 | `calc/` | Remaining projection, "what you need", win chance and history (see 4.6). *Built, working from Yahoo's team projections until a player-projection source is added (§10, question 7).* |
 | `chat/` | League-only chat, reactions, presence ("who's watching what") and spoiler-shield timestamps. |
 | `push/` | APNs Live Activity updates to the iPhone companion. |
@@ -153,6 +153,12 @@ The input is each source's XMLTV programs. The output is `ChannelMatch {gameId, 
 5. When several matches exist, sort by source `priority`, then by quality. The Guide card shows the best match and the alternatives sit behind "More sources".
 
 Unit-test this with real XMLTV samples, kept under `bridge/test/fixtures/epg/` and scrubbed of credentials.
+
+*Built in `bridge/src/match/channels.ts`, with four additions, to be checked against a real Sunday's guides with `npm run matches`:*
+- *Both teams must be named, whatever the rest adds up to: a football category, a sports group and UHD alone reach 3. The team table is `bridge/src/match/teams.ts`.*
+- *A listing that names a team only in its description scores +2 instead of +3, so it needs one more sign to pass. A team named only by its place or abbreviation ("Los Angeles at Dallas") could be another sport's, so then the listing must also say football or NFL.*
+- *The −5 also covers RedZone, whip-around, college and NCAA, and it reads categories as well as the title and subtitle. RedZone names teams without being their game, and college teams share NFL nicknames (Broncos, Panthers, Falcons, Bears).*
+- *At most 10 channels per game, since an IPTV provider can list one game on dozens of local channels.*
 
 ### 4.4 tvOS app: overlay layer (new)
 
