@@ -12,8 +12,19 @@ class MainActivity : ComponentActivity() {
         val app = application as CouchsideApplication
         setContent {
             CouchsideTheme {
-                CouchsideApp(app.model, app.http)
+                CouchsideApp(app.model, app.fantasy, app.http)
             }
         }
+    }
+
+    // The bridge's socket is open only while Couchside is on screen.
+    override fun onStart() {
+        super.onStart()
+        (application as CouchsideApplication).fantasy.start()
+    }
+
+    override fun onStop() {
+        (application as CouchsideApplication).fantasy.stop()
+        super.onStop()
     }
 }

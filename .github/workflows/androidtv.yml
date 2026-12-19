@@ -1,7 +1,8 @@
 # Tests the Android TV app's logic (the :core module, against the same
-# fixtures as CouchsideKit) and builds the app, on Linux. It runs on every push
-# and pull request that touches the app. The Android build downloads the SDK
-# platform it compiles against (37.1) by itself the first time.
+# fixtures as CouchsideKit and the bridge's protocol snapshot) and builds the
+# app, on Linux. It runs on every push and pull request that touches the app.
+# The Android build downloads the SDK platform it compiles against (37.1) by
+# itself the first time.
 name: Android TV
 
 on:
@@ -9,11 +10,13 @@ on:
     paths:
       - 'apps/androidtv/**'
       - 'apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/**'
+      - 'bridge/test/fixtures/protocol/**'
       - '.github/workflows/androidtv.yml'
   pull_request:
     paths:
       - 'apps/androidtv/**'
       - 'apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/**'
+      - 'bridge/test/fixtures/protocol/**'
       - '.github/workflows/androidtv.yml'
   workflow_dispatch:
 

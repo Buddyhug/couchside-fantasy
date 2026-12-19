@@ -55,6 +55,8 @@ dependencies {
     implementation(libs.media3.ui)
 
     implementation(libs.okhttp)
+    // Only to draw the pairing code's QR code.
+    implementation(libs.zxing.core)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.coroutines.android)

@@ -40,6 +40,7 @@ import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.EditedFolder
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.problemText
@@ -48,8 +49,10 @@ import kotlinx.coroutines.launch
 
 private const val LIVE_TV = 0
 private const val SOURCES = 1
+private const val FANTASY = 2
 private const val TAB_LIVE = "tab:live"
 private const val TAB_SOURCES = "tab:sources"
+private const val TAB_FANTASY = "tab:fantasy"
 private const val ADD_XTREAM = "add:xtream"
 private const val ADD_M3U = "add:m3u"
 private const val SEARCH = "search"
@@ -64,14 +67,15 @@ private fun retryKey(source: SourceConfig) = "retry:${source.id}"
 
 private fun sourceKey(source: SourceConfig) = "source:${source.id}"
 
-/** Live TV and Sources, as tabs along the top. */
+/** Live TV, Sources and Fantasy, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun HomeScreen(model: AppModel, navigator: Navigator) {
+fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     var tab by rememberSaveable { mutableIntStateOf(LIVE_TV) }
     val focus = rememberFocusMemory(TAB_LIVE)
     val liveTab = remember { FocusRequester() }
     val sourcesTab = remember { FocusRequester() }
+    val fantasyTab = remember { FocusRequester() }
 
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -79,7 +83,13 @@ fun HomeScreen(model: AppModel, navigator: Navigator) {
             Spacer(Modifier.width(36.dp))
             // Up from the list lands on the tab that's showing.
             Row(
-                Modifier.focusRestorer(if (tab == LIVE_TV) liveTab else sourcesTab),
+                Modifier.focusRestorer(
+                    when (tab) {
+                        LIVE_TV -> liveTab
+                        SOURCES -> sourcesTab
+                        else -> fantasyTab
+                    },
+                ),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 TabChip(
@@ -94,6 +104,12 @@ fun HomeScreen(model: AppModel, navigator: Navigator) {
                     onSelect = { tab = SOURCES },
                     Modifier.focusRequester(sourcesTab).remembersFocus(focus, TAB_SOURCES),
                 )
+                TabChip(
+                    "Fantasy",
+                    selected = tab == FANTASY,
+                    onSelect = { tab = FANTASY },
+                    Modifier.focusRequester(fantasyTab).remembersFocus(focus, TAB_FANTASY),
+                )
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -106,6 +122,7 @@ fun HomeScreen(model: AppModel, navigator: Navigator) {
                 onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
                 onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
             )
+            FANTASY -> FantasyList(fantasy, focus, TAB_FANTASY, navigator)
             else -> SourcesList(
                 model,
                 focus,
@@ -204,6 +221,7 @@ private fun LiveTvList(
             buildSet {
                 add(TAB_LIVE)
                 add(TAB_SOURCES)
+                add(TAB_FANTASY)
                 add(SEARCH)
                 recent.rows.forEach { add(it.key) }
                 for (source in model.sources) {
@@ -363,7 +381,7 @@ private fun SourcesList(
     onAddM3U: () -> Unit,
 ) {
     val keys by remember {
-        derivedStateOf { setOf(TAB_LIVE, TAB_SOURCES, ADD_XTREAM, ADD_M3U) + model.sources.map(::sourceKey) }
+        derivedStateOf { setOf(TAB_LIVE, TAB_SOURCES, TAB_FANTASY, ADD_XTREAM, ADD_M3U) + model.sources.map(::sourceKey) }
     }
     FocusFallback(focus, keys, TAB_SOURCES)
 

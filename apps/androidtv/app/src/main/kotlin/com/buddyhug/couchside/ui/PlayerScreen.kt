@@ -3,35 +3,50 @@ package com.buddyhug.couchside.ui
 import android.content.Context
 import android.view.KeyEvent
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -39,22 +54,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.fantasy.BridgeSettings
+import com.buddyhug.couchside.core.fantasy.FantasyLayout
+import com.buddyhug.couchside.core.fantasy.FantasyState
+import com.buddyhug.couchside.core.fantasy.Game
+import com.buddyhug.couchside.core.fantasy.GameMatch
+import com.buddyhug.couchside.core.fantasy.IslandColumn
+import com.buddyhug.couchside.core.fantasy.Lineup
+import com.buddyhug.couchside.core.fantasy.Matchup
+import com.buddyhug.couchside.core.fantasy.Move
+import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.guide.NowNext
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.playback.LivePlayback
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.time.Instant
 
@@ -68,10 +103,19 @@ private const val WATCHED_AFTER_MS = 5_000L
  * A live channel, full screen. Up and down change the channel within the
  * list it came from; OK shows what's on, or tries again after a problem, and
  * OK again while that shows opens the menu, for a stream's audio and
- * captions. So does the remote's menu button. Back goes back to the list.
+ * captions and the fantasy overlay's layout and look. So does the remote's
+ * menu button. Back goes back to the list.
+ *
+ * With a matchup from the fantasy bridge, the overlay sits over the picture
+ * (HANDOFF 4.4): right opens the panel, where up and down scroll and left
+ * and right change its tab; left opens and closes the island, and holding OK
+ * moves it. Back closes the panel, or stops moving the island, first. In side
+ * by side, the picture moves into a 16:9 frame beside the columns: the video
+ * view stays where it is in the tree and only its frame changes, so the
+ * stream doesn't restart.
  */
 @Composable
-fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onClose: () -> Unit) {
+fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, http: OkHttpClient, onClose: () -> Unit) {
     val source = model.source(screen.sourceId)
     val channels = screen.channels
     if (source == null || channels.isEmpty()) {
@@ -84,8 +128,6 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
     val playback = remember { LivePlayback(context, http, model.trackPreferences) }
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
-    // The menu has something in it: more than one sound, or captions.
-    val hasOptions = playback.audioTracks.size > 1 || playback.captionTracks.isNotEmpty()
     DisposableEffect(playback) {
         onDispose { playback.release() }
     }
@@ -120,6 +162,44 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
         bannerVisible = false
     }
 
+    // The fantasy overlay, when the bridge has a matchup for this TV.
+    val fantasyState by fantasy.store.state.collectAsState()
+    val settings = fantasy.settings
+    val matchup = fantasyState.matchup
+    val overlay = fantasy.paired && matchup != null
+    val now by rememberSecondClock(overlay)
+    val guide by rememberGuide(model, source, channel)
+    val program = guide?.nowNext(now)?.now
+    val gameOnScreen = remember(program, fantasyState.games) {
+        program?.let { GameMatch.gameFor(it.title, it.summary, fantasyState.games.values)?.id }
+    }
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var moving by remember { mutableStateOf(false) }
+    var okHeld by remember { mutableStateOf(false) }
+    val lists = remember { List(3) { LazyListState() } }
+    val scope = rememberCoroutineScope()
+    val side = overlay && settings.layout == OverlayLayout.SideBySide
+    BackHandler(enabled = overlay && (moving || panelOpen)) {
+        if (moving) moving = false else panelOpen = false
+    }
+    val fantasyActions = if (!overlay) {
+        emptyList()
+    } else {
+        listOf(
+            MenuAction(if (side) "Layout: Side by side" else "Layout: Overlay") {
+                fantasy.setLayout(if (side) OverlayLayout.Overlay else OverlayLayout.SideBySide)
+                menus = emptyList()
+            },
+            MenuAction(if (settings.leagueTheme) "Look: Doo Doo & Chuckles" else "Look: Standard") {
+                fantasy.setLeagueTheme(!settings.leagueTheme)
+                menus = emptyList()
+            },
+        )
+    }
+    // The menu has something in it: more than one sound, captions, or the overlay's layout and look.
+    val hasOptions = playback.audioTracks.size > 1 || playback.captionTracks.isNotEmpty() || fantasyActions.isNotEmpty()
+
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -136,45 +216,151 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
         bannerShows += 1
     }
 
-    Box(
+    fun moveIsland(move: Move) {
+        if (side) {
+            when (move) {
+                Move.Left -> fantasy.setIsland(column = IslandColumn.Left)
+                Move.Right -> fantasy.setIsland(column = IslandColumn.Right)
+                else -> Unit
+            }
+        } else {
+            fantasy.setIsland(spot = FantasyLayout.move(settings.islandSpot, move))
+        }
+    }
+
+    val density = LocalDensity.current
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
             .focusRequester(focus)
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                when (event.nativeKeyEvent.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_UP -> step(-1)
-                    KeyEvent.KEYCODE_DPAD_DOWN -> step(1)
-                    KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> step(1)
-                    KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> step(-1)
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> when {
+                val code = event.nativeKeyEvent.keyCode
+                val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                // OK acts when it's let go, so holding it can move the island instead.
+                if (event.type == KeyEventType.KeyUp) {
+                    if (!ok) return@onKeyEvent false
+                    when {
+                        okHeld -> okHeld = false
+                        moving -> moving = false
                         playback.state is LivePlayback.State.Failed -> playback.retry()
                         bannerVisible && hasOptions -> menus = listOf(PlayerMenu.OPTIONS)
                         else -> bannerShows += 1
                     }
+                    return@onKeyEvent true
+                }
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (ok) {
+                    if (event.nativeKeyEvent.repeatCount > 0 && overlay && !okHeld && !moving) {
+                        moving = true
+                        okHeld = true
+                    }
+                    return@onKeyEvent true
+                }
+                if (overlay && moving) {
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> moveIsland(Move.Left)
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> moveIsland(Move.Right)
+                        KeyEvent.KEYCODE_DPAD_UP -> moveIsland(Move.Up)
+                        KeyEvent.KEYCODE_DPAD_DOWN -> moveIsland(Move.Down)
+                        else -> return@onKeyEvent false
+                    }
+                    return@onKeyEvent true
+                }
+                if (overlay && panelOpen) {
+                    val rows = with(density) { 104.dp.toPx() }
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_UP -> scope.launch { lists[tab].animateScrollBy(-rows) }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> scope.launch { lists[tab].animateScrollBy(rows) }
+                        KeyEvent.KEYCODE_DPAD_LEFT -> if (tab > 0) tab -= 1 else panelOpen = false
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (tab < 2) tab += 1
+                        else -> Unit
+                    }
+                    if (code in PANEL_KEYS) return@onKeyEvent true
+                }
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> step(-1)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> step(1)
+                    KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> step(1)
+                    KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> step(-1)
                     KeyEvent.KEYCODE_MENU -> if (hasOptions) menus = listOf(PlayerMenu.OPTIONS) else bannerShows += 1
                     // A remote's own CC or audio-track button goes straight to its list.
                     KeyEvent.KEYCODE_CAPTIONS ->
                         if (playback.captionTracks.isNotEmpty()) menus = listOf(PlayerMenu.CAPTIONS) else bannerShows += 1
                     KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK ->
                         if (playback.audioTracks.size > 1) menus = listOf(PlayerMenu.AUDIO) else bannerShows += 1
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_INFO -> bannerShows += 1
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay) panelOpen = true else bannerShows += 1
+                    KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay) fantasy.setIsland(open = !settings.islandOpen) else bannerShows += 1
+                    KeyEvent.KEYCODE_INFO -> bannerShows += 1
                     else -> return@onKeyEvent false
                 }
                 true
             }
             .focusable(),
     ) {
+        val units = OverlayUnits(maxWidth.value / FantasyLayout.WIDTH)
+        val bug = if (overlay) fantasyState.game(gameOnScreen) else null
+        val frame = if (side) {
+            FantasyLayout.picture(
+                leftOpen = settings.islandColumn == IslandColumn.Left,
+                rightOpen = panelOpen || settings.islandColumn == IslandColumn.Right,
+                under = if (bug != null) FantasyLayout.UNDER_ISLAND + SCOREBUG_HEIGHT else 0f,
+            )
+        } else {
+            FantasyLayout.fullScreen
+        }
+        val moveSpec = tween<Float>(350)
+        val x by animateFloatAsState(frame.x, moveSpec, label = "x")
+        val y by animateFloatAsState(frame.y, moveSpec, label = "y")
+        val w by animateFloatAsState(frame.width, moveSpec, label = "w")
+        val h by animateFloatAsState(frame.height, moveSpec, label = "h")
+        // Read while laying out, not composing, so the frame's animation doesn't recompose the screen.
+        val picture = Modifier
+            .offset { IntOffset(units.dp(x).roundToPx(), units.dp(y).roundToPx()) }
+            .layout { measurable, _ ->
+                val width = units.dp(w).roundToPx()
+                val height = units.dp(h).roundToPx()
+                val placeable = measurable.measure(Constraints.fixed(width, height))
+                layout(width, height) { placeable.place(0, 0) }
+            }
         AndroidView(
             factory = { viewContext -> playerView(viewContext, playback) },
             onRelease = { it.player = null },
-            modifier = Modifier.fillMaxSize(),
+            modifier = picture,
         )
-        when (val state = playback.state) {
-            LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
-            is LivePlayback.State.Failed -> FailedPanel(channel, state.message, Modifier.align(Alignment.Center))
-            LivePlayback.State.Playing -> Unit
+        Box(picture) {
+            when (val state = playback.state) {
+                LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
+                is LivePlayback.State.Failed -> FailedPanel(channel, state.message, Modifier.align(Alignment.Center))
+                LivePlayback.State.Playing -> Unit
+            }
+        }
+        if (overlay) {
+            CompositionLocalProvider(
+                LocalFantasyColors provides if (settings.leagueTheme) FantasyColors.League else FantasyColors.Standard,
+                LocalOverlayUnits provides units,
+                // The theme's 24 sp line height is far too tall for the overlay's small
+                // type, and showed when a line wrapped: space lines by their own size.
+                LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
+            ) {
+                FantasyLayer(
+                    fantasyState,
+                    matchup,
+                    side = side,
+                    panelOpen = panelOpen,
+                    tab = tab,
+                    lists = lists,
+                    moving = moving,
+                    bannerVisible = bannerVisible,
+                    gameOnScreen = gameOnScreen,
+                    bug = bug,
+                    pictureBottom = { y + h },
+                    pictureX = { x },
+                    channel = channel,
+                    now = now,
+                    island = settings,
+                )
+            }
         }
         AnimatedVisibility(
             bannerVisible,
@@ -182,18 +368,122 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, http: OkHttpClient, onC
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            ChannelBanner(channel, source, model, "${index + 1} of ${channels.size}", optionsHint(playback))
+            ChannelBanner(channel, source, model, "${index + 1} of ${channels.size}", optionsHint(playback, overlay))
         }
     }
 
-    PlayerMenus(menus, channel, playback, onMenus = { menus = it })
+    PlayerMenus(menus, channel, playback, fantasyActions, onMenus = { menus = it })
+}
+
+/** The keys the open panel takes for itself. */
+private val PANEL_KEYS = setOf(
+    KeyEvent.KEYCODE_DPAD_UP,
+    KeyEvent.KEYCODE_DPAD_DOWN,
+    KeyEvent.KEYCODE_DPAD_LEFT,
+    KeyEvent.KEYCODE_DPAD_RIGHT,
+)
+
+/** Now, to the second while the overlay shows, for its clocks and the points that just came in. */
+@Composable
+private fun rememberSecondClock(running: Boolean): State<Instant> = produceState(Instant.now(), running) {
+    while (running) {
+        value = Instant.now()
+        delay(1_000)
+    }
+    value = Instant.now()
+}
+
+/**
+ * The overlay's pieces where the layout puts them: over the picture, or in
+ * side by side in the columns beside it, with the scorebug under it.
+ */
+@Composable
+private fun FantasyLayer(
+    state: FantasyState,
+    matchup: Matchup,
+    side: Boolean,
+    panelOpen: Boolean,
+    tab: Int,
+    lists: List<LazyListState>,
+    moving: Boolean,
+    bannerVisible: Boolean,
+    gameOnScreen: String?,
+    bug: Game?,
+    pictureBottom: () -> Float,
+    pictureX: () -> Float,
+    channel: LiveChannel,
+    now: Instant,
+    island: BridgeSettings,
+) {
+    val units = LocalOverlayUnits.current
+    val density = LocalDensity.current.density
+    var islandSize by remember { mutableStateOf(IntSize.Zero) }
+    val islandWidth = units.fromPx(islandSize.width, density)
+    val islandHeight = units.fromPx(islandSize.height, density)
+    val islandRight = side && island.islandColumn == IslandColumn.Right
+
+    if (side || panelOpen) {
+        FantasyTopBar(channel.number, channel.name, matchup.leagueName, now, Modifier.fillMaxWidth())
+    }
+
+    val panelBox = if (side) FantasyLayout.dockedPanel(if (islandRight) islandHeight else null) else FantasyLayout.overlayPanel
+    AnimatedVisibility(
+        panelOpen,
+        Modifier.offset(units.dp(panelBox.x), units.dp(panelBox.y)),
+        enter = fadeIn() + slideInHorizontally { it / 4 },
+        exit = fadeOut() + slideOutHorizontally { it / 4 },
+    ) {
+        FantasyPanel(
+            state,
+            matchup,
+            tab,
+            gameOnScreen,
+            lists[tab],
+            now,
+            Modifier.size(units.dp(panelBox.width), units.dp(panelBox.height)),
+        )
+    }
+
+    val islandBox = if (side) {
+        FantasyLayout.dockedIsland(island.islandColumn, islandHeight)
+    } else {
+        FantasyLayout.island(island.islandSpot, islandWidth, islandHeight)
+    }
+    val spec = tween<Float>(450)
+    val ix by animateFloatAsState(islandBox.x, spec, label = "islandX")
+    val iy by animateFloatAsState(islandBox.y, spec, label = "islandY")
+    Island(
+        state,
+        matchup,
+        open = island.islandOpen,
+        moving = moving,
+        now = now,
+        modifier = Modifier
+            .offset { IntOffset(units.dp(ix).roundToPx(), units.dp(iy).roundToPx()) }
+            .onSizeChanged { islandSize = it }
+            .alpha(if (islandSize == IntSize.Zero) 0f else 1f),
+        width = if (side) units.dp(FantasyLayout.COLUMN) else null,
+    )
+
+    if (bug != null) {
+        val (mine, theirs) = Lineup.inGame(matchup, bug.id)
+        val place = Modifier.offset {
+            val bugX = if (side) pictureX() else FantasyLayout.MARGIN
+            val bugY = if (side) pictureBottom() + FantasyLayout.UNDER_ISLAND else FantasyLayout.HEIGHT - SCOREBUG_BOTTOM - SCOREBUG_HEIGHT
+            IntOffset(units.dp(bugX).roundToPx(), units.dp(bugY).roundToPx())
+        }
+        AnimatedVisibility(side || !bannerVisible, place, enter = fadeIn(), exit = fadeOut()) {
+            ScoreBug(bug, mine.count { it.isPlaying }, theirs.count { it.isPlaying }, now)
+        }
+    }
 }
 
 /** What OK opens while the banner shows, if anything: "OK for audio and captions". */
-private fun optionsHint(playback: LivePlayback): String? {
+private fun optionsHint(playback: LivePlayback, overlay: Boolean): String? {
     val audio = playback.audioTracks.size > 1
     val captions = playback.captionTracks.isNotEmpty()
     return when {
+        overlay -> "→ Fantasy · ← Island · OK for the menu"
         audio && captions -> "OK for audio and captions"
         audio -> "OK for audio"
         captions -> "OK for captions"
@@ -203,12 +493,19 @@ private fun optionsHint(playback: LivePlayback): String? {
 
 /**
  * The info panel's menu, then the audio tracks or the captions to pick from.
+ * The menu also switches the fantasy overlay's layout and look ([extra]).
  * A list opens on the track in use. Back closes the top one of [menus], so
  * from a list the menu opened it's back to the menu, on that list's line.
  * Picking a track closes them all.
  */
 @Composable
-private fun PlayerMenus(menus: List<PlayerMenu>, channel: LiveChannel, playback: LivePlayback, onMenus: (List<PlayerMenu>) -> Unit) {
+private fun PlayerMenus(
+    menus: List<PlayerMenu>,
+    channel: LiveChannel,
+    playback: LivePlayback,
+    extra: List<MenuAction>,
+    onMenus: (List<PlayerMenu>) -> Unit,
+) {
     val audio = playback.audioTracks
     val captions = playback.captionTracks
     val lists = listOfNotNull(
@@ -220,7 +517,7 @@ private fun PlayerMenus(menus: List<PlayerMenu>, channel: LiveChannel, playback:
     // A pick runs after the list's onDismiss, so closing them all has the last word.
     val pick = { choose: () -> Unit -> { choose(); onMenus(emptyList()) } }
     val top = menus.lastOrNull() ?: return
-    if ((top == PlayerMenu.OPTIONS && lists.isEmpty()) || (top != PlayerMenu.OPTIONS && top !in lists)) {
+    if ((top == PlayerMenu.OPTIONS && lists.isEmpty() && extra.isEmpty()) || (top != PlayerMenu.OPTIONS && top !in lists)) {
         // The stream's tracks went, such as when it dropped: nothing to pick from.
         LaunchedEffect(Unit) { onMenus(emptyList()) }
         return
@@ -238,9 +535,9 @@ private fun PlayerMenus(menus: List<PlayerMenu>, channel: LiveChannel, playback:
                         lastList = list
                         onMenus(menus + list)
                     }
-                },
+                } + extra,
                 onDismiss = back,
-                focused = lists.indexOf(lastList),
+                focused = lists.indexOf(lastList).coerceAtLeast(0),
             )
         }
         PlayerMenu.AUDIO -> ActionMenu(
