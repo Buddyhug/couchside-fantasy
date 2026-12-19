@@ -25,6 +25,8 @@ export type FantasyPlayer = {
   remaining: number | null;
   /** Such as "7 rec · 112 yd · 1 TD". Not filled in yet. */
   line?: string;
+  /** Injury or availability designation (e.g. O, D, Q, IR) for pregame inactives alerts. */
+  injuryStatus?: string;
   state: PlayerState;
 };
 

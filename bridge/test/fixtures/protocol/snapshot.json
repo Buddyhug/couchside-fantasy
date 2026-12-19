@@ -51,6 +51,7 @@
           "points": 0,
           "projected": null,
           "remaining": null,
+          "injuryStatus": "Q",
           "state": "pre"
         },
         {
@@ -170,6 +171,7 @@
           "points": 0,
           "projected": null,
           "remaining": null,
+          "injuryStatus": "IR",
           "state": "bye"
         }
       ]

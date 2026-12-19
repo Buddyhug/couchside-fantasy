@@ -200,6 +200,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var guideSelected by rememberSaveable { mutableIntStateOf(0) }
     var guideNotice by remember { mutableStateOf<String?>(null) }
     var activeAlert by remember { mutableStateOf<OverlayAlert?>(null) }
+    var lastInactivesAlertId by remember { mutableStateOf<String?>(null) }
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -410,6 +411,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         previousFantasy = fantasyState
         decision.alert?.let { activeAlert = it }
         decision.autoTuneGameId?.let(::tuneGameById)
+        val inactive = fantasyState.matchup?.let { AlertCenter.inactivesAlert(it, Instant.now()) }
+        if (inactive != null && inactive.id != lastInactivesAlertId) {
+            lastInactivesAlertId = inactive.id
+            if (activeAlert == null) activeAlert = inactive
+        }
     }
 
     fun moveIsland(move: Move) {

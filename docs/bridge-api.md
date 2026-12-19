@@ -79,6 +79,7 @@ type FantasyPlayer = {
   projected: number | null;          // null until player projections come from a source (below)
   remaining: number | null;          // HANDOFF 4.6; null likewise
   line?: string;                     // "7 rec · 112 yd · 1 TD"; not filled in yet
+  injuryStatus?: string;             // "O", "D", "Q", "IR", etc. for pregame inactives alerts
   state: 'pre' | 'live' | 'redzone' | 'final' | 'bye'; // redzone: the player's team driving inside the 20, never a DEF
 };
 

@@ -117,6 +117,8 @@ data class FantasyPlayer(
     val remaining: Double? = null,
     /** "7 rec · 112 yd · 1 TD", when the bridge fills it in. */
     val line: String? = null,
+    /** Injury/availability designation (O, OUT, D, Q, IR, INACTIVE) for pregame inactives alerts. */
+    val injuryStatus: String? = null,
     val state: PlayerState = PlayerState.Unknown,
 ) {
     /** In the lineup: everyone but the bench and IR, whose points don't count. */
