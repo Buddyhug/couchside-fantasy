@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -38,10 +40,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
@@ -67,6 +77,7 @@ private const val TAB_MOVIES = "tab:movies"
 private const val TAB_SHOWS = "tab:shows"
 private const val TAB_SOURCES = "tab:sources"
 private const val TAB_FANTASY = "tab:fantasy"
+private const val TAB_SEARCH = "tab:search"
 private const val ADD_XTREAM = "add:xtream"
 private const val ADD_M3U = "add:m3u"
 private const val SEARCH = "search"
@@ -95,17 +106,65 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     val fantasyState by fantasy.store.state.collectAsState()
     val liveMatchup = if (fantasy.paired) fantasyState.matchup else null
 
-    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Wordmark()
-            Spacer(Modifier.weight(1f))
-            // Chillio-style floating frosted-glass navigation capsule.
+    val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY
+
+    Box(Modifier.fillMaxSize().background(Color(0xFF04060A))) {
+        // Content layer: Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
+        if (isFullBleed) {
+            when (tab) {
+                MOVIES -> MoviesTab(model, navigator)
+                SHOWS -> ShowsTab(model, navigator)
+                else -> FantasyHubScreen(model, fantasy, focus, TAB_FANTASY, navigator)
+            }
+        } else {
+            Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp)) {
+                when (tab) {
+                    LIVE_TV -> LiveTvList(
+                        model,
+                        navigator,
+                        focus,
+                        onSearch = { openSearch(navigator, model) },
+                        onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
+                        onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
+                    )
+                    else -> SourcesList(
+                        model,
+                        focus,
+                        onOpen = { navigator.push(Screen.SourceDetail(it.id)) },
+                        onAddXtream = { navigator.push(Screen.AddXtream()) },
+                        onAddM3U = { navigator.push(Screen.AddM3U()) },
+                    )
+                }
+            }
+        }
+
+        // Subtle top gradient scrim on full-bleed tabs so the floating bar reads clearly over bright art.
+        if (isFullBleed) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .background(Brush.verticalGradient(listOf(Color(0x9904060A), Color.Transparent))),
+            )
+        }
+
+        // Floating Chillio-style top bar: COUCHSIDE wordmark, frosted glass tab capsule, Fantasy pill.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 48.dp, vertical = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                TopBrandMark()
+            }
             Row(
                 Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0x18FFFFFF))
-                    .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .background(Color(0x661A202C))
+                    .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
                     .focusRestorer(
                         when (tab) {
                             LIVE_TV -> liveTab
@@ -115,7 +174,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
                             else -> fantasyTab
                         },
                     ),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 TabChip(
                     "Live TV",
@@ -147,75 +207,152 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
                     onSelect = { tab = FANTASY },
                     Modifier.focusRequester(fantasyTab).remembersFocus(focus, TAB_FANTASY),
                 )
+                NavSearchButton(
+                    onClick = { openSearch(navigator, model) },
+                    modifier = Modifier.remembersFocus(focus, TAB_SEARCH),
+                )
             }
-            Spacer(Modifier.weight(1f))
-            if (liveMatchup != null) {
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xD90B0E14))
-                        .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3CF0A0)))
-                    Text(
-                        "${FantasyText.points(liveMatchup.me.points)} – ${FantasyText.points(liveMatchup.opp.points)}",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        "${liveMatchup.winChance}%",
-                        color = Color(0xFF3CF0A0),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                if (liveMatchup != null) {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x5A222B3A))
+                            .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3CF0A0)))
+                        Text(
+                            "${FantasyText.points(liveMatchup.me.points)} – ${FantasyText.points(liveMatchup.opp.points)} · ${liveMatchup.winChance}%",
+                            color = Color(0xF2FFFFFF),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
-        }
-        Spacer(Modifier.height(18.dp))
-        when (tab) {
-            LIVE_TV -> LiveTvList(
-                model,
-                navigator,
-                focus,
-                onSearch = { openSearch(navigator, model) },
-                onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
-                onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
-            )
-            MOVIES -> MoviesTab(model, navigator)
-            SHOWS -> ShowsTab(model, navigator)
-            FANTASY -> FantasyList(fantasy, focus, TAB_FANTASY, navigator)
-            else -> SourcesList(
-                model,
-                focus,
-                onOpen = { navigator.push(Screen.SourceDetail(it.id)) },
-                onAddXtream = { navigator.push(Screen.AddXtream()) },
-                onAddM3U = { navigator.push(Screen.AddM3U()) },
-            )
         }
     }
 }
 
-/** A tab: selected when the remote lands on it, as on other TV apps. */
+/** Uppercase COUCHSIDE brand mark with a soft glowing live dot. */
+@Composable
+private fun TopBrandMark() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x403CF0A0)),
+            )
+            Box(
+                Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF3CF0A0)),
+            )
+        }
+        Spacer(Modifier.width(9.dp))
+        Text(
+            "COUCHSIDE",
+            color = Color.White,
+            fontSize = 16.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 2.4.sp,
+        )
+    }
+}
+
+/** A tab inside the frosted glass navbar: crisp white pill when active, clear glass when inactive. */
 @Composable
 private fun TabChip(label: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
-    FocusSurface(
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    val container = when {
+        selected -> Color.White
+        focused -> Color(0x30FFFFFF)
+        else -> Color.Transparent
+    }
+    val content = if (selected) Color(0xFF0A0D14) else Color(0xEBFFFFFF)
+    val border = when {
+        focused && selected -> Border(BorderStroke(2.dp, Color(0x993CF0A0)), shape = shape)
+        focused -> Border(BorderStroke(1.5.dp, Color(0xCCFFFFFF)), shape = shape)
+        else -> Border.None
+    }
+    Surface(
         onClick = onSelect,
-        onFocused = onSelect,
-        modifier = modifier,
-        shape = RoundedCornerShape(50),
-        color = if (selected) Palette.panelFocused else Palette.background,
+        modifier = modifier.onFocusChanged {
+            focused = it.isFocused
+            if (it.isFocused) onSelect()
+        },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = container,
+            contentColor = content,
+            focusedContainerColor = container,
+            focusedContentColor = content,
+            pressedContainerColor = container,
+            pressedContentColor = content,
+        ),
+        scale = ClickableSurfaceDefaults.scale(
+            scale = 1f,
+            focusedScale = 1.03f,
+            pressedScale = 0.99f,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = border,
+            focusedBorder = border,
+        ),
     ) {
         Text(
             label,
-            color = if (selected) Palette.text else Palette.mute,
-            fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            color = content,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
         )
+    }
+}
+
+/** Compact magnifying glass icon button at the right end of the nav capsule. */
+@Composable
+private fun NavSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = CircleShape
+    val container = if (focused) Color.White else Color.Transparent
+    val iconColor = if (focused) Color(0xFF0A0D14) else Color(0xEBFFFFFF)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = container,
+            contentColor = iconColor,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF0A0D14),
+            pressedContainerColor = Color.White,
+            pressedContentColor = Color(0xFF0A0D14),
+        ),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.08f, pressedScale = 0.98f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border.None,
+            focusedBorder = Border(BorderStroke(2.dp, Color(0x993CF0A0)), shape = shape),
+        ),
+    ) {
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(15.dp)) {
+                val stroke = 1.8.dp.toPx()
+                val radius = size.minDimension * 0.34f
+                val center = Offset(size.width * 0.42f, size.height * 0.42f)
+                drawCircle(color = iconColor, radius = radius, center = center, style = Stroke(width = stroke))
+                val handleStart = Offset(center.x + radius * 0.72f, center.y + radius * 0.72f)
+                val handleEnd = Offset(size.width * 0.90f, size.height * 0.90f)
+                drawLine(color = iconColor, start = handleStart, end = handleEnd, strokeWidth = stroke, cap = StrokeCap.Round)
+            }
+        }
     }
 }
 
@@ -285,8 +422,11 @@ private fun LiveTvList(
         derivedStateOf {
             buildSet {
                 add(TAB_LIVE)
+                add(TAB_MOVIES)
+                add(TAB_SHOWS)
                 add(TAB_SOURCES)
                 add(TAB_FANTASY)
+                add(TAB_SEARCH)
                 add(SEARCH)
                 recent.rows.forEach { add(it.key) }
                 for (source in model.sources) {
@@ -446,7 +586,10 @@ private fun SourcesList(
     onAddM3U: () -> Unit,
 ) {
     val keys by remember {
-        derivedStateOf { setOf(TAB_LIVE, TAB_SOURCES, TAB_FANTASY, ADD_XTREAM, ADD_M3U) + model.sources.map(::sourceKey) }
+        derivedStateOf {
+            setOf(TAB_LIVE, TAB_MOVIES, TAB_SHOWS, TAB_SOURCES, TAB_FANTASY, TAB_SEARCH, ADD_XTREAM, ADD_M3U) +
+                model.sources.map(::sourceKey)
+        }
     }
     FocusFallback(focus, keys, TAB_SOURCES)
 
