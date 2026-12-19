@@ -67,6 +67,10 @@ export const envSchema = z.object({
   APNS_KEY_P8_BASE64: apnsKey.optional(),
   APNS_BUNDLE_ID: z.string().optional(),
   APNS_ENV: z.enum(['development', 'production']).default('development'),
+  // Phase 5 extras: Sleeper public read-only league & smart-light TD webhook
+  SLEEPER_USERNAME: z.string().optional(),
+  LIGHTS_WEBHOOK_URL: sourceUrl.optional(),
+  LIGHTS_MIN_POINTS: z.coerce.number().min(0.1).max(50).default(4.0),
 });
 
 export type Config = {
@@ -90,6 +94,11 @@ export type Config = {
     keyP8: string | undefined;
     bundleId: string | undefined;
     env: 'development' | 'production';
+  };
+  sleeperUsername: string | undefined;
+  lights: {
+    webhookUrl: string | undefined;
+    minPoints: number;
   };
 };
 
@@ -136,6 +145,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       keyP8: e.APNS_KEY_P8_BASE64,
       bundleId: e.APNS_BUNDLE_ID,
       env: e.APNS_ENV,
+    },
+    sleeperUsername: e.SLEEPER_USERNAME,
+    lights: {
+      webhookUrl: e.LIGHTS_WEBHOOK_URL,
+      minPoints: e.LIGHTS_MIN_POINTS,
     },
   };
 }
