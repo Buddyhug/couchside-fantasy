@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.BridgeLink
+import com.buddyhug.couchside.core.fantasy.ChatKind
+import com.buddyhug.couchside.core.fantasy.ChatMessage
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
@@ -72,6 +74,8 @@ import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.PointsChange
+import com.buddyhug.couchside.core.fantasy.Presence
+import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.Standing
 import com.buddyhug.couchside.core.fantasy.Tag
 import java.time.Duration
@@ -593,6 +597,15 @@ fun Island(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.chip).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
             )
+            if (state.unreadChat > 0) {
+                Text(
+                    "💬 ${state.unreadChat}",
+                    color = c.accent2,
+                    fontSize = u.sp(11.5f),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.accent2.copy(alpha = 0.16f)).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
+                )
+            }
             if (width != null) Spacer(Modifier.weight(1f))
             Box(Modifier.size(u.dp(26f)).clip(CircleShape).background(c.chip), contentAlignment = Alignment.Center) {
                 Text(if (open) "⌃" else "⌄", color = c.mute, fontSize = u.sp(13f))
@@ -749,6 +762,8 @@ fun FantasyGuideStrip(
     cards: List<FantasyGuideCard>,
     selected: Int,
     gameOnScreen: String?,
+    presence: List<Presence>,
+    myTeamId: String?,
     listState: LazyListState,
     notice: String?,
     now: Instant,
@@ -790,10 +805,14 @@ fun FantasyGuideStrip(
                 horizontalArrangement = Arrangement.spacedBy(u.dp(14f)),
             ) {
                 itemsIndexed(cards, key = { _, card -> card.game.id }) { index, card ->
+                    val watchers = presence
+                        .filter { it.gameId == card.game.id && it.userId != myTeamId }
+                        .map { it.teamName.ifBlank { it.name } }
                     GuideCard(
                         card = card,
                         focused = index == selected,
                         active = card.game.id == gameOnScreen,
+                        watchers = watchers,
                         now = now,
                     )
                 }
@@ -803,7 +822,7 @@ fun FantasyGuideStrip(
 }
 
 @Composable
-private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean, now: Instant) {
+private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean, watchers: List<String>, now: Instant) {
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     val shape = RoundedCornerShape(u.dp(14f))
@@ -917,6 +936,184 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
                         fontSize = u.sp(10.5f),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (watchers.isNotEmpty()) {
+            Spacer(Modifier.height(u.dp(6f)))
+            Text(
+                "👀 ${watchers.take(2).joinToString(", ")} watching",
+                color = c.accent2,
+                fontSize = u.sp(10.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Quick taunt chips in the Trash Talk panel (HANDOFF §4.4; mockup's quick taunts). */
+val QUICK_TAUNTS = listOf(
+    "Gloat" to "gloat",
+    "BOOM! 💥" to "taunt",
+    "Pain. 😭" to "taunt",
+    "Bench points 😂" to "taunt",
+    "Red zone! 🔴" to "taunt",
+)
+
+/**
+ * League-only Trash Talk / watch party panel (HANDOFF §1, §4.4, §4.9; mockup's `.chat`).
+ * Left/Right selects a quick taunt or Gloat (Chuckle 😂 in Doo Doo & Chuckles theme);
+ * OK sends it; Up/Down scrolls messages; Back closes.
+ */
+@Composable
+fun ChatPanel(
+    messages: List<ChatMessage>,
+    presence: List<Presence>,
+    myTeamId: String?,
+    myDelaySec: Int,
+    spoilerShield: Boolean,
+    selectedTaunt: Int,
+    listState: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    val shape = RoundedCornerShape(u.dp(18f))
+    val others = presence.filter { it.userId != myTeamId }
+    Column(
+        modifier
+            .shadow(u.dp(24f), shape)
+            .clip(shape)
+            .background(c.panel)
+            .border(1.dp, c.line, shape),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = u.dp(16f), vertical = u.dp(14f)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text("Trash Talk", color = c.text, fontSize = u.sp(16f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(
+                    if (spoilerShield && myDelaySec > 0) "Spoiler shield · ${myDelaySec}s delay" else "Spoiler shield off",
+                    color = c.mute,
+                    fontSize = u.sp(11f),
+                    maxLines = 1,
+                )
+            }
+            Text(
+                "${presence.size} online",
+                color = c.accent,
+                fontSize = u.sp(11.5f),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.accent.copy(alpha = 0.14f)).padding(horizontal = u.dp(9f), vertical = u.dp(3f)),
+            )
+        }
+        if (others.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = u.dp(14f), vertical = u.dp(8f)),
+                horizontalArrangement = Arrangement.spacedBy(u.dp(10f)),
+            ) {
+                for (uPresence in others.take(2)) {
+                    val delta = SpoilerShield.presenceDelta(myDelaySec, uPresence.delaySec)
+                    val label = listOfNotNull(
+                        "👀 ${uPresence.teamName.ifBlank { uPresence.name }}",
+                        uPresence.channelLabel,
+                        delta,
+                    ).joinToString(" · ")
+                    Text(label, color = c.accent2, fontSize = u.sp(11f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        if (messages.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(u.dp(18f)), contentAlignment = Alignment.Center) {
+                Text("No trash talk yet.\nPick a taunt below and press OK.", color = c.mute, fontSize = u.sp(13f), textAlign = TextAlign.Center)
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = u.dp(12f), vertical = u.dp(10f)),
+                verticalArrangement = Arrangement.spacedBy(u.dp(8f)),
+            ) {
+                items(messages, key = { it.id }) { msg ->
+                    val isOwn = myTeamId != null && msg.userId == myTeamId
+                    val msgShape = RoundedCornerShape(u.dp(12f))
+                    val timeLabel = try {
+                        feedTime.format(Instant.parse(msg.wallTime).atZone(ZoneId.systemDefault()))
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(msgShape)
+                            .background(if (isOwn) c.accent.copy(alpha = 0.12f) else c.chip)
+                            .padding(horizontal = u.dp(11f), vertical = u.dp(8f)),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                msg.teamName.ifBlank { msg.userName },
+                                color = if (isOwn) c.accent else c.text,
+                                fontSize = u.sp(11.5f),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (timeLabel.isNotEmpty()) {
+                                Text(timeLabel, color = c.dim, fontSize = u.sp(10.5f), maxLines = 1)
+                            }
+                        }
+                        Spacer(Modifier.height(u.dp(3f)))
+                        Text(
+                            msg.text,
+                            color = c.text,
+                            fontSize = u.sp(13f),
+                            fontWeight = if (msg.kind == ChatKind.Gloat) FontWeight.Bold else FontWeight.Normal,
+                        )
+                        if (msg.reactions.isNotEmpty()) {
+                            Spacer(Modifier.height(u.dp(5f)))
+                            Row(horizontalArrangement = Arrangement.spacedBy(u.dp(6f))) {
+                                for ((emoji, count) in msg.reactions) {
+                                    Text(
+                                        "$emoji $count",
+                                        color = c.mute,
+                                        fontSize = u.sp(10.5f),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(u.dp(10f)))
+                                            .background(c.panel)
+                                            .padding(horizontal = u.dp(6f), vertical = u.dp(2f)),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        Column(Modifier.fillMaxWidth().padding(horizontal = u.dp(12f), vertical = u.dp(10f))) {
+            Text("←/→ pick · OK send", color = c.dim, fontSize = u.sp(10.5f), modifier = Modifier.padding(bottom = u.dp(6f)))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(u.dp(6f))) {
+                itemsIndexed(QUICK_TAUNTS) { index, (rawLabel, kind) ->
+                    val label = if (kind == "gloat") (if (c.marks) "Chuckle 😂" else "Gloat 🔥") else rawLabel
+                    val focused = index == selectedTaunt
+                    val chipShape = RoundedCornerShape(u.dp(9f))
+                    Text(
+                        label,
+                        color = if (focused) Color(0xFF04120B) else c.text,
+                        fontSize = u.sp(11.5f),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(if (focused) c.accent else c.chip)
+                            .border(if (focused) 1.5.dp else 1.dp, if (focused) c.accent else c.line, chipShape)
+                            .padding(horizontal = u.dp(10f), vertical = u.dp(6f)),
                     )
                 }
             }

@@ -52,6 +52,9 @@ object FantasyLayout {
     /** The panel over the picture, on the right. */
     val overlayPanel = Box(WIDTH - MARGIN - PANEL_WIDTH, TOP, PANEL_WIDTH, HEIGHT - PANEL_BOTTOM - TOP)
 
+    /** Trash Talk over the picture, on the left. */
+    val overlayChat = Box(MARGIN, TOP, COLUMN, HEIGHT - PANEL_BOTTOM - TOP)
+
     /** The island of [width] × [height] at [spot] over the picture. */
     fun island(spot: IslandSpot, width: Float, height: Float): Box {
         val x = when (spot.column) {
@@ -86,6 +89,12 @@ object FantasyLayout {
     fun dockedPanel(islandHeight: Float?): Box {
         val top = TOP + (islandHeight?.let { it + UNDER_ISLAND } ?: 0f)
         return Box(columnX(IslandColumn.Right), top, COLUMN, HEIGHT - BOTTOM - top)
+    }
+
+    /** Side by side: Trash Talk in the left column, under the island when the island is there too. */
+    fun dockedChat(islandHeight: Float?): Box {
+        val top = TOP + (islandHeight?.let { it + UNDER_ISLAND } ?: 0f)
+        return Box(columnX(IslandColumn.Left), top, COLUMN, HEIGHT - BOTTOM - top)
     }
 
     /**
