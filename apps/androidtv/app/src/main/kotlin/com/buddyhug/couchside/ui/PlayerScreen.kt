@@ -217,6 +217,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
+    var exitConfirm by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
@@ -293,15 +294,16 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         val current = matchup ?: return@LaunchedEffect
         withContext(Dispatchers.IO) { MatchupHomeChannel.publish(context, current) }
     }
-    BackHandler(enabled = overlay && (moving || multiviewOpen || leaguePicker != null || overrideCard != null || guideOpen || chatOpen || panelOpen)) {
+    BackHandler(enabled = true) {
         when {
-            moving -> moving = false
-            multiviewOpen -> multiviewOpen = false
-            leaguePicker != null -> leaguePicker = null
-            overrideCard != null -> overrideCard = null
-            guideOpen -> guideOpen = false
-            chatOpen -> chatOpen = false
-            else -> panelOpen = false
+            overlay && moving -> moving = false
+            overlay && multiviewOpen -> multiviewOpen = false
+            overlay && leaguePicker != null -> leaguePicker = null
+            overlay && overrideCard != null -> overrideCard = null
+            overlay && guideOpen -> guideOpen = false
+            overlay && chatOpen -> chatOpen = false
+            overlay && panelOpen -> panelOpen = false
+            else -> exitConfirm = true
         }
     }
     val streamActions = if (source.kind == SourceKind.XTREAM) {
@@ -775,6 +777,21 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             },
             onDismiss = { leaguePicker = null },
             focused = leagues.indexOfFirst { it.leagueId == currentLeagueId }.coerceAtLeast(0),
+        )
+    }
+
+    if (exitConfirm) {
+        ActionMenu(
+            title = "Leave ${channel.name}?",
+            actions = listOf(
+                MenuAction("Keep watching") { exitConfirm = false },
+                MenuAction("Exit player") {
+                    exitConfirm = false
+                    onClose()
+                },
+            ),
+            onDismiss = { exitConfirm = false },
+            focused = 0,
         )
     }
 }
