@@ -18,7 +18,9 @@ data class BridgeSettings(
     val islandOpen: Boolean = false,
     /** Auto-follow red-zone alerts (the mockup's A): switches channels when your starter enters the red zone. */
     val autoFollow: Boolean = false,
-    /** Spoiler shield (HANDOFF 4.5): holds plays and play-linked chat until your stream catches up. */
+    /** Include high-leverage opponent red-zone drives in alerts and Smart Director auto-follow. */
+    val autoFollowOpponents: Boolean = false,
+    /** Spoiler shield (HANDOFF 4.5): holds scores, games, plays and chat until your stream catches up. */
     val spoilerShield: Boolean = true,
     /** Manual stream-delay override in seconds; 0 means use measured HLS delay or per-source default. */
     val delayOverrideSec: Int = 0,
@@ -26,6 +28,10 @@ data class BridgeSettings(
     val swearFilter: Boolean = false,
     /** Where floating chat & alert bubbles appear over the video. */
     val toastSpot: ToastSpot = ToastSpot.TopCenter,
+    /** Stream Guardian backup-channel failover on IPTV buffering spikes. */
+    val streamGuardian: StreamGuardianMode = StreamGuardianMode.Prompt,
+    /** Shield "Display over other apps" floating mini-island when watching Prime Video / YouTube TV. */
+    val floatingIslandOverApps: Boolean = false,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 

@@ -57,4 +57,28 @@ export function gameMessage(game: Game): string {
   return JSON.stringify({ t: 'game', v: 1, game });
 }
 
+export type RemoteAction =
+  | 'tune_game'
+  | 'tune_redzone'
+  | 'toggle_panel'
+  | 'toggle_chat'
+  | 'toggle_guide'
+  | 'toggle_multiview'
+  | 'toggle_layout'
+  | 'toggle_island'
+  | 'adjust_delay'
+  | 'set_delay';
+
+export type RemoteCommandPayload = {
+  action: RemoteAction;
+  gameId?: string;
+  delayDeltaSec?: number;
+  delaySec?: number;
+};
+
+/** Relayed phone-remote command from a paired phone/web browser to the owner's TV. */
+export function remoteMessage(command: RemoteCommandPayload): string {
+  return JSON.stringify({ t: 'remote', v: 1, ...command });
+}
+
 export { errorMessage } from '../pairing/sockets.js';

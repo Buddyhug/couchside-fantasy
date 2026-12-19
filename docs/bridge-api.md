@@ -141,6 +141,7 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 | `chat` | `{message}` | Same shield rule when `refPlayId` is set. |
 | `react` | `{messageId, reactions}` | |
 | `presence` | `{presence: Presence[]}` | Whole list; it's small. |
+| `remote` | `{action, gameId?, delayDeltaSec?, delaySec?}` | Relayed from a paired phone/web companion (`remote.command`) to connected `tv` peers authenticated as the same device. |
 | `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
 | `error` | `{code, message}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. Each is sent once, not on every failed read. `bad_request`: a message from the device the bridge turned down, such as a `match.override` for a channel it doesn't have; the message names the field, never its value. While pairing: `pairing_failed`, `pairing_expired`. |
 
@@ -148,14 +149,15 @@ Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
 ### Client → server
 
-The bridge acts on `match.override`, `hello`, `watching`, `chat.send`, and `chat.react`.
+The bridge acts on `match.override`, `hello`, `watching`, `chat.send`, `chat.react`, and `remote.command`.
 
 | `t` | Payload | Notes |
 |---|---|---|
 | `hello` | `{device:'tv'|'phone'|'web', appVersion, delaySec?}` | First message. |
-| `watching` | `{gameId?, channelLabel?, delaySec}` | On every channel change and multiview audio change. |
+| `watching` | `{gameId?, channelLabel?, delaySec}` | On every channel change and multiview audio change. Also delays smart-light TD webhooks to match the TV's Spoiler Shield. |
 | `chat.send` | `{text, kind?, refPlayId?}` | Server checks length, rate limit and membership. |
 | `chat.react` | `{messageId, emoji}` | |
+| `remote.command` | `{action, gameId?, delayDeltaSec?, delaySec?}` | Phone/web companion remote control (`tune_game`, `tune_redzone`, `toggle_panel`, `toggle_chat`, `toggle_guide`, `toggle_multiview`, `toggle_layout`, `toggle_island`, `adjust_delay`, `set_delay`). Relayed only to `tv` sockets sharing the same paired device. |
 | `match.override` | `{gameId, sourceId, channelId}` | Picks a game's channel by hand: kept in the bridge's database, shared by every device, and always first. `channelId: null` goes back to the matched channels. The game must be one of the week's, and the channel one in that source's channel list; otherwise `error` `bad_request`. Answered by `matches` when it changes them. A replay keeps picks for that run only. |
 
 ## Live Activity (APNs) content state

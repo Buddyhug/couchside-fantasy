@@ -18,6 +18,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -125,6 +126,15 @@ class LivePlayback(
 
     var diagnostics: StreamDiagnostics by mutableStateOf(StreamDiagnostics())
         private set
+
+    /**
+     * Measured live broadcast delay in seconds derived from HLS `#EXT-X-PROGRAM-DATE-TIME`
+     * (`Timeline.Window.windowStartTimeMs`), or null when the stream carries no wall-clock timestamp.
+     */
+    var measuredDelaySec: Int? by mutableStateOf(null)
+        private set
+
+    private val timelineWindow = Timeline.Window()
 
     /**
      * Who the channel's server is asked as: null for Couchside, whose
@@ -252,7 +262,8 @@ class LivePlayback(
             when (playbackState) {
                 Player.STATE_READY -> {
                     hasPlayedCurrentStream = true
-                    Log.i(TAG, "READY buffered=${player.totalBufferedDuration}ms container=${diagnostics.container}")
+                    refreshMeasuredDelay()
+                    Log.i(TAG, "READY buffered=${player.totalBufferedDuration}ms container=${diagnostics.container} delay=${measuredDelaySec}s")
                     state = State.Playing
                 }
                 Player.STATE_BUFFERING -> {
@@ -268,6 +279,10 @@ class LivePlayback(
                 }
                 else -> Unit
             }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            refreshMeasuredDelay()
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -499,8 +514,25 @@ class LivePlayback(
      */
     private fun shieldLanguage(): String = Locale.getDefault().toLanguageTag()
 
+    /** Computes live delay from HLS PROGRAM-DATE-TIME (`windowStartTimeMs`), clamped to 1..180s. */
+    fun refreshMeasuredDelay() {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return
+        val index = player.currentMediaItemIndex
+        if (index !in 0 until timeline.windowCount) return
+        val window = timeline.getWindow(index, timelineWindow)
+        if (!window.isLive || window.windowStartTimeMs == C.TIME_UNSET) return
+        val posMs = player.currentPosition.coerceAtLeast(0L)
+        val playheadWallMs = window.windowStartTimeMs + posMs
+        val delaySec = ((System.currentTimeMillis() - playheadWallMs) / 1000L).toInt()
+        if (delaySec in 1..180) {
+            measuredDelaySec = delaySec
+        }
+    }
+
     private fun load(targetUrl: String, forceHls: Boolean) {
         state = State.Loading
+        measuredDelaySec = null
         val uri = targetUrl.toUri()
         val isHls = forceHls || inferIsHls(uri)
         diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "MPEG-TS")

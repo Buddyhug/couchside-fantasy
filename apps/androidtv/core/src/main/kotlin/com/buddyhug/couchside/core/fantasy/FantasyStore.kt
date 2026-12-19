@@ -120,7 +120,7 @@ object Fantasy {
                 "The bridge speaks a version of its protocol this Couchside can't read. Update Couchside.",
             ),
         )
-        is ServerMessage.Paired, is ServerMessage.Ignored -> state
+        is ServerMessage.Paired, is ServerMessage.RemoteCommand, is ServerMessage.Ignored -> state
     }
 
     /** The same week of the same two teams, so one can follow on from the other. */

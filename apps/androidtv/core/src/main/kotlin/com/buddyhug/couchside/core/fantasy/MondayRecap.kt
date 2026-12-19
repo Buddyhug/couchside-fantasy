@@ -57,3 +57,55 @@ data class MondayRecap(
         }
     }
 }
+
+/** A single notable win-probability swing in the matchup's timeline. */
+data class MatchupSwing(
+    val deltaPct: Int,
+    val toPct: Int,
+    val reason: String,
+)
+
+/**
+ * Mid-Sunday "What Did I Miss?" recap (works while Live as well as Final):
+ * counts lead changes, finds the biggest win-probability swing, and lists the
+ * highest-impact scoring plays.
+ */
+data class LiveRecap(
+    val leadChanges: Int,
+    val biggestSwing: MatchupSwing?,
+    val topPlays: List<PointsChange>,
+) {
+    companion object {
+        fun of(matchup: Matchup, changes: List<PointsChange>): LiveRecap? {
+            val history = matchup.winHistory
+            var leadChanges = 0
+            var lastSide = 0 // +1 above 50, -1 below 50
+            var bestSwing: MatchupSwing? = null
+            for (i in history.indices) {
+                val value = history[i].value
+                val side = when {
+                    value > 50 -> 1
+                    value < 50 -> -1
+                    else -> 0
+                }
+                if (side != 0) {
+                    if (lastSide != 0 && side != lastSide) leadChanges++
+                    lastSide = side
+                }
+                if (i > 0) {
+                    val delta = value - history[i - 1].value
+                    val reason = history[i].reason.ifBlank { "Score move" }
+                    if (abs(delta) >= 3 && (bestSwing == null || abs(delta) > abs(bestSwing.deltaPct))) {
+                        bestSwing = MatchupSwing(deltaPct = delta, toPct = value, reason = reason)
+                    }
+                }
+            }
+            val topPlays = changes
+                .filter { it.delta >= 1.5 }
+                .sortedByDescending { it.delta }
+                .take(3)
+            if (leadChanges == 0 && bestSwing == null && topPlays.isEmpty()) return null
+            return LiveRecap(leadChanges = leadChanges, biggestSwing = bestSwing, topPlays = topPlays)
+        }
+    }
+}

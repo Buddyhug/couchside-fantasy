@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +48,7 @@ import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.PairStart
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.fantasy.PairingEvent
+import com.buddyhug.couchside.overlay.FloatingIslandService
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -61,6 +63,7 @@ private const val PAIR = "fantasy:pair"
 private const val LEAGUE = "fantasy:league"
 private const val LAYOUT = "fantasy:layout"
 private const val LOOK = "fantasy:look"
+private const val FLOAT_OVER_APPS = "fantasy:float_over_apps"
 private const val UNPAIR = "fantasy:unpair"
 
 private val clockTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
@@ -75,12 +78,14 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
     val settings = fantasy.settings
     val bridge = fantasy.bridge
     val paired = fantasy.paired
+    val context = LocalContext.current
+    var overlayHint by remember { mutableStateOf<String?>(null) }
     val keys = buildSet {
         addAll(listOf("tab:live", "tab:sources", tabKey))
         add(BRIDGE_ADDRESS)
         if (bridge != null) add(PAIR)
         if (paired) addAll(listOf(LEAGUE, UNPAIR))
-        addAll(listOf(LAYOUT, LOOK))
+        addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS))
     }
     FocusFallback(focus, keys, tabKey)
     // Forget this TV's sign-in takes its own row away, and the Shield would hand
@@ -164,6 +169,34 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                 },
                 trailing = if (settings.leagueTheme) "💩😂" else "Standard",
                 modifier = Modifier.remembersFocus(focus, LOOK),
+            )
+        }
+        item(key = FLOAT_OVER_APPS) {
+            val granted = FloatingIslandService.canDrawOverlays(context)
+            ListRow(
+                "Float island over other apps",
+                onClick = {
+                    val next = !settings.floatingIslandOverApps
+                    if (next && !FloatingIslandService.canDrawOverlays(context)) {
+                        try {
+                            context.startActivity(FloatingIslandService.permissionIntent(context))
+                            overlayHint = "Grant Display over other apps for Couchside, then toggle this on."
+                        } catch (_: Exception) {
+                            overlayHint = "On Shield TV, grant overlay permission in Settings → Apps → Special app access → Display over other apps."
+                        }
+                    } else {
+                        overlayHint = null
+                        fantasy.setFloatingIslandOverApps(next)
+                        if (!next) FloatingIslandService.stop(context)
+                    }
+                },
+                subtitle = overlayHint ?: when {
+                    settings.floatingIslandOverApps && granted -> "Active when you switch to Prime Video, YouTube TV, or Peacock"
+                    !granted -> "Requires Display over other apps permission on the Shield"
+                    else -> "Keep a mini score pill floating when watching games outside Couchside"
+                },
+                trailing = if (settings.floatingIslandOverApps && granted) "On" else "Off",
+                modifier = Modifier.remembersFocus(focus, FLOAT_OVER_APPS),
             )
         }
         if (paired) {

@@ -49,8 +49,13 @@ object FantasyGuide {
         )
     }
 
-    private fun score(card: FantasyGuideCard): Int =
-        (if (card.game.isOn) 0 else -10) + card.mine.size * 3 + card.opp.size
+    private fun score(card: FantasyGuideCard): Int {
+        val base = (if (card.game.isOn) 0 else -10) + card.mine.size * 3 + card.opp.size
+        if (!card.game.isOn) return base
+        val myRz = card.mine.any { it.state == PlayerState.RedZone }
+        val oppRz = card.opp.any { it.state == PlayerState.RedZone }
+        return base + (if (myRz) 4 else 0) + (if (oppRz) 2 else 0)
+    }
 
     private fun statusOrder(status: GameStatus): Int = when (status) {
         GameStatus.Live, GameStatus.Half -> 0
@@ -119,4 +124,11 @@ object FantasyGuide {
     } else {
         "${game.away.abbr} ${game.awayScore} vs ${game.home.abbr} ${game.homeScore}"
     }
+
+    private val redZoneNameRe = Regex("""\b(?:NFL\s*)?Red\s*Zone\b""", RegexOption.IGNORE_CASE)
+    private val collegeNameRe = Regex("""\b(?:college|NCAA)\b""", RegexOption.IGNORE_CASE)
+
+    /** True when a channel name represents NFL RedZone (never college). */
+    fun isRedZoneChannel(name: String): Boolean =
+        redZoneNameRe.containsMatchIn(name) && !collegeNameRe.containsMatchIn(name)
 }

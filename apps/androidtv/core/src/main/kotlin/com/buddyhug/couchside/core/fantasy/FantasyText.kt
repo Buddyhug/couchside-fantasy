@@ -121,6 +121,46 @@ object FantasyText {
     }
 
     /**
+     * Translates `matchup.need` into concrete football stats for 10-foot glanceability
+     * (using the league's PPR setting from `matchup.scoring`). Null when finished or already ahead.
+     */
+    fun needEquivalents(matchup: Matchup): String? {
+        if (matchup.status == MatchupStatus.Final || matchup.need < 0.5) return null
+        val need = matchup.need
+        val ppr = parseReceptionPoints(matchup.scoring)
+        if (need < 6.0) {
+            val yds = kotlin.math.ceil(need * 10.0).toInt()
+            return if (ppr > 0.0) {
+                val recs = (need / (1.0 + ppr)).toInt().coerceAtLeast(1)
+                val remYds = kotlin.math.ceil(((need - recs * ppr).coerceAtLeast(0.0)) * 10.0).toInt()
+                "≈ $yds yds · or $recs rec + $remYds yds"
+            } else {
+                "≈ $yds rush/rec yds"
+            }
+        }
+        val tds = (need / 6.0).toInt().coerceAtLeast(1)
+        val afterTdYds = kotlin.math.ceil(((need - tds * 6.0).coerceAtLeast(0.0)) * 10.0).toInt()
+        val tdPart = if (afterTdYds > 0) "$tds TD${if (tds > 1) "s" else ""} + $afterTdYds yds" else "$tds TD${if (tds > 1) "s" else ""}"
+        return if (ppr > 0.0) {
+            val recs = kotlin.math.round((need - 6.0).coerceAtLeast(1.0) / (1.5 + ppr)).toInt().coerceIn(2, 10)
+            val altYds = kotlin.math.ceil(((need - 6.0 - recs * ppr).coerceAtLeast(0.0)) * 10.0).toInt()
+            if (altYds > 0) "≈ $tdPart · or 1 TD + $recs rec + $altYds yds" else "≈ $tdPart · or 1 TD + $recs rec"
+        } else {
+            val yardsOnly = kotlin.math.ceil(need * 10.0).toInt()
+            "≈ $tdPart · or $yardsOnly yds"
+        }
+    }
+
+    private fun parseReceptionPoints(scoring: String): Double {
+        val lower = scoring.lowercase(Locale.US)
+        return when {
+            "½" in scoring || "half" in lower || "0.5" in lower -> 0.5
+            "ppr" in lower -> 1.0
+            else -> 0.0
+        }
+    }
+
+    /**
      * The island's short version: "Need 2.8 · your remaining players project 12.0",
      * or "Past their projection · you have 12.0 more to come" once you're over
      * it. Both fit on one line of the island.

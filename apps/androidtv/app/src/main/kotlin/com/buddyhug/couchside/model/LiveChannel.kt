@@ -121,6 +121,18 @@ class LoadedChannels(
         return null
     }
 
+    /** Finds the highest-quality NFL RedZone channel in this source, if carried. */
+    fun findRedZone(): LiveChannel? = channels.values
+        .filter { FantasyGuide.isRedZoneChannel(it.name) }
+        .minByOrNull { ch ->
+            val name = ch.name.uppercase()
+            when {
+                "4K" in name || "UHD" in name -> 0
+                "FHD" in name || "HD" in name || "1080" in name -> 1
+                else -> 2
+            }
+        }
+
     companion object {
         val EMPTY = LoadedChannels(ChannelList(emptyList()), emptyMap(), isWhole = true)
 

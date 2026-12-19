@@ -99,7 +99,10 @@ import com.buddyhug.couchside.core.fantasy.Multiview
 import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
+import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
+import com.buddyhug.couchside.core.fantasy.StreamGuardian
+import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.SwearFilter
 import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.guide.NowNext
@@ -204,11 +207,25 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     }
 
     // The fantasy overlay, when the bridge has a matchup for this TV.
-    val fantasyState by fantasy.store.state.collectAsState()
+    val rawFantasyState by fantasy.store.state.collectAsState()
     val settings = fantasy.settings
-    val matchup = fantasyState.matchup
-    val overlay = fantasy.paired && matchup != null
+    val rawMatchup = rawFantasyState.matchup
+    val overlay = fantasy.paired && rawMatchup != null
     val now by rememberSecondClock(overlay)
+    val spoilerBuffer = remember { SpoilerBuffer() }
+    LaunchedEffect(rawFantasyState) {
+        spoilerBuffer.record(rawFantasyState, Instant.now())
+    }
+    val effectiveDelaySec = SpoilerShield.effectiveDelaySec(
+        enabled = settings.spoilerShield,
+        overrideSec = settings.delayOverrideSec,
+        measuredSec = playback.measuredDelaySec,
+        kind = source.kind,
+    )
+    val fantasyState = remember(rawFantasyState, effectiveDelaySec, now) {
+        spoilerBuffer.displayed(rawFantasyState, effectiveDelaySec, now)
+    }
+    val matchup = fantasyState.matchup
     val guide by rememberGuide(model, source, channel)
     val program = guide?.nowNext(now)?.now
     val gameOnScreen = remember(source.id, source.kind, channel, program, fantasyState.games, fantasyState.matches) {
@@ -228,9 +245,12 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var guideSelected by rememberSaveable { mutableIntStateOf(0) }
     var guideNotice by remember { mutableStateOf<String?>(null) }
     var activeAlert by remember { mutableStateOf<OverlayAlert?>(null) }
+    var pendingBackupMatch by remember { mutableStateOf<ChannelMatch?>(null) }
+    var lastAutoTuneAt by remember { mutableStateOf<Instant?>(null) }
     var lastInactivesAlertId by remember { mutableStateOf<String?>(null) }
     var lastSeenChatId by remember { mutableStateOf(fantasyState.chat.lastOrNull()?.id) }
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
+    val streamGuardian = remember { StreamGuardian() }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
     var toastSpotPicker by remember { mutableStateOf(false) }
@@ -243,15 +263,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     val guideList = remember { LazyListState() }
     val scope = rememberCoroutineScope()
     val side = overlay && settings.layout == OverlayLayout.SideBySide
-    val effectiveDelaySec = SpoilerShield.effectiveDelaySec(
-        enabled = settings.spoilerShield,
-        overrideSec = settings.delayOverrideSec,
-        measuredSec = null,
-        kind = source.kind,
-    )
-    val visibleChat = remember(fantasyState.chat, fantasyState.following, effectiveDelaySec, now, settings.swearFilter) {
-        val unshielded = SpoilerShield.visibleMessages(fantasyState.chat, fantasyState.following?.teamId, effectiveDelaySec, now)
-        SwearFilter.clean(unshielded, settings.swearFilter)
+    val visibleChat = remember(fantasyState.chat, settings.swearFilter) {
+        SwearFilter.clean(fantasyState.chat, settings.swearFilter)
     }
     LaunchedEffect(overlay, gameOnScreen, channel.name, effectiveDelaySec) {
         if (overlay) fantasy.sendWatching(gameOnScreen, channel.name, effectiveDelaySec)
@@ -360,10 +373,59 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             },
         )
     }
+    fun tuneResolved(targetSource: SourceConfig, targetChannel: LiveChannel, closeGuide: Boolean = false) {
+        val existingIdx = if (targetSource.id == activeSourceId) {
+            activeChannels.indexOfFirst { it.id == targetChannel.id }
+        } else {
+            -1
+        }
+        if (existingIdx >= 0) {
+            index = existingIdx
+        } else {
+            activeSourceId = targetSource.id
+            activeChannels = listOf(targetChannel)
+            index = 0
+        }
+        if (activeSourceId == screen.sourceId) screen.onChannel(targetChannel.id)
+        bannerShows += 1
+        if (closeGuide) guideOpen = false
+    }
+
+    fun tuneRedZone() {
+        scope.launch {
+            val found = model.resolveRedZone()
+            if (found != null) {
+                tuneResolved(found.first, found.second, closeGuide = true)
+                activeAlert = OverlayAlert(
+                    id = "rz-shortcut-${System.currentTimeMillis()}",
+                    badge = "🔴",
+                    title = "NFL RedZone",
+                    subtitle = "Tuned to ${found.second.name}",
+                    isRedZone = true,
+                    createdAt = Instant.now(),
+                    durationMs = 4_000L,
+                )
+            } else {
+                activeAlert = OverlayAlert(
+                    id = "rz-missing-${System.currentTimeMillis()}",
+                    badge = "ℹ",
+                    title = "NFL RedZone not found",
+                    subtitle = "No channel named RedZone in your TV sources",
+                    createdAt = Instant.now(),
+                    durationMs = 4_000L,
+                )
+            }
+        }
+    }
+
     val fantasyActions = streamActions + if (!overlay) {
         emptyList()
     } else {
         listOf(
+            MenuAction("🔴 Tune NFL RedZone") {
+                menus = emptyList()
+                tuneRedZone()
+            },
             MenuAction(if (guideOpen) "Hide Fantasy Guide" else "Fantasy Guide") {
                 guideOpen = !guideOpen
                 menus = emptyList()
@@ -387,8 +449,38 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 activeAlert = AlertCenter.autoFollowToggle(next, Instant.now())
                 menus = emptyList()
             },
-            MenuAction(if (settings.spoilerShield) "Spoiler shield: On (${effectiveDelaySec}s)" else "Spoiler shield: Off") {
+            MenuAction(if (settings.autoFollowOpponents) "Director: Include opponent threats (On)" else "Director: Include opponent threats (Off)") {
+                fantasy.setAutoFollowOpponents(!settings.autoFollowOpponents)
+                menus = emptyList()
+            },
+            MenuAction("Stream Guardian: ${settings.streamGuardian.label}") {
+                val next = when (settings.streamGuardian) {
+                    StreamGuardianMode.Prompt -> StreamGuardianMode.Auto
+                    StreamGuardianMode.Auto -> StreamGuardianMode.Off
+                    StreamGuardianMode.Off -> StreamGuardianMode.Prompt
+                }
+                fantasy.setStreamGuardian(next)
+                menus = emptyList()
+            },
+            MenuAction(
+                if (settings.spoilerShield) {
+                    val tag = if (playback.measuredDelaySec != null && settings.delayOverrideSec == 0) "HLS" else "set"
+                    "Spoiler shield: On (${effectiveDelaySec}s · $tag)"
+                } else {
+                    "Spoiler shield: Off"
+                },
+            ) {
                 fantasy.setSpoilerShield(!settings.spoilerShield)
+                menus = emptyList()
+            },
+            MenuAction("Spoiler delay +5s (now ${effectiveDelaySec}s)") {
+                val next = (if (settings.delayOverrideSec > 0) settings.delayOverrideSec else effectiveDelaySec) + 5
+                fantasy.setSpoilerShield(true)
+                fantasy.setDelayOverrideSec(next)
+                menus = emptyList()
+            },
+            MenuAction("Spoiler delay: Reset to auto") {
+                fantasy.setDelayOverrideSec(0)
                 menus = emptyList()
             },
             MenuAction(if (settings.swearFilter) "Swear filter: On (kid-friendly)" else "Swear filter: Off") {
@@ -471,33 +563,117 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 return@launch
             }
             val (targetSource, targetChannel) = resolved
-            val existingIdx = if (targetSource.id == activeSourceId) {
-                activeChannels.indexOfFirst { it.id == targetChannel.id }
-            } else {
-                -1
-            }
-            if (existingIdx >= 0) {
-                index = existingIdx
-            } else {
-                activeSourceId = targetSource.id
-                activeChannels = listOf(targetChannel)
-                index = 0
-            }
-            if (activeSourceId == screen.sourceId) screen.onChannel(targetChannel.id)
-            bannerShows += 1
-            if (closeGuide) guideOpen = false
+            tuneResolved(targetSource, targetChannel, closeGuide)
         }
     }
 
     fun tuneGuideCard(card: FantasyGuideCard) {
-        tuneMatchList(card.matches, "${card.game.away.abbr} vs ${card.game.home.abbr}", closeGuide = true)
+        val ranked = streamGuardian.rankByHealth(card.matches, Instant.now())
+        tuneMatchList(ranked, "${card.game.away.abbr} vs ${card.game.home.abbr}", closeGuide = true)
     }
 
     fun tuneGameById(gameId: String) {
-        val matches = fantasyState.matchesFor(gameId)
+        val matches = streamGuardian.rankByHealth(fantasyState.matchesFor(gameId), Instant.now())
         val g = fantasyState.game(gameId)
         val label = g?.let { "${it.away.abbr} vs ${it.home.abbr}" } ?: "that game"
         tuneMatchList(matches, label, closeGuide = false)
+    }
+
+    // Stream Guardian: watch rebuffers and playback failures for backup-channel failover.
+    LaunchedEffect(playback.diagnostics.rebuffers, source.id, channel.id) {
+        if (playback.diagnostics.rebuffers <= 0 || settings.streamGuardian == StreamGuardianMode.Off) return@LaunchedEffect
+        val nowInstant = Instant.now()
+        if (!streamGuardian.recordRebuffer(source.id, channel.id, nowInstant)) return@LaunchedEffect
+        val gid = gameOnScreen ?: return@LaunchedEffect
+        val backup = streamGuardian.pickBackup(source.id, source.kind, channel.id, fantasyState.matchesFor(gid), nowInstant) ?: return@LaunchedEffect
+        if (settings.streamGuardian == StreamGuardianMode.Auto) {
+            tuneMatchList(listOf(backup), backup.channelName, closeGuide = false)
+            activeAlert = OverlayAlert(
+                id = "guardian-auto-${backup.channelId}-${nowInstant.toEpochMilli()}",
+                badge = "🛡️",
+                title = "Switched to backup stream",
+                subtitle = "${backup.channelName} · ${FantasyGuide.sourceBadge(backup)}",
+                createdAt = nowInstant,
+                durationMs = 5_000L,
+            )
+        } else {
+            pendingBackupMatch = backup
+            activeAlert = OverlayAlert(
+                id = "guardian-prompt-${backup.channelId}-${nowInstant.toEpochMilli()}",
+                badge = "🛡️",
+                title = "Stream buffering · backup ready",
+                subtitle = "Switch to ${backup.channelName} (${FantasyGuide.sourceBadge(backup)})",
+                watchGameId = "backup:${backup.channelId}",
+                createdAt = nowInstant,
+                durationMs = 9_000L,
+            )
+        }
+    }
+    LaunchedEffect(playback.state, source.id, channel.id) {
+        if (playback.state !is LivePlayback.State.Failed || settings.streamGuardian == StreamGuardianMode.Off) return@LaunchedEffect
+        val nowInstant = Instant.now()
+        streamGuardian.recordFailure(source.id, channel.id, nowInstant)
+        val gid = gameOnScreen ?: return@LaunchedEffect
+        val backup = streamGuardian.pickBackup(source.id, source.kind, channel.id, fantasyState.matchesFor(gid), nowInstant) ?: return@LaunchedEffect
+        if (settings.streamGuardian == StreamGuardianMode.Auto) {
+            tuneMatchList(listOf(backup), backup.channelName, closeGuide = false)
+            activeAlert = OverlayAlert(
+                id = "guardian-fail-${backup.channelId}-${nowInstant.toEpochMilli()}",
+                badge = "🛡️",
+                title = "Stream dropped · switched to backup",
+                subtitle = backup.channelName,
+                createdAt = nowInstant,
+                durationMs = 5_000L,
+            )
+        } else {
+            pendingBackupMatch = backup
+            activeAlert = OverlayAlert(
+                id = "guardian-fail-prompt-${backup.channelId}-${nowInstant.toEpochMilli()}",
+                badge = "🛡️",
+                title = "Channel failed · backup ready",
+                subtitle = "Switch to ${backup.channelName}",
+                watchGameId = "backup:${backup.channelId}",
+                createdAt = nowInstant,
+                durationMs = 9_000L,
+            )
+        }
+    }
+
+    // Phone Remote commands from the bridge's web companion (GET /chat -> TV Remote tab).
+    LaunchedEffect(fantasy) {
+        fantasy.remoteCommands.collect { cmd ->
+            when (cmd.action) {
+                "tune_game" -> cmd.gameId?.let(::tuneGameById)
+                "tune_redzone" -> tuneRedZone()
+                "toggle_panel" -> if (overlay) panelOpen = !panelOpen
+                "toggle_chat" -> if (overlay) chatOpen = !chatOpen
+                "toggle_guide" -> if (overlay) guideOpen = !guideOpen
+                "toggle_multiview" -> if (overlay) {
+                    multiviewOpen = !multiviewOpen
+                    if (multiviewOpen) {
+                        guideOpen = false
+                        panelOpen = false
+                        chatOpen = false
+                    }
+                }
+                "toggle_layout" -> if (overlay) {
+                    fantasy.setLayout(if (settings.layout == OverlayLayout.SideBySide) OverlayLayout.Overlay else OverlayLayout.SideBySide)
+                }
+                "toggle_island" -> if (overlay) fantasy.setIsland(open = !settings.islandOpen)
+                "adjust_delay" -> {
+                    val delta = cmd.delayDeltaSec ?: 0
+                    val base = if (settings.delayOverrideSec > 0) settings.delayOverrideSec else effectiveDelaySec
+                    val next = (base + delta).coerceIn(0, 180)
+                    fantasy.setSpoilerShield(next > 0)
+                    fantasy.setDelayOverrideSec(next)
+                }
+                "set_delay" -> {
+                    val next = (cmd.delaySec ?: 0).coerceIn(0, 180)
+                    fantasy.setSpoilerShield(next > 0)
+                    fantasy.setDelayOverrideSec(next)
+                }
+            }
+        }
     }
 
     LaunchedEffect(fantasyState, overlay) {
@@ -506,17 +682,23 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             activeAlert = null
             return@LaunchedEffect
         }
+        val nowInstant = Instant.now()
         val decision = AlertCenter.evaluate(
             before = previousFantasy,
             after = fantasyState,
             gameOnScreen = gameOnScreen,
             autoFollow = settings.autoFollow,
-            now = Instant.now(),
+            now = nowInstant,
+            includeOpponents = settings.autoFollowOpponents,
+            lastAutoTuneAt = lastAutoTuneAt,
         )
         previousFantasy = fantasyState
         decision.alert?.let { activeAlert = it }
-        decision.autoTuneGameId?.let(::tuneGameById)
-        val inactive = fantasyState.matchup?.let { AlertCenter.inactivesAlert(it, Instant.now()) }
+        decision.autoTuneGameId?.let { target ->
+            lastAutoTuneAt = nowInstant
+            tuneGameById(target)
+        }
+        val inactive = fantasyState.matchup?.let { AlertCenter.inactivesAlert(it, nowInstant) }
         if (inactive != null && inactive.id != lastInactivesAlertId) {
             lastInactivesAlertId = inactive.id
             if (activeAlert == null) activeAlert = inactive
@@ -570,7 +752,13 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         overlay && activeAlert?.watchGameId != null -> {
                             val watchId = activeAlert!!.watchGameId!!
                             activeAlert = null
-                            tuneGameById(watchId)
+                            if (watchId.startsWith("backup:")) {
+                                val backup = pendingBackupMatch
+                                pendingBackupMatch = null
+                                if (backup != null) tuneMatchList(listOf(backup), backup.channelName, closeGuide = false)
+                            } else {
+                                tuneGameById(watchId)
+                            }
                         }
                         playback.state is LivePlayback.State.Failed -> playback.retry()
                         bannerVisible && hasOptions -> menus = listOf(PlayerMenu.OPTIONS)
@@ -724,7 +912,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 LivePlayback.State.Playing -> Unit
             }
         }
-        if (overlay) {
+        if (overlay && matchup != null) {
             CompositionLocalProvider(
                 LocalFantasyColors provides if (settings.leagueTheme) FantasyColors.League else FantasyColors.Standard,
                 LocalOverlayUnits provides units,

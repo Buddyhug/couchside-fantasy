@@ -31,6 +31,7 @@ export class LightsNotifier {
   readonly #minPoints: number;
   readonly #fetch: Fetch;
   readonly #log: { warn(details: object, message: string): void } | undefined;
+  readonly #pending = new Set<{ timer: NodeJS.Timeout; cancel: () => void }>();
 
   constructor(options: LightsWebhookOptions) {
     this.#url = options.url;
@@ -40,11 +41,41 @@ export class LightsNotifier {
     this.#log = options.log;
   }
 
-  /** Inspects a play and fires the webhook if it qualifies. Resolves with whether it fired. */
-  async notify(play: Play): Promise<boolean> {
+  /** Cancels any pending spoiler-delayed flashes (e.g. on bridge shutdown). */
+  close(): void {
+    for (const item of this.#pending) {
+      clearTimeout(item.timer);
+      item.cancel();
+    }
+    this.#pending.clear();
+  }
+
+  /**
+   * Inspects a play and fires the webhook if it qualifies. When [delayMs] > 0
+   * (from the TV's reported Spoiler Shield delay), waits so room lights flash
+   * in sync with the broadcast instead of spoiling the touchdown early.
+   */
+  async notify(play: Play, delayMs = 0): Promise<boolean> {
     if (play.kind !== 'score' || play.side !== 'me') return false;
     const pts = play.fantasyPoints ?? 0;
     if (pts < this.#minPoints) return false;
+
+    const waitMs = Math.max(0, Math.min(180_000, Math.round(delayMs)));
+    if (waitMs > 0) {
+      const proceed = await new Promise<boolean>((resolve) => {
+        const entry = {
+          timer: undefined as unknown as NodeJS.Timeout,
+          cancel: () => resolve(false),
+        };
+        entry.timer = setTimeout(() => {
+          this.#pending.delete(entry);
+          resolve(true);
+        }, waitMs);
+        entry.timer.unref?.();
+        this.#pending.add(entry);
+      });
+      if (!proceed) return false;
+    }
 
     const payload: LightFlashPayload = {
       event: 'touchdown',
