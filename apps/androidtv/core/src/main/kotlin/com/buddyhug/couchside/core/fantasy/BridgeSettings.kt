@@ -24,6 +24,8 @@ data class BridgeSettings(
     val delayOverrideSec: Int = 0,
     /** Family-friendly chat filter: masks profanity in Trash Talk and chat toasts on this TV. */
     val swearFilter: Boolean = false,
+    /** Where floating chat & alert bubbles appear over the video. */
+    val toastSpot: ToastSpot = ToastSpot.TopCenter,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 

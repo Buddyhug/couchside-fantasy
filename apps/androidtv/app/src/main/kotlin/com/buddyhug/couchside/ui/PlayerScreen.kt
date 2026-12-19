@@ -101,6 +101,7 @@ import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.SwearFilter
+import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.guide.NowNext
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.home.MatchupHomeChannel
@@ -222,6 +223,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
+    var toastSpotPicker by remember { mutableStateOf(false) }
     var exitConfirm by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
@@ -318,6 +320,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         when {
             overlay && moving -> moving = false
             overlay && multiviewOpen -> multiviewOpen = false
+            overlay && toastSpotPicker -> toastSpotPicker = false
             overlay && leaguePicker != null -> leaguePicker = null
             overlay && overrideCard != null -> overrideCard = null
             overlay && guideOpen -> guideOpen = false
@@ -370,6 +373,10 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             MenuAction(if (settings.swearFilter) "Swear filter: On (kid-friendly)" else "Swear filter: Off") {
                 fantasy.setSwearFilter(!settings.swearFilter)
                 menus = emptyList()
+            },
+            MenuAction("Chat bubbles: ${settings.toastSpot.label}") {
+                menus = emptyList()
+                toastSpotPicker = true
             },
             MenuAction(if (side) "Layout: Side by side" else "Layout: Overlay") {
                 fantasy.setLayout(if (side) OverlayLayout.Overlay else OverlayLayout.SideBySide)
@@ -810,6 +817,28 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         )
     }
 
+    if (toastSpotPicker) {
+        ActionMenu(
+            title = "Chat & alert bubble position",
+            actions = ToastSpot.entries.map { spot ->
+                MenuAction(picked(spot.label, spot == settings.toastSpot)) {
+                    fantasy.setToastSpot(spot)
+                    toastSpotPicker = false
+                    activeAlert = OverlayAlert(
+                        id = "toast-spot-${spot.name}-${System.currentTimeMillis()}",
+                        badge = "💬",
+                        title = "Chat bubbles moved",
+                        subtitle = "Now appearing at ${spot.label.lowercase()}",
+                        createdAt = Instant.now(),
+                        durationMs = 3_500L,
+                    )
+                }
+            },
+            onDismiss = { toastSpotPicker = false },
+            focused = ToastSpot.entries.indexOf(settings.toastSpot).coerceAtLeast(0),
+        )
+    }
+
     if (exitConfirm) {
         ActionMenu(
             title = "Leave ${channel.name}?",
@@ -992,14 +1021,34 @@ private fun FantasyLayer(
         )
     }
 
+    val toastAlign = when (island.toastSpot) {
+        ToastSpot.TopLeft -> Alignment.TopStart
+        ToastSpot.TopCenter -> Alignment.TopCenter
+        ToastSpot.TopRight -> Alignment.TopEnd
+        ToastSpot.BottomLeft -> Alignment.BottomStart
+        ToastSpot.BottomCenter -> Alignment.BottomCenter
+        ToastSpot.BottomRight -> Alignment.BottomEnd
+    }
+    val toastIsBottom = island.toastSpot == ToastSpot.BottomLeft ||
+        island.toastSpot == ToastSpot.BottomCenter ||
+        island.toastSpot == ToastSpot.BottomRight
+    val toastTopPad = if (side) TOAST_TOP_SIDE else if (topBarVisible) FantasyLayout.ISLAND_TOP_WITH_BAR else FantasyLayout.MARGIN
+    val toastBottomPad = if (guideOpen) SCOREBUG_ABOVE_GUIDE else FantasyLayout.MARGIN
     AnimatedVisibility(
         activeAlert != null,
-        Modifier.fillMaxWidth().padding(top = units.dp(if (side) TOAST_TOP_SIDE else TOAST_TOP_OVERLAY)),
-        enter = fadeIn() + slideInVertically { -it / 2 },
-        exit = fadeOut() + slideOutVertically { -it / 2 },
+        Modifier
+            .fillMaxSize()
+            .padding(
+                start = units.dp(FantasyLayout.MARGIN),
+                end = units.dp(FantasyLayout.MARGIN),
+                top = units.dp(if (toastIsBottom) 0f else toastTopPad),
+                bottom = units.dp(if (toastIsBottom) toastBottomPad else 0f),
+            ),
+        enter = fadeIn() + slideInVertically { if (toastIsBottom) it / 2 else -it / 2 },
+        exit = fadeOut() + slideOutVertically { if (toastIsBottom) it / 2 else -it / 2 },
     ) {
         activeAlert?.let { alert ->
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.fillMaxSize(), contentAlignment = toastAlign) {
                 AlertToast(alert)
             }
         }

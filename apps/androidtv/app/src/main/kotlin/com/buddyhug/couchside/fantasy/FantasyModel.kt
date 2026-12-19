@@ -14,6 +14,7 @@ import com.buddyhug.couchside.core.fantasy.LeagueInfo
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.PairStart
 import com.buddyhug.couchside.core.fantasy.ServerMessage
+import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.data.BridgeStore
 import kotlinx.coroutines.CompletableDeferred
@@ -137,6 +138,8 @@ class FantasyModel(
     fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 120)) }
 
     fun setSwearFilter(on: Boolean) = update { it.copy(swearFilter = on) }
+
+    fun setToastSpot(spot: ToastSpot) = update { it.copy(toastSpot = spot) }
 
     fun setIsland(spot: IslandSpot = settings.islandSpot, column: IslandColumn = settings.islandColumn, open: Boolean = settings.islandOpen) =
         update { it.copy(islandSpot = spot, islandColumn = column, islandOpen = open) }
