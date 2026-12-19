@@ -100,6 +100,7 @@ import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
+import com.buddyhug.couchside.core.fantasy.SwearFilter
 import com.buddyhug.couchside.core.guide.NowNext
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.home.MatchupHomeChannel
@@ -236,8 +237,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         measuredSec = null,
         kind = source.kind,
     )
-    val visibleChat = remember(fantasyState.chat, fantasyState.following, effectiveDelaySec, now) {
-        SpoilerShield.visibleMessages(fantasyState.chat, fantasyState.following?.teamId, effectiveDelaySec, now)
+    val visibleChat = remember(fantasyState.chat, fantasyState.following, effectiveDelaySec, now, settings.swearFilter) {
+        val unshielded = SpoilerShield.visibleMessages(fantasyState.chat, fantasyState.following?.teamId, effectiveDelaySec, now)
+        SwearFilter.clean(unshielded, settings.swearFilter)
     }
     LaunchedEffect(overlay, gameOnScreen, channel.name, effectiveDelaySec) {
         if (overlay) fantasy.sendWatching(gameOnScreen, channel.name, effectiveDelaySec)
@@ -363,6 +365,10 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             },
             MenuAction(if (settings.spoilerShield) "Spoiler shield: On (${effectiveDelaySec}s)" else "Spoiler shield: Off") {
                 fantasy.setSpoilerShield(!settings.spoilerShield)
+                menus = emptyList()
+            },
+            MenuAction(if (settings.swearFilter) "Swear filter: On (kid-friendly)" else "Swear filter: Off") {
+                fantasy.setSwearFilter(!settings.swearFilter)
                 menus = emptyList()
             },
             MenuAction(if (side) "Layout: Side by side" else "Layout: Overlay") {

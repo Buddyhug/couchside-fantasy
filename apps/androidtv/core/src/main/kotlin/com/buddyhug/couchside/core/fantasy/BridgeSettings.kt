@@ -22,6 +22,8 @@ data class BridgeSettings(
     val spoilerShield: Boolean = true,
     /** Manual stream-delay override in seconds; 0 means use measured HLS delay or per-source default. */
     val delayOverrideSec: Int = 0,
+    /** Family-friendly chat filter: masks profanity in Trash Talk and chat toasts on this TV. */
+    val swearFilter: Boolean = false,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 
