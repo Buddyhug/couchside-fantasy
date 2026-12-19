@@ -75,6 +75,8 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
@@ -134,6 +136,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
     var activeChannels by remember { mutableStateOf(screen.channels) }
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
+    var preferHls by rememberSaveable { mutableStateOf(false) }
     val source = model.source(activeSourceId)
     val channels = activeChannels
     if (source == null || channels.isEmpty()) {
@@ -155,11 +158,16 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
 
     // Holding up or down runs through the channels; only the one it stops on opens.
     var switched by remember { mutableStateOf(false) }
-    LaunchedEffect(source.id, channel.id) {
+    LaunchedEffect(source.id, channel.id, preferHls) {
         val opened = !switched
         if (switched) delay(400)
         switched = true
-        val url = model.streamUrl(channel, source)
+        val url = if (source.kind == SourceKind.XTREAM && channel.origin is LiveChannel.Origin.Xtream) {
+            val fmt = if (preferHls) XtreamStreamFormat.HLS else (source.liveFormat ?: XtreamStreamFormat.MPEG_TS)
+            source.xtream?.liveStreamUrl(channel.origin.stream.id, fmt)
+        } else {
+            model.streamUrl(channel, source)
+        }
         if (url == null) {
             playback.fail("Couldn't make a stream address for this channel.")
         } else {
@@ -296,7 +304,17 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             else -> panelOpen = false
         }
     }
-    val fantasyActions = if (!overlay) {
+    val streamActions = if (source.kind == SourceKind.XTREAM) {
+        listOf(
+            MenuAction(if (preferHls) "Stream format: HLS (switch to MPEG-TS)" else "Stream format: MPEG-TS (switch to HLS)") {
+                preferHls = !preferHls
+                menus = emptyList()
+            },
+        )
+    } else {
+        emptyList()
+    }
+    val fantasyActions = streamActions + if (!overlay) {
         emptyList()
     } else {
         listOf(

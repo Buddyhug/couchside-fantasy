@@ -19,12 +19,16 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
 /**
@@ -60,14 +64,42 @@ class LivePlayback(
     @Volatile
     private var userAgent: String? = null
 
+    private val streamHttp: OkHttpClient = http.newBuilder()
+        .retryOnConnectionFailure(true)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    private val loadControl = DefaultLoadControl.Builder()
+        .setAllocator(DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
+        .setBufferDurationsMs(
+            /* minBufferMs = */ 15_000,
+            /* maxBufferMs = */ 30_000,
+            /* bufferForPlaybackMs = */ 2_000,
+            /* bufferForPlaybackAfterRebufferMs = */ 3_000,
+        )
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .setBackBuffer(/* backBufferDurationMs = */ 0, /* retainBackBufferFromKeyframe = */ false)
+        .build()
+
     val player: ExoPlayer = ExoPlayer.Builder(context)
+        .setLoadControl(loadControl)
+        .setLivePlaybackSpeedControl(
+            DefaultLivePlaybackSpeedControl.Builder()
+                .setFallbackMinPlaybackSpeed(0.98f)
+                .setFallbackMaxPlaybackSpeed(1.02f)
+                .build(),
+        )
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
-                ResolvingDataSource.Factory(OkHttpDataSource.Factory(http)) { spec ->
+                ResolvingDataSource.Factory(OkHttpDataSource.Factory(streamHttp)) { spec ->
                     userAgent?.let { spec.withAdditionalHeaders(mapOf("User-Agent" to it)) } ?: spec
                 },
                 // Many IPTV streams start between keyframes; without this they stay black until one comes.
-                DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES),
+                DefaultExtractorsFactory().setTsExtractorFlags(
+                    DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                        DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+                ),
             ),
         )
         .setAudioAttributes(
