@@ -217,6 +217,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var guideNotice by remember { mutableStateOf<String?>(null) }
     var activeAlert by remember { mutableStateOf<OverlayAlert?>(null) }
     var lastInactivesAlertId by remember { mutableStateOf<String?>(null) }
+    var lastSeenChatId by remember { mutableStateOf(fantasyState.chat.lastOrNull()?.id) }
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
@@ -244,7 +245,21 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     LaunchedEffect(chatOpen, visibleChat.size) {
         if (chatOpen) {
             fantasy.store.markChatRead()
+            lastSeenChatId = visibleChat.lastOrNull()?.id
             if (visibleChat.isNotEmpty()) chatList.animateScrollToItem(visibleChat.lastIndex)
+        } else {
+            val newest = visibleChat.lastOrNull()
+            if (newest != null && newest.id != lastSeenChatId) {
+                lastSeenChatId = newest.id
+                activeAlert = OverlayAlert(
+                    id = "chat-${newest.id}",
+                    badge = "💬",
+                    title = newest.teamName.ifBlank { newest.userName },
+                    subtitle = newest.text,
+                    createdAt = Instant.now(),
+                    durationMs = 5_500L,
+                )
+            }
         }
     }
     LaunchedEffect(guideOpen) {

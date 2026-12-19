@@ -106,9 +106,8 @@ object Fantasy {
         is ServerMessage.MatchesChanged -> state.copy(matches = message.matches)
         is ServerMessage.PlayArrived -> state.copy(plays = (listOf(message.play) + state.plays).take(MAX_CHANGES))
         is ServerMessage.ChatArrived -> {
-            val isOwn = message.message.userId == state.following?.teamId
             val updated = (state.chat.filterNot { it.id == message.message.id } + message.message).takeLast(50)
-            state.copy(chat = updated, unreadChat = if (isOwn) state.unreadChat else state.unreadChat + 1)
+            state.copy(chat = updated, unreadChat = state.unreadChat + 1)
         }
         is ServerMessage.Reacted -> state.copy(
             chat = state.chat.map { if (it.id == message.messageId) it.copy(reactions = message.reactions) else it },

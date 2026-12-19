@@ -59,7 +59,9 @@ export function chatWebPage(options: { demoLeague: boolean }): string {
 const $ = (id) => document.getElementById(id);
 let ws = null;
 const byId = new Map();
+const msgData = new Map();
 function renderMsg(m) {
+  msgData.set(m.id, m);
   let el = byId.get(m.id);
   if (!el) {
     el = document.createElement('div');
@@ -122,8 +124,8 @@ function connectWith(token) {
       renderPresence(msg.presence);
     } else if (msg.t === 'chat' && msg.message) renderMsg(msg.message);
     else if (msg.t === 'react') {
-      const m = byId.get(msg.messageId);
-      if (m) ws.send(JSON.stringify({ t: 'hello', v: 1, device: 'web', appVersion: 'web' }));
+      const m = msgData.get(msg.messageId);
+      if (m) renderMsg({ ...m, reactions: msg.reactions || {} });
     } else if (msg.t === 'presence') renderPresence(msg.presence);
     else if (msg.t === 'error') $('err').textContent = msg.message || msg.code;
   };
