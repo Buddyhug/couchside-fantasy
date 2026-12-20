@@ -176,8 +176,9 @@ final class BridgeClient {
         pushTokenTask = nil
         if let activity = currentActivity {
             let finalState = matchup.map(makeContentState(from:)) ?? activity.content.state
-            await activity.end(ActivityContent(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
+            let activityID = activity.id
             currentActivity = nil
+            await Self.endActivity(id: activityID, state: finalState, immediately: true)
         }
         liveActivityActive = false
         await deletePushTokenOnBridge()
@@ -196,15 +197,41 @@ final class BridgeClient {
     private func updateLiveActivityIfNeeded() {
         guard let activity = currentActivity, let m = matchup else { return }
         let state = makeContentState(from: m)
-        Task {
-            if m.status == "final" {
-                await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .default)
-                self.currentActivity = nil
-                self.liveActivityActive = false
-            } else {
-                await activity.update(ActivityContent(state: state, staleDate: nil))
-            }
+        let activityID = activity.id
+        if m.status == "final" {
+            currentActivity = nil
+            liveActivityActive = false
+            Task { await Self.endActivity(id: activityID, state: state, immediately: false) }
+        } else {
+            Task { await Self.updateActivity(id: activityID, state: state) }
         }
+    }
+
+    // `Activity` isn't Sendable, so the main actor can't hand one to ActivityKit's
+    // async calls (Swift 6 rejects it as a data race). These look the activity up
+    // by id off the main actor and only the id and the Sendable state cross over.
+    nonisolated private static func activity(id: String) -> Activity<CouchsideActivityAttributes>? {
+        Activity<CouchsideActivityAttributes>.activities.first { $0.id == id }
+    }
+
+    nonisolated private static func endActivity(
+        id: String,
+        state: CouchsideActivityAttributes.ContentState,
+        immediately: Bool
+    ) async {
+        guard let activity = activity(id: id) else { return }
+        await activity.end(
+            ActivityContent(state: state, staleDate: nil),
+            dismissalPolicy: immediately ? .immediate : .default
+        )
+    }
+
+    nonisolated private static func updateActivity(
+        id: String,
+        state: CouchsideActivityAttributes.ContentState
+    ) async {
+        guard let activity = activity(id: id) else { return }
+        await activity.update(ActivityContent(state: state, staleDate: nil))
     }
 
     private func makeContentState(from m: Matchup) -> CouchsideActivityAttributes.ContentState {
