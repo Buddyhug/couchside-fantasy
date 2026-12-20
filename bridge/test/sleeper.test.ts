@@ -94,4 +94,41 @@ describe('SleeperLeagues', () => {
     });
     expect(await sleeper.leagues()).toEqual([]);
   });
+
+  it("reads a username's leagues once for callers that ask at the same time, and every league's rosters at once", async () => {
+    const routes: Record<string, unknown> = {
+      ...ROUTES,
+      '/v1/user/u1/leagues/nfl/2026': [
+        ...(ROUTES['/v1/user/u1/leagues/nfl/2026'] as object[]),
+        { league_id: '67890', name: 'Second League', season: '2026', scoring_settings: { rec: 1 }, roster_positions: ['QB', 'BN'] },
+      ],
+      '/v1/league/67890/rosters': [{ roster_id: 4, owner_id: 'u1', starters: [], players: [] }],
+    };
+    const asked: string[] = [];
+    const inFlight = new Set<string>();
+    let rostersTogether = false;
+    const fetch: Fetch = async (input) => {
+      const path = new URL(String(input)).pathname;
+      asked.push(path);
+      if (path === '/v1/league/67890/rosters' && inFlight.has('/v1/league/12345/rosters')) rostersTogether = true;
+      inFlight.add(path);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight.delete(path);
+      if (!(path in routes)) return new Response('', { status: 404 });
+      return new Response(JSON.stringify(routes[path]), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const sleeper = new SleeperLeagues({ api: new SleeperApi(fetch), username: 'david', players: (id) => PLAYERS[id] });
+
+    const [league, board, leagues] = await Promise.all([
+      sleeper.league('tv', 'sleeper:12345'),
+      sleeper.scoreboard('tv', 'sleeper:12345', 'sleeper:12345.r.1'),
+      sleeper.leagues(),
+    ]);
+    expect(league?.name).toBe('Sleeper Superflex');
+    expect(board?.me.points).toBe(54.3);
+    expect(leagues.map((l) => l.myTeamId)).toEqual(['sleeper:12345.r.1', 'sleeper:67890.r.4']);
+    expect(asked.filter((p) => p === '/v1/user/david')).toHaveLength(1);
+    expect(asked.filter((p) => p === '/v1/user/u1/leagues/nfl/2026')).toHaveLength(1);
+    expect(rostersTogether).toBe(true);
+  });
 });
