@@ -783,6 +783,10 @@ fun Island(
     now: Instant,
     modifier: Modifier = Modifier,
     width: Dp? = null,
+    /** Focused for ↑/↓ team switching (HANDOFF 4.10). */
+    focused: Boolean = false,
+    /** The new team's name, shown for a moment after a switch. */
+    teamName: String? = null,
 ) {
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
@@ -800,7 +804,7 @@ fun Island(
             .shadow(u.dp(18f), shape)
             .clip(shape)
             .background(c.island)
-            .border(if (moving) 2.dp else 1.dp, if (moving) c.accent else c.islandEdge, shape)
+            .border(if (moving || focused) 2.dp else 1.dp, if (moving || focused) c.accent else c.islandEdge, shape)
             .then(if (width != null) Modifier.width(width) else Modifier),
     ) {
         Row(
@@ -816,7 +820,26 @@ fun Island(
                 Text(FantasyText.points(matchup.opp.points), color = c.opp, fontSize = u.sp(22f), fontWeight = FontWeight.ExtraBold)
                 Mark("💩")
             }
-            Text(
+            if (teamName != null) {
+                // Takes the win chip's place for a moment, so it's clear what changed.
+                Text(
+                    teamName,
+                    color = c.text,
+                    fontSize = u.sp(13f),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = u.dp(if (width != null) 96f else 260f)),
+                )
+            } else if (focused) {
+                Text(
+                    "↑↓ TEAMS",
+                    color = c.accent,
+                    fontSize = u.sp(11.5f),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.chip).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
+                )
+            } else Text(
                 "${matchup.winChance}% WIN",
                 color = c.mute,
                 fontSize = u.sp(11.5f),

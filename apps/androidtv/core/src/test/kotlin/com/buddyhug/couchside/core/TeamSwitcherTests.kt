@@ -212,3 +212,25 @@ class TeamSpoilerShieldTest {
         assertEquals(starter.points + 6.0, shown.team(work)!!.matchup!!.me.player(starter.name).points, 0.01)
     }
 }
+
+class IslandTeamFocusTest {
+    @Test
+    fun `left opens the island, focuses an open one with several teams, then closes it`() {
+        assertEquals(TeamSwitcher.IslandLeft.Open, TeamSwitcher.islandLeft(open = false, focused = false, teamCount = 3))
+        assertEquals(TeamSwitcher.IslandLeft.Focus, TeamSwitcher.islandLeft(open = true, focused = false, teamCount = 3))
+        assertEquals(TeamSwitcher.IslandLeft.Close, TeamSwitcher.islandLeft(open = true, focused = true, teamCount = 3))
+    }
+
+    @Test
+    fun `with one team, left opens and closes as before`() {
+        assertEquals(TeamSwitcher.IslandLeft.Open, TeamSwitcher.islandLeft(open = false, focused = false, teamCount = 1))
+        assertEquals(TeamSwitcher.IslandLeft.Close, TeamSwitcher.islandLeft(open = true, focused = false, teamCount = 1))
+    }
+
+    @Test
+    fun `up and down step through teams, anything else ends the focus`() {
+        assertEquals(-1, TeamSwitcher.islandStep(up = true, down = false))
+        assertEquals(1, TeamSwitcher.islandStep(up = false, down = true))
+        assertNull(TeamSwitcher.islandStep(up = false, down = false))
+    }
+}
