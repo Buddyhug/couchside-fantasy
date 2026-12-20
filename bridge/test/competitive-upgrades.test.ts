@@ -107,6 +107,62 @@ describe('SleeperProjectionSource', () => {
     expect(source.lookupCachedPlayer('7564')).toMatchObject({ full_name: "Ja'Marr Chase", position: 'WR', team: 'CIN' });
   });
 
+  it('downloads a week once when several matchups ask for it at the same time', async () => {
+    let calls = 0;
+    const fetch: Fetch = async () => {
+      calls++;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return new Response(JSON.stringify(sampleFeed), { status: 200 });
+    };
+    const source = new SleeperProjectionSource({ fetch });
+    const ask = (id: string) =>
+      source.projections({ season: '2026', week: 14, receptionPoints: 0.5, players: [{ id, name: 'Chase', pos: 'WR', nflTeam: 'CIN' }] });
+    const answers = await Promise.all([ask('sleeper.p.7564'), ask('sleeper.p.7564'), ask('sleeper.p.7564')]);
+    expect(calls).toBe(1);
+    for (const answer of answers) expect(answer.get('sleeper.p.7564')).toBe(17.5);
+  });
+
+  it('answers from a week past its TTL at once while a fresh copy downloads, then uses the fresh one', async () => {
+    let at = 0;
+    let calls = 0;
+    let release: (() => void) | undefined;
+    const feeds = [sampleFeed, [{ ...sampleFeed[0]!, stats: { pts_half_ppr: 30 } }]];
+    const fetch: Fetch = async () => {
+      const feed = feeds[calls++]!;
+      if (calls > 1) await new Promise<void>((resolve) => (release = resolve));
+      return new Response(JSON.stringify(feed), { status: 200 });
+    };
+    const source = new SleeperProjectionSource({ fetch, cacheTtlMs: 1_000, now: () => at });
+    const ask = () =>
+      source.projections({ season: '2026', week: 14, receptionPoints: 0.5, players: [{ id: 'sleeper.p.7564', name: 'Chase', pos: 'WR', nflTeam: 'CIN' }] });
+    expect((await ask()).get('sleeper.p.7564')).toBe(17.5);
+
+    at = 5_000;
+    // Stale: answered from the old copy without waiting on the download it starts.
+    expect((await ask()).get('sleeper.p.7564')).toBe(17.5);
+    expect(calls).toBe(2);
+    release!();
+    await vi.waitFor(async () => expect((await ask()).get('sleeper.p.7564')).toBe(30));
+    expect(calls).toBe(2);
+  });
+
+  it('keeps the old copy when the fresh download fails', async () => {
+    let at = 0;
+    let calls = 0;
+    const fetch: Fetch = async () => {
+      if (calls++ > 0) throw new Error('offline');
+      return new Response(JSON.stringify(sampleFeed), { status: 200 });
+    };
+    const source = new SleeperProjectionSource({ fetch, cacheTtlMs: 1_000, now: () => at });
+    const ask = () =>
+      source.projections({ season: '2026', week: 14, receptionPoints: 0.5, players: [{ id: 'sleeper.p.7564', name: 'Chase', pos: 'WR', nflTeam: 'CIN' }] });
+    await ask();
+    at = 5_000;
+    expect((await ask()).get('sleeper.p.7564')).toBe(17.5);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((await ask()).get('sleeper.p.7564')).toBe(17.5);
+  });
+
   it('unlocks per-player projections and countingOn/rootAgainst inside buildMatchup', async () => {
     const yahoo = fixtureMatchup();
     const entries: SleeperProjectionEntry[] = [...yahoo.me.roster, ...yahoo.opp.roster].map((p, i) => {

@@ -60,6 +60,7 @@ export class SleeperProjectionSource implements ProjectionSource {
   readonly #cacheTtlMs: number;
   readonly #now: () => number;
   readonly #cache = new Map<string, CachedWeek>();
+  readonly #loading = new Map<string, Promise<CachedWeek | null>>();
 
   constructor(options: SleeperProjectionOptions = {}) {
     this.#fetch = options.fetch ?? globalThis.fetch;
@@ -113,12 +114,32 @@ export class SleeperProjectionSource implements ProjectionSource {
     return undefined;
   }
 
+  /**
+   * A week's projections. Every team's matchup asks for the same week, so reads already under way
+   * are shared: eight followed teams coming online at once download Sleeper's whole week (a few MB)
+   * once, not eight times. Once a cached week is older than the TTL it's still answered at once while
+   * a fresh copy downloads behind it, so a live matchup read never waits on Sleeper for projections.
+   */
   async #loadWeek(season: string, week: number): Promise<CachedWeek | null> {
     const key = `${season}:${week}`;
     const existing = this.#cache.get(key);
-    const now = this.#now();
-    if (existing && now - existing.fetchedAt < this.#cacheTtlMs) return existing;
+    if (existing && this.#now() - existing.fetchedAt < this.#cacheTtlMs) return existing;
+    let loading = this.#loading.get(key);
+    if (!loading) {
+      loading = this.#download(season, week, key).finally(() => this.#loading.delete(key));
+      this.#loading.set(key, loading);
+    }
+    if (existing) {
+      // Stale but usable: answer now, and let the download replace it when it lands.
+      loading.catch(() => undefined);
+      return existing;
+    }
+    return loading;
+  }
 
+  async #download(season: string, week: number, key: string): Promise<CachedWeek | null> {
+    const existing = this.#cache.get(key);
+    const now = this.#now();
     const url = `${this.#baseUrl}/${encodeURIComponent(season)}/${week}?season_type=regular`;
     const res = await this.#fetch(url, {
       headers: { Accept: 'application/json' },
