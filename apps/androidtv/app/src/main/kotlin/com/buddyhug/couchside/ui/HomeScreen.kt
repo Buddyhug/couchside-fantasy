@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +32,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,7 +61,10 @@ import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.EditedFolder
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.FantasyText
+import com.buddyhug.couchside.core.fantasy.Game
+import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
@@ -108,7 +113,16 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
 
     val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF04060A))) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                if (isFullBleed) Brush.verticalGradient(listOf(Color(0xFF04060A), Color(0xFF04060A)))
+                else Brush.verticalGradient(
+                    listOf(Palette.panel.copy(alpha = 0.68f), Color(0xFF060910), Color(0xFF04060A)),
+                ),
+            ),
+    ) {
         // Content layer: Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
         if (isFullBleed) {
             when (tab) {
@@ -121,6 +135,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
                 when (tab) {
                     LIVE_TV -> LiveTvList(
                         model,
+                        fantasyState,
                         navigator,
                         focus,
                         onSearch = { openSearch(navigator, model) },
@@ -366,12 +381,14 @@ private fun NavSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
 @Composable
 private fun LiveTvList(
     model: AppModel,
+    fantasyState: FantasyState,
     navigator: Navigator,
     focus: FocusMemory,
     onSearch: () -> Unit,
     onOpen: (SourceConfig, ChannelListContent) -> Unit,
     onEdit: (SourceConfig) -> Unit,
 ) {
+    val uiScope = rememberCoroutineScope()
     // Shown at once when they loaded a moment ago, such as on the way back from a channel list.
     val folders = remember {
         mutableStateMapOf<String, List<SourceFolder>>().apply {
@@ -443,20 +460,110 @@ private fun LiveTvList(
     }
     FocusFallback(focus, keys, TAB_LIVE, settled)
 
+    val matchedGames = remember(fantasyState.games, fantasyState.matches, fantasyState.matchup) {
+        val m = fantasyState.matchup
+        fantasyState.games.values
+            .filter { fantasyState.matchesFor(it.id).isNotEmpty() }
+            .sortedWith(
+                compareByDescending<Game> { it.redZone }
+                    .thenByDescending { it.isOn }
+                    .thenByDescending { (m?.me?.startersIn(it.id)?.size ?: 0) + (m?.opp?.startersIn(it.id)?.size ?: 0) },
+            )
+            .take(8)
+    }
+
     LazyColumn(
         state = rememberLazyListState(),
-        modifier = Modifier.widthIn(max = 760.dp).focusRestorer(),
+        modifier = Modifier.fillMaxWidth().focusRestorer(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         editProblem?.let { item(key = "edit-problem") { ProblemText(it) } }
         item(key = SEARCH) {
-            ListRow(
-                "Search",
-                onClick = onSearch,
-                subtitle = "Find a channel by name or number, in every source",
-                modifier = Modifier.remembersFocus(focus, SEARCH),
-            )
+            Box(Modifier.widthIn(max = 760.dp)) {
+                ListRow(
+                    "Search",
+                    onClick = onSearch,
+                    subtitle = "Find Live TV channels, movies, shows, or fantasy players",
+                    modifier = Modifier.remembersFocus(focus, SEARCH),
+                )
+            }
+        }
+        if (matchedGames.isNotEmpty()) {
+            item(key = "header:nfl-live") { SectionHeader("🏈 Live NFL & Fantasy Quick-Tune") }
+            item(key = "nfl-live-strip") {
+                LazyRow(
+                    modifier = Modifier.focusRestorer(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(matchedGames, key = { "nfl:${it.id}" }) { game ->
+                        val match = fantasyState.matchesFor(game.id).firstOrNull()
+                        val myCount = fantasyState.matchup?.me?.startersIn(game.id)?.size ?: 0
+                        val oppCount = fantasyState.matchup?.opp?.startersIn(game.id)?.size ?: 0
+                        Surface(
+                            onClick = {
+                                if (match != null) {
+                                    uiScope.launch {
+                                        val (src, ch) = model.resolveMatch(match) ?: return@launch
+                                        navigator.push(Screen.Player(src.id, listOf(ch), 0, onChannel = {}))
+                                    }
+                                }
+                            },
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+                            colors = ClickableSurfaceDefaults.colors(
+                                containerColor = Palette.panel.copy(alpha = 0.88f),
+                                focusedContainerColor = Palette.panelFocused,
+                                contentColor = Palette.text,
+                                focusedContentColor = Color.White,
+                            ),
+                            border = ClickableSurfaceDefaults.border(
+                                border = Border(
+                                    BorderStroke(
+                                        1.dp,
+                                        if (game.redZone) Palette.hot.copy(alpha = 0.75f) else Color(0x28FFFFFF),
+                                    ),
+                                ),
+                                focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
+                            ),
+                            modifier = Modifier.width(236.dp),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    when {
+                                        game.redZone -> "🔴 RED ZONE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
+                                        game.status == GameStatus.Live -> "● LIVE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
+                                        game.status == GameStatus.Half -> "HALFTIME"
+                                        game.status == GameStatus.Final -> "FINAL"
+                                        else -> "UPCOMING"
+                                    },
+                                    color = if (game.redZone) Palette.hot else if (game.isOn) Palette.accent else Palette.mute,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "${game.away.abbr} ${game.awayScore}  @  ${game.home.abbr} ${game.homeScore}",
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    buildString {
+                                        if (myCount > 0) append("$myCount yours")
+                                        if (myCount > 0 && oppCount > 0) append(" · ")
+                                        if (oppCount > 0) append("$oppCount opp")
+                                        if (isEmpty() && match != null) append(match.channelName)
+                                    }.ifEmpty { "▶ Watch live" },
+                                    color = Palette.accent2,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         val recentRows = recent.rows
         if (recentRows.isNotEmpty()) {
