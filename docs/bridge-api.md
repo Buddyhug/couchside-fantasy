@@ -17,22 +17,22 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `PUT /device/preferences` | paired device | `?profileId=shield-tv` with non-secret TV UI preferences (`nflTeamTheme`, `layout`, `leagueTheme`, `islandSpot`, `toastSpot`, `swearFilter`, `autoFollow`, `spoilerShield`) → `{profileId, preferences, updatedAt}`. |
 | `POST /device/push-token` | paired iOS companion | `{pushToken}` (hex APNs ActivityKit push-to-update token) → 204. Registers the device for Live Activity score pushes via APNs HTTP/2 (`bridge/src/push/apns.ts`). |
 | `DELETE /device/push-token` | paired iOS companion | Clears the stored APNs Live Activity push token → 204. |
-| `GET /api/league/standings` | TV / Commissioner UI | `?leagueId=...` → `{leagueId, leagueName, week, playoffTeams, isDemo, standings, matchups}`. Reads live Yahoo or Sleeper standings when available, falling back to demo standings (`isDemo: true`). |
+| `GET /api/league/standings` | Paired device, or commissioner (`x-commissioner-pin`) | `?leagueId=...` → `{leagueId, leagueName, week, playoffTeams, isDemo, standings, matchups}`. Without `leagueId`, the device's followed league. A device reads Yahoo with its own sign-in; the commissioner with the TV that followed the league most recently. 401 for anyone else, 404 with no league, 502 when Yahoo or Sleeper fails. Demo standings (`isDemo: true`) only in demo mode, never in place of real ones. |
 | `GET /commissioner` | browser | Commissioner's Room web UI for publishing bulletins, pinning, auto-drafting Power Rankings, and creating/voting on polls. |
-| `GET /api/commissioner/posts` | anyone | `?leagueId=...&limit=30` → `{posts, pinRequired}`. |
-| `POST /api/commissioner/posts` | Commissioner (`x-commissioner-pin` when `COMMISSIONER_PIN` set) | Creates a bulletin (`{title, body, category?, pinned?, author?, leagueId?, broadcast?}`). |
+| `GET /api/commissioner/posts` | Paired device, signed-in leaguemate (chat cookie) or commissioner (`x-commissioner-pin`) | `?leagueId=...&limit=30` → `{posts, pinRequired}`. 401 for anyone else. |
+| `POST /api/commissioner/posts` | Commissioner (`x-commissioner-pin`). With no `COMMISSIONER_PIN` set, this and the other commissioner-only calls answer 403 `commissioner_disabled` | Creates a bulletin (`{title, body, category?, pinned?, author?, leagueId?, broadcast?}`). |
 | `PATCH /api/commissioner/posts/:id` | Commissioner | `{pinned}` → `{ok: true}`. |
 | `DELETE /api/commissioner/posts/:id` | Commissioner | Deletes a bulletin → `{ok: true}`. |
-| `GET /api/commissioner/polls` | anyone | `?leagueId=...` → `{polls}`. |
+| `GET /api/commissioner/polls` | Paired device, signed-in leaguemate (chat cookie) or commissioner (`x-commissioner-pin`) | `?leagueId=...` → `{polls}`. |
 | `POST /api/commissioner/polls` | Commissioner | `{question, options, leagueId?}` → 201 `{poll}`. |
-| `POST /api/commissioner/polls/:id/vote` | TV / browser | `{optionIdx, voterId?}` → `{poll}` (upserts voter's selection). |
+| `POST /api/commissioner/polls/:id/vote` | Paired device, signed-in leaguemate (chat cookie) or commissioner (`x-commissioner-pin`) | `{optionIdx}` → `{poll}`. One vote per caller (device, leaguemate or commissioner), changed by voting again; a `voterId` in the body is ignored. |
 | `DELETE /api/commissioner/polls/:id` | Commissioner | Deletes a poll → `{ok: true}`. |
-| `GET /api/commissioner/bets` | anyone | `?leagueId=...` → `{bets}` (friendly league side bets). |
-| `POST /api/commissioner/bets` | TV / browser | `{title, stakes?, proposer?, opponent?, leagueId?, broadcast?}` → 201 `{bet}`. |
-| `PATCH /api/commissioner/bets/:id` | TV / browser | `{status?: 'open'|'accepted'|'settled', opponent?, winner?}` → `{bet}` (broadcasts settled winners to chat). |
+| `GET /api/commissioner/bets` | Paired device, signed-in leaguemate (chat cookie) or commissioner (`x-commissioner-pin`) | `?leagueId=...` → `{bets}` (friendly league side bets). |
+| `POST /api/commissioner/bets` | Paired device, signed-in leaguemate (chat cookie) or commissioner (`x-commissioner-pin`) | `{title, stakes?, proposer?, opponent?, leagueId?, broadcast?}` → 201 `{bet}`. |
+| `PATCH /api/commissioner/bets/:id` | Paired device, signed-in leaguemate (chat cookie) or commissioner (`x-commissioner-pin`) | `{status?: 'open'|'accepted'|'settled', opponent?, winner?}` → `{bet}` (broadcasts settled winners to chat). |
 | `DELETE /api/commissioner/bets/:id` | Commissioner | Deletes a side bet → `{ok: true}`. |
 | `GET /admin` | browser | Cloud Management Admin Console UI. |
-| `GET /api/admin/overview` | Admin (`x-admin-token` or `Authorization: Bearer <ADMIN_TOKEN>` when `ADMIN_TOKEN` set) | Bridge health, uptime, integration status, exact table counts, paired devices, and saved backup profiles. |
+| `GET /api/admin/overview` | Admin (`x-admin-token` or `Authorization: Bearer <ADMIN_TOKEN>`). With no `ADMIN_TOKEN` set, every `/api/admin/*` call answers 403 `admin_disabled` | Bridge health, uptime, integration status, exact table counts, paired devices, and saved backup profiles. |
 | `DELETE /api/admin/devices/:id` | Admin | Revokes a paired device and immediately disconnects any open WebSocket for it → `{ok: true}`. |
 | `GET /api/admin/backups/:profileId` | Admin | Reads a saved UI preference backup profile by ID. |
 | `PUT /api/admin/backups/:profileId` | Admin | Writes a saved UI preference backup profile by ID. |

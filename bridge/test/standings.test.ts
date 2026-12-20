@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { openDb } from '../src/db/index.js';
 import { fetchYahooStandings } from '../src/league/standings.js';
+import { DemoLeague } from '../src/replay/demo-league.js';
 import type { YahooReads } from '../src/yahoo/api.js';
 import type { JsonObject } from '../src/yahoo/json.js';
 
@@ -18,23 +19,60 @@ afterEach(() => {
 });
 
 describe('League Standings API', () => {
-  it('returns ranked standings and weekly matchups at GET /api/league/standings', async () => {
+  const TV = { authorization: 'Bearer tv-token' };
+  const verifyDeviceToken = (token: string) => (token === 'tv-token' ? { deviceId: 'tv-1' } : null);
+  const tempDb = () => {
     const dir = mkdtempSync(join(tmpdir(), 'couchside-standings-'));
     dirs.push(dir);
-    const db = openDb(dir);
-    const app = await buildApp({ config: { logLevel: 'silent' }, db });
+    return openDb(dir);
+  };
 
-    const res = await app.inject({ method: 'GET', url: '/api/league/standings' });
+  it('serves the demo standings, marked isDemo, only in demo mode', async () => {
+    const db = tempDb();
+    const app = await buildApp({ config: { logLevel: 'silent' }, db, verifyDeviceToken, demoLeague: new DemoLeague() });
+
+    const res = await app.inject({ method: 'GET', url: '/api/league/standings', headers: TV });
     expect(res.statusCode).toBe(200);
     const data = res.json() as {
-      playoffTeams: number;
+      isDemo?: boolean;
       standings: Array<{ rank: number; teamName: string; playoffSeed: boolean }>;
       matchups: Array<{ homeTeam: string; awayTeam: string }>;
     };
+    expect(data.isDemo).toBe(true);
     expect(data.standings.length).toBeGreaterThanOrEqual(4);
     expect(data.standings[0]?.rank).toBe(1);
     expect(data.standings[0]?.playoffSeed).toBe(true);
     expect(data.matchups.length).toBeGreaterThanOrEqual(2);
+
+    await app.close();
+    db.close();
+  });
+
+  it('answers only paired devices and the commissioner', async () => {
+    const db = tempDb();
+    const app = await buildApp({ config: { logLevel: 'silent', commissionerPin: '4242' }, db, verifyDeviceToken });
+
+    for (const headers of [{}, { authorization: 'Bearer nope' }, { 'x-commissioner-pin': '0000' }]) {
+      const res = await app.inject({ method: 'GET', url: '/api/league/standings?leagueId=470.l.1', headers });
+      expect(res.statusCode).toBe(401);
+    }
+
+    await app.close();
+    db.close();
+  });
+
+  it("never shows made-up standings when the league site fails", async () => {
+    const db = tempDb();
+    const failing = (async () => new Response('down', { status: 503 })) as unknown as typeof fetch;
+    const app = await buildApp({ config: { logLevel: 'silent' }, db, verifyDeviceToken, fetch: failing });
+
+    const sleeper = await app.inject({ method: 'GET', url: '/api/league/standings?leagueId=sleeper:1180000000000000000', headers: TV });
+    expect(sleeper.statusCode).toBe(502);
+    expect(sleeper.json()).toMatchObject({ error: 'standings_unavailable' });
+
+    // Nothing followed and no league named: nothing to show, rather than someone else's league.
+    const none = await app.inject({ method: 'GET', url: '/api/league/standings', headers: TV });
+    expect(none.statusCode).toBe(404);
 
     await app.close();
     db.close();

@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from '../db/index.js';
 import { LEAGUE_KEY, type YahooReads } from '../yahoo/api.js';
@@ -252,42 +253,71 @@ export function registerStandingsRoutes(
     fetch?: Fetch;
     yahooApi?: YahooReads | null;
     authenticate?: (req: FastifyRequest) => string | null;
+    /** COMMISSIONER_PIN: lets the Commissioner's Room web page read standings for Power Rankings. */
+    commissionerPin?: string;
     db?: Db;
   },
 ): void {
   const fetchFn = opts.fetch ?? globalThis.fetch;
 
+  const pinMatches = (req: FastifyRequest): boolean => {
+    const pin = opts.commissionerPin;
+    const given = req.headers['x-commissioner-pin'];
+    if (!pin || typeof given !== 'string') return false;
+    const a = Buffer.from(given);
+    const b = Buffer.from(pin);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+
+  const unavailable = { error: 'standings_unavailable', message: 'The league site did not answer. Try again in a minute.' };
+
   app.get('/api/league/standings', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
     const q = req.query as Record<string, unknown> | undefined;
     let leagueId = typeof q?.leagueId === 'string' && q.leagueId.trim() ? q.leagueId.trim() : '';
-    let deviceId = opts.authenticate?.(req) ?? null;
 
-    // When called without a query leagueId (e.g. Commissioner's Room Auto-Draft), pick the most recently active followed league.
-    if (!opts.demoLeague && opts.db) {
-      if (!leagueId) {
-        const row = opts.db
-          .prepare('SELECT device_id, league_id FROM device_settings ORDER BY updated_at DESC LIMIT 1')
-          .get() as { device_id: string; league_id: string } | undefined;
+    // Only a paired device, or the commissioner with the PIN. Standings used to answer anyone,
+    // reading Yahoo with whichever TV had been active last.
+    const deviceId = opts.authenticate?.(req) ?? null;
+    const commissioner = !deviceId && pinMatches(req);
+    if (!deviceId && !commissioner) {
+      return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device, or enter the Commissioner PIN.' });
+    }
+
+    // Made-up standings only in demo mode, where they say so (isDemo). Never in place of real ones.
+    if (opts.demoLeague) return reply.send(buildDemoStandings());
+
+    // A device reads Yahoo with its own sign-in. The commissioner, who runs this bridge, reads
+    // with the TV that followed the league (or any league) most recently.
+    let reader: string | null = deviceId;
+    if (opts.db) {
+      if (deviceId && !leagueId) {
+        const row = opts.db.prepare('SELECT league_id FROM device_settings WHERE device_id = ?').get(deviceId) as
+          | { league_id: string }
+          | undefined;
+        if (row) leagueId = row.league_id;
+      } else if (commissioner) {
+        const row = (
+          leagueId
+            ? opts.db.prepare('SELECT device_id, league_id FROM device_settings WHERE league_id = ? ORDER BY updated_at DESC LIMIT 1').get(leagueId)
+            : opts.db.prepare('SELECT device_id, league_id FROM device_settings ORDER BY updated_at DESC LIMIT 1').get()
+        ) as { device_id: string; league_id: string } | undefined;
         if (row) {
+          reader = row.device_id;
           leagueId = row.league_id;
-          if (!deviceId) deviceId = row.device_id;
         }
-      } else if (!deviceId && LEAGUE_KEY.test(leagueId)) {
-        const row = opts.db
-          .prepare('SELECT device_id FROM device_settings WHERE league_id = ? ORDER BY updated_at DESC LIMIT 1')
-          .get(leagueId) as { device_id: string } | undefined;
-        if (row) deviceId = row.device_id;
       }
     }
+    if (!leagueId) return reply.code(404).send({ error: 'no_league', message: 'Follow a league first.' });
 
-    if (!opts.demoLeague && leagueId.startsWith('sleeper:')) {
+    if (leagueId.startsWith('sleeper:')) {
       const live = await fetchSleeperStandings(leagueId, fetchFn);
-      if (live) return reply.send(live);
+      return live ? reply.send(live) : reply.code(502).send(unavailable);
     }
-    if (!opts.demoLeague && opts.yahooApi && deviceId && LEAGUE_KEY.test(leagueId)) {
-      const live = await fetchYahooStandings(opts.yahooApi, deviceId, leagueId);
-      if (live) return reply.send(live);
+    if (opts.yahooApi && reader && LEAGUE_KEY.test(leagueId)) {
+      const live = await fetchYahooStandings(opts.yahooApi, reader, leagueId);
+      return live ? reply.send(live) : reply.code(502).send(unavailable);
     }
-    return reply.send(buildDemoStandings());
+    return reply.code(502).send(unavailable);
   });
 }

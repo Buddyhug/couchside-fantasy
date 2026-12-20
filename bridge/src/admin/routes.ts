@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isDbHealthy, type Db } from '../db/index.js';
 import { VERSION } from '../version.js';
 import { adminWebPage } from './page.js';
@@ -102,8 +102,10 @@ export function registerAdminRoutes(
 ): void {
   const startedAt = now();
 
+  // Off unless ADMIN_TOKEN is set: the console can revoke TVs and rewrite backups, so it
+  // never runs open, even on a home network.
   const authorized = (req: FastifyRequest): boolean => {
-    if (!adminToken) return true;
+    if (!adminToken) return false;
     const header =
       typeof req.headers['x-admin-token'] === 'string'
         ? req.headers['x-admin-token']
@@ -115,12 +117,17 @@ export function registerAdminRoutes(
     return a.length === b.length && timingSafeEqual(a, b);
   };
 
+  const refuse = (reply: FastifyReply) =>
+    adminToken
+      ? reply.code(403).send({ error: 'Invalid admin token' })
+      : reply.code(403).send({ error: 'admin_disabled', message: 'The admin console is off. Set ADMIN_TOKEN in .env to turn it on.' });
+
   app.get('/admin', async (_req, reply) => {
-    return reply.type('text/html; charset=utf-8').send(adminWebPage({ tokenRequired: Boolean(adminToken) }));
+    return reply.type('text/html; charset=utf-8').send(adminWebPage({ enabled: Boolean(adminToken) }));
   });
 
   app.get('/api/admin/overview', async (req, reply) => {
-    if (!authorized(req)) return reply.code(403).send({ error: 'Invalid admin token' });
+    if (!authorized(req)) return refuse(reply);
 
     const devices = db
       .prepare(
@@ -171,7 +178,7 @@ export function registerAdminRoutes(
   });
 
   app.delete('/api/admin/devices/:id', async (req, reply) => {
-    if (!authorized(req)) return reply.code(403).send({ error: 'Invalid admin token' });
+    if (!authorized(req)) return refuse(reply);
     const { id } = req.params as { id: string };
     const res = db.prepare('DELETE FROM devices WHERE id = ?').run(id);
     if (res.changes === 0) return reply.code(404).send({ error: 'Device not found' });
@@ -180,7 +187,7 @@ export function registerAdminRoutes(
   });
 
   app.get('/api/admin/backups/:profileId', async (req, reply) => {
-    if (!authorized(req)) return reply.code(403).send({ error: 'Invalid admin token' });
+    if (!authorized(req)) return refuse(reply);
     const { profileId } = req.params as { profileId: string };
     const found = readBackupProfile(db, profileId);
     if (!found) return reply.code(404).send({ error: 'Backup not found' });
@@ -188,7 +195,7 @@ export function registerAdminRoutes(
   });
 
   app.put('/api/admin/backups/:profileId', async (req, reply) => {
-    if (!authorized(req)) return reply.code(403).send({ error: 'Invalid admin token' });
+    if (!authorized(req)) return refuse(reply);
     const { profileId } = req.params as { profileId: string };
     const saved = writeBackupProfile(db, profileId, (req.body ?? {}) as Record<string, unknown>, now);
     if (!saved) return reply.code(400).send({ error: 'Invalid profileId' });

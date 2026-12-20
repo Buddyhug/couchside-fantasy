@@ -1,8 +1,9 @@
 /** Self-contained dark frosted-glass Cloud Management Admin Console (/admin). */
-export function adminWebPage(opts: { tokenRequired: boolean }): string {
-  const authBar = opts.tokenRequired
+export function adminWebPage(opts: { enabled: boolean }): string {
+  // The console only works with ADMIN_TOKEN set (routes.ts), so it always asks for it.
+  const authBar = opts.enabled
     ? `<div class="card auth-bar"><label class="field inline"><span>Admin Token</span><input id="token" type="password" placeholder="Enter ADMIN_TOKEN" autocomplete="off" /></label><button onclick="loadAll()">Unlock</button></div>`
-    : '';
+    : `<div class="card auth-bar"><span>The admin console is off. Set <code>ADMIN_TOKEN</code> in the bridge's <code>.env</code> and restart it to turn it on.</span></div>`;
   return `<!doctype html>
 <html lang="en">
 <head>

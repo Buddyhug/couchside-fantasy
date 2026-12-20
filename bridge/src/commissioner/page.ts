@@ -1,8 +1,12 @@
 /** Self-contained dark frosted-glass web UI for the Commissioner's Room (/commissioner). */
-export function commissionerWebPage(opts: { pinRequired: boolean }): string {
-  const pinField = opts.pinRequired
-    ? `<label class="field"><span>Commissioner PIN</span><input id="pin" type="password" placeholder="Enter PIN" autocomplete="off" /></label>`
-    : '';
+export function commissionerWebPage(opts: { pinRequired: boolean; enabled?: boolean }): string {
+  // Everything here needs the PIN, a paired device or a chat sign-in (routes.ts).
+  const pinField =
+    opts.enabled === false
+      ? `<p class="sub">Posting and polls are off. Set <code>COMMISSIONER_PIN</code> in the bridge's <code>.env</code> and restart it.</p>`
+      : opts.pinRequired
+        ? `<label class="field"><span>Commissioner PIN</span><input id="pin" type="password" placeholder="Enter PIN" autocomplete="off" /></label>`
+        : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -132,7 +136,8 @@ function headers() {
 }
 
 async function load() {
-  const res = await fetch('/api/commissioner/posts');
+  const res = await fetch('/api/commissioner/posts', { headers: headers() });
+  if (!res.ok) { feed.innerHTML = '<div class="card"><div class="sub">Enter the Commissioner PIN, or sign in on the chat page, to see the Commissioner\\'s Room.</div></div>'; return; }
   const data = await res.json();
   if (!data.posts.length) {
     feed.innerHTML = '<div class="card"><div class="sub">No commissioner updates yet. Publish the first one above!</div></div>';
@@ -212,8 +217,8 @@ window.draftRankings = async () => {
   const params = new URLSearchParams(location.search);
   const lid = params.get('leagueId');
   const url = lid ? '/api/league/standings?leagueId=' + encodeURIComponent(lid) : '/api/league/standings';
-  const res = await fetch(url);
-  if (!res.ok) { statusEl.textContent = 'Could not load standings.'; return; }
+  const res = await fetch(url, { headers: headers() });
+  if (!res.ok) { statusEl.textContent = 'Could not load standings. Check the Commissioner PIN.'; return; }
   const d = await res.json();
   document.getElementById('title').value = 'Week ' + d.week + ' Power Rankings — ' + d.leagueName;
   document.getElementById('category').value = 'rankings';
@@ -226,7 +231,8 @@ window.draftRankings = async () => {
 
 const pollsEl = document.getElementById('polls');
 async function loadPolls() {
-  const res = await fetch('/api/commissioner/polls');
+  const res = await fetch('/api/commissioner/polls', { headers: headers() });
+  if (!res.ok) { pollsEl.innerHTML = ''; return; }
   const data = await res.json();
   if (!data.polls.length) {
     pollsEl.innerHTML = '<div class="sub">No active polls yet.</div>';
@@ -277,7 +283,8 @@ document.getElementById('pollForm').addEventListener('submit', async (e) => {
 
 const betsEl = document.getElementById('bets');
 async function loadBets() {
-  const res = await fetch('/api/commissioner/bets');
+  const res = await fetch('/api/commissioner/bets', { headers: headers() });
+  if (!res.ok) { betsEl.innerHTML = ''; return; }
   const data = await res.json();
   if (!data.bets.length) {
     betsEl.innerHTML = '<div class="sub">No side bets yet. Propose a friendly challenge above!</div>';
@@ -352,6 +359,7 @@ document.getElementById('betForm').addEventListener('submit', async (e) => {
   loadBets();
 });
 
+if (pinEl) pinEl.addEventListener('change', () => { load(); loadPolls(); loadBets(); });
 load();
 loadPolls();
 loadBets();
