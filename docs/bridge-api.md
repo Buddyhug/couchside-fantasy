@@ -46,6 +46,8 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `POST /chat/logout` | browser | Clears the `couchside_chat` session cookie → 204. |
 | `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>` (or pairing token while pairing), a signed `couchside_chat` cookie (chat & presence only — `remote.command` and `match.override` return `forbidden`), or `?token=<deviceToken>` for the owner TV Remote web tab. Anything else gets a plain 401. |
 
+**Commissioner PIN guesses:** each address gets 5 wrong PINs per 15 minutes, counted across the Commissioner's Room and standings. After that, every PIN from that address, the right one included, answers 429 `too_many_pin_attempts` with `Retry-After` until the window passes. Paired devices and signed-in leaguemates aren't affected. Behind a proxy that hides addresses (`tailscale serve`), everyone shares the limit.
+
 ## Pairing
 
 1. The TV calls `POST /pair`. It shows `url` as a QR code, with `code` and `<bridge>/pair` beside it for typing the code instead. The code is 8 letters and digits, with no 0, O, 1, I or L, and works for 10 minutes.

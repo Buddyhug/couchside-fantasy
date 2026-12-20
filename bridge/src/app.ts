@@ -12,6 +12,7 @@ import { chatWebPage } from './chat/page.js';
 import { ChatSessionManager } from './chat/session.js';
 import { ChatStore } from './chat/store.js';
 import { registerCommissionerRoutes } from './commissioner/routes.js';
+import { PinGuard } from './commissioner/pin.js';
 import { CommissionerStore } from './commissioner/store.js';
 import { registerStandingsRoutes } from './league/standings.js';
 import type { GameFeed } from './feed/types.js';
@@ -342,9 +343,12 @@ export async function buildBridge({
     log: app.log,
     cadence,
   });
+  // One limit on wrong Commissioner PINs, shared by every route that takes the PIN.
+  const pinGuard = new PinGuard(config.commissionerPin ? { pin: config.commissionerPin, now } : { now });
   registerCommissionerRoutes(app, {
     store: commissioner,
     ...(config.commissionerPin ? { pin: config.commissionerPin } : {}),
+    pinGuard,
     // authenticateDevice is defined below; these run per request, after it exists.
     authenticateDevice: (req) => authenticateDevice(req),
     authenticateMember: (req) => {
@@ -402,6 +406,7 @@ export async function buildBridge({
     yahooApi,
     authenticate: authenticateDevice,
     ...(config.commissionerPin ? { commissionerPin: config.commissionerPin } : {}),
+    pinGuard,
     db,
   });
 
