@@ -370,7 +370,7 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 
 ### Phase 5: iPhone and extras
 - [ ] The iPhone companion pairs. The Live Activity updates within 5 seconds of a score with the app closed. *Built: `apps/ios/` (SwiftUI app + ActivityKit widget extension) and the bridge's APNs push (`bridge/src/push/apns.ts`, `POST/DELETE /device/push-token`). Since Dec 20 it compiles on a GitHub Mac on every push (`.github/workflows/ios.yml`). It has never run on an iPhone or simulator: that needs the Apple Developer Program for signing and an APNs key.*
-- [ ] Backlog, in priority order: Top Shelf matchup, instant replay of your player's play, inactives alert, smart-light flashes, side bets, Monday recap, multi-league view, Sleeper support (its API is public, read-only and needs no token). *Partly built on Dec 19 for the Shield (Home Channel matchup in place of Top Shelf, −15s instant replay, inactives alert, smart-light flashes, side bets, Monday & live recap, Sleeper leagues); none has a dated try. Multi-league view isn't built: one league per device (4.10).*
+- [ ] Backlog, in priority order: Top Shelf matchup, instant replay of your player's play, inactives alert, smart-light flashes, side bets, Monday recap, multi-league view, Sleeper support (its API is public, read-only and needs no token). *Partly built on Dec 19 for the Shield (Home Channel matchup in place of Top Shelf, −15s instant replay, inactives alert, smart-light flashes, side bets, Monday & live recap, Sleeper leagues); none has a dated try. Following several teams landed on Dec 20 (#73, bridge and Shield; 4.10), also with no dated try.*
 
 ---
 
