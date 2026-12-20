@@ -53,6 +53,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
 | #98 | Shield: R8-optimized release build signed with the debug key (install `app-release.apk`; CI keeps it as an artifact); `SpoilerBuffer.displayed` keeps object identity so the overlay doesn't recompose every second; blinking dots/spinner read animation in draw | Claude ("Speed up the Shield app and bridge") | Ready. Needs a run on the Shield (playback, AC-3, VOD, overlay, pairing) before merge, since R8 is new |
+| #99 | Shield, stacked on #98: the overlay no longer recomposes every second in games (the clock is read only in derived states; the overlay gets the minute), guide game tags stop compiling a regex per word split, guide rows skip on D-pad moves, the Home Screen card writes only when its text changes, phone-remote commands see current settings; README step to AOT-compile after a sideload | Claude ("Second performance sweep, extra high") | Draft. Merge after #98; needs the same Shield run |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
@@ -71,7 +72,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Land any open PRs** once green (#98 also needs David's run on the Shield first).
+1. **Land any open PRs** once green (#98 and #99 also need David's run on the Shield first; #99 is stacked on #98).
 2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 providers:** done. `bridge/src/providers/` has the `FantasyProvider` interface, Yahoo and Sleeper adapters, and the `Providers` registry, which routes by ID and lists the other sites' leagues when one site is out. The player crosswalk is done too (#88). ESPN's adapter is `espnProvider` in `providers/adapters.ts`. The backup of Claude's earlier provider sketch (a fuller interface with `link`/`fetchMatchups`) is in project files at `couchside/pc-backup-2026-12-20/`.
