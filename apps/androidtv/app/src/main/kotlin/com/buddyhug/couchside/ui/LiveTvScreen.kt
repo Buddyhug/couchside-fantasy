@@ -238,6 +238,7 @@ internal fun LiveTvHub(
     var view by rememberSaveable { mutableStateOf(VIEW_CHANNELS) }
     var preview by remember { mutableStateOf<Tuned?>(null) }
     var menuFor by remember { mutableStateOf<Pair<ChannelsCategory, LiveChannel>?>(null) }
+    var folderMenuFor by remember { mutableStateOf<ChannelsCategory?>(null) }
     // The guide's focused channel, kept while the player is open.
     val guideFocus = rememberSaveable { mutableStateOf<String?>(null) }
     // The guide takes the focus when it's switched on, or on the way back from a channel played from it,
@@ -360,6 +361,7 @@ internal fun LiveTvHub(
                                 selected = shownCategory == category.key,
                                 onFocused = { selected = category.key },
                                 onClick = { selected = category.key },
+                                onLongClick = (category.content as? ChannelListContent.Folder)?.let { { folderMenuFor = category } },
                                 modifier = Modifier.remembersFocus(focus, railKey(category.key)),
                             )
                         }
@@ -552,6 +554,17 @@ internal fun LiveTvHub(
         }
     }
 
+    folderMenuFor?.let { category ->
+        FolderMenu(
+            category,
+            categories[category.source.id].orEmpty(),
+            model,
+            focus,
+            onProblem = { editProblem = it },
+            onDismiss = { folderMenuFor = null },
+        )
+    }
+
     menuFor?.let { (category, channel) ->
         val source = category.source
         val edits = model.edits(source)
@@ -577,6 +590,32 @@ internal fun LiveTvHub(
             onDismiss = { menuFor = null },
         )
     }
+}
+
+/** Folder actions, from holding OK on a folder in the rail. */
+@Composable
+private fun FolderMenu(
+    category: ChannelsCategory,
+    siblings: List<ChannelsCategory>,
+    model: AppModel,
+    focus: FocusMemory,
+    onProblem: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val folder = category.content as? ChannelListContent.Folder ?: return
+    ActionMenu(
+        category.title,
+        listOf(
+            MenuAction("Hide this folder") {
+                // Its row goes away: focus goes to the next one.
+                val position = siblings.indexOfFirst { it.key == category.key }
+                val next = siblings.getOrNull(position + 1) ?: siblings.getOrNull(position - 1)
+                focus.moveTo(next?.let { railKey(it.key) } ?: editRailKey(category.source))
+                onProblem(applyEdit(model, category.source) { it.withFolderHidden(folder.folder.id, true) })
+            },
+        ),
+        onDismiss = onDismiss,
+    )
 }
 
 /** A category's channels as they load, with the person's edits, or why they couldn't load. */
@@ -628,6 +667,7 @@ private fun RailItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onFocused: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     hot: Boolean = false,
     dim: Boolean = false,
 ) {
@@ -637,6 +677,7 @@ private fun RailItem(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) Palette.panel else Color.Transparent,
         onFocused = onFocused,
+        onLongClick = onLongClick,
     ) { focused ->
         Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
