@@ -45,13 +45,13 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - Public ESPN leagues on the bridge (`bridge/src/espn/`, migration 12 `espn_leagues`, `/device/espn` routes, `espn_unavailable`/`espn_private`/`espn_error` on the WebSocket).
   - Private ESPN leagues: `espn_s2`/`SWID` per device (migration 13 `espn_cookies`, sealed), `/device/espn/cookies`, the pairing page's "Private league?" boxes, and `ESPN_S2`/`ESPN_SWID` in `.env` for devices without their own. `espn_denied` when ESPN turns them down.
   - #96: Shield TV guide and Live TV. Guide tags count every followed team (core `GuideStakes`, from `FantasyGuide.cards`), a game's program cells get a stripe and tag when they air at kickoff, a NOW line, Channel Up/Down/Page/L1/R1 paging and Rewind/Fast-forward hour jumps (`GuideGrid.page`/`jump`). Live TV has a "TV guide" row per source and "Open in TV guide" on a folder's menu; Quick-Tune ranks by every team. Not yet tried on the Shield.
+  - #97: a TV that comes back gets its snapshot at once when the bridge already holds its games and matchups (fresh reads follow as deltas); Sleeper projections download once per week for all teams, and a stale week is served while it refreshes.
   - #94: add a public ESPN league from the TV (Teams menu → ESPN league…: type the ID or paste the link, pick the team, and the TV follows it; change team or remove there too; Fantasy settings has an add row) and from the phone's page after the Yahoo sign-in (`POST /pair/espn`, same ticket as the Sleeper step). Core `EspnLeagues.kt`; long `ActionMenu`s scroll now.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #97 | Bridge: a returning TV gets its snapshot at once (stale-first, deltas follow); Sleeper projections share one download per week and are served stale while refreshing | Claude ("Speed up the Shield app and bridge") | Draft, waiting on CI and David's OK |
 | #98 | Shield: R8-optimized release build signed with the debug key (install `app-release.apk`; CI keeps it as an artifact); `SpoilerBuffer.displayed` keeps object identity so the overlay doesn't recompose every second; blinking dots/spinner read animation in draw | Claude ("Speed up the Shield app and bridge") | Draft. Needs a run on the Shield (playback, AC-3, VOD, overlay, pairing) before merge, since R8 is new |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
@@ -71,7 +71,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Land any open PRs** once green (#97, #98; #98 also needs a Shield run first).
+1. **Land any open PRs** once green (#98 also needs David's run on the Shield first).
 2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 providers:** done. `bridge/src/providers/` has the `FantasyProvider` interface, Yahoo and Sleeper adapters, and the `Providers` registry, which routes by ID and lists the other sites' leagues when one site is out. The player crosswalk is done too (#88). ESPN's adapter is `espnProvider` in `providers/adapters.ts`. The backup of Claude's earlier provider sketch (a fuller interface with `link`/`fetchMatchups`) is in project files at `couchside/pc-backup-2026-12-20/`.
