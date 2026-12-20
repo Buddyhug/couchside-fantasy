@@ -77,6 +77,9 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var durationMs by remember { mutableLongStateOf(0L) }
     var exitConfirm by remember { mutableStateOf(false) }
     var trackMenuOpen by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableStateOf(1.0f) }
+    var sleepRemainingSec by remember { mutableStateOf<Int?>(null) }
+    var upNextDismissed by remember { mutableStateOf(false) }
 
     var currentUrl by remember { mutableStateOf(screen.streamUrl) }
     var currentTitle by remember { mutableStateOf(screen.title) }
@@ -105,10 +108,30 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         )
     }
 
+    fun playNextEpisode() {
+        val nextUrl = screen.nextEpisodeUrl ?: return
+        val nextId = screen.nextEpisodeId ?: return
+        if (!hasNext) return
+        persistProgress()
+        currentUrl = nextUrl
+        currentSubtitle = screen.nextEpisodeTitle
+        currentItemId = nextId
+        currentKey = "ep:${screen.sourceId}:$nextId"
+        currentExt = screen.nextEpisodeExt
+        hasNext = false
+        upNextDismissed = false
+    }
+
     DisposableEffect(playback) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED && hasNext && !upNextDismissed) {
+                    playNextEpisode()
+                }
             }
         }
         player.addListener(listener)
@@ -140,6 +163,17 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             val d = player.duration
             if (d != C.TIME_UNSET && d > 0L) durationMs = d
             if (++ticks % 10 == 0) persistProgress()
+            val sleep = sleepRemainingSec
+            if (sleep != null) {
+                if (sleep <= 1) {
+                    sleepRemainingSec = null
+                    persistProgress()
+                    onClose()
+                    break
+                } else {
+                    sleepRemainingSec = sleep - 1
+                }
+            }
             delay(1_000)
         }
     }
@@ -151,9 +185,12 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         }
     }
 
+    val remainingMs = if (durationMs > 0L) (durationMs - positionMs).coerceAtLeast(0L) else Long.MAX_VALUE
+    val showUpNext = hasNext && !upNextDismissed && remainingMs in 1_000L..25_000L
+
     BackHandler(enabled = true) {
-        if (controlsVisible && !exitConfirm) {
-            exitConfirm = true
+        if (showUpNext) {
+            upNextDismissed = true
         } else {
             exitConfirm = true
         }
@@ -195,15 +232,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                         true
                     }
                     KeyEvent.KEYCODE_MENU -> {
-                        if (hasNext && screen.nextEpisodeUrl != null && screen.nextEpisodeId != null) {
-                            persistProgress()
-                            currentUrl = screen.nextEpisodeUrl
-                            currentSubtitle = screen.nextEpisodeTitle
-                            currentItemId = screen.nextEpisodeId
-                            currentKey = "ep:${screen.sourceId}:${screen.nextEpisodeId}"
-                            currentExt = screen.nextEpisodeExt
-                            hasNext = false
-                        }
+                        playNextEpisode()
                         true
                     }
                     else -> false
@@ -230,6 +259,51 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
 
         if (playback.state is LivePlayback.State.Loading) {
             Spinner(Modifier.align(Alignment.Center).size(48.dp))
+        }
+
+        if (sleepRemainingSec != null || playbackSpeed != 1.0f) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 24.dp, end = 36.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xB30E121A))
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (playbackSpeed != 1.0f) {
+                    Text("⚡ ${playbackSpeed}x", color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                sleepRemainingSec?.let { sec ->
+                    val mins = (sec + 59) / 60
+                    Text("🌙 Sleep ${mins}m", color = Palette.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        AnimatedVisibility(showUpNext, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
+            Column(
+                modifier = Modifier
+                    .padding(end = 44.dp, bottom = 112.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xDC0E121A))
+                    .border(1.5.dp, Palette.accent, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val secsLeft = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+                Text("⏭ UP NEXT IN ${secsLeft}s", color = Palette.accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    screen.nextEpisodeTitle ?: "Next Episode",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text("Menu Play Now  ·  Back Cancel", color = Color(0xFFB8C2D4), fontSize = 12.sp)
+            }
         }
 
         AnimatedVisibility(controlsVisible, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
@@ -290,20 +364,35 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             if (hasNext && screen.nextEpisodeUrl != null && screen.nextEpisodeId != null) {
                 add(
                     MenuAction("⏭ Next Episode: ${screen.nextEpisodeTitle ?: "Up Next"}") {
-                        persistProgress()
-                        currentUrl = screen.nextEpisodeUrl
-                        currentSubtitle = screen.nextEpisodeTitle
-                        currentItemId = screen.nextEpisodeId
-                        currentKey = "ep:${screen.sourceId}:${screen.nextEpisodeId}"
-                        currentExt = screen.nextEpisodeExt
-                        hasNext = false
+                        playNextEpisode()
                         trackMenuOpen = false
                     },
                 )
             }
+            val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+            val nextSpeed = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.size]
+            add(
+                MenuAction("⚡ Playback Speed: ${playbackSpeed}x  →  ${nextSpeed}x") {
+                    playbackSpeed = nextSpeed
+                    player.setPlaybackSpeed(nextSpeed)
+                    trackMenuOpen = false
+                },
+            )
+            val sleepLabel = sleepRemainingSec?.let { "${(it + 59) / 60}m left" } ?: "Off"
+            add(
+                MenuAction("🌙 Sleep Timer: $sleepLabel") {
+                    sleepRemainingSec = when {
+                        sleepRemainingSec == null -> 15 * 60
+                        sleepRemainingSec!! <= 15 * 60 -> 30 * 60
+                        sleepRemainingSec!! <= 30 * 60 -> 60 * 60
+                        else -> null
+                    }
+                    trackMenuOpen = false
+                },
+            )
         }
         ActionMenu(
-            title = "Audio & Subtitles",
+            title = "Audio, Subtitles & Playback",
             actions = actions,
             onDismiss = { trackMenuOpen = false },
             focused = 0,
