@@ -8,6 +8,7 @@ Real-world samples that the bridge's tests run against. Scrub every file before 
 | `sundays/` | Game-day recordings from `npm run record`, one `<date>.jsonl.br` per day (see `src/replay/recording.ts`) | Phase 1, now |
 | `feed/` | ESPN scoreboard answers, cut down to two games to stay small | Phase 1, now |
 | `epg/` | XMLTV and M3U samples from each of your sources | Phase 3, now |
+| `espn/` | ESPN fantasy API answers for a public league | Phase 5 |
 | `protocol/` | What the bridge sends, for the TV apps' tests to decode | Phase 1, now |
 
 Create each folder in the change that first uses it.
@@ -37,3 +38,4 @@ Create each folder in the change that first uses it.
 - `sleeper/projections-2026-15.json`: ten real rows of Sleeper's public week-15 2026 projections (`api.sleeper.app/projections/nfl/2026/15`), two QBs, RBs, WRs and TEs, a kicker and a defense, with the ADP fields dropped. Public NFL data, nothing from a league.
 - `sleeper/league-ppr.json`: a made-up Sleeper league with Sleeper's default PPR `scoring_settings`. Scored by those rules, every row above lands within 0.1 of Sleeper's own `pts_ppr` (and of `pts_half_ppr` with `rec: 0.5`); `test/sleeper-scoring.test.ts` checks it.
 - `sleeper/players.json`: 22 entries in the shape of Sleeper's `/players/nfl` (public NFL data, nothing from a league), plus one that doesn't parse. Hand-cut for the crosswalk tests (`test/match-crosswalk.test.ts`): Kenneth Walker III with no ESPN ID, two Josh Allens at different positions, two defenses, and Derrick Henry on his current team. The ESPN and Yahoo IDs are illustrative.
+- `espn/league-2018.json` and `espn/boxscore-2018-week13.json`: real answers from ESPN's fantasy API (`lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/...`) for a public 2018 league, taken from the test data of the MIT-licensed [espn-api](https://github.com/cwendt94/espn-api) project (`tests/football/unit/data/league_2018_data.json` and `league_boxscore_2018.json`, Copyright (c) 2019 Christian Wendt). Cut down to the fields the adapter reads, with only week 13's stat lines kept. Every league, team and manager name is replaced with a made-up one, two with `<`, `&` and `'` in them. Player names and points are real NFL data. The starters on each side add up to ESPN's score for it. The league answer was read after the season (scoring period 18), so the tests move it to week 13 to match the boxscore. Before 2024 ESPN sent `location` + `nickname` for a team, and since then one `name`. Once a 2026 league can be read from David's network, add a current answer next to these.
