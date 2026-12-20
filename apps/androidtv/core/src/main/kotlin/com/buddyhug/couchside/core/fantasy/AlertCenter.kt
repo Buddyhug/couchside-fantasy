@@ -41,7 +41,23 @@ object AlertCenter {
         val player: FantasyPlayer,
         val isMine: Boolean,
         val urgency: Int,
+        /** [TIER_ACTIVE], [TIER_OTHER_TEAM] or [TIER_OPPONENT]: a lower tier always wins. */
+        val tier: Int = if (isMine) TIER_ACTIVE else TIER_OPPONENT,
+        /** The other followed team's name, for a [TIER_OTHER_TEAM] candidate. */
+        val teamLabel: String? = null,
     )
+
+    /**
+     * Who auto-follow and the red-zone alert prefer when several drives start at once
+     * (HANDOFF 4.10): the active team's starters, then your other followed teams' starters,
+     * then the active team's opponents (with [BridgeSettings.autoFollowOpponents]).
+     * Urgency only orders drives within a tier.
+     */
+    const val TIER_ACTIVE = 0
+    const val TIER_OTHER_TEAM = 1
+    const val TIER_OPPONENT = 2
+
+    private val candidateOrder = compareBy<RedZoneCandidate> { it.tier }.thenByDescending { it.urgency }
 
     /**
      * Scores how urgent a red-zone drive is for your matchup:
@@ -103,39 +119,34 @@ object AlertCenter {
         includeOpponents: Boolean = false,
         lastAutoTuneAt: Instant? = null,
     ): AlertDecision {
-        val afterMatchup = after.matchup ?: return AlertDecision()
-        val beforeMatchup = before?.matchup
-        // Ignore the initial snapshot (no prior matchup to diff against) or matchup switch.
-        if (beforeMatchup == null || !Fantasy.sameMatchup(beforeMatchup, afterMatchup)) {
-            return AlertDecision()
-        }
+        if (before == null) return AlertDecision()
+        val afterMatchup = after.matchup
+        val beforeMatchup = before.matchup
+        // The active team's changes count only against the same matchup: not the first
+        // snapshot (nothing to diff against) or a switch to another team or week.
+        val activeComparable = afterMatchup != null && beforeMatchup != null &&
+            before.activeTeamKey == after.activeTeamKey && Fantasy.sameMatchup(beforeMatchup, afterMatchup)
 
-        // 1. Collect newly entered red-zone starters (mine, and optionally opponent threats), ranked by urgency.
-        val previouslyInRedZoneMine = beforeMatchup.me.starters
-            .filter { it.state == PlayerState.RedZone }
-            .mapTo(HashSet()) { it.id }
-
+        // 1. Collect newly entered red-zone starters, best first (see TIER_ACTIVE).
         val candidates = mutableListOf<RedZoneCandidate>()
-        for (p in afterMatchup.me.starters) {
-            if (p.state == PlayerState.RedZone && p.id !in previouslyInRedZoneMine) {
+        if (activeComparable) {
+            afterMatchup!!
+            for (p in newlyInRedZone(beforeMatchup!!.me, afterMatchup.me)) {
                 candidates += RedZoneCandidate(p, isMine = true, urgency = redZoneUrgency(p, after.game(p.gameId), afterMatchup, isMine = true))
             }
-        }
-        if (includeOpponents) {
-            val previouslyInRedZoneOpp = beforeMatchup.opp.starters
-                .filter { it.state == PlayerState.RedZone }
-                .mapTo(HashSet()) { it.id }
-            for (p in afterMatchup.opp.starters) {
-                if (p.state == PlayerState.RedZone && p.id !in previouslyInRedZoneOpp) {
+            if (includeOpponents) {
+                for (p in newlyInRedZone(beforeMatchup.opp, afterMatchup.opp)) {
                     candidates += RedZoneCandidate(p, isMine = false, urgency = redZoneUrgency(p, after.game(p.gameId), afterMatchup, isMine = false))
                 }
             }
         }
+        candidates += otherTeamCandidates(before, after)
 
-        val topCandidate = candidates.maxByOrNull { it.urgency }
+        val topCandidate = candidates.minWithOrNull(candidateOrder)
         if (topCandidate != null) {
             val enteredRedZone = topCandidate.player
             val isMine = topCandidate.isMine
+            val label = topCandidate.teamLabel?.let { "$it: " } ?: ""
             val gameId = enteredRedZone.gameId
             val game = after.game(gameId)
             val bestMatch = gameId?.let { after.matchesFor(it).firstOrNull() }
@@ -152,7 +163,7 @@ object AlertCenter {
                     downText,
                     gameText,
                 ).joinToString(" · ")
-                val who = if (isMine) enteredRedZone.name else "Opp ${enteredRedZone.name}"
+                val who = if (isMine) "$label${enteredRedZone.name}" else "Opp ${enteredRedZone.name}"
                 return AlertDecision(
                     alert = OverlayAlert(
                         id = "rz-auto-${enteredRedZone.id}-${now.toEpochMilli()}",
@@ -180,7 +191,7 @@ object AlertCenter {
                 alert = OverlayAlert(
                     id = "rz-${enteredRedZone.id}-${now.toEpochMilli()}",
                     badge = "🔴",
-                    title = if (isMine) "${enteredRedZone.name} is in the red zone" else "Opp threat: ${enteredRedZone.name} in the red zone",
+                    title = if (isMine) "$label${enteredRedZone.name} is in the red zone" else "Opp threat: ${enteredRedZone.name} in the red zone",
                     subtitle = subtitle,
                     isRedZone = true,
                     isOpponent = !isMine,
@@ -191,6 +202,8 @@ object AlertCenter {
         }
 
         // 2. Check for a new scoring play (delta >= MIN_SCORE_DELTA).
+        if (!activeComparable) return AlertDecision()
+        afterMatchup!!
         val beforeTop = before.changes.firstOrNull()
         val afterTop = after.changes.firstOrNull()
         if (afterTop != null && afterTop != beforeTop && afterTop.delta >= MIN_SCORE_DELTA) {
@@ -220,10 +233,38 @@ object AlertCenter {
         return AlertDecision()
     }
 
+    private fun newlyInRedZone(before: FantasyTeam, after: FantasyTeam): List<FantasyPlayer> {
+        val was = before.starters.filter { it.state == PlayerState.RedZone }.mapTo(HashSet()) { it.id }
+        return after.starters.filter { it.state == PlayerState.RedZone && it.id !in was }
+    }
+
+    /** Your other followed teams' starters that just entered the red zone, each labeled with its team. */
+    private fun otherTeamCandidates(before: FantasyState, after: FantasyState): List<RedZoneCandidate> {
+        if (before.activeTeamKey != after.activeTeamKey) return emptyList()
+        val out = mutableListOf<RedZoneCandidate>()
+        for (team in after.teams) {
+            if (team.teamKey == after.activeTeamKey) continue
+            val was = before.team(team.teamKey)?.matchup ?: continue
+            val isNow = team.matchup ?: continue
+            if (!Fantasy.sameMatchup(was, isNow)) continue
+            for (p in newlyInRedZone(was.me, isNow.me)) {
+                out += RedZoneCandidate(
+                    player = p,
+                    isMine = true,
+                    urgency = redZoneUrgency(p, after.game(p.gameId), isNow, isMine = true),
+                    tier = TIER_OTHER_TEAM,
+                    teamLabel = TeamSwitcher.name(team),
+                )
+            }
+        }
+        return out
+    }
+
     /**
      * A red-zone or scoring alert for one of your other followed teams (HANDOFF 4.10): their
-     * matchups aren't on the panel, so alerts are the only sign of them. Labeled with the team,
-     * and never auto-follows; the active team's [evaluate] does that. Your starters only.
+     * matchups aren't on the panel, so alerts are the only sign of them. Labeled with the team.
+     * Your starters only. [evaluate] already covers their red-zone drives (and auto-follows
+     * them after the active team's), so this matters when it had nothing to say.
      */
     fun otherTeams(before: FantasyState?, after: FantasyState, now: Instant): OverlayAlert? {
         if (before == null || before.activeTeamKey != after.activeTeamKey) return null
