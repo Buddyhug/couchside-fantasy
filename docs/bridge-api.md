@@ -156,6 +156,8 @@ type Presence = { userId: string; name: string; teamName: string; gameId?: strin
 
 Every message is `{ "t": <type>, "v": 1, ...payload }`.
 
+The bridge pings every socket each 30 seconds and closes one that has sent nothing since the last ping (no pong, ping or message), so a TV that lost power or Wi-Fi stops costing Yahoo reads. Standard WebSocket clients answer pings on their own; the Shield also pings every 20 seconds.
+
 ### Server → client
 
 | `t` | Payload | Notes |
