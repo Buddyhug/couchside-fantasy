@@ -134,6 +134,103 @@ describe('the snapshot', () => {
   });
 });
 
+describe('the first read', () => {
+  const LEAGUE = { leagueId: '470.l.10001', name: 'Made-up Main League', season: '2026', scoring: 'PPR', myTeamId: '470.l.10001.t.3', settings: { receptionPoints: 1, superflex: false } };
+
+  /** A promise to settle by hand. */
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  function hubWith(reader: MatchupReader, hub: Partial<LiveHubDeps> = {}) {
+    const live = new LiveHub({ yahoo: reader, following: () => ({ leagueId: '470.l.10001', teamId: '470.l.10001.t.3' }), log: { warn: () => {} }, cadence: BY_HAND, ...hub });
+    hubs.push(live);
+    live.setGames(week14Games());
+    return live;
+  }
+
+  it('asks for the scoreboard while the league is still being read', async () => {
+    const matchup = fixtureMatchup();
+    const league = deferred<typeof LEAGUE>();
+    const asked: string[] = [];
+    const live = hubWith({
+      league: () => (asked.push('league'), league.promise),
+      scoreboard: async () => (asked.push('scoreboard'), matchup),
+      rosters: async () => (asked.push('rosters'), matchup),
+    });
+    const peer = new FakePeer();
+    const connecting = live.connect(peer, 'tv');
+    await vi.waitFor(() => expect(asked).toEqual(['league', 'scoreboard']));
+    league.resolve(LEAGUE);
+    await connecting;
+    expect(asked).toEqual(['league', 'scoreboard', 'rosters']);
+    expect(peer.last('snapshot').matchup.me.points).toBe(85.9);
+  });
+
+  it("asks only for the scoreboard once it holds the league", async () => {
+    const matchup = fixtureMatchup();
+    let leagueReads = 0;
+    const live = hubWith({
+      league: async () => (leagueReads++, LEAGUE),
+      scoreboard: async () => matchup,
+      rosters: async () => matchup,
+    });
+    await connected(live, 'tv');
+    await live.refresh();
+    expect(leagueReads).toBe(1);
+  });
+
+  it("says the account has no team in the league, not what the scoreboard said, when both fail", async () => {
+    const live = hubWith({
+      league: async () => undefined,
+      scoreboard: async () => {
+        throw new Error('the scoreboard read failed too');
+      },
+      rosters: async () => fixtureMatchup(),
+    });
+    const peer = await connected(live, 'tv');
+    expect(peer.last('error')).toMatchObject({ code: 'yahoo_error', message: "This device's Yahoo account has no team in that league this season." });
+  });
+
+  it("starts the week's projections downloading while the rosters are read", async () => {
+    const matchup = fixtureMatchup();
+    const rosters = deferred<typeof matchup>();
+    const warmed: [string, number][] = [];
+    const source: ProjectionSource = {
+      projections: async () => new Map(),
+      warmWeek: async (season, week) => {
+        warmed.push([season, week]);
+      },
+    };
+    const live = hubWith({ league: async () => LEAGUE, scoreboard: async () => matchup, rosters: () => rosters.promise }, { projections: source });
+    const connecting = live.connect(new FakePeer(), 'tv');
+    await vi.waitFor(() => expect(warmed).toEqual([['2026', 14]]));
+    rosters.resolve(matchup);
+    await connecting;
+  });
+
+  it("doesn't mind a projection source that can't warm a week, or fails to", async () => {
+    const matchup = fixtureMatchup();
+    const failing: ProjectionSource = {
+      projections: async () => new Map(),
+      warmWeek: async () => {
+        throw new Error('Sleeper is down');
+      },
+    };
+    for (const source of [failing, { projections: async () => new Map() }]) {
+      const live = hubWith({ league: async () => LEAGUE, scoreboard: async () => matchup, rosters: async () => matchup }, { projections: source });
+      const peer = await connected(live, 'tv');
+      expect(peer.last('snapshot').matchup.me.points).toBe(85.9);
+    }
+  });
+});
+
 describe('the deltas', () => {
   it('sends each game that changes, then the matchup when it changes with it', async () => {
     const { live, deviceId } = setup();
