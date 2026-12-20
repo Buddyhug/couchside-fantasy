@@ -205,6 +205,125 @@ export class CommissionerStore {
     const res = this.db.prepare('DELETE FROM commissioner_polls WHERE id = ?').run(pollId);
     return res.changes > 0;
   }
+
+  /** Friendly league side bets (wings, coffee, bragging rights; HANDOFF §7 Phase 5). */
+  listBets(leagueId?: string, limit = 20): SideBet[] {
+    const capped = Math.max(1, Math.min(limit, 50));
+    const rows = leagueId
+      ? (this.db
+          .prepare(
+            `SELECT id, league_id, title, stakes, proposer, opponent, status, winner, created_at
+             FROM side_bets
+             WHERE league_id = ? OR league_id = 'all'
+             ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, created_at DESC
+             LIMIT ?`,
+          )
+          .all(leagueId, capped) as SideBetRow[])
+      : (this.db
+          .prepare(
+            `SELECT id, league_id, title, stakes, proposer, opponent, status, winner, created_at
+             FROM side_bets
+             ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, created_at DESC
+             LIMIT ?`,
+          )
+          .all(capped) as SideBetRow[]);
+    return rows.map(toBet);
+  }
+
+  createBet(input: { leagueId?: string; title: string; stakes: string; proposer: string; opponent?: string }): SideBet {
+    const title = input.title.trim().slice(0, 140);
+    const stakes = input.stakes.trim().slice(0, 80) || 'Bragging rights';
+    const proposer = input.proposer.trim().slice(0, 60) || 'Commissioner';
+    const opponent = input.opponent?.trim().slice(0, 60) ?? '';
+    if (!title) throw new Error('Bet title is required');
+    const bet: SideBet = {
+      id: randomUUID(),
+      leagueId: input.leagueId?.trim() || 'all',
+      title,
+      stakes,
+      proposer,
+      opponent,
+      status: opponent ? 'accepted' : 'open',
+      winner: '',
+      createdAt: new Date(this.now()).toISOString(),
+    };
+    this.db
+      .prepare(
+        `INSERT INTO side_bets (id, league_id, title, stakes, proposer, opponent, status, winner, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(bet.id, bet.leagueId, bet.title, bet.stakes, bet.proposer, bet.opponent, bet.status, bet.winner, bet.createdAt);
+    return bet;
+  }
+
+  updateBet(
+    betId: string,
+    patch: { status?: SideBetStatus; opponent?: string; winner?: string },
+  ): SideBet | null {
+    const row = this.db
+      .prepare('SELECT id, league_id, title, stakes, proposer, opponent, status, winner, created_at FROM side_bets WHERE id = ?')
+      .get(betId) as SideBetRow | undefined;
+    if (!row) return null;
+    const status: SideBetStatus =
+      patch.status && SIDE_BET_STATUSES.includes(patch.status)
+        ? patch.status
+        : (toBet(row).status);
+    const opponent = patch.opponent !== undefined ? patch.opponent.trim().slice(0, 60) : row.opponent;
+    const winner = patch.winner !== undefined ? patch.winner.trim().slice(0, 60) : row.winner;
+    this.db
+      .prepare('UPDATE side_bets SET status = ?, opponent = ?, winner = ? WHERE id = ?')
+      .run(status, opponent, winner, betId);
+    return toBet({ ...row, status, opponent, winner });
+  }
+
+  removeBet(betId: string): boolean {
+    const res = this.db.prepare('DELETE FROM side_bets WHERE id = ?').run(betId);
+    return res.changes > 0;
+  }
+}
+
+export const SIDE_BET_STATUSES = ['open', 'accepted', 'settled'] as const;
+export type SideBetStatus = (typeof SIDE_BET_STATUSES)[number];
+
+export type SideBet = {
+  id: string;
+  leagueId: string;
+  title: string;
+  stakes: string;
+  proposer: string;
+  opponent: string;
+  status: SideBetStatus;
+  winner: string;
+  createdAt: string;
+};
+
+type SideBetRow = {
+  id: string;
+  league_id: string;
+  title: string;
+  stakes: string;
+  proposer: string;
+  opponent: string;
+  status: string;
+  winner: string;
+  created_at: string;
+};
+
+function toBet(row: SideBetRow): SideBet {
+  const status: SideBetStatus = SIDE_BET_STATUSES.includes(row.status as SideBetStatus)
+    ? (row.status as SideBetStatus)
+    : 'open';
+  return {
+    id: row.id,
+    leagueId: row.league_id,
+    title: row.title,
+    stakes: row.stakes,
+    proposer: row.proposer,
+    opponent: row.opponent,
+    status,
+    winner: row.winner,
+    createdAt: row.created_at,
+  };
 }
 
 export type CommissionerPoll = {

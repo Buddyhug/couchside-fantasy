@@ -232,7 +232,7 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                     onClick = {
                         scope.launch {
                             status = "Saving…"
-                            status = if (fantasy.savePreferencesToCloud()) "Saved to bridge cloud profile!" else "Could not save (check bridge / ADMIN_TOKEN)"
+                            status = if (fantasy.savePreferencesToCloud()) "Saved to bridge cloud profile!" else "Could not save (pair TV and check bridge connection)"
                         }
                     },
                     subtitle = status ?: "Back up NFL theme, island spot, chat position & swear filter",

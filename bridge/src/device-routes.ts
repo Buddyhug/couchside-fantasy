@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readBackupProfile, writeBackupProfile } from './admin/routes.js';
 import type { Db } from './db/index.js';
 import { deviceSettingsSchema, SLEEPER_TEAM_KEY, type DeviceSettingsStore } from './device-settings.js';
+import { ApnsTokenStore } from './push/apns.js';
 import { YahooApiError } from './yahoo/api.js';
 import { leagueKeyOf } from './yahoo/leagues.js';
 import type { YahooLeagues } from './yahoo/reader.js';
@@ -92,6 +93,28 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
     const saved = writeBackupProfile(deps.db, profileId, (req.body ?? {}) as Record<string, unknown>, deps.now ?? Date.now);
     if (!saved) return reply.code(400).send({ error: 'bad_request', message: 'Invalid profileId.' });
     return reply.send(saved);
+  });
+
+  /** iPhone companion Live Activity push-to-update token registration (HANDOFF §4.8). */
+  const apnsTokens = new ApnsTokenStore(deps.db, deps.now ?? Date.now);
+  app.post('/device/push-token', { bodyLimit: 4 * 1024 }, async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const token = typeof body.pushToken === 'string' ? body.pushToken : '';
+    if (!apnsTokens.save(deviceId, token)) {
+      return reply.code(400).send({ error: 'bad_request', message: 'pushToken must be a hex APNs Live Activity token.' });
+    }
+    return reply.code(204).send();
+  });
+
+  app.delete('/device/push-token', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    apnsTokens.remove(deviceId);
+    return reply.code(204).send();
   });
 }
 

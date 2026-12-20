@@ -3,12 +3,15 @@ package com.buddyhug.couchside.core
 import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
 import com.buddyhug.couchside.core.fantasy.FantasyTeam
+import com.buddyhug.couchside.core.fantasy.LeagueStandings
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.MatchupStatus
 import com.buddyhug.couchside.core.fantasy.MondayRecap
 import com.buddyhug.couchside.core.fantasy.PlayerState
 import com.buddyhug.couchside.core.fantasy.RecapOutcome
+import com.buddyhug.couchside.core.fantasy.SideBetsFeed
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -59,5 +62,21 @@ class Phase5ExtrasTest {
 
         val clean = AlertCenter.inactivesAlert(matchup(MatchupStatus.Pre, 0.0, 0.0, listOf(roster[0], roster[2])), at)
         assertNull(clean)
+    }
+
+    @Test
+    fun `decodes SideBetsFeed and LeagueStandings isDemo flag`() {
+        val feed = SideBetsFeed.fromJson(
+            """{"bets":[{"id":"b1","title":"Highest Flex wins","stakes":"Wings","proposer":"David","opponent":"Mike","status":"accepted","winner":""}]}""",
+        )
+        assertEquals(1, feed.bets.size)
+        assertEquals("Wings", feed.bets.first().stakes)
+        assertEquals("accepted", feed.bets.first().status)
+
+        val demo = LeagueStandings.fromJson("""{"leagueId":"demo","leagueName":"Demo","week":14,"playoffTeams":4,"isDemo":true,"standings":[]}""")
+        assertTrue(demo!!.isDemo)
+
+        val live = LeagueStandings.fromJson("""{"leagueId":"470.l.1","leagueName":"Live","week":14,"playoffTeams":4,"isDemo":false,"standings":[]}""")
+        assertFalse(live!!.isDemo)
     }
 }

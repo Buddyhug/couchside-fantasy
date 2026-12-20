@@ -1,0 +1,56 @@
+# XcodeGen spec for Couchside iPhone Companion + ActivityKit Live Activity.
+# The .xcodeproj is generated and git-ignored: edit this file, then run `xcodegen generate`.
+name: CouchsideCompanion
+
+options:
+  bundleIdPrefix: com.buddyhug
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+
+targets:
+  CouchsideCompanion:
+    type: application
+    platform: iOS
+    sources:
+      - path: CouchsideCompanion
+      - path: Shared
+    dependencies:
+      - target: CouchsideLiveActivity
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.buddyhug.couchside.companion
+        GENERATE_INFOPLIST_FILE: "YES"
+        INFOPLIST_FILE: Config/Companion-Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Couchside
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+
+  CouchsideLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CouchsideLiveActivity
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.buddyhug.couchside.companion.liveactivity
+        GENERATE_INFOPLIST_FILE: "YES"
+        INFOPLIST_FILE: Config/LiveActivity-Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Couchside Live Activity
+        SKIP_INSTALL: "YES"
+
+schemes:
+  CouchsideCompanion:
+    build:
+      targets:
+        CouchsideCompanion: all
+        CouchsideLiveActivity: all

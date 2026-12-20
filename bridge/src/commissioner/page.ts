@@ -101,6 +101,22 @@ export function commissionerWebPage(opts: { pinRequired: boolean }): string {
     <div id="polls"></div>
   </section>
 
+  <section class="card">
+    <h3 style="margin:0 0 10px">🤝 Friendly Side Bets</h3>
+    <form id="betForm" style="margin-bottom:14px">
+      <div class="grid">
+        <label class="field"><span>Challenge</span><input id="betTitle" required maxlength="140" placeholder="Highest Flex scorer this week wins" /></label>
+        <label class="field"><span>Stakes</span><input id="betStakes" maxlength="80" value="Wings" placeholder="Wings, Coffee, Bragging rights" /></label>
+      </div>
+      <div class="grid">
+        <label class="field"><span>Proposed By</span><input id="betProposer" maxlength="60" value="Commissioner" /></label>
+        <label class="field"><span>Opponent (optional)</span><input id="betOpponent" maxlength="60" placeholder="Leave blank for open challenge" /></label>
+      </div>
+      <button type="submit">Post Side Bet</button>
+    </form>
+    <div id="bets"></div>
+  </section>
+
   <section id="feed"></section>
 </div>
 <script>
@@ -259,8 +275,86 @@ document.getElementById('pollForm').addEventListener('submit', async (e) => {
   loadPolls();
 });
 
+const betsEl = document.getElementById('bets');
+async function loadBets() {
+  const res = await fetch('/api/commissioner/bets');
+  const data = await res.json();
+  if (!data.bets.length) {
+    betsEl.innerHTML = '<div class="sub">No side bets yet. Propose a friendly challenge above!</div>';
+    return;
+  }
+  betsEl.innerHTML = data.bets.map((b) => {
+    const versus = b.opponent ? esc(b.proposer + ' vs ' + b.opponent) : esc(b.proposer + ' (open challenge)');
+    const badge = b.status === 'settled'
+      ? '<span class="badge pin">🏆 Winner: ' + esc(b.winner || 'Settled') + '</span>'
+      : b.status === 'accepted'
+        ? '<span class="badge">Active</span>'
+        : '<span class="badge">Open</span>';
+    const actions = [];
+    if (b.status === 'open') {
+      actions.push('<button class="ghost" data-accept-bet="' + esc(b.id) + '">Accept</button>');
+    }
+    if (b.status !== 'settled') {
+      actions.push('<button class="ghost" data-settle-bet="' + esc(b.id) + '" data-winner="' + esc(b.proposer) + '">🏆 ' + esc(b.proposer) + ' Won</button>');
+      if (b.opponent) {
+        actions.push('<button class="ghost" data-settle-bet="' + esc(b.id) + '" data-winner="' + esc(b.opponent) + '">🏆 ' + esc(b.opponent) + ' Won</button>');
+      }
+    }
+    actions.push('<button class="ghost" data-del-bet="' + esc(b.id) + '">Delete</button>');
+    return \`<div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px">
+      <div class="meta">\${badge}<span>\${versus}</span><span>· Stakes: \${esc(b.stakes)}</span></div>
+      <strong>\${esc(b.title)}</strong>
+      <div class="actions">\${actions.join('')}</div>
+    </div>\`;
+  }).join('');
+}
+
+betsEl.addEventListener('click', async (ev) => {
+  const accBtn = ev.target.closest('[data-accept-bet]');
+  if (accBtn) {
+    const opp = document.getElementById('betProposer').value.trim() || 'Challenger';
+    await fetch('/api/commissioner/bets/' + encodeURIComponent(accBtn.dataset.acceptBet), {
+      method: 'PATCH', headers: headers(), body: JSON.stringify({ status: 'accepted', opponent: opp })
+    });
+    loadBets();
+    return;
+  }
+  const settleBtn = ev.target.closest('[data-settle-bet]');
+  if (settleBtn) {
+    await fetch('/api/commissioner/bets/' + encodeURIComponent(settleBtn.dataset.settleBet), {
+      method: 'PATCH', headers: headers(), body: JSON.stringify({ status: 'settled', winner: settleBtn.dataset.winner })
+    });
+    loadBets();
+    return;
+  }
+  const delBtn = ev.target.closest('[data-del-bet]');
+  if (delBtn) {
+    const res = await fetch('/api/commissioner/bets/' + encodeURIComponent(delBtn.dataset.delBet), {
+      method: 'DELETE', headers: headers()
+    });
+    if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
+    loadBets();
+  }
+});
+
+document.getElementById('betForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = document.getElementById('betTitle').value;
+  const stakes = document.getElementById('betStakes').value;
+  const proposer = document.getElementById('betProposer').value;
+  const opponent = document.getElementById('betOpponent').value;
+  const res = await fetch('/api/commissioner/bets', {
+    method: 'POST', headers: headers(), body: JSON.stringify({ title, stakes, proposer, opponent, broadcast: true })
+  });
+  if (!res.ok) { statusEl.textContent = 'Could not post side bet.'; return; }
+  document.getElementById('betTitle').value = '';
+  document.getElementById('betOpponent').value = '';
+  loadBets();
+});
+
 load();
 loadPolls();
+loadBets();
 </script>
 </body>
 </html>`;

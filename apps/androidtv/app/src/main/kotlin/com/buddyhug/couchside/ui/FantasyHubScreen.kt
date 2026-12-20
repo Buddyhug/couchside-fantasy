@@ -42,16 +42,20 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
+import com.buddyhug.couchside.core.fantasy.LiveRecap
 import com.buddyhug.couchside.core.fantasy.Matchup
+import com.buddyhug.couchside.core.fantasy.MondayRecap
 import com.buddyhug.couchside.core.fantasy.PlayerState
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import java.time.Instant
 
 private enum class HubSection(val label: String) {
     MATCHUP("Matchup & Rosters"),
@@ -88,6 +92,9 @@ fun FantasyHubScreen(
 
     val matchup = state.matchup
     val activeTeam = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
+    val inactiveAlert = remember(matchup) { matchup?.let { AlertCenter.inactivesAlert(it, Instant.now()) } }
+    val mondayRecap = remember(matchup) { matchup?.let { MondayRecap.of(it) } }
+    val liveRecap = remember(matchup, state.changes) { matchup?.let { LiveRecap.of(it, state.changes) } }
 
     fun tuneGame(gameId: String) {
         val match = state.matchesFor(gameId).firstOrNull() ?: return
@@ -176,6 +183,46 @@ fun FantasyHubScreen(
                             }
                         }
                     } else {
+                        if (inactiveAlert != null) {
+                            item("inactives-banner") {
+                                HubGlassCard {
+                                    Text("⚠️ ${inactiveAlert.title}", color = Palette.hot, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text(inactiveAlert.subtitle, color = Color.White, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                        if (mondayRecap != null) {
+                            item("monday-recap") {
+                                HubGlassCard {
+                                    Text("📋 MONDAY RECAP · ${mondayRecap.headline}", color = Palette.gold, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                    val summaryParts = buildList {
+                                        mondayRecap.mvp?.let { add("MVP: ${it.name} (${FantasyText.points(it.points)})") }
+                                        mondayRecap.dud?.let { add("Dud: ${it.name} (${FantasyText.points(it.points)})") }
+                                        mondayRecap.benchRegret?.let {
+                                            add("Bench regret: ${it.benchPlayer.name} (+${FantasyText.points(it.extraPoints)} over ${it.starter.name})")
+                                        }
+                                    }
+                                    if (summaryParts.isNotEmpty()) {
+                                        Text(summaryParts.joinToString("  ·  "), color = Color(0xFFD8E1EE), fontSize = 13.sp)
+                                    }
+                                }
+                            }
+                        } else if (liveRecap != null) {
+                            item("live-recap") {
+                                HubGlassCard {
+                                    Text("⚡ LIVE RECAP", color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                                    val swingText = liveRecap.biggestSwing?.let {
+                                        val sign = if (it.deltaPct > 0) "+" else ""
+                                        "Biggest swing: ${it.reason} ($sign${it.deltaPct}% → ${it.toPct}%)"
+                                    }
+                                    val meta = listOfNotNull(
+                                        if (liveRecap.leadChanges > 0) "${liveRecap.leadChanges} lead change${if (liveRecap.leadChanges == 1) "" else "s"}" else null,
+                                        swingText,
+                                    ).joinToString("  ·  ")
+                                    if (meta.isNotEmpty()) Text(meta, color = Color(0xFFD8E1EE), fontSize = 13.sp)
+                                }
+                            }
+                        }
                         item("roster-toggle") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -239,12 +286,30 @@ fun FantasyHubScreen(
                         }
                     } else {
                         item("standings-hdr") {
-                            Text(
-                                "🏆 ${standingsData.leagueName.ifBlank { "League" }} Standings (Top ${standingsData.playoffTeams} make playoffs)",
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    "🏆 ${standingsData.leagueName.ifBlank { "League" }} Standings (Top ${standingsData.playoffTeams} make playoffs)",
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (standingsData.isDemo) {
+                                    Text(
+                                        "DEMO",
+                                        color = Palette.gold,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Palette.gold.copy(alpha = 0.16f))
+                                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
                         }
                         items(standingsData.standings, key = { "strow:${it.teamId}" }) { row ->
                             val isCutLine = row.rank == standingsData.playoffTeams

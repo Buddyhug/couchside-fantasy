@@ -159,4 +159,49 @@ describe("Commissioner's Room", () => {
     await app.close();
     db.close();
   });
+
+  it('creates, accepts, settles, and deletes friendly side bets', async () => {
+    const db = tempDb();
+    const app = await buildApp({ config: { logLevel: 'silent' }, db });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/commissioner/bets',
+      payload: { title: 'Highest Flex scorer wins', stakes: 'Wings', proposer: 'David' },
+    });
+    expect(created.statusCode).toBe(201);
+    const betId = (created.json() as { bet: { id: string; status: string } }).bet.id;
+    expect((created.json() as { bet: { status: string } }).bet.status).toBe('open');
+
+    const accepted = await app.inject({
+      method: 'PATCH',
+      url: `/api/commissioner/bets/${betId}`,
+      payload: { status: 'accepted', opponent: 'Mike' },
+    });
+    expect(accepted.statusCode).toBe(200);
+    expect((accepted.json() as { bet: { status: string; opponent: string } }).bet).toMatchObject({
+      status: 'accepted',
+      opponent: 'Mike',
+    });
+
+    const settled = await app.inject({
+      method: 'PATCH',
+      url: `/api/commissioner/bets/${betId}`,
+      payload: { status: 'settled', winner: 'David' },
+    });
+    expect(settled.statusCode).toBe(200);
+    expect((settled.json() as { bet: { status: string; winner: string } }).bet).toMatchObject({
+      status: 'settled',
+      winner: 'David',
+    });
+
+    const listed = await app.inject({ method: 'GET', url: '/api/commissioner/bets' });
+    expect((listed.json() as { bets: unknown[] }).bets).toHaveLength(1);
+
+    const del = await app.inject({ method: 'DELETE', url: `/api/commissioner/bets/${betId}` });
+    expect(del.statusCode).toBe(200);
+
+    await app.close();
+    db.close();
+  });
 });

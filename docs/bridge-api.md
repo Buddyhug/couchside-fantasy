@@ -15,6 +15,8 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. Accepts Yahoo (`470.l.10001` / `470.l.10001.t.3`) and Sleeper (`sleeper:<id>` / `sleeper:<id>.r.<rosterId>`) keys from `GET /leagues`. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. In the [demo league](#replays-demo-league), 204 for the demo league, but nothing is kept. |
 | `GET /device/preferences` | paired device | `?profileId=shield-tv` → `{profileId, preferences, updatedAt}` (or 404). Reads non-secret TV UI preferences synced by a paired device, independent of `ADMIN_TOKEN`. |
 | `PUT /device/preferences` | paired device | `?profileId=shield-tv` with non-secret TV UI preferences (`nflTeamTheme`, `layout`, `leagueTheme`, `islandSpot`, `toastSpot`, `swearFilter`, `autoFollow`, `spoilerShield`) → `{profileId, preferences, updatedAt}`. |
+| `POST /device/push-token` | paired iOS companion | `{pushToken}` (hex APNs ActivityKit push-to-update token) → 204. Registers the device for Live Activity score pushes via APNs HTTP/2 (`bridge/src/push/apns.ts`). |
+| `DELETE /device/push-token` | paired iOS companion | Clears the stored APNs Live Activity push token → 204. |
 | `GET /api/league/standings` | TV / Commissioner UI | `?leagueId=...` → `{leagueId, leagueName, week, playoffTeams, isDemo, standings, matchups}`. Reads live Yahoo or Sleeper standings when available, falling back to demo standings (`isDemo: true`). |
 | `GET /commissioner` | browser | Commissioner's Room web UI for publishing bulletins, pinning, auto-drafting Power Rankings, and creating/voting on polls. |
 | `GET /api/commissioner/posts` | anyone | `?leagueId=...&limit=30` → `{posts, pinRequired}`. |
@@ -25,6 +27,10 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `POST /api/commissioner/polls` | Commissioner | `{question, options, leagueId?}` → 201 `{poll}`. |
 | `POST /api/commissioner/polls/:id/vote` | TV / browser | `{optionIdx, voterId?}` → `{poll}` (upserts voter's selection). |
 | `DELETE /api/commissioner/polls/:id` | Commissioner | Deletes a poll → `{ok: true}`. |
+| `GET /api/commissioner/bets` | anyone | `?leagueId=...` → `{bets}` (friendly league side bets). |
+| `POST /api/commissioner/bets` | TV / browser | `{title, stakes?, proposer?, opponent?, leagueId?, broadcast?}` → 201 `{bet}`. |
+| `PATCH /api/commissioner/bets/:id` | TV / browser | `{status?: 'open'|'accepted'|'settled', opponent?, winner?}` → `{bet}` (broadcasts settled winners to chat). |
+| `DELETE /api/commissioner/bets/:id` | Commissioner | Deletes a side bet → `{ok: true}`. |
 | `GET /admin` | browser | Cloud Management Admin Console UI. |
 | `GET /api/admin/overview` | Admin (`x-admin-token` or `Authorization: Bearer <ADMIN_TOKEN>` when `ADMIN_TOKEN` set) | Bridge health, uptime, integration status, exact table counts, paired devices, and saved backup profiles. |
 | `DELETE /api/admin/devices/:id` | Admin | Revokes a paired device and immediately disconnects any open WebSocket for it → `{ok: true}`. |
