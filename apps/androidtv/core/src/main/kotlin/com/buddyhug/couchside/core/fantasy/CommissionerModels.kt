@@ -42,6 +42,33 @@ data class CommissionerPollsFeed(
 }
 
 @Serializable
+data class SideBet(
+    val id: String,
+    val leagueId: String = "all",
+    val title: String,
+    val stakes: String = "Bragging rights",
+    val proposer: String = "Commissioner",
+    val opponent: String = "",
+    val status: String = "open",
+    val winner: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class SideBetsFeed(
+    val bets: List<SideBet> = emptyList(),
+) {
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+        fun fromJson(text: String): SideBetsFeed = try {
+            json.decodeFromString(serializer(), text)
+        } catch (_: Exception) {
+            SideBetsFeed()
+        }
+    }
+}
+
+@Serializable
 data class CommissionerFeed(
     val posts: List<CommissionerPost> = emptyList(),
     val pinRequired: Boolean = false,

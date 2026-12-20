@@ -34,6 +34,7 @@ data class LeagueStandings(
     val leagueName: String = "",
     val week: Int = 1,
     val playoffTeams: Int = 4,
+    val isDemo: Boolean = false,
     val standings: List<StandingRow> = emptyList(),
     val matchups: List<LeagueMatchupSummary> = emptyList(),
 ) {

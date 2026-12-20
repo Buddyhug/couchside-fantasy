@@ -239,6 +239,18 @@ class LivePlayback(
         player.volume = if (muted) 0f else 1f
     }
 
+    /**
+     * Jumps back [backMs] (default 15 seconds) inside a seekable live HLS DVR window
+     * for instant replay of a big play (HANDOFF §7 Phase 5). Returns false if the live
+     * stream has no seekable buffer (e.g. raw MPEG-TS).
+     */
+    fun instantReplay(backMs: Long = 15_000L): Boolean {
+        if (released || !player.isCurrentMediaItemSeekable) return false
+        val target = (player.currentPosition - backMs).coerceAtLeast(0L)
+        player.seekTo(target)
+        return true
+    }
+
     /** The stream's audio tracks the Shield can play. Picking between them means two or more. */
     var audioTracks: List<TrackChoice> by mutableStateOf(emptyList())
         private set

@@ -473,11 +473,46 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 fantasy.setSpoilerShield(!settings.spoilerShield)
                 menus = emptyList()
             },
+            MenuAction("⏪ Instant replay (−15s)") {
+                menus = emptyList()
+                val ok = playback.instantReplay(15_000L)
+                activeAlert = OverlayAlert(
+                    id = "replay-${System.currentTimeMillis()}",
+                    badge = "⏪",
+                    title = if (ok) "Instant replay (−15s)" else "Instant replay unavailable",
+                    subtitle = if (ok) "Jumped back 15 seconds in the live buffer" else "Only HLS streams with a live window can rewind",
+                    createdAt = Instant.now(),
+                    durationMs = 3_500L,
+                )
+            },
             MenuAction("Spoiler delay +5s (now ${effectiveDelaySec}s)") {
                 val next = (if (settings.delayOverrideSec > 0) settings.delayOverrideSec else effectiveDelaySec) + 5
                 fantasy.setSpoilerShield(true)
                 fantasy.setDelayOverrideSec(next)
                 menus = emptyList()
+            },
+            MenuAction("Calibrate spoiler shield (Press on snap)") {
+                menus = emptyList()
+                val nowInstant = Instant.now()
+                val latestPlayAt = rawFantasyState.plays.lastOrNull()?.wallTime?.let {
+                    runCatching { Instant.parse(it) }.getOrNull()
+                }
+                val measured = playback.measuredDelaySec
+                val calibrated = when {
+                    latestPlayAt != null -> SpoilerShield.calibrateSnap(latestPlayAt, nowInstant)
+                    measured != null -> measured
+                    else -> effectiveDelaySec
+                }
+                fantasy.setSpoilerShield(true)
+                fantasy.setDelayOverrideSec(calibrated)
+                activeAlert = OverlayAlert(
+                    id = "calibrate-${nowInstant.toEpochMilli()}",
+                    badge = "⏱",
+                    title = "Spoiler shield calibrated to ${calibrated}s",
+                    subtitle = if (latestPlayAt != null) "Aligned to last live play snap" else "Locked to current stream delay",
+                    createdAt = nowInstant,
+                    durationMs = 4_000L,
+                )
             },
             MenuAction("Spoiler delay: Reset to auto") {
                 fantasy.setDelayOverrideSec(0)

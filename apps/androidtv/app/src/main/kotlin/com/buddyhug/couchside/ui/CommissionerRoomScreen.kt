@@ -53,6 +53,7 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
 
     val posts = fantasy.commissionerPosts
     val polls = fantasy.commissionerPolls
+    val bets = fantasy.sideBets
     val postUrl = fantasy.settings.address?.trimEnd('/')?.let { "$it/commissioner" }
 
     Box(
@@ -177,6 +178,105 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                                         }
                                         Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(999.dp)).background(Color(0x22FFFFFF))) {
                                             Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Palette.accent))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (bets.isNotEmpty()) {
+                item("bets-hdr") {
+                    Text("🤝 Friendly Side Bets", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                items(bets, key = { "bet:${it.id}" }) { bet ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Palette.panel.copy(alpha = 0.88f))
+                            .padding(20.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    if (bet.opponent.isNotBlank()) "${bet.proposer} vs ${bet.opponent}" else "${bet.proposer} · Open Challenge",
+                                    color = Palette.accent2,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    when (bet.status) {
+                                        "settled" -> "🏆 ${bet.winner.ifBlank { "Settled" }}"
+                                        "accepted" -> "ACTIVE · ${bet.stakes}"
+                                        else -> "OPEN · ${bet.stakes}"
+                                    },
+                                    color = if (bet.status == "settled") Palette.gold else Palette.accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            Text(bet.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            if (bet.status == "open") {
+                                Surface(
+                                    onClick = { scope.launch { fantasy.acceptSideBet(bet.id) } },
+                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                    colors = ClickableSurfaceDefaults.colors(
+                                        containerColor = Palette.accent.copy(alpha = 0.22f),
+                                        focusedContainerColor = Palette.accent,
+                                        contentColor = Color.White,
+                                        focusedContentColor = Color.Black,
+                                    ),
+                                ) {
+                                    Text(
+                                        "Accept Challenge",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    )
+                                }
+                            } else if (bet.status == "accepted") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Surface(
+                                        onClick = { scope.launch { fantasy.settleSideBet(bet.id, bet.proposer) } },
+                                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                        colors = ClickableSurfaceDefaults.colors(
+                                            containerColor = Color(0x880C111B),
+                                            focusedContainerColor = Palette.gold,
+                                            contentColor = Color.White,
+                                            focusedContentColor = Color.Black,
+                                        ),
+                                    ) {
+                                        Text(
+                                            "🏆 ${bet.proposer} Won",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        )
+                                    }
+                                    if (bet.opponent.isNotBlank()) {
+                                        Surface(
+                                            onClick = { scope.launch { fantasy.settleSideBet(bet.id, bet.opponent) } },
+                                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                            colors = ClickableSurfaceDefaults.colors(
+                                                containerColor = Color(0x880C111B),
+                                                focusedContainerColor = Palette.gold,
+                                                contentColor = Color.White,
+                                                focusedContentColor = Color.Black,
+                                            ),
+                                        ) {
+                                            Text(
+                                                "🏆 ${bet.opponent} Won",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                            )
                                         }
                                     }
                                 }

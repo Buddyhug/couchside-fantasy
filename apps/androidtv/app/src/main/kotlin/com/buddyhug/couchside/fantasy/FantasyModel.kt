@@ -11,6 +11,8 @@ import com.buddyhug.couchside.core.fantasy.CommissionerFeed
 import com.buddyhug.couchside.core.fantasy.CommissionerPoll
 import com.buddyhug.couchside.core.fantasy.CommissionerPollsFeed
 import com.buddyhug.couchside.core.fantasy.CommissionerPost
+import com.buddyhug.couchside.core.fantasy.SideBet
+import com.buddyhug.couchside.core.fantasy.SideBetsFeed
 import com.buddyhug.couchside.core.fantasy.LeagueStandings
 import com.buddyhug.couchside.core.fantasy.FantasyStore
 import com.buddyhug.couchside.core.fantasy.IslandColumn
@@ -99,6 +101,9 @@ class FantasyModel(
     var commissionerPolls by mutableStateOf<List<CommissionerPoll>>(emptyList())
         private set
 
+    var sideBets by mutableStateOf<List<SideBet>>(emptyList())
+        private set
+
     var leagueStandings by mutableStateOf<LeagueStandings?>(null)
         private set
 
@@ -155,6 +160,81 @@ class FantasyModel(
         }
         if (fetched != null) commissionerPosts = fetched
         refreshCommissionerPolls(leagueId)
+        refreshSideBets(leagueId)
+    }
+
+    /** Fetches friendly league side bets from the bridge. */
+    suspend fun refreshSideBets(leagueId: String? = store.state.value.following?.leagueId) {
+        val base = bridge ?: return
+        val url = base.newBuilder()
+            .addPathSegments("api/commissioner/bets")
+            .apply { if (!leagueId.isNullOrBlank()) addQueryParameter("leagueId", leagueId) }
+            .build()
+        val fetched = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(url).apply {
+                    settings.deviceToken?.let { header("Authorization", "Bearer $it") }
+                }.build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@withContext null
+                    SideBetsFeed.fromJson(res.body.string()).bets
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (fetched != null) sideBets = fetched
+    }
+
+    /** Accepts an open side bet using this TV's team name. */
+    suspend fun acceptSideBet(betId: String) {
+        val base = bridge ?: return
+        val url = base.newBuilder()
+            .addPathSegments("api/commissioner/bets")
+            .addPathSegment(betId)
+            .build()
+        val opponent = store.state.value.matchup?.me?.teamName?.ifBlank { "Shield TV" } ?: "Shield TV"
+        val body = buildJsonObject {
+            put("status", "accepted")
+            put("opponent", opponent)
+        }.toString()
+        withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .patch(body.toRequestBody(JSON))
+                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .build()
+                http.newCall(req).execute().close()
+            } catch (_: Exception) {
+            }
+        }
+        refreshSideBets()
+    }
+
+    /** Settles an active side bet with the winning manager's name. */
+    suspend fun settleSideBet(betId: String, winner: String) {
+        val base = bridge ?: return
+        val url = base.newBuilder()
+            .addPathSegments("api/commissioner/bets")
+            .addPathSegment(betId)
+            .build()
+        val body = buildJsonObject {
+            put("status", "settled")
+            put("winner", winner)
+        }.toString()
+        withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .patch(body.toRequestBody(JSON))
+                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .build()
+                http.newCall(req).execute().close()
+            } catch (_: Exception) {
+            }
+        }
+        refreshSideBets()
     }
 
     /** Fetches active Commissioner's Room polls from the bridge. */
