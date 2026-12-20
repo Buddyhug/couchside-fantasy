@@ -401,6 +401,9 @@ export async function buildBridge({
     app.post('/webhooks/groupme', async (req, reply) => {
       const q = (req.query as Record<string, unknown> | undefined)?.secret;
       const provided = typeof q === 'string' ? q : typeof req.headers['x-groupme-secret'] === 'string' ? req.headers['x-groupme-secret'] : undefined;
+      if (!groupme.acceptsWebhook) {
+        return reply.code(403).send({ error: 'webhook_disabled', message: 'Set GROUPME_WEBHOOK_SECRET in .env to take GroupMe messages by webhook.' });
+      }
       if (!groupme.verifyWebhookSecret(provided)) return reply.code(403).send({ error: 'forbidden' });
       const incoming = groupme.handleWebhook(req.body);
       if (incoming) {

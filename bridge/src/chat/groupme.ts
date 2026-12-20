@@ -70,10 +70,18 @@ export class GroupMeBridge {
     return Boolean(this.#cfg.groupId && this.#cfg.accessToken);
   }
 
-  /** Constant-time check for optional `GROUPME_WEBHOOK_SECRET`. */
+  /** Whether `POST /webhooks/groupme` takes messages: only with `GROUPME_WEBHOOK_SECRET` set. */
+  get acceptsWebhook(): boolean {
+    return Boolean(this.#cfg.webhookSecret);
+  }
+
+  /**
+   * Constant-time check against `GROUPME_WEBHOOK_SECRET`. Without one, nothing passes:
+   * otherwise anyone who can reach the bridge could post into league chat under any name.
+   */
   verifyWebhookSecret(provided: string | undefined): boolean {
     const expected = this.#cfg.webhookSecret;
-    if (!expected) return true;
+    if (!expected) return false;
     if (!provided) return false;
     const a = Buffer.from(expected);
     const b = Buffer.from(provided);
