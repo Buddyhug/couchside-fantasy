@@ -40,6 +40,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #86: a Shield scoring alert for a player on several followed teams shows every side, `+6.5 Team A · −6.0 Team B`, each by its league's points (`Stakes.kt`, 90-second window; name + NFL team matching until the 4.11 crosswalk).
   - #88: player crosswalk (HANDOFF 4.11, `bridge/src/match/crosswalk.ts`): Sleeper's `/players/nfl` read daily, Sleeper's ESPN/Yahoo IDs, then a unique name + team + position match. Every `FantasyPlayer` carries `pid` (Sleeper's player ID); the Shield's `Stakes.playerKey` uses it.
   - Sleeper failures are named and retried: `sleeper_unavailable` (retried in 30 to 60 seconds) and `sleeper_error`, instead of "couldn't read from Yahoo" and a 5-minute wait. The Shield's status line names the matchup's provider.
+  - `FantasyProvider` interface and `Providers` registry (`bridge/src/providers/`), replacing `sleeper/combined.ts`. `GET /leagues` keeps listing Yahoo leagues while Sleeper is out, and the other way round.
 
 ## Open PRs and who owns them
 
@@ -67,7 +68,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 1. **Land any open PRs** once green (none open as of this update).
 2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
-4. **4.11 provider interface** (`FantasyProvider`). The player crosswalk is done (#88). The backup of Claude's earlier provider work is in project files at `couchside/pc-backup-2026-12-20/`.
+4. **4.11 providers:** done. `bridge/src/providers/` has the `FantasyProvider` interface, Yahoo and Sleeper adapters, and the `Providers` registry, which routes by ID and lists the other sites' leagues when one site is out. The player crosswalk is done too (#88). Adding ESPN means one adapter in `providers/adapters.ts` (or its own folder) and one entry where `app.ts` builds `Providers`. The backup of Claude's earlier provider sketch (a fuller interface with `link`/`fetchMatchups`) is in project files at `couchside/pc-backup-2026-12-20/`.
 5. **ESPN fantasy adapter.** Start with public leagues (league ID only), then private ones (`espn_s2`/`SWID` stored encrypted like Yahoo's token). It needs real ESPN response fixtures in `bridge/test/fixtures/espn/`. The Claude cloud container can't reach `lm-api-reads.fantasy.espn.com` or `site.api.espn.com`, so capture them where the network allows. Open question for David: are his ESPN leagues private?
 6. **Multi-team:** done on the Shield and iPhone; the Apple TV app still follows one team. Players on two followed teams are matched by the bridge's crosswalk `pid` (#88), or by name and NFL team when one has none. Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82), auto-follow tiers (#84), Guide team chips (#85), two-sided alerts (#86).
 7. **Shield multiview spike**: measure how many streams the Shield decodes at once (HANDOFF 4.7), and record the result with a date.

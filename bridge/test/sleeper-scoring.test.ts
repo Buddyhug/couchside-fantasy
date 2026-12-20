@@ -5,7 +5,8 @@ import { scoreByRules, scoreProjection, SleeperProjectionSource, type SleeperPro
 import { SleeperAccountStore } from '../src/sleeper/accounts.js';
 import { SleeperLeagues, sleeperLeagueSettings } from '../src/sleeper/adapter.js';
 import { SleeperApi, type SleeperLeague } from '../src/sleeper/api.js';
-import { CombinedLeagues } from '../src/sleeper/combined.js';
+import { sleeperProvider } from '../src/providers/adapters.js';
+import { Providers } from '../src/providers/registry.js';
 import { registerSleeperRoutes } from '../src/sleeper/routes.js';
 import type { Fetch } from '../src/yahoo/oauth.js';
 import { memoryDb } from './helpers/bridge.js';
@@ -157,7 +158,7 @@ describe('Sleeper usernames per device', () => {
       usernameFor: (deviceId) => (deviceId === 'tv1' ? 'dana' : undefined),
       players: () => undefined,
     });
-    const combined = new CombinedLeagues(null, sleeper);
+    const combined = new Providers([sleeperProvider(sleeper)]);
     expect((await combined.leagues('tv1')).map((l) => l.leagueId)).toEqual(['sleeper:777']);
     expect((await combined.leagues('tv2')).map((l) => l.leagueId)).toEqual(['sleeper:12345']);
   });

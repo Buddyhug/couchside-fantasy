@@ -26,7 +26,8 @@ import type { DemoLeague } from './replay/demo-league.js';
 import type { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SleeperLeagues } from './sleeper/adapter.js';
 import { SleeperApi } from './sleeper/api.js';
-import { CombinedLeagues } from './sleeper/combined.js';
+import { sleeperProvider, yahooProvider } from './providers/adapters.js';
+import { Providers } from './providers/registry.js';
 import { SleeperAccountStore } from './sleeper/accounts.js';
 import { registerSleeperRoutes } from './sleeper/routes.js';
 import type { Following } from './ws/messages.js';
@@ -310,7 +311,8 @@ export async function buildBridge({
           now,
         })
       : null;
-  const combined = !replayed && (leagues || sleeper) ? new CombinedLeagues(leagues, sleeper) : null;
+  // Every fantasy site this bridge reads, behind one interface (HANDOFF 4.11). ESPN joins here.
+  const combined = !replayed && (leagues || sleeper) ? new Providers([leagues && yahooProvider(leagues), sleeper && sleeperProvider(sleeper)], app.log) : null;
   // One ID per player across leagues (HANDOFF 4.11), from Sleeper's public player list, read
   // in the background on the first matchup and daily after. Not while replaying: no network.
   const crosswalk = combined ? new CrosswalkSource({ load: () => sleeperApi.players(), log: app.log }) : null;
