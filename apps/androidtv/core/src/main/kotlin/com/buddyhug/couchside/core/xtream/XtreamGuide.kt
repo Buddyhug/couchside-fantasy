@@ -18,6 +18,8 @@ import java.util.Base64
 
 /** `get_short_epg`'s answer: `{"epg_listings": [...]}`. */
 internal object XtreamShortEpg {
+    private val nonDigits = Regex("[^0-9]+")
+
     /**
      * The listings as programs, in start order. Listings without a title or
      * usable times are dropped. Null when the answer isn't a guide at all.
@@ -81,7 +83,7 @@ internal object XtreamShortEpg {
      * of these is used, so the server's real time zone doesn't matter.
      */
     fun wallClock(text: String): Instant? {
-        val numbers = text.split(Regex("[^0-9]+")).filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: return null }
+        val numbers = text.split(nonDigits).filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: return null }
         if (numbers.size < 5) return null
         return try {
             LocalDateTime.of(numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers.getOrElse(5) { 0 })

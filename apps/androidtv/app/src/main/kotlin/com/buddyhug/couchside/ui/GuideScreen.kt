@@ -263,8 +263,10 @@ private fun GuideGridView(
     val zone = remember { ZoneId.systemDefault() }
     val times = rememberTimeFormatter()
     val now = rememberMinuteClock().value
-    val from = GuideGrid.slotStart(now, zone)
-    val to = from.plus(Duration.ofHours(GuideGrid.HOURS))
+    // Kept, not made again each time the grid redraws: a new Instant, though equal, would
+    // make every row on screen redraw on each press of the D-pad.
+    val from = remember(now, zone) { GuideGrid.slotStart(now, zone) }
+    val to = remember(from) { from.plus(Duration.ofHours(GuideGrid.HOURS)) }
     // Each row's programs, as the rows on screen load them.
     val programs = remember { mutableStateMapOf<String, List<GuideProgram>>() }
     val numbered = remember(channels) { channels.any { it.number != null } }

@@ -1,5 +1,8 @@
 package com.buddyhug.couchside.core.fantasy
 
+import java.time.Duration
+import java.time.Instant
+
 /** Where a player stands today: the status dot beside their name. */
 enum class Standing { Playing, RedZone, Yet, Done }
 
@@ -57,4 +60,16 @@ object Lineup {
     /** Your starters and your opponent's in [gameId]: the scorebug's "on screen". */
     fun inGame(matchup: Matchup, gameId: String?): Pair<List<FantasyPlayer>, List<FantasyPlayer>> =
         matchup.me.startersIn(gameId) to matchup.opp.startersIn(gameId)
+
+    /** How long a player's points stay lit on the island after they go up. */
+    val FRESH: Duration = Duration.ofSeconds(12)
+
+    /**
+     * The players whose points went up less than [FRESH] before [now]: the island lights
+     * their points. A set, so the island redraws when one goes in or out of it, not each second.
+     */
+    fun freshScorers(changes: List<PointsChange>, now: Instant): Set<String> =
+        changes.asSequence()
+            .filter { it.delta > 0 && Duration.between(it.at, now) < FRESH }
+            .mapTo(HashSet()) { it.playerId }
 }

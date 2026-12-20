@@ -39,14 +39,18 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +105,7 @@ import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
+import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.Stakes
 import com.buddyhug.couchside.core.fantasy.StreamGuardian
@@ -120,6 +125,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 /** The player's menus: the info panel's own, and the lists it opens. */
 private enum class PlayerMenu { OPTIONS, AUDIO, CAPTIONS }
@@ -214,7 +220,13 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     val settings = fantasy.settings
     val rawMatchup = rawFantasyState.matchup
     val overlay = fantasy.paired && rawMatchup != null
-    val now by rememberSecondClock(overlay)
+    // Ticks each second while the overlay shows, so the Spoiler Shield lets held plays through
+    // on time. Read only inside the derived states below, never directly in this screen: a read
+    // here would recompose the whole player screen and every overlay piece each second, over
+    // the video, even when nothing on them changed.
+    val clock = rememberSecondClock(overlay)
+    // The time to the minute, for what shows the time of day or a game's kickoff.
+    val minute by remember(clock) { derivedStateOf { clock.value.truncatedTo(ChronoUnit.MINUTES) } }
     val spoilerBuffer = remember { SpoilerBuffer() }
     LaunchedEffect(rawFantasyState) {
         spoilerBuffer.record(rawFantasyState, Instant.now())
@@ -225,12 +237,15 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         measuredSec = playback.measuredDelaySec,
         kind = source.kind,
     )
-    val fantasyState = remember(rawFantasyState, effectiveDelaySec, now) {
-        spoilerBuffer.displayed(rawFantasyState, effectiveDelaySec, now)
-    }
+    // The spoiler-shielded view. SpoilerBuffer.displayed hands back the same object while nothing
+    // new is released, so with the referential policy the screen recomposes when a held play or
+    // score comes through, not on each tick.
+    val fantasyState = remember(rawFantasyState, effectiveDelaySec) {
+        derivedStateOf(referentialEqualityPolicy()) { spoilerBuffer.displayed(rawFantasyState, effectiveDelaySec, clock.value) }
+    }.value
     val matchup = fantasyState.matchup
-    val guide by rememberGuide(model, source, channel)
-    val program = guide?.nowNext(now)?.now
+    val guide = rememberGuide(model, source, channel)
+    val program = remember(guide, clock) { derivedStateOf { guide.value?.nowNext(clock.value)?.now } }.value
     val gameOnScreen = remember(source.id, source.kind, channel, program, fantasyState.games, fantasyState.matches) {
         fantasyState.matches.firstOrNull {
             FantasyGuide.sourceMatches(it.sourceId, source.kind, source.id) && channel.matchesBridge(it)
@@ -263,6 +278,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var islandFocusUntil by remember { mutableStateOf<Instant?>(null) }
     // The new team's name on the island after a switch, until this time.
     var teamFlash by remember { mutableStateOf<Pair<String, Instant>?>(null) }
+    // Both run out with time: derived from the clock, so they change once, when they do.
+    val islandFocused by remember(clock) { derivedStateOf { islandFocusUntil?.isAfter(clock.value) == true } }
+    val teamFlashName by remember(clock) { derivedStateOf { teamFlash?.takeIf { it.second.isAfter(clock.value) }?.first } }
     var removeTeamPicker by remember { mutableStateOf(false) }
     // Typing this TV's Sleeper username, from the Teams menu.
     var sleeperEntry by remember { mutableStateOf<TextEntry?>(null) }
@@ -343,9 +361,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             model.prefetchWholeLists()
         }
     }
-    LaunchedEffect(multiviewOpen, multiviewTiles, now) {
+    LaunchedEffect(multiviewOpen, multiviewTiles) {
         if (multiviewOpen) {
-            multiviewAudio = Multiview.pickAudio(multiviewAudio, multiviewTiles, now)
+            snapshotFlow { clock.value }.collect { now ->
+                multiviewAudio = Multiview.pickAudio(multiviewAudio, multiviewTiles, now)
+            }
         }
     }
     LaunchedEffect(matchup) {
@@ -681,40 +701,43 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     }
 
     // Phone Remote commands from the bridge's web companion (GET /chat -> TV Remote tab).
-    LaunchedEffect(fantasy) {
-        fantasy.remoteCommands.collect { cmd ->
-            when (cmd.action) {
-                "tune_game" -> cmd.gameId?.let(::tuneGameById)
-                "tune_redzone" -> tuneRedZone()
-                "toggle_panel" -> if (overlay) panelOpen = !panelOpen
-                "toggle_chat" -> if (overlay) chatOpen = !chatOpen
-                "toggle_guide" -> if (overlay) guideOpen = !guideOpen
-                "toggle_multiview" -> if (overlay) {
-                    multiviewOpen = !multiviewOpen
-                    if (multiviewOpen) {
-                        guideOpen = false
-                        panelOpen = false
-                        chatOpen = false
-                    }
-                }
-                "toggle_layout" -> if (overlay) {
-                    fantasy.setLayout(if (settings.layout == OverlayLayout.SideBySide) OverlayLayout.Overlay else OverlayLayout.SideBySide)
-                }
-                "toggle_island" -> if (overlay) fantasy.setIsland(open = !settings.islandOpen)
-                "adjust_delay" -> {
-                    val delta = cmd.delayDeltaSec ?: 0
-                    val base = if (settings.delayOverrideSec > 0) settings.delayOverrideSec else effectiveDelaySec
-                    val next = (base + delta).coerceIn(0, 180)
-                    fantasy.setSpoilerShield(next > 0)
-                    fantasy.setDelayOverrideSec(next)
-                }
-                "set_delay" -> {
-                    val next = (cmd.delaySec ?: 0).coerceIn(0, 180)
-                    fantasy.setSpoilerShield(next > 0)
-                    fantasy.setDelayOverrideSec(next)
+    // The handler is this composition's: the collector below outlives compositions, and
+    // with the one from the first it saw the overlay, layout and delay as they were then.
+    val onRemoteCommand by rememberUpdatedState<(ServerMessage.RemoteCommand) -> Unit> { cmd ->
+        when (cmd.action) {
+            "tune_game" -> cmd.gameId?.let(::tuneGameById)
+            "tune_redzone" -> tuneRedZone()
+            "toggle_panel" -> if (overlay) panelOpen = !panelOpen
+            "toggle_chat" -> if (overlay) chatOpen = !chatOpen
+            "toggle_guide" -> if (overlay) guideOpen = !guideOpen
+            "toggle_multiview" -> if (overlay) {
+                multiviewOpen = !multiviewOpen
+                if (multiviewOpen) {
+                    guideOpen = false
+                    panelOpen = false
+                    chatOpen = false
                 }
             }
+            "toggle_layout" -> if (overlay) {
+                fantasy.setLayout(if (settings.layout == OverlayLayout.SideBySide) OverlayLayout.Overlay else OverlayLayout.SideBySide)
+            }
+            "toggle_island" -> if (overlay) fantasy.setIsland(open = !settings.islandOpen)
+            "adjust_delay" -> {
+                val delta = cmd.delayDeltaSec ?: 0
+                val base = if (settings.delayOverrideSec > 0) settings.delayOverrideSec else effectiveDelaySec
+                val next = (base + delta).coerceIn(0, 180)
+                fantasy.setSpoilerShield(next > 0)
+                fantasy.setDelayOverrideSec(next)
+            }
+            "set_delay" -> {
+                val next = (cmd.delaySec ?: 0).coerceIn(0, 180)
+                fantasy.setSpoilerShield(next > 0)
+                fantasy.setDelayOverrideSec(next)
+            }
         }
+    }
+    LaunchedEffect(fantasy) {
+        fantasy.remoteCommands.collect { onRemoteCommand(it) }
     }
 
     LaunchedEffect(fantasyState, overlay) {
@@ -1026,7 +1049,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         streamCap = streamCap,
                         model = model,
                         http = http,
-                        now = now,
+                        now = minute,
                     )
                 } else {
                     FantasyLayer(
@@ -1054,10 +1077,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         pictureBottom = { y + h },
                         pictureX = { x },
                         channel = channel,
-                        now = now,
+                        now = minute,
+                        clock = clock,
                         island = settings,
-                        islandFocused = islandFocusUntil?.isAfter(now) == true,
-                        teamFlash = teamFlash?.takeIf { it.second.isAfter(now) }?.first,
+                        islandFocused = islandFocused,
+                        teamFlash = teamFlashName,
                     )
                 }
             }
@@ -1359,7 +1383,10 @@ private fun FantasyLayer(
     pictureBottom: () -> Float,
     pictureX: () -> Float,
     channel: LiveChannel,
+    /** To the minute: the top bar's time and the games' kickoff times. */
     now: Instant,
+    /** Each second, for the island's points that just went up. */
+    clock: State<Instant>,
     island: BridgeSettings,
     islandFocused: Boolean = false,
     teamFlash: String? = null,
@@ -1436,6 +1463,7 @@ private fun FantasyLayer(
         moving = moving,
         side = side,
         now = now,
+        clock = clock,
         focused = islandFocused,
         teamName = teamFlash,
         modifier = Modifier

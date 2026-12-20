@@ -10,11 +10,13 @@ import com.buddyhug.couchside.core.fantasy.IslandSpot
 import com.buddyhug.couchside.core.fantasy.Lineup
 import com.buddyhug.couchside.core.fantasy.MatchupStatus
 import com.buddyhug.couchside.core.fantasy.Move
+import com.buddyhug.couchside.core.fantasy.PointsChange
 import com.buddyhug.couchside.core.fantasy.Tag
 import com.buddyhug.couchside.core.fantasy.TeamRef
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.time.Instant
 import java.time.ZoneId
 
 class FantasyTextTest {
@@ -145,6 +147,24 @@ class LineupTest {
         assertEquals(listOf("Avery Stone"), mine.map { it.name })
         assertEquals(listOf("Blake Turner"), theirs.map { it.name })
         assertEquals(emptyList<Any>(), Lineup.inGame(matchup, null).first)
+    }
+
+    @Test
+    fun `points that just went up stay lit for a while`() {
+        val at = Instant.parse("2026-12-20T18:00:00Z")
+        fun change(id: String, delta: Double, secondsAgo: Long) =
+            PointsChange(id, id, "WR", "PHI", mine = true, delta = delta, points = 10.0, at = at.minusSeconds(secondsAgo))
+        val changes = listOf(
+            change("fresh", 6.0, secondsAgo = 3),
+            change("old", 6.0, secondsAgo = 12),
+            change("down", -2.0, secondsAgo = 1),
+            change("fresh", 0.1, secondsAgo = 30),
+        )
+        assertEquals(setOf("fresh"), Lineup.freshScorers(changes, at))
+        // The same answer each second until one goes out, so the island redraws only then.
+        assertEquals(Lineup.freshScorers(changes, at), Lineup.freshScorers(changes, at.plusSeconds(8)))
+        assertEquals(emptySet<String>(), Lineup.freshScorers(changes, at.plusSeconds(9)))
+        assertEquals(emptySet<String>(), Lineup.freshScorers(emptyList(), at))
     }
 }
 
