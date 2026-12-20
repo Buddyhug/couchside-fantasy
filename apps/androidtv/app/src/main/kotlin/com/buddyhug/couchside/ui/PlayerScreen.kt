@@ -288,7 +288,6 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var espnEntry by remember { mutableStateOf<TextEntry?>(null) }
     var espnManage by remember { mutableStateOf<EspnLeagues?>(null) }
     var toastSpotPicker by remember { mutableStateOf(false) }
-    var exitConfirm by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
@@ -384,7 +383,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             overlay && guideOpen -> guideOpen = false
             overlay && chatOpen -> chatOpen = false
             overlay && panelOpen -> panelOpen = false
-            else -> exitConfirm = true
+            else -> onClose()
         }
     }
     val streamActions = buildList {
@@ -1316,21 +1315,6 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             },
             onDismiss = { toastSpotPicker = false },
             focused = ToastSpot.entries.indexOf(settings.toastSpot).coerceAtLeast(0),
-        )
-    }
-
-    if (exitConfirm) {
-        ActionMenu(
-            title = "Leave ${channel.name}?",
-            actions = listOf(
-                MenuAction("Keep watching") { exitConfirm = false },
-                MenuAction("Exit player") {
-                    exitConfirm = false
-                    onClose()
-                },
-            ),
-            onDismiss = { exitConfirm = false },
-            focused = 0,
         )
     }
 }
