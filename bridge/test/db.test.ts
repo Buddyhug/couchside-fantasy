@@ -46,7 +46,7 @@ describe('openDb', () => {
   it("makes the bridge's tables", () => {
     const db = track(openDb(newDataDir()));
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all();
-    expect(tables).toEqual(['apns_tokens', 'channel_overrides', 'chat_messages', 'chat_reactions', 'cloud_backups', 'commissioner_polls', 'commissioner_posts', 'commissioner_votes', 'device_settings', 'devices', 'pairings', 'schema_migrations', 'side_bets', 'sleeper_accounts', 'yahoo_tokens']);
+    expect(tables).toEqual(['apns_tokens', 'channel_overrides', 'chat_messages', 'chat_reactions', 'cloud_backups', 'commissioner_polls', 'commissioner_posts', 'commissioner_votes', 'device_settings', 'device_teams', 'devices', 'pairings', 'schema_migrations', 'side_bets', 'sleeper_accounts', 'yahoo_tokens']);
     expect(db.prepare('SELECT id FROM schema_migrations').pluck().all()).toEqual(MIGRATIONS.map((m) => m.id));
   });
 
@@ -88,5 +88,20 @@ describe('isDbHealthy', () => {
     const db = new Database(':memory:');
     db.close();
     expect(isDbHealthy(db)).toBe(false);
+  });
+});
+
+describe('the followed teams migration', () => {
+  it("copies each device's team into its followed teams", () => {
+    const db = new Database(':memory:');
+    migrate(db, MIGRATIONS.filter((m) => m.id < 11));
+    db.prepare("INSERT INTO devices (id, token_hash, created_at) VALUES ('tv-1', 'h', '2026-12-01T00:00:00.000Z')").run();
+    db.prepare(
+      "INSERT INTO device_settings (device_id, league_id, team_id, sources, updated_at) VALUES ('tv-1', '470.l.10001', '470.l.10001.t.3', NULL, '2026-12-02T00:00:00.000Z')",
+    ).run();
+    migrate(db, MIGRATIONS);
+    expect(db.prepare('SELECT device_id, team_key, league_id, position FROM device_teams').all()).toEqual([
+      { device_id: 'tv-1', team_key: '470.l.10001.t.3', league_id: '470.l.10001', position: 0 },
+    ]);
   });
 });

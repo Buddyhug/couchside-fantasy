@@ -86,7 +86,7 @@ describe('the snapshot', () => {
     const { deviceId } = new Devices(db, clock.now).add();
     const peer = await connected(live, deviceId);
     expect(peer.sent).toEqual([
-      { t: 'snapshot', v: 1, following: null, matchup: null, games: week14Games(), matches: [], chat: { recent: [] }, presence: [] },
+      { t: 'snapshot', v: 1, following: null, matchup: null, teams: [], games: week14Games(), matches: [], chat: { recent: [] }, presence: [] },
     ]);
     expect(yahoo.calls).toHaveLength(0);
   });

@@ -325,6 +325,10 @@ export async function buildBridge({
   const live = new LiveHub({
     yahoo: replayed ?? combined,
     following: replayed ? (deviceId) => replayFollowing(saved(deviceId), replayed.matchups) : saved,
+    teams: replayed
+      ? (deviceId) => (settings?.teams(deviceId) ?? []).filter((t) => replayed.matchups.some((m) => m.teamId === t.teamId))
+      : (deviceId) => settings?.teams(deviceId) ?? [],
+    ...(settings && !demoLeague ? { selectTeam: (deviceId: string, teamKey: string) => settings!.select(deviceId, teamKey) } : {}),
     projections,
     feed,
     guides,
@@ -464,6 +468,7 @@ export async function buildBridge({
     db,
     leagues: replayed ?? combined,
     settings: demoLeague ? NOT_KEPT : settings,
+    teams: demoLeague ? null : settings,
     missing: yahoo.missing,
     onSettingsSaved: (deviceId) => live.settingsChanged(deviceId),
     now,

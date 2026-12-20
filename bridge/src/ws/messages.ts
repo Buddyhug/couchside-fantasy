@@ -3,23 +3,38 @@ import type { ChatMessage, Play, Presence } from '../chat/types.js';
 import type { Game } from '../feed/types.js';
 import type { ChannelMatch } from '../match/channels.js';
 
-/** The league and team a device follows, as PUT /device/settings set them. */
+/** The league and team a device follows, as PUT /device/settings set them. `teamId` is the team's `teamKey`. */
 export type Following = { leagueId: string; teamId: string };
+
+/** One followed team and its matchup, in the snapshot (HANDOFF 4.10). */
+export type TeamMatchup = { teamKey: string; leagueId: string; teamId: string; matchup: Matchup | null };
 
 /**
  * What the bridge sends a paired device (docs/bridge-api.md, WebSocket messages).
  */
 export type Snapshot = {
+  /** The active team. */
   following: Following | null;
+  /** The active team's matchup. */
   matchup: Matchup | null;
+  /** Every followed team with its matchup, the active one among them, in the order they were added. */
+  teams?: TeamMatchup[];
   games: Game[];
   matches?: ChannelMatch[];
   chat?: { recent: ChatMessage[] };
   presence?: Presence[];
 };
 
-export function snapshotMessage({ following, matchup, games, matches = [], chat = { recent: [] }, presence = [] }: Snapshot): string {
-  return JSON.stringify({ t: 'snapshot', v: 1, following, matchup, games, matches, chat, presence });
+export function snapshotMessage({ following, matchup, teams = [], games, matches = [], chat = { recent: [] }, presence = [] }: Snapshot): string {
+  return JSON.stringify({ t: 'snapshot', v: 1, following, matchup, teams, games, matches, chat, presence });
+}
+
+/**
+ * The device's active team changed (`team.select`): the new one, with its league's recent
+ * chat and presence. The TV already has every followed matchup from the snapshot.
+ */
+export function teamMessage(following: Following, chat: { recent: ChatMessage[] }, presence: Presence[]): string {
+  return JSON.stringify({ t: 'team', v: 1, teamKey: following.teamId, following, chat, presence });
 }
 
 /** Every game's channels, whenever any of them change: after a guide read, a pick, or new games. */
@@ -27,7 +42,7 @@ export function matchesMessage(matches: ChannelMatch[]): string {
   return JSON.stringify({ t: 'matches', v: 1, matches });
 }
 
-/** A scoring or red-zone play stamped with wallTime for the client spoiler shield. */
+/** A scoring or red-zone play stamped with wallTime for the client spoiler shield. Carries its team's `teamKey`. */
 export function playMessage(play: Play): string {
   return JSON.stringify({ t: 'play', v: 1, play });
 }
@@ -47,9 +62,9 @@ export function presenceMessage(presence: Presence[]): string {
   return JSON.stringify({ t: 'presence', v: 1, presence });
 }
 
-/** The whole matchup, whenever anything in it changes. Null once the team has no matchup. */
-export function matchupMessage(matchup: Matchup | null): string {
-  return JSON.stringify({ t: 'matchup', v: 1, matchup });
+/** The whole matchup of one followed team, whenever anything in it changes. Null once the team has no matchup. */
+export function matchupMessage(matchup: Matchup | null, teamKey?: string): string {
+  return JSON.stringify(teamKey ? { t: 'matchup', v: 1, teamKey, matchup } : { t: 'matchup', v: 1, matchup });
 }
 
 /** One game, whenever it changes. */

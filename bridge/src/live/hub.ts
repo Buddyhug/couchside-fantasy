@@ -22,7 +22,9 @@ import {
   reactMessage,
   remoteMessage,
   snapshotMessage,
+  teamMessage,
   type Following,
+  type TeamMatchup,
   type RemoteAction,
 } from '../ws/messages.js';
 import { YahooApiError } from '../yahoo/api.js';
@@ -86,8 +88,15 @@ const NOT_SET_UP: Problem = { code: 'yahoo_unavailable', message: "Yahoo isn't s
 export type LiveHubDeps = {
   /** Null until .env has the Yahoo settings. */
   yahoo: MatchupReader | null;
-  /** The league and team a device follows (PUT /device/settings), or null. */
+  /** The league and team a device follows (PUT /device/settings), or null. With several followed teams, the active one. */
   following: (deviceId: string) => Following | null;
+  /**
+   * Every team a device follows, the active one among them (HANDOFF 4.10). Each is read and
+   * sent while the device is connected. Just the active team when left out.
+   */
+  teams?: (deviceId: string) => Following[];
+  /** Makes one of a device's followed teams its active one (`team.select`). False when it doesn't follow it. */
+  selectTeam?: (deviceId: string, teamKey: string) => boolean;
   /** Player projections. None by default (HANDOFF §10, question 7). */
   projections?: ProjectionSource;
   /** Polled while devices are connected. Leave it out when games are pushed with setGames, as a replay does. */
@@ -144,6 +153,11 @@ type Connection = {
   chatSession?: ChatSession;
   ready: boolean;
   pending?: object;
+  /**
+   * The client said in `hello` that it reads `teamKey` (HANDOFF 4.10): it's sent every
+   * followed team's matchups, plays and chat, not just the active team's.
+   */
+  teams?: boolean;
   /** Set once the client sends `hello` or `watching`, for league presence. */
   presence?: {
     device: PresenceDevice;
@@ -279,7 +293,7 @@ export class LiveHub {
         });
         if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
         const encoded = chatMessage(result.message);
-        for (const c of this.leagueConnections(session.leagueId)) send(c, encoded);
+        for (const c of this.chatConnections(session.leagueId)) send(c, encoded);
         this.deps.onChat?.(result.message);
         return;
       }
@@ -290,7 +304,7 @@ export class LiveHub {
         const result = this.deps.chat.react(session.leagueId, message.messageId, session.userId, message.emoji);
         if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
         const encoded = reactMessage(result.messageId, result.reactions);
-        for (const c of this.leagueConnections(session.leagueId)) send(c, encoded);
+        for (const c of this.chatConnections(session.leagueId)) send(c, encoded);
         return;
       }
       case 'remote.command':
@@ -386,9 +400,61 @@ export class LiveHub {
       case 'remote.command':
         this.handleRemoteCommand(peer, deviceId, message);
         return;
+      case 'team.select':
+        this.handleTeamSelect(peer, deviceId, message);
+        return;
       default:
         return;
     }
+  }
+
+  /** Every team a device follows, with the active one put first if the store left it out. */
+  private followedOf(deviceId: string): Following[] {
+    const active = this.deps.following(deviceId);
+    const listed = this.deps.teams?.(deviceId) ?? [];
+    const all = active && !listed.some((t) => t.teamId === active.teamId) ? [active, ...listed] : listed;
+    const seen = new Set<string>();
+    return all.filter((f) => !seen.has(f.teamId) && seen.add(f.teamId));
+  }
+
+  /** Whether [watch] is the active team of [conn]'s device. */
+  private isActive(conn: Connection, watch: Watch): boolean {
+    return this.deps.following(conn.deviceId)?.teamId === watch.following.teamId;
+  }
+
+  /** Whether [conn] gets [watch]'s deltas: always for its active team, and for the others once it reads `teamKey`. */
+  private gets(conn: Connection, watch: Watch): boolean {
+    return conn.ready && (conn.teams === true || this.isActive(conn, watch));
+  }
+
+  /** `team.select`: switches the device's active team, then sends each of its sockets what changed. */
+  private handleTeamSelect(peer: Peer, deviceId: string, message: Record<string, unknown>): void {
+    if (!isId(message.teamKey)) return reply(peer, errorMessage('bad_request', 'team.select needs a teamKey.'));
+    const teamKey = message.teamKey;
+    const before = this.deps.following(deviceId);
+    if (before?.teamId === teamKey) return;
+    if (!this.followedOf(deviceId).some((t) => t.teamId === teamKey)) {
+      return reply(peer, errorMessage('unknown_team', "This device doesn't follow that team."));
+    }
+    if (!this.deps.selectTeam || !this.deps.selectTeam(deviceId, teamKey)) {
+      return reply(peer, errorMessage('unknown_team', "This bridge couldn't switch to that team."));
+    }
+    const following = this.deps.following(deviceId);
+    if (!following) return;
+    for (const conn of this.connections) {
+      if (conn.deviceId !== deviceId || conn.chatSession) continue;
+      if (conn.teams) {
+        const watch = this.watches.get(watchKey(following));
+        const signedOut = watch?.signedOut.has(deviceId) ?? false;
+        const recent = !signedOut && this.deps.chat ? this.deps.chat.recent(following.leagueId) : [];
+        send(conn, teamMessage(following, { recent }, signedOut ? [] : this.presenceFor(following.leagueId)));
+      } else {
+        // A client that doesn't read `teamKey` holds only the active matchup: it starts over.
+        void this.sendSnapshot(conn);
+      }
+    }
+    if (before && before.leagueId !== following.leagueId) this.broadcastPresence(before.leagueId);
+    this.broadcastPresence(following.leagueId);
   }
 
   private connectionOf(peer: Peer): Connection | undefined {
@@ -399,7 +465,7 @@ export class LiveHub {
   private leagueOf(deviceId: string): { leagueId: string; teamId: string; teamName: string } | undefined {
     const following = this.deps.following(deviceId);
     if (!following) return undefined;
-    const watch = this.watches.get(`${following.leagueId}|${following.teamId}`);
+    const watch = this.watches.get(watchKey(following));
     const teamName = watch?.matchup?.me.teamName ?? following.teamId;
     return { leagueId: following.leagueId, teamId: following.teamId, teamName };
   }
@@ -414,6 +480,16 @@ export class LiveHub {
       device,
       ...(delaySec !== undefined ? { delaySec } : {}),
     };
+    if (message.teams === true && !conn.teams) {
+      conn.teams = true;
+      // What changed between the snapshot and this hello, for the teams it wasn't sent yet.
+      if (conn.ready) {
+        for (const watch of this.watches.values()) {
+          if (!watch.devices.has(deviceId) || watch.signedOut.has(deviceId) || this.isActive(conn, watch)) continue;
+          send(conn, matchupMessage(watch.matchup, watch.following.teamId));
+        }
+      }
+    }
     const info = this.leagueOf(deviceId);
     if (info) this.broadcastPresence(info.leagueId);
   }
@@ -452,7 +528,7 @@ export class LiveHub {
     });
     if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
     const encoded = chatMessage(result.message);
-    for (const conn of this.leagueConnections(info.leagueId)) send(conn, encoded);
+    for (const conn of this.chatConnections(info.leagueId)) send(conn, encoded);
     this.deps.onChat?.(result.message);
   }
 
@@ -478,7 +554,7 @@ export class LiveHub {
       if (!result.ok) continue;
       if (!first) first = result.message;
       const encoded = chatMessage(result.message);
-      for (const conn of this.leagueConnections(targetLeague)) send(conn, encoded);
+      for (const conn of this.chatConnections(targetLeague)) send(conn, encoded);
     }
     return first;
   }
@@ -501,7 +577,7 @@ export class LiveHub {
     const result = this.deps.chat.react(info.leagueId, message.messageId, info.teamId, message.emoji);
     if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
     const encoded = reactMessage(result.messageId, result.reactions);
-    for (const conn of this.leagueConnections(info.leagueId)) send(conn, encoded);
+    for (const conn of this.chatConnections(info.leagueId)) send(conn, encoded);
   }
 
   /** Relays a validated phone-remote command only to connected TVs authenticated as the same [deviceId]. */
@@ -539,6 +615,19 @@ export class LiveHub {
       const lid = c.chatSession ? c.chatSession.leagueId : this.deps.following(c.deviceId)?.leagueId;
       return lid === leagueId;
     });
+  }
+
+  /**
+   * Who gets [leagueId]'s chat: everyone whose active league it is, and devices that read
+   * `teamKey` and follow a team in it (HANDOFF 4.10: the others count as unread on the switcher).
+   */
+  private chatConnections(leagueId: string): Connection[] {
+    const active = new Set(this.leagueConnections(leagueId));
+    for (const c of this.connections) {
+      if (!c.ready || c.chatSession || !c.teams || active.has(c)) continue;
+      if (this.followedOf(c.deviceId).some((t) => t.leagueId === leagueId)) active.add(c);
+    }
+    return [...active];
   }
 
   private presenceFor(leagueId: string): Presence[] {
@@ -649,15 +738,22 @@ export class LiveHub {
     const pending = {};
     conn.pending = pending;
     conn.ready = false;
-    const watch = this.join(conn.deviceId);
+    const all = this.join(conn.deviceId);
     // A guide read can take minutes: the snapshot doesn't wait, and the matches follow when it's done.
     this.deps.guides?.wake?.().catch(() => undefined);
-    await within(Promise.all([this.wakeFeed(), watch ? this.wake(watch) : undefined]), this.cadence.firstReadWaitMs);
+    await within(Promise.all([this.wakeFeed(), ...all.map((w) => this.wake(w))]), this.cadence.firstReadWaitMs);
     // Superseded by a later snapshot, or gone.
     if (conn.pending !== pending || !this.connections.has(conn)) return;
 
     const following = this.deps.following(conn.deviceId);
+    const watch = following && this.deps.yahoo ? this.watches.get(watchKey(following)) : undefined;
     const signedOut = watch?.signedOut.has(conn.deviceId) ?? false;
+    const teams: TeamMatchup[] = all.map((w) => ({
+      teamKey: w.following.teamId,
+      leagueId: w.following.leagueId,
+      teamId: w.following.teamId,
+      matchup: w.signedOut.has(conn.deviceId) ? null : w.matchup,
+    }));
     conn.ready = true;
     const recent = following && !signedOut && this.deps.chat ? this.deps.chat.recent(following.leagueId) : [];
     const presence = following && !signedOut ? this.presenceFor(following.leagueId) : [];
@@ -666,6 +762,7 @@ export class LiveHub {
       snapshotMessage({
         following,
         matchup: watch && !signedOut ? watch.matchup : null,
+        teams,
         games: this.games,
         matches: this.matches,
         chat: { recent },
@@ -695,20 +792,24 @@ export class LiveHub {
     }
   }
 
-  /** Puts a device in the watch for what it follows, out of any other. Null when it follows nothing, or Yahoo isn't set up. */
-  private join(deviceId: string): Watch | null {
-    const following = this.deps.yahoo ? this.deps.following(deviceId) : null;
-    const key = following ? `${following.leagueId}|${following.teamId}` : undefined;
-    for (const watch of this.watches.values()) if (watch.key !== key) this.leave(watch, deviceId);
-    if (!following || !key) return null;
-
-    let watch = this.watches.get(key);
-    if (!watch) {
-      watch = { key, following, devices: new Set(), signedOut: new Set(), projections: new Map(), history: [], matchup: null, rostersAt: 0 };
-      this.watches.set(key, watch);
-    }
-    watch.devices.add(deviceId);
-    return watch;
+  /**
+   * Puts a device in the watch of every team it follows, out of any other. Empty when it
+   * follows nothing, or Yahoo isn't set up.
+   */
+  private join(deviceId: string): Watch[] {
+    const followed = this.deps.yahoo ? this.followedOf(deviceId) : [];
+    const keys = new Set(followed.map(watchKey));
+    for (const watch of this.watches.values()) if (!keys.has(watch.key)) this.leave(watch, deviceId);
+    return followed.map((following) => {
+      const key = watchKey(following);
+      let watch = this.watches.get(key);
+      if (!watch) {
+        watch = { key, following, devices: new Set(), signedOut: new Set(), projections: new Map(), history: [], matchup: null, rostersAt: 0 };
+        this.watches.set(key, watch);
+      }
+      watch.devices.add(deviceId);
+      return watch;
+    });
   }
 
   private leave(watch: Watch, deviceId: string): void {
@@ -877,23 +978,25 @@ export class LiveHub {
   private publish(watch: Watch, matchup: Matchup | null): void {
     const before = watch.matchup;
     watch.matchup = matchup;
-    const message = matchupMessage(matchup);
+    const teamKey = watch.following.teamId;
+    const message = matchupMessage(matchup, teamKey);
     if (message === watch.sent) return;
     watch.sent = message;
-    const followers = this.followers(watch);
-    for (const conn of followers) if (conn.ready) send(conn, message);
+    const followers = this.followers(watch).filter((conn) => this.gets(conn, watch));
+    for (const conn of followers) send(conn, message);
     let lastScoringPlay: Play | undefined;
     const delaySec = this.tvDelaySec(watch.following.leagueId);
     if (this.deps.chat && before && matchup && before.week === matchup.week && before.me.teamId === matchup.me.teamId) {
-      for (const play of detectPlays(before, matchup, new Date(this.now()).toISOString())) {
+      for (const play of detectPlays(before, matchup, new Date(this.now()).toISOString(), teamKey)) {
         if (play.kind === 'score') lastScoringPlay = play;
         const encoded = playMessage(play);
-        for (const conn of followers) if (conn.ready) send(conn, encoded);
+        for (const conn of followers) send(conn, encoded);
         this.deps.onPlay?.(play, delaySec);
       }
     }
     if (matchup && this.deps.onMatchup) {
-      const deviceIds = [...watch.devices].filter((id) => !watch.signedOut.has(id));
+      // The iPhone's Live Activity shows the active team only.
+      const deviceIds = [...watch.devices].filter((id) => !watch.signedOut.has(id) && this.deps.following(id)?.teamId === teamKey);
       if (deviceIds.length > 0) this.deps.onMatchup(deviceIds, matchup, lastScoringPlay, delaySec);
     }
   }
@@ -903,7 +1006,7 @@ export class LiveHub {
     let maxDelay = 0;
     for (const conn of this.connections) {
       if (conn.presence?.device !== 'tv' || conn.presence.delaySec === undefined) continue;
-      if (this.deps.following(conn.deviceId)?.leagueId !== leagueId) continue;
+      if (!this.followedOf(conn.deviceId).some((t) => t.leagueId === leagueId)) continue;
       if (conn.presence.delaySec > maxDelay) maxDelay = conn.presence.delaySec;
     }
     return maxDelay;
@@ -939,7 +1042,10 @@ export class LiveHub {
     const same = watch.problem?.code === problem.code && watch.problem.message === problem.message;
     watch.problem = problem;
     if (same) return;
-    for (const conn of this.followers(watch)) if (conn.ready) send(conn, errorMessage(problem.code, problem.message));
+    for (const conn of this.followers(watch)) {
+      if (!this.gets(conn, watch)) continue;
+      send(conn, conn.teams ? teamError(problem, watch.following.teamId) : errorMessage(problem.code, problem.message));
+    }
   }
 
   /** Connections of the watch's devices, leaving out any Yahoo signed out. */
@@ -1045,6 +1151,16 @@ export class LiveHub {
   }
 }
 
+/** A watch's key: one per followed team, whichever devices follow it. */
+function watchKey(following: Following): string {
+  return `${following.leagueId}|${following.teamId}`;
+}
+
+/** A problem with one followed team's matchup, for a client that reads `teamKey`. */
+function teamError(problem: Problem, teamKey: string): string {
+  return JSON.stringify({ t: 'error', v: 1, code: problem.code, message: problem.message, teamKey });
+}
+
 function send(conn: Connection, message: string): void {
   if (conn.peer.readyState === OPEN) conn.peer.send(message);
 }
@@ -1072,7 +1188,7 @@ const REMOTE_ACTIONS = new Set<RemoteAction>([
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
 
 /** Emits `play` events for starters entering the red zone or gaining >= 1.0 fantasy point. */
-function detectPlays(before: Matchup, after: Matchup, wallTime: string): Play[] {
+function detectPlays(before: Matchup, after: Matchup, wallTime: string, teamKey: string): Play[] {
   const plays: Play[] = [];
   for (const [side, prevTeam, nextTeam] of [
     ['me', before.me, after.me],
@@ -1091,6 +1207,7 @@ function detectPlays(before: Matchup, after: Matchup, wallTime: string): Play[] 
           kind: 'redzone',
           playerId: p.id,
           side,
+          teamKey,
           text: `${p.name} is in the red zone`,
         });
       }
@@ -1103,6 +1220,7 @@ function detectPlays(before: Matchup, after: Matchup, wallTime: string): Play[] 
           kind: 'score',
           playerId: p.id,
           side,
+          teamKey,
           text: `${p.name} +${delta.toFixed(1)}`,
           fantasyPoints: delta,
         });
