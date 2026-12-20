@@ -6,7 +6,7 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 
 | Method & path | Who | Purpose |
 |---|---|---|
-| `GET /health` | anyone | `{ok:true, version}` |
+| `GET /health` | anyone | `{ok, version, games:{feed, updatedAt}}`. `ok` is the database only; 503 when it fails. `games.feed` is `off` (a replay pushes games), `idle` (not polled yet: it polls only while a device is connected), `ok`, `failing` (the last poll failed) or `stale` (TVs were told scores may be behind, see `feed`). `updatedAt` is when ESPN last answered, or null. `npm run check` reports a failing feed. |
 | `POST /pair` | TV | Start pairing → `{code, url, expiresAt, pairingToken}`. Show `url` as a QR code, with `code`. Then open `/ws` with the pairing token to hear how it goes ([Pairing](#pairing)). `url` is under PUBLIC_URL, or without it (only in the [demo league](#replays-demo-league)) under the address the TV asked at. 503 `pairing_unavailable` until the bridge's .env has the Yahoo settings, unless it's replaying with the demo league; 429 `rate_limited` while 20 pairings are open. |
 | `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
 | `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. In the [demo league](#replays-demo-league), pairs the TV itself, with no sign-in, and a page says so. |

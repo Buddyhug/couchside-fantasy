@@ -139,7 +139,8 @@ export async function buildBridge({
 
   app.get('/health', async (_req, reply) => {
     const ok = isDbHealthy(db);
-    return reply.code(ok ? 200 : 503).send({ ok, version: VERSION });
+    // The game feed is reported, not judged: ESPN being down doesn't make the bridge unhealthy.
+    return reply.code(ok ? 200 : 503).send({ ok, version: VERSION, games: live.feedStatus() });
   });
 
   const devices = new Devices(db, now);

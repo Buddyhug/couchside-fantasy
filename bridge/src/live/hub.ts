@@ -624,6 +624,19 @@ export class LiveHub {
     await Promise.all(reads);
   }
 
+  /**
+   * How the game feed stands, for GET /health: `off` with no feed (a replay pushes games),
+   * `idle` before its first poll (it polls only while a device is connected), `ok`,
+   * `failing` since its last poll failed, or `stale` once devices were told so.
+   */
+  feedStatus(): { feed: 'off' | 'idle' | 'ok' | 'failing' | 'stale'; updatedAt: string | null } {
+    const updatedAt = this.gamesAt === undefined ? null : new Date(this.gamesAt).toISOString();
+    if (!this.deps.feed) return { feed: 'off', updatedAt };
+    if (this.feedStaleSince) return { feed: 'stale', updatedAt };
+    if (this.feedFailures > 0) return { feed: 'failing', updatedAt };
+    return { feed: updatedAt ? 'ok' : 'idle', updatedAt };
+  }
+
   /** Stops polling. The sockets are closed by the WebSocket server. */
   close(): void {
     this.closed = true;
