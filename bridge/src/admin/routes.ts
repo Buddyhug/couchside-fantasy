@@ -16,8 +16,70 @@ export type AdminRouteDeps = {
     lights: boolean;
     commissionerPin: boolean;
   };
+  onDeviceRevoked?: (deviceId: string) => void;
   now?: () => number;
 };
+
+export type SafePreferences = {
+  nflTeamTheme: string | null;
+  layout: string;
+  leagueTheme: boolean;
+  islandSpot: string;
+  toastSpot: string;
+  swearFilter: boolean;
+  autoFollow: boolean;
+  spoilerShield: boolean;
+};
+
+/** Extracts only non-secret TV UI preferences from a JSON request body. */
+export function sanitizePreferences(body: Record<string, unknown>): SafePreferences {
+  const team = typeof body.nflTeamTheme === 'string' ? body.nflTeamTheme.trim().toUpperCase().slice(0, 8) : '';
+  return {
+    nflTeamTheme: team || null,
+    layout: typeof body.layout === 'string' ? body.layout.slice(0, 32) : 'Overlay',
+    leagueTheme: Boolean(body.leagueTheme),
+    islandSpot: typeof body.islandSpot === 'string' ? body.islandSpot.slice(0, 32) : 'TopCenter',
+    toastSpot: typeof body.toastSpot === 'string' ? body.toastSpot.slice(0, 32) : 'TopCenter',
+    swearFilter: Boolean(body.swearFilter),
+    autoFollow: Boolean(body.autoFollow),
+    spoilerShield: body.spoilerShield !== false,
+  };
+}
+
+export function readBackupProfile(db: Db, profileId: string): { profileId: string; preferences: Record<string, unknown>; updatedAt: string } | null {
+  const row = db
+    .prepare('SELECT profile_id, payload, updated_at FROM cloud_backups WHERE profile_id = ?')
+    .get(profileId) as BackupRow | undefined;
+  if (!row) return null;
+  let preferences: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(row.payload);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      preferences = parsed as Record<string, unknown>;
+    }
+  } catch {
+    preferences = {};
+  }
+  return { profileId: row.profile_id, preferences, updatedAt: row.updated_at };
+}
+
+export function writeBackupProfile(
+  db: Db,
+  profileId: string,
+  body: Record<string, unknown>,
+  now: () => number,
+): { profileId: string; preferences: SafePreferences; updatedAt: string } | null {
+  const cleanId = profileId.trim().slice(0, 64);
+  if (!cleanId) return null;
+  const safePrefs = sanitizePreferences(body);
+  const updatedAt = new Date(now()).toISOString();
+  db.prepare(
+    `INSERT INTO cloud_backups (profile_id, payload, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(profile_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
+  ).run(cleanId, JSON.stringify(safePrefs), updatedAt);
+  return { profileId: cleanId, preferences: safePrefs, updatedAt };
+}
 
 type DeviceRow = {
   id: string;
@@ -35,7 +97,7 @@ type BackupRow = {
 
 export function registerAdminRoutes(
   app: FastifyInstance,
-  { db, adminToken, publicUrl, demoLeague, integrations, now = Date.now }: AdminRouteDeps,
+  { db, adminToken, publicUrl, demoLeague, integrations, onDeviceRevoked, now = Date.now }: AdminRouteDeps,
 ): void {
   const startedAt = now();
 
@@ -73,6 +135,8 @@ export function registerAdminRoutes(
       .prepare('SELECT profile_id, updated_at FROM cloud_backups ORDER BY updated_at DESC LIMIT 50')
       .all() as Array<{ profile_id: string; updated_at: string }>;
 
+    const devicesCount = (db.prepare('SELECT COUNT(*) AS c FROM devices').get() as { c: number }).c;
+    const backupsCount = (db.prepare('SELECT COUNT(*) AS c FROM cloud_backups').get() as { c: number }).c;
     const commishCount = (db.prepare('SELECT COUNT(*) AS c FROM commissioner_posts').get() as { c: number }).c;
     const chatCount = (db.prepare('SELECT COUNT(*) AS c FROM chat_messages').get() as { c: number }).c;
 
@@ -85,10 +149,10 @@ export function registerAdminRoutes(
         demoLeague,
         integrations,
         counts: {
-          devices: devices.length,
+          devices: devicesCount,
           commissionerPosts: commishCount,
           chatMessages: chatCount,
-          backups: backups.length,
+          backups: backupsCount,
         },
       },
       devices: devices.map((d) => ({
@@ -110,46 +174,23 @@ export function registerAdminRoutes(
     const { id } = req.params as { id: string };
     const res = db.prepare('DELETE FROM devices WHERE id = ?').run(id);
     if (res.changes === 0) return reply.code(404).send({ error: 'Device not found' });
+    onDeviceRevoked?.(id);
     return reply.send({ ok: true });
   });
 
   app.get('/api/admin/backups/:profileId', async (req, reply) => {
     if (!authorized(req)) return reply.code(403).send({ error: 'Invalid admin token' });
     const { profileId } = req.params as { profileId: string };
-    const row = db
-      .prepare('SELECT profile_id, payload, updated_at FROM cloud_backups WHERE profile_id = ?')
-      .get(profileId) as BackupRow | undefined;
-    if (!row) return reply.code(404).send({ error: 'Backup not found' });
-    return reply.send({
-      profileId: row.profile_id,
-      preferences: JSON.parse(row.payload) as Record<string, unknown>,
-      updatedAt: row.updated_at,
-    });
+    const found = readBackupProfile(db, profileId);
+    if (!found) return reply.code(404).send({ error: 'Backup not found' });
+    return reply.send(found);
   });
 
   app.put('/api/admin/backups/:profileId', async (req, reply) => {
     if (!authorized(req)) return reply.code(403).send({ error: 'Invalid admin token' });
     const { profileId } = req.params as { profileId: string };
-    const cleanId = profileId.trim().slice(0, 64);
-    if (!cleanId) return reply.code(400).send({ error: 'Invalid profileId' });
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    // Only persist non-secret UI preferences.
-    const safePrefs = {
-      nflTeamTheme: typeof body.nflTeamTheme === 'string' ? body.nflTeamTheme : null,
-      layout: typeof body.layout === 'string' ? body.layout : 'Overlay',
-      leagueTheme: Boolean(body.leagueTheme),
-      islandSpot: typeof body.islandSpot === 'string' ? body.islandSpot : 'TopCenter',
-      toastSpot: typeof body.toastSpot === 'string' ? body.toastSpot : 'TopCenter',
-      swearFilter: Boolean(body.swearFilter),
-      autoFollow: Boolean(body.autoFollow),
-      spoilerShield: body.spoilerShield !== false,
-    };
-    const updatedAt = new Date(now()).toISOString();
-    db.prepare(
-      `INSERT INTO cloud_backups (profile_id, payload, updated_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT(profile_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
-    ).run(cleanId, JSON.stringify(safePrefs), updatedAt);
-    return reply.send({ profileId: cleanId, preferences: safePrefs, updatedAt });
+    const saved = writeBackupProfile(db, profileId, (req.body ?? {}) as Record<string, unknown>, now);
+    if (!saved) return reply.code(400).send({ error: 'Invalid profileId' });
+    return reply.send(saved);
   });
 }

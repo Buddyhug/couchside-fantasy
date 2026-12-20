@@ -78,6 +78,16 @@ export class SleeperProjectionSource implements ProjectionSource {
     return out;
   }
 
+  /** Warms the week's Sleeper projections cache so [lookupCachedPlayer] has names/positions/teams on the first roster load. */
+  async warmWeek(season: string, week: number): Promise<void> {
+    if (!season || week <= 0) return;
+    try {
+      await this.#loadWeek(season, week);
+    } catch {
+      // Best-effort warmup; projections() will retry later.
+    }
+  }
+
   /** Looks up basic player metadata from the latest cached week (helps Sleeper rosters when directory is empty). */
   lookupCachedPlayer(sleeperPlayerId: string): { full_name?: string; position?: string; team?: string | null } | undefined {
     for (const week of this.#cache.values()) {

@@ -1,4 +1,7 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Db } from '../db/index.js';
+import { LEAGUE_KEY, type YahooReads } from '../yahoo/api.js';
+import { child, isObject, members, number, resource, text } from '../yahoo/json.js';
 import type { Fetch } from '../yahoo/oauth.js';
 
 export type StandingRow = {
@@ -29,6 +32,7 @@ export type LeagueStandings = {
   leagueName: string;
   week: number;
   playoffTeams: number;
+  isDemo?: boolean;
   standings: StandingRow[];
   matchups: LeagueMatchupSummary[];
 };
@@ -55,6 +59,7 @@ export function buildDemoStandings(week = 14): LeagueStandings {
     leagueName: 'Doo Doo & Chuckles (Demo)',
     week,
     playoffTeams: 4,
+    isDemo: true,
     standings,
     matchups,
   };
@@ -72,6 +77,12 @@ type SleeperUser = {
   metadata?: { team_name?: string };
 };
 
+type SleeperMatchupRow = {
+  roster_id: number;
+  matchup_id?: number | null;
+  points?: number | null;
+};
+
 async function fetchSleeperStandings(leagueId: string, fetchFn: Fetch): Promise<LeagueStandings | null> {
   const rawId = leagueId.replace(/^sleeper:/i, '');
   if (!rawId) return null;
@@ -86,6 +97,10 @@ async function fetchSleeperStandings(leagueId: string, fetchFn: Fetch): Promise<
     const rosters = (await rostersRes.json()) as SleeperRoster[];
     const users = (await usersRes.json()) as SleeperUser[];
     const userMap = new Map(users.map((u) => [u.user_id, u.metadata?.team_name || u.display_name || 'Team']));
+    const teamNameOf = (rid: number) => {
+      const r = rosters.find((x) => x.roster_id === rid);
+      return (r?.owner_id ? userMap.get(r.owner_id) : undefined) ?? `Team ${rid}`;
+    };
     const playoffTeams = league.settings?.playoff_teams ?? Math.max(2, Math.floor(rosters.length / 2));
     const week = league.settings?.leg ?? 1;
 
@@ -101,7 +116,7 @@ async function fetchSleeperStandings(leagueId: string, fetchFn: Fetch): Promise<
     const standings: StandingRow[] = sorted.map((r, i) => ({
       rank: i + 1,
       teamId: String(r.roster_id),
-      teamName: (r.owner_id ? userMap.get(r.owner_id) : undefined) ?? `Team ${r.roster_id}`,
+      teamName: teamNameOf(r.roster_id),
       wins: r.settings?.wins ?? 0,
       losses: r.settings?.losses ?? 0,
       ties: r.settings?.ties ?? 0,
@@ -111,13 +126,119 @@ async function fetchSleeperStandings(leagueId: string, fetchFn: Fetch): Promise<
       playoffSeed: i < playoffTeams,
     }));
 
+    const matchups: LeagueMatchupSummary[] = [];
+    const mRes = await fetchFn(`https://api.sleeper.app/v1/league/${encodeURIComponent(rawId)}/matchups/${week}`).catch(() => null);
+    if (mRes?.ok) {
+      const rows = (await mRes.json()) as SleeperMatchupRow[];
+      const grouped = new Map<number, SleeperMatchupRow[]>();
+      for (const row of rows) {
+        if (row.matchup_id == null) continue;
+        const list = grouped.get(row.matchup_id) ?? [];
+        list.push(row);
+        grouped.set(row.matchup_id, list);
+      }
+      for (const [mid, pair] of grouped) {
+        if (pair.length < 2) continue;
+        const [a, b] = pair;
+        if (!a || !b) continue;
+        matchups.push({
+          id: `sleeper-m-${mid}`,
+          week,
+          homeTeam: teamNameOf(a.roster_id),
+          awayTeam: teamNameOf(b.roster_id),
+          homePoints: Math.round((a.points ?? 0) * 10) / 10,
+          awayPoints: Math.round((b.points ?? 0) * 10) / 10,
+          status: 'live',
+        });
+      }
+    }
+
     return {
       leagueId,
       leagueName: league.name ?? 'Sleeper League',
       week,
       playoffTeams,
+      isDemo: false,
       standings,
-      matchups: [],
+      matchups,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Reads real Yahoo league standings and weekly matchups using a paired device's Yahoo OAuth token. */
+export async function fetchYahooStandings(api: YahooReads, deviceId: string, leagueId: string): Promise<LeagueStandings | null> {
+  if (!LEAGUE_KEY.test(leagueId)) return null;
+  try {
+    const [standingsContent, boardContent] = await Promise.all([
+      api.get(deviceId, `league/${leagueId}/standings`),
+      api.get(deviceId, `league/${leagueId}/scoreboard`).catch(() => null),
+    ]);
+    const league = resource(standingsContent.league);
+    const leagueName = text(league.name) ?? 'Yahoo League';
+    const week = number(league.current_week) ?? 1;
+    const rawStandings = resource(league.standings);
+    const teamNodes = members(child(rawStandings, 'teams'), 'team');
+    if (teamNodes.length === 0) return null;
+
+    const playoffTeams = Math.max(2, Math.floor(teamNodes.length / 2));
+    const parsedRows: StandingRow[] = teamNodes.map((info, index) => {
+      const ts = isObject(info.team_standings) ? info.team_standings : {};
+      const totals = isObject(ts.outcome_totals) ? ts.outcome_totals : {};
+      const streakObj = isObject(ts.streak) ? ts.streak : {};
+      const streakType = text(streakObj.type);
+      const streakVal = text(streakObj.value);
+      const streak = streakType && streakVal ? `${streakType.toUpperCase().startsWith('W') ? 'W' : 'L'}${streakVal}` : '';
+      const rank = number(ts.rank) ?? index + 1;
+      return {
+        rank,
+        teamId: text(info.team_key) ?? text(info.team_id) ?? String(index + 1),
+        teamName: text(info.name) ?? `Team ${index + 1}`,
+        wins: number(totals.wins) ?? 0,
+        losses: number(totals.losses) ?? 0,
+        ties: number(totals.ties) ?? 0,
+        pointsFor: Number((number(ts.points_for) ?? 0).toFixed(2)),
+        pointsAgainst: Number((number(ts.points_against) ?? 0).toFixed(2)),
+        streak,
+        playoffSeed: rank <= playoffTeams,
+      };
+    });
+    parsedRows.sort((a, b) => a.rank - b.rank);
+
+    const matchups: LeagueMatchupSummary[] = [];
+    if (boardContent) {
+      const boardLeague = resource(boardContent.league);
+      const sb = resource(boardLeague.scoreboard);
+      const matchupNodes = members(child(sb, 'matchups'), 'matchup');
+      matchupNodes.forEach((m, idx) => {
+        const pair = members(child(m, 'teams'), 'team');
+        const [a, b] = pair;
+        if (!a || !b) return;
+        const aPts = isObject(a.team_points) ? (number(a.team_points.total) ?? 0) : 0;
+        const bPts = isObject(b.team_points) ? (number(b.team_points.total) ?? 0) : 0;
+        const rawStatus = text(m.status);
+        const status: 'pre' | 'live' | 'final' = rawStatus === 'postevent' ? 'final' : rawStatus === 'preevent' ? 'pre' : 'live';
+        matchups.push({
+          id: `yahoo-m-${idx + 1}`,
+          week: number(m.week) ?? week,
+          homeTeam: text(a.name) ?? 'Team A',
+          awayTeam: text(b.name) ?? 'Team B',
+          homePoints: Math.round(aPts * 10) / 10,
+          awayPoints: Math.round(bPts * 10) / 10,
+          status,
+        });
+      });
+    }
+
+    return {
+      leagueId,
+      leagueName,
+      week,
+      playoffTeams,
+      isDemo: false,
+      standings: parsedRows,
+      matchups,
     };
   } catch {
     return null;
@@ -126,15 +247,45 @@ async function fetchSleeperStandings(leagueId: string, fetchFn: Fetch): Promise<
 
 export function registerStandingsRoutes(
   app: FastifyInstance,
-  opts: { demoLeague: boolean; fetch?: Fetch },
+  opts: {
+    demoLeague: boolean;
+    fetch?: Fetch;
+    yahooApi?: YahooReads | null;
+    authenticate?: (req: FastifyRequest) => string | null;
+    db?: Db;
+  },
 ): void {
   const fetchFn = opts.fetch ?? globalThis.fetch;
 
   app.get('/api/league/standings', async (req, reply) => {
     const q = req.query as Record<string, unknown> | undefined;
-    const leagueId = typeof q?.leagueId === 'string' && q.leagueId.trim() ? q.leagueId.trim() : '';
+    let leagueId = typeof q?.leagueId === 'string' && q.leagueId.trim() ? q.leagueId.trim() : '';
+    let deviceId = opts.authenticate?.(req) ?? null;
+
+    // When called without a query leagueId (e.g. Commissioner's Room Auto-Draft), pick the most recently active followed league.
+    if (!opts.demoLeague && opts.db) {
+      if (!leagueId) {
+        const row = opts.db
+          .prepare('SELECT device_id, league_id FROM device_settings ORDER BY updated_at DESC LIMIT 1')
+          .get() as { device_id: string; league_id: string } | undefined;
+        if (row) {
+          leagueId = row.league_id;
+          if (!deviceId) deviceId = row.device_id;
+        }
+      } else if (!deviceId && LEAGUE_KEY.test(leagueId)) {
+        const row = opts.db
+          .prepare('SELECT device_id FROM device_settings WHERE league_id = ? ORDER BY updated_at DESC LIMIT 1')
+          .get(leagueId) as { device_id: string } | undefined;
+        if (row) deviceId = row.device_id;
+      }
+    }
+
     if (!opts.demoLeague && leagueId.startsWith('sleeper:')) {
       const live = await fetchSleeperStandings(leagueId, fetchFn);
+      if (live) return reply.send(live);
+    }
+    if (!opts.demoLeague && opts.yahooApi && deviceId && LEAGUE_KEY.test(leagueId)) {
+      const live = await fetchYahooStandings(opts.yahooApi, deviceId, leagueId);
       if (live) return reply.send(live);
     }
     return reply.send(buildDemoStandings());

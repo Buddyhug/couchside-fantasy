@@ -1,26 +1,34 @@
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
+import type { ChatSession } from '../chat/session.js';
 
 /**
- * Who a WebSocket belongs to: a paired device, or a TV still pairing, which only hears
- * how its pairing goes (docs/bridge-api.md).
+ * Who a WebSocket belongs to: a paired device, a TV still pairing, or a leaguemate
+ * authenticated to `/chat` via a signed HttpOnly session cookie (docs/bridge-api.md).
  */
-export type Client = { kind: 'device'; deviceId: string } | { kind: 'pairing'; pairingId: string; expiresAt: number };
+export type Client =
+  | { kind: 'device'; deviceId: string }
+  | { kind: 'pairing'; pairingId: string; expiresAt: number }
+  | { kind: 'chat'; session: ChatSession };
 
 /** Turns a bearer token into the client it belongs to, or null. */
 export type VerifyToken = (token: string) => Client | null;
 
+/** Turns a Cookie header into a chat-only session client, or null. */
+export type VerifyChatCookie = (cookieHeader: string | undefined) => ChatSession | null;
+
 /**
  * Serves the WebSocket at GET /ws on the bridge's HTTP server. Clients authenticate
- * during the upgrade with `Authorization: Bearer <token>`, a device token or, while a
- * TV pairs, its pairing token (docs/bridge-api.md). Anyone else gets a plain 401 and
- * never opens a socket.
+ * during the upgrade with `Authorization: Bearer <token>`, a device token or pairing
+ * token, or a signed `couchside_chat` session cookie (docs/bridge-api.md). Anyone else
+ * gets a plain 401 and never opens a socket.
  */
 export function attachWebSocket(
   server: Server,
   verify: VerifyToken,
   onConnection: (socket: WebSocket, client: Client) => void,
+  verifyCookie?: VerifyChatCookie,
 ): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
@@ -28,7 +36,11 @@ export function attachWebSocket(
     if (pathOf(req.url) !== '/ws') return refuse(socket, 404, 'Not Found');
 
     const token = bearerToken(req.headers.authorization) ?? queryToken(req.url);
-    const client = token ? verify(token) : null;
+    let client: Client | null = token ? verify(token) : null;
+    if (!client && verifyCookie) {
+      const session = verifyCookie(req.headers.cookie);
+      if (session) client = { kind: 'chat', session };
+    }
     if (!client) return refuse(socket, 401, 'Unauthorized');
 
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, client));

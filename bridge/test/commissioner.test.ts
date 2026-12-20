@@ -128,4 +128,35 @@ describe("Commissioner's Room", () => {
     await app.close();
     db.close();
   });
+
+  it('votes cleanly on polls beyond the first 10', async () => {
+    const db = tempDb();
+    const app = await buildApp({ config: { logLevel: 'silent' }, db });
+
+    let oldestPollId = '';
+    for (let i = 0; i < 12; i++) {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/commissioner/polls',
+        payload: { question: `Poll ${i + 1}?`, options: ['Yes', 'No'] },
+      });
+      expect(created.statusCode).toBe(201);
+      if (i === 0) oldestPollId = (created.json() as { poll: { id: string } }).poll.id;
+    }
+
+    const vote = await app.inject({
+      method: 'POST',
+      url: `/api/commissioner/polls/${oldestPollId}/vote`,
+      payload: { voterId: 'team-9', optionIdx: 0 },
+    });
+    expect(vote.statusCode).toBe(200);
+    expect((vote.json() as { poll: { id: string; counts: number[]; totalVotes: number } }).poll).toMatchObject({
+      id: oldestPollId,
+      counts: [1, 0],
+      totalVotes: 1,
+    });
+
+    await app.close();
+    db.close();
+  });
 });

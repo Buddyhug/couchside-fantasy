@@ -9,6 +9,7 @@ import { Devices, type Device } from './devices.js';
 import { registerAdminRoutes } from './admin/routes.js';
 import { GroupMeBridge } from './chat/groupme.js';
 import { chatWebPage } from './chat/page.js';
+import { ChatSessionManager } from './chat/session.js';
 import { ChatStore } from './chat/store.js';
 import { registerCommissionerRoutes } from './commissioner/routes.js';
 import { CommissionerStore } from './commissioner/store.js';
@@ -24,6 +25,7 @@ import { SleeperLeagues } from './sleeper/adapter.js';
 import { SleeperApi } from './sleeper/api.js';
 import { CombinedLeagues } from './sleeper/combined.js';
 import type { Following } from './ws/messages.js';
+import { page as htmlNoticePage } from './pairing/pages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
 import { registerPairingRoutes } from './pairing/routes.js';
 import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
@@ -38,7 +40,13 @@ import { yahooSetup } from './yahoo/setup.js';
 import { YahooTokenStore } from './yahoo/tokens.js';
 
 export type AppDeps = {
-  config: Pick<Config, 'logLevel'> & Partial<Pick<Config, 'publicUrl' | 'tokenEncryptionKey' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme' | 'commissionerPin' | 'adminToken'>>;
+  config: Pick<Config, 'logLevel'> &
+    Partial<
+      Pick<
+        Config,
+        'publicUrl' | 'tokenEncryptionKey' | 'sessionSecret' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme' | 'commissionerPin' | 'adminToken'
+      >
+    >;
   db: Db;
   /** Defaults to the devices paired with this bridge. */
   verifyDeviceToken?: (token: string) => Device | null;
@@ -122,13 +130,51 @@ export async function buildBridge({
     return reply.code(ok ? 200 : 503).send({ ok, version: VERSION });
   });
 
-  app.get('/chat', async (_req, reply) => {
-    return reply.type('text/html; charset=utf-8').send(chatWebPage({ demoLeague: Boolean(demoLeague) }));
-  });
-
   const devices = new Devices(db, now);
   const yahoo = yahooSetup(config);
+  const chatSessions = new ChatSessionManager(config.sessionSecret ?? config.tokenEncryptionKey ?? randomBytes(32), now);
+  const secureCookies = Boolean(config.publicUrl?.startsWith('https://'));
+
+  app.get('/chat', async (_req, reply) => {
+    return reply
+      .type('text/html; charset=utf-8')
+      .send(chatWebPage({ demoLeague: Boolean(demoLeague), yahooAuth: !demoLeague && yahoo.ready }));
+  });
+
+  app.get('/chat/session', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const session = chatSessions.verifyCookieHeader(req.headers.cookie);
+    if (!session) return reply.send({ authenticated: false });
+    return reply.send({
+      authenticated: true,
+      role: 'member',
+      leagueId: session.leagueId,
+      teamId: session.teamId,
+      teamName: session.teamName,
+    });
+  });
+
+  app.post('/chat/logout', async (req, reply) => {
+    const secure = secureCookies || req.protocol === 'https';
+    return reply.header('Set-Cookie', chatSessions.clearCookieHeader(secure)).code(204).send();
+  });
+
+  app.get('/chat/login', async (_req, reply) => {
+    if (demoLeague || !yahoo.ready) {
+      return reply
+        .code(503)
+        .header('Content-Type', 'text/html; charset=utf-8')
+        .send(htmlNoticePage('Yahoo sign-in unavailable', ["Yahoo isn't configured on this bridge yet."]));
+    }
+    const url = chatSessions.startYahooLogin(yahoo.app);
+    if (!url) {
+      return reply.code(429).send({ error: 'rate_limited', message: 'Too many sign-ins in progress. Try again in a minute.' });
+    }
+    return reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer').redirect(url);
+  });
+
   let pairings: Pairings | null = null;
+  let yahooApi: YahooApi | null = null;
   let leagues: YahooLeagues | null = null;
   let settings: DeviceSettingsStore | null = null;
   if (demoLeague) {
@@ -137,7 +183,8 @@ export async function buildBridge({
     app.log.info('demo league: TVs pair without Yahoo, and nothing is read from it');
   } else if (yahoo.ready) {
     const tokens = new YahooTokenStore({ db, key: yahoo.key, app: yahoo.app, fetch, now });
-    leagues = new YahooLeagues({ api: new YahooApi({ tokens, fetch }), now });
+    yahooApi = new YahooApi({ tokens, fetch });
+    leagues = new YahooLeagues({ api: yahooApi, now });
     settings = new DeviceSettingsStore({ db, key: yahoo.key, now });
     pairings = new Pairings({
       db,
@@ -149,10 +196,74 @@ export async function buildBridge({
       ttlMs: pairingTtlMs,
     });
   } else {
+    if (config.sleeperUsername) {
+      settings = new DeviceSettingsStore({ db, key: config.tokenEncryptionKey ?? randomBytes(32), now });
+    }
     app.log.info({ missing: yahoo.missing }, 'pairing is off until .env has these');
   }
   const pairingSockets = new PairingSockets();
-  registerPairingRoutes(app, { pairings, missing: yahoo.missing, sockets: pairingSockets });
+  registerPairingRoutes(app, {
+    pairings,
+    missing: yahoo.missing,
+    sockets: pairingSockets,
+    ...(yahoo.ready && !demoLeague
+      ? {
+          onChatCallback: async (req, reply, state, code) => {
+            if (!chatSessions.consumeLoginState(state)) return false;
+            if (!code) {
+              void reply
+                .code(400)
+                .header('Content-Type', 'text/html; charset=utf-8')
+                .header('Cache-Control', 'no-store')
+                .send(htmlNoticePage('Sign-in canceled', ["Yahoo didn't finish signing you in.", 'Go back to /chat to try again.']));
+              return true;
+            }
+            try {
+              const teams = await chatSessions.fetchYahooTeams(yahoo.app, code, fetch);
+              const bridgeLeagues = new Set(
+                (db.prepare('SELECT DISTINCT league_id FROM device_settings').pluck().all() as string[]).filter(Boolean),
+              );
+              const matched =
+                bridgeLeagues.size > 0 ? teams.find((t) => bridgeLeagues.has(t.leagueId)) : teams[0];
+              if (!matched) {
+                void reply
+                  .code(403)
+                  .header('Content-Type', 'text/html; charset=utf-8')
+                  .header('Cache-Control', 'no-store')
+                  .send(
+                    htmlNoticePage('Not in this league', [
+                      "Your Yahoo account doesn't manage a team in any league followed on this bridge.",
+                      'Ask the commissioner which league is connected.',
+                    ]),
+                  );
+                return true;
+              }
+              const token = chatSessions.sign({
+                leagueId: matched.leagueId,
+                teamId: matched.teamId,
+                teamName: matched.teamName,
+                userId: matched.teamId,
+              });
+              const secure = secureCookies || req.protocol === 'https';
+              void reply
+                .header('Cache-Control', 'no-store')
+                .header('Referrer-Policy', 'no-referrer')
+                .header('Set-Cookie', chatSessions.cookieHeader(token, secure))
+                .redirect('/chat');
+              return true;
+            } catch (err) {
+              req.log.warn({ err }, 'chat Yahoo sign-in failed');
+              void reply
+                .code(502)
+                .header('Content-Type', 'text/html; charset=utf-8')
+                .header('Cache-Control', 'no-store')
+                .send(htmlNoticePage('Sign-in failed', ["Couldn't verify your Yahoo league right now.", 'Try again in a moment.']));
+              return true;
+            }
+          },
+        }
+      : {}),
+  });
 
   const saved = (deviceId: string): Following | null => settings?.following(deviceId) ?? null;
   // A replay's stand-in for Yahoo: the made-up league, or Yahoo's recorded answers.
@@ -164,9 +275,19 @@ export async function buildBridge({
           return hit ? { player_id: id, ...hit } : undefined;
         }
       : () => undefined;
+  const sleeperWarm =
+    projections instanceof SleeperProjectionSource
+      ? (season: string, week: number) => projections.warmWeek(season, week)
+      : undefined;
   const sleeper =
     !replayed && config.sleeperUsername
-      ? new SleeperLeagues({ api: new SleeperApi(fetch), username: config.sleeperUsername, players: sleeperPlayers })
+      ? new SleeperLeagues({
+          api: new SleeperApi(fetch),
+          username: config.sleeperUsername,
+          players: sleeperPlayers,
+          ...(sleeperWarm ? { warmPlayers: sleeperWarm } : {}),
+          now,
+        })
       : null;
   const combined = !replayed && (leagues || sleeper) ? new CombinedLeagues(leagues, sleeper) : null;
   const lights = config.lights?.webhookUrl
@@ -219,10 +340,33 @@ export async function buildBridge({
       lights: Boolean(lights),
       commissionerPin: Boolean(config.commissionerPin),
     },
+    onDeviceRevoked: (deviceId) => live.disconnectDevice(deviceId),
     now,
   });
 
-  registerStandingsRoutes(app, { demoLeague: Boolean(demoLeague), fetch });
+  const verifyDevice = (token: string): Device | null => (verifyDeviceToken ? verifyDeviceToken(token) : devices.verify(token));
+
+  /** A device used its token, on the socket or in a request: its TV has it, so the pairing that made it is done with. */
+  const claim = (deviceId: string): void => {
+    devices.seen(deviceId);
+    const pairingId = pairings?.deviceConnected(deviceId);
+    if (pairingId) pairingSockets.finish(pairingId, undefined, 'paired');
+  };
+
+  const authenticateDevice = (req: { headers: { authorization?: string } }): string | null => {
+    const token = bearerToken(req.headers.authorization);
+    const device = token ? verifyDevice(token) : null;
+    if (device) claim(device.deviceId);
+    return device?.deviceId ?? null;
+  };
+
+  registerStandingsRoutes(app, {
+    demoLeague: Boolean(demoLeague),
+    fetch,
+    yahooApi,
+    authenticate: authenticateDevice,
+    db,
+  });
 
   if (groupme) {
     app.post('/webhooks/groupme', async (req, reply) => {
@@ -259,26 +403,14 @@ export async function buildBridge({
     live.close();
   });
 
-  const verifyDevice = (token: string): Device | null => (verifyDeviceToken ? verifyDeviceToken(token) : devices.verify(token));
-
-  /** A device used its token, on the socket or in a request: its TV has it, so the pairing that made it is done with. */
-  const claim = (deviceId: string): void => {
-    devices.seen(deviceId);
-    const pairingId = pairings?.deviceConnected(deviceId);
-    if (pairingId) pairingSockets.finish(pairingId, undefined, 'paired');
-  };
-
   registerDeviceRoutes(app, {
-    authenticate: (req) => {
-      const token = bearerToken(req.headers.authorization);
-      const device = token ? verifyDevice(token) : null;
-      if (device) claim(device.deviceId);
-      return device?.deviceId ?? null;
-    },
+    authenticate: authenticateDevice,
+    db,
     leagues: replayed ?? combined,
     settings: demoLeague ? NOT_KEPT : settings,
     missing: yahoo.missing,
     onSettingsSaved: (deviceId) => live.settingsChanged(deviceId),
+    now,
   });
 
   const verify = (token: string): Client | null => {
@@ -305,19 +437,32 @@ export async function buildBridge({
     socket.once('close', () => clearTimeout(expiry));
   };
 
-  const wss = attachWebSocket(app.server, verify, (socket, client) => {
-    if (client.kind === 'pairing') {
-      socket.on('error', (err) => app.log.warn({ err }, 'websocket error while pairing'));
-      waitForPairing(socket, client);
-      return;
-    }
-    socket.on('error', (err) => app.log.warn({ err, deviceId: client.deviceId }, 'websocket error'));
-    claim(client.deviceId);
-    socket.on('message', (data, isBinary) => {
-      if (!isBinary) live.receive(socket, client.deviceId, data.toString());
-    });
-    live.connect(socket, client.deviceId).catch((err: unknown) => app.log.warn({ err }, 'could not send the snapshot'));
-  });
+  const wss = attachWebSocket(
+    app.server,
+    verify,
+    (socket, client) => {
+      if (client.kind === 'pairing') {
+        socket.on('error', (err) => app.log.warn({ err }, 'websocket error while pairing'));
+        waitForPairing(socket, client);
+        return;
+      }
+      if (client.kind === 'chat') {
+        socket.on('error', (err) => app.log.warn({ err, userId: client.session.userId }, 'chat websocket error'));
+        socket.on('message', (data, isBinary) => {
+          if (!isBinary) live.receiveChat(socket, client.session, data.toString());
+        });
+        live.connectChat(socket, client.session);
+        return;
+      }
+      socket.on('error', (err) => app.log.warn({ err, deviceId: client.deviceId }, 'websocket error'));
+      claim(client.deviceId);
+      socket.on('message', (data, isBinary) => {
+        if (!isBinary) live.receive(socket, client.deviceId, data.toString());
+      });
+      live.connect(socket, client.deviceId).catch((err: unknown) => app.log.warn({ err }, 'could not send the snapshot'));
+    },
+    (cookieHeader) => chatSessions.verifyCookieHeader(cookieHeader),
+  );
 
   // Open sockets would keep the HTTP server from closing, so drop them first.
   app.addHook('preClose', async () => closeWebSocket(wss));

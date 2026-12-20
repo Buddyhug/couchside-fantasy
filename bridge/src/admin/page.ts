@@ -73,7 +73,7 @@ export function adminWebPage(opts: { tokenRequired: boolean }): string {
 <script>
 const tokenEl = document.getElementById('token');
 const msgEl = document.getElementById('msg');
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function hdrs() {
   const h = { 'Content-Type': 'application/json' };
@@ -110,7 +110,7 @@ async function loadAll() {
         <td><code>\${esc(dev.id.slice(0, 12))}</code></td>
         <td>\${dev.leagueId ? esc(dev.leagueId + ' · ' + dev.teamId) : '<span class="off">Not set</span>'}</td>
         <td>\${dev.lastSeenAt ? esc(new Date(dev.lastSeenAt).toLocaleString()) : 'Never'}</td>
-        <td><button class="danger" onclick="revokeDevice('\${esc(dev.id)}')">Revoke</button></td>
+        <td><button class="danger" data-revoke-id="\${esc(dev.id)}">Revoke</button></td>
       </tr>\`).join('')}</tbody></table>\`;
   }
 
@@ -123,12 +123,15 @@ async function loadAll() {
   }
 }
 
-window.revokeDevice = async (id) => {
+document.getElementById('devices').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-revoke-id]');
+  if (!btn) return;
+  const id = btn.dataset.revokeId;
   const res = await fetch('/api/admin/devices/' + encodeURIComponent(id), { method: 'DELETE', headers: hdrs() });
   if (!res.ok) { msgEl.textContent = 'Could not revoke device.'; return; }
   msgEl.textContent = 'Device revoked.';
   loadAll();
-};
+});
 
 loadAll();
 </script>

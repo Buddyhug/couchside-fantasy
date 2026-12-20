@@ -9,6 +9,8 @@ export type PairingRoutesDeps = {
   /** The .env variables pairing still needs, when it's null. */
   missing: readonly string[];
   sockets: PairingSockets;
+  /** Optional handler for `/chat` Yahoo OAuth callbacks sharing `/oauth/yahoo/callback`. */
+  onChatCallback?: (req: FastifyRequest, reply: FastifyReply, state: string, code: string | undefined) => Promise<boolean>;
 };
 
 const TRY_AGAIN_ON_TV = 'To try again, scan the code on the TV.';
@@ -26,7 +28,7 @@ const PAIRED_FOR_DEMO = [
  * Codes, states and tokens never reach a log or another site: the logs show route
  * patterns, and every page is sent without a referrer.
  */
-export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, sockets }: PairingRoutesDeps): void {
+export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, sockets, onChatCallback }: PairingRoutesDeps): void {
   const notSetUp = `Pairing isn't set up on this bridge yet. It needs ${list(missing)} in the bridge's .env file.`;
   const notSetUpPage = page('Not set up yet', [notSetUp]);
   const expiredPage = page('Link expired', ['This sign-in link has expired or was already used.', 'Start again on the TV.']);
@@ -74,6 +76,10 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
     const state = text(req.query.state);
     const code = text(req.query.code);
     const pairingId = state ? pairings.pairingForState(state) : null;
+    if (state && !pairingId && onChatCallback) {
+      const handled = await onChatCallback(req, reply, state, code);
+      if (handled) return reply;
+    }
     if (!state || !pairingId) return html(reply, 410, expiredPage);
 
     if (!code) {
