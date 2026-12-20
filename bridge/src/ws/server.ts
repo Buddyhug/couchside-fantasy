@@ -18,19 +18,52 @@ export type VerifyToken = (token: string) => Client | null;
 /** Turns a Cookie header into a chat-only session client, or null. */
 export type VerifyChatCookie = (cookieHeader: string | undefined) => ChatSession | null;
 
+/** How often the bridge pings each socket. One that sends nothing back by the next ping is closed. */
+export const HEARTBEAT_MS = 30_000;
+
 /**
  * Serves the WebSocket at GET /ws on the bridge's HTTP server. Clients authenticate
  * during the upgrade with `Authorization: Bearer <token>`, a device token or pairing
  * token, or a signed `couchside_chat` session cookie (docs/bridge-api.md). Anyone else
  * gets a plain 401 and never opens a socket.
+ *
+ * A TV that loses power or Wi-Fi leaves its socket open on the bridge's side, and the
+ * bridge would go on reading Yahoo for it for hours. So every socket is pinged each
+ * `heartbeatMs`, and one that answered nothing since the last ping (no pong, ping or
+ * message) is closed.
  */
 export function attachWebSocket(
   server: Server,
   verify: VerifyToken,
   onConnection: (socket: WebSocket, client: Client) => void,
   verifyCookie?: VerifyChatCookie,
+  options: { heartbeatMs?: number } = {},
 ): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  const alive = new WeakMap<WebSocket, boolean>();
+  wss.on('connection', (ws: WebSocket) => {
+    alive.set(ws, true);
+    const heard = () => alive.set(ws, true);
+    ws.on('pong', heard);
+    ws.on('ping', heard);
+    ws.on('message', heard);
+  });
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (alive.get(ws) === false) {
+        ws.terminate();
+        continue;
+      }
+      alive.set(ws, false);
+      try {
+        ws.ping();
+      } catch {
+        ws.terminate();
+      }
+    }
+  }, options.heartbeatMs ?? HEARTBEAT_MS);
+  heartbeat.unref();
+  wss.on('close', () => clearInterval(heartbeat));
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (pathOf(req.url) !== '/ws') return refuse(socket, 404, 'Not Found');
@@ -43,7 +76,10 @@ export function attachWebSocket(
     }
     if (!client) return refuse(socket, 401, 'Unauthorized');
 
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, client));
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+      onConnection(ws, client);
+    });
   });
 
   return wss;
