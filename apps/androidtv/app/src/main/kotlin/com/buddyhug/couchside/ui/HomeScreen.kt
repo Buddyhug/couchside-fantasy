@@ -74,6 +74,7 @@ import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 
 private const val LIVE_TV = 0
 private const val MOVIES = 1
@@ -88,32 +89,13 @@ private const val TAB_FANTASY = "tab:fantasy"
 private const val TAB_SEARCH = "tab:search"
 private const val ADD_XTREAM = "add:xtream"
 private const val ADD_M3U = "add:m3u"
-private const val SEARCH = "search"
-
-private fun folderKey(source: SourceConfig, folderId: String) = "folder:${source.id}:$folderId"
-
-private fun favoritesKey(source: SourceConfig) = "favorites:${source.id}"
-
-private fun editKey(source: SourceConfig) = "edit:${source.id}"
-
-private fun retryKey(source: SourceConfig) = "retry:${source.id}"
 
 private fun sourceKey(source: SourceConfig) = "source:${source.id}"
-
-private fun guideKey(source: SourceConfig) = "guide:${source.id}"
-
-private fun quickTuneKey(gameId: String) = "nfl:$gameId"
-
-/** What a source's TV guide row opens: its favorites when it has some, or else its first folder shown. */
-private fun guideContent(favorites: Boolean, folders: List<EditedFolder>): Pair<ChannelListContent, String>? = when {
-    favorites -> ChannelListContent.Favorites to "Favorites"
-    else -> folders.firstOrNull()?.let { ChannelListContent.Folder(SourceFolder(it.id, it.sourceName)) to it.name }
-}
 
 /** Live TV, Sources and Fantasy, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
+fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, http: OkHttpClient) {
     var tab by rememberSaveable { mutableIntStateOf(LIVE_TV) }
     val focus = rememberFocusMemory(TAB_LIVE)
     val liveTab = remember { FocusRequester() }
@@ -146,15 +128,15 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
         } else {
             Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp)) {
                 when (tab) {
-                    LIVE_TV -> LiveTvList(
+                    LIVE_TV -> LiveTvHub(
                         model,
                         fantasyState,
                         navigator,
+                        http,
                         focus,
+                        tabKeys = setOf(TAB_LIVE, TAB_MOVIES, TAB_SHOWS, TAB_SOURCES, TAB_FANTASY, TAB_SEARCH),
+                        fallbackKey = TAB_LIVE,
                         onSearch = { openSearch(navigator, model) },
-                        onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
-                        onGuide = { source, content -> navigator.push(Screen.Guide(source.id, content)) },
-                        onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
                     )
                     else -> SourcesList(
                         model,
@@ -382,350 +364,6 @@ private fun NavSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
                 drawLine(color = iconColor, start = handleStart, end = handleEnd, strokeWidth = stroke, cap = StrokeCap.Round)
             }
         }
-    }
-}
-
-/**
- * Search, the channels played lately, then each source's favorites and
- * folders, which are Xtream categories or M3U groups, as the person has
- * edited them, and the way into the editor. Selecting a folder opens its
- * channels. Holding OK on one offers to hide it.
- */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun LiveTvList(
-    model: AppModel,
-    fantasyState: FantasyState,
-    navigator: Navigator,
-    focus: FocusMemory,
-    onSearch: () -> Unit,
-    onOpen: (SourceConfig, ChannelListContent) -> Unit,
-    onGuide: (SourceConfig, ChannelListContent) -> Unit,
-    onEdit: (SourceConfig) -> Unit,
-) {
-    val uiScope = rememberCoroutineScope()
-    // Shown at once when they loaded a moment ago, such as on the way back from a channel list.
-    val folders = remember {
-        mutableStateMapOf<String, List<SourceFolder>>().apply {
-            for (source in model.sources) model.cachedFolders(source)?.let { put(source.id, it) }
-        }
-    }
-    val problems = remember { mutableStateMapOf<String, String>() }
-    var attempt by remember { mutableIntStateOf(0) }
-    var menuFor by remember { mutableStateOf<Pair<SourceConfig, EditedFolder>?>(null) }
-    var editProblem by remember { mutableStateOf<String?>(null) }
-    val recent = rememberRecent(model)
-    var recentMenuFor by remember { mutableStateOf<RecentShown?>(null) }
-    val clock = rememberMinuteClock()
-
-    // Back from a channel played from Recent: focus goes to the channel watched last, which is first now.
-    var backFromRecent by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!backFromRecent) return@LaunchedEffect
-        backFromRecent = false
-        recent.rows.firstOrNull()?.let { focus.moveTo(it.key) }
-    }
-
-    LaunchedEffect(model.sources, attempt) {
-        for (source in model.sources) {
-            if (folders.containsKey(source.id) || problems.containsKey(source.id)) continue
-            // Each source on its own, so a slow one doesn't hold up the rest.
-            launch {
-                try {
-                    folders[source.id] = model.folders(source)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    problems[source.id] = problemText(e)
-                }
-            }
-        }
-    }
-
-    // Each source's folders with its edits: shown ones in their order, with their names.
-    val shown by remember {
-        derivedStateOf {
-            model.sources.associate { source ->
-                source.id to folders[source.id]?.let { EditedChannelList(ChannelList(it), model.edits(source)).shownFolders }
-            }
-        }
-    }
-    // Quick-Tune: games a source carries, red zone first, then live ones, then by what they mean
-    // to every followed team, as the Fantasy Guide ranks them.
-    val quickTune = remember(
-        fantasyState.games,
-        fantasyState.matches,
-        fantasyState.matchup,
-        fantasyState.teams,
-        fantasyState.activeTeamKey,
-    ) {
-        FantasyGuide.cards(
-            fantasyState.games.values,
-            fantasyState.matchup,
-            fantasyState.matches,
-            fantasyState.teams,
-            fantasyState.activeTeamKey,
-        )
-            .filter { it.matches.isNotEmpty() && it.game.status != GameStatus.Final }
-            .sortedWith(compareByDescending<FantasyGuideCard> { it.game.redZone }.thenByDescending { it.game.isOn })
-            .take(8)
-    }
-    val keys by remember(quickTune) {
-        derivedStateOf {
-            buildSet {
-                add(TAB_LIVE)
-                quickTune.forEach { add(quickTuneKey(it.game.id)) }
-                add(TAB_MOVIES)
-                add(TAB_SHOWS)
-                add(TAB_SOURCES)
-                add(TAB_FANTASY)
-                add(TAB_SEARCH)
-                add(SEARCH)
-                recent.rows.forEach { add(it.key) }
-                for (source in model.sources) {
-                    if (model.edits(source).favorites.isNotEmpty()) add(favoritesKey(source))
-                    if (problems[source.id] == null && !folders[source.id].isNullOrEmpty() && source.kind != SourceKind.APP &&
-                        guideContent(model.edits(source).favorites.isNotEmpty(), shown[source.id].orEmpty()) != null
-                    ) {
-                        add(guideKey(source))
-                    }
-                    shown[source.id]?.forEach { add(folderKey(source, it.id)) }
-                    if (!folders[source.id].isNullOrEmpty()) add(editKey(source))
-                    if (problems.containsKey(source.id)) add(retryKey(source))
-                }
-            }
-        }
-    }
-    val settled by remember {
-        derivedStateOf { recent.settled && model.sources.all { folders.containsKey(it.id) || problems.containsKey(it.id) } }
-    }
-    FocusFallback(focus, keys, TAB_LIVE, settled)
-
-    LazyColumn(
-        state = rememberLazyListState(),
-        modifier = Modifier.fillMaxWidth().focusRestorer(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        editProblem?.let { item(key = "edit-problem") { ProblemText(it) } }
-        item(key = SEARCH) {
-            Box(Modifier.widthIn(max = 760.dp)) {
-                ListRow(
-                    "Search",
-                    onClick = onSearch,
-                    subtitle = "Find Live TV channels, movies, shows, or fantasy players",
-                    modifier = Modifier.remembersFocus(focus, SEARCH),
-                )
-            }
-        }
-        if (quickTune.isNotEmpty()) {
-            item(key = "header:nfl-live") { SectionHeader("🏈 Live NFL & Fantasy Quick-Tune") }
-            item(key = "nfl-live-strip") {
-                LazyRow(
-                    modifier = Modifier.focusRestorer(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(quickTune, key = { quickTuneKey(it.game.id) }) { card ->
-                        val game = card.game
-                        val match = card.bestMatch
-                        val counts = GuideStakes.counts(GameStakes(game, card.yours.size, card.theirs.size))
-                        Surface(
-                            onClick = {
-                                if (match != null) {
-                                    uiScope.launch {
-                                        // The bridge's best channel first, then its others, on this TV's sources.
-                                        val found = card.matches.firstNotNullOfOrNull { model.resolveMatch(it) }
-                                        if (found == null) {
-                                            editProblem = "Couldn't find ${game.away.abbr} @ ${game.home.abbr} on this TV's sources."
-                                            return@launch
-                                        }
-                                        editProblem = null
-                                        val (src, ch) = found
-                                        navigator.push(Screen.Player(src.id, listOf(ch), 0, onChannel = {}))
-                                    }
-                                }
-                            },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = Palette.panel.copy(alpha = 0.88f),
-                                focusedContainerColor = Palette.panelFocused,
-                                contentColor = Palette.text,
-                                focusedContentColor = Color.White,
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                border = Border(
-                                    BorderStroke(
-                                        1.dp,
-                                        if (game.redZone) Palette.hot.copy(alpha = 0.75f) else Color(0x28FFFFFF),
-                                    ),
-                                ),
-                                focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
-                            ),
-                            modifier = Modifier.width(236.dp).remembersFocus(focus, quickTuneKey(game.id)),
-                        ) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(
-                                    when {
-                                        game.redZone -> "🔴 RED ZONE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
-                                        game.status == GameStatus.Live -> "● LIVE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
-                                        game.status == GameStatus.Half -> "HALFTIME"
-                                        game.status == GameStatus.Final -> "FINAL"
-                                        else -> "UPCOMING"
-                                    },
-                                    color = if (game.redZone) Palette.hot else if (game.isOn) Palette.accent else Palette.mute,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                )
-                                Text(
-                                    "${game.away.abbr} ${game.awayScore}  @  ${game.home.abbr} ${game.homeScore}",
-                                    color = Color.White,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                )
-                                Text(
-                                    listOfNotNull(counts, match?.channelName?.takeIf { it.isNotBlank() })
-                                        .joinToString(" · ")
-                                        .ifEmpty { "▶ Watch live" },
-                                    color = Palette.accent2,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        val recentRows = recent.rows
-        if (recentRows.isNotEmpty()) {
-            item(key = "header:recent") { SectionHeader("Recent") }
-            item(key = "recent") {
-                RecentCards(
-                    recentRows,
-                    model,
-                    focus,
-                    clock,
-                    onPlay = { row ->
-                        // Up and down in the player move through the source's other channels in Recent.
-                        val rows = recentRows.filter { it.source.id == row.source.id }
-                        backFromRecent = true
-                        navigator.push(
-                            Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}),
-                        )
-                    },
-                    onMenu = { recentMenuFor = it },
-                )
-            }
-        }
-        for (source in model.sources) {
-            item(key = "header:${source.id}") { SectionHeader(source.label) }
-            val problem = problems[source.id]
-            val list = folders[source.id]
-            val shownFolders = shown[source.id].orEmpty()
-            if (list != null && problem == null && model.edits(source).favorites.isNotEmpty()) {
-                item(key = favoritesKey(source)) {
-                    ListRow(
-                        "★  Favorites",
-                        onClick = { onOpen(source, ChannelListContent.Favorites) },
-                        modifier = Modifier.remembersFocus(focus, favoritesKey(source)),
-                    )
-                }
-            }
-            val guide = guideContent(model.edits(source).favorites.isNotEmpty(), shownFolders)
-            if (list != null && list.isNotEmpty() && problem == null && source.kind != SourceKind.APP && guide != null) {
-                item(key = guideKey(source)) {
-                    ListRow(
-                        "▦  TV guide",
-                        onClick = { onGuide(source, guide.first) },
-                        subtitle = "What's on now and next · ${guide.second}",
-                        modifier = Modifier.remembersFocus(focus, guideKey(source)),
-                    )
-                }
-            }
-            when {
-                problem != null -> {
-                    item(key = "problem:${source.id}") { Message(problem) }
-                    item(key = retryKey(source)) {
-                        ActionButton(
-                            "Try again",
-                            onClick = {
-                                problems.remove(source.id)
-                                attempt += 1
-                                focus.moveTo(TAB_LIVE)
-                            },
-                            modifier = Modifier.remembersFocus(focus, retryKey(source)),
-                        )
-                    }
-                }
-                list == null -> item(key = "loading:${source.id}") { Loading("Loading channels…") }
-                list.isEmpty() -> item(key = "empty:${source.id}") { Message("This source has no live TV channels.") }
-                else -> {
-                    if (shownFolders.isEmpty()) {
-                        item(key = "all-hidden:${source.id}") {
-                            Message("Every folder is hidden. Edit folders and channels to show some.")
-                        }
-                    }
-                    items(shownFolders, key = { folderKey(source, it.id) }) { folder ->
-                        ListRow(
-                            folder.name,
-                            onClick = { onOpen(source, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))) },
-                            onLongClick = { menuFor = source to folder },
-                            modifier = Modifier.remembersFocus(focus, folderKey(source, folder.id)),
-                        )
-                    }
-                    item(key = editKey(source)) {
-                        ListRow(
-                            "Edit folders and channels",
-                            onClick = { onEdit(source) },
-                            titleColor = Palette.mute,
-                            modifier = Modifier.remembersFocus(focus, editKey(source)),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    recentMenuFor?.let { row ->
-        ActionMenu(
-            row.channel.name,
-            recentMenu(
-                row,
-                model,
-                navigator,
-                onProblem = { editProblem = it },
-                onForget = {
-                    // Its card goes away: focus goes to the next one.
-                    val rows = recent.rows
-                    val position = rows.indexOfFirst { it.key == row.key }
-                    val next = rows.getOrNull(position + 1) ?: rows.getOrNull(position - 1)
-                    focus.moveTo(next?.key ?: SEARCH)
-                },
-            ),
-            onDismiss = { recentMenuFor = null },
-        )
-    }
-
-    menuFor?.let { (source, folder) ->
-        ActionMenu(
-            folder.name,
-            listOf(
-                MenuAction("Open in TV guide") {
-                    onGuide(source, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName)))
-                },
-                MenuAction("Hide this folder") {
-                    // Its row goes away: focus goes to the next one.
-                    val rows = shown[source.id].orEmpty()
-                    val position = rows.indexOfFirst { it.id == folder.id }
-                    val next = rows.getOrNull(position + 1) ?: rows.getOrNull(position - 1)
-                    focus.moveTo(next?.let { folderKey(source, it.id) } ?: editKey(source))
-                    editProblem = applyEdit(model, source) { it.withFolderHidden(folder.id, true) }
-                },
-            ),
-            onDismiss = { menuFor = null },
-        )
     }
 }
 
