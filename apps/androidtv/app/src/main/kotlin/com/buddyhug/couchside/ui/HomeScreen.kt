@@ -61,10 +61,13 @@ import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.EditedFolder
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.fantasy.FantasyGuide
+import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.FantasyText
-import com.buddyhug.couchside.core.fantasy.Game
+import com.buddyhug.couchside.core.fantasy.GameStakes
 import com.buddyhug.couchside.core.fantasy.GameStatus
+import com.buddyhug.couchside.core.fantasy.GuideStakes
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
@@ -96,6 +99,16 @@ private fun editKey(source: SourceConfig) = "edit:${source.id}"
 private fun retryKey(source: SourceConfig) = "retry:${source.id}"
 
 private fun sourceKey(source: SourceConfig) = "source:${source.id}"
+
+private fun guideKey(source: SourceConfig) = "guide:${source.id}"
+
+private fun quickTuneKey(gameId: String) = "nfl:$gameId"
+
+/** What a source's TV guide row opens: its favorites when it has some, or else its first folder shown. */
+private fun guideContent(favorites: Boolean, folders: List<EditedFolder>): Pair<ChannelListContent, String>? = when {
+    favorites -> ChannelListContent.Favorites to "Favorites"
+    else -> folders.firstOrNull()?.let { ChannelListContent.Folder(SourceFolder(it.id, it.sourceName)) to it.name }
+}
 
 /** Live TV, Sources and Fantasy, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -140,6 +153,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
                         focus,
                         onSearch = { openSearch(navigator, model) },
                         onOpen = { source, content -> navigator.push(Screen.Channels(source.id, content)) },
+                        onGuide = { source, content -> navigator.push(Screen.Guide(source.id, content)) },
                         onEdit = { navigator.push(Screen.SourceEditor(it.id)) },
                     )
                     else -> SourcesList(
@@ -386,6 +400,7 @@ private fun LiveTvList(
     focus: FocusMemory,
     onSearch: () -> Unit,
     onOpen: (SourceConfig, ChannelListContent) -> Unit,
+    onGuide: (SourceConfig, ChannelListContent) -> Unit,
     onEdit: (SourceConfig) -> Unit,
 ) {
     val uiScope = rememberCoroutineScope()
@@ -435,10 +450,31 @@ private fun LiveTvList(
             }
         }
     }
-    val keys by remember {
+    // Quick-Tune: games a source carries, red zone first, then live ones, then by what they mean
+    // to every followed team, as the Fantasy Guide ranks them.
+    val quickTune = remember(
+        fantasyState.games,
+        fantasyState.matches,
+        fantasyState.matchup,
+        fantasyState.teams,
+        fantasyState.activeTeamKey,
+    ) {
+        FantasyGuide.cards(
+            fantasyState.games.values,
+            fantasyState.matchup,
+            fantasyState.matches,
+            fantasyState.teams,
+            fantasyState.activeTeamKey,
+        )
+            .filter { it.matches.isNotEmpty() && it.game.status != GameStatus.Final }
+            .sortedWith(compareByDescending<FantasyGuideCard> { it.game.redZone }.thenByDescending { it.game.isOn })
+            .take(8)
+    }
+    val keys by remember(quickTune) {
         derivedStateOf {
             buildSet {
                 add(TAB_LIVE)
+                quickTune.forEach { add(quickTuneKey(it.game.id)) }
                 add(TAB_MOVIES)
                 add(TAB_SHOWS)
                 add(TAB_SOURCES)
@@ -448,6 +484,11 @@ private fun LiveTvList(
                 recent.rows.forEach { add(it.key) }
                 for (source in model.sources) {
                     if (model.edits(source).favorites.isNotEmpty()) add(favoritesKey(source))
+                    if (problems[source.id] == null && !folders[source.id].isNullOrEmpty() && source.kind != SourceKind.APP &&
+                        guideContent(model.edits(source).favorites.isNotEmpty(), shown[source.id].orEmpty()) != null
+                    ) {
+                        add(guideKey(source))
+                    }
                     shown[source.id]?.forEach { add(folderKey(source, it.id)) }
                     if (!folders[source.id].isNullOrEmpty()) add(editKey(source))
                     if (problems.containsKey(source.id)) add(retryKey(source))
@@ -459,18 +500,6 @@ private fun LiveTvList(
         derivedStateOf { recent.settled && model.sources.all { folders.containsKey(it.id) || problems.containsKey(it.id) } }
     }
     FocusFallback(focus, keys, TAB_LIVE, settled)
-
-    val matchedGames = remember(fantasyState.games, fantasyState.matches, fantasyState.matchup) {
-        val m = fantasyState.matchup
-        fantasyState.games.values
-            .filter { fantasyState.matchesFor(it.id).isNotEmpty() }
-            .sortedWith(
-                compareByDescending<Game> { it.redZone }
-                    .thenByDescending { it.isOn }
-                    .thenByDescending { (m?.me?.startersIn(it.id)?.size ?: 0) + (m?.opp?.startersIn(it.id)?.size ?: 0) },
-            )
-            .take(8)
-    }
 
     LazyColumn(
         state = rememberLazyListState(),
@@ -489,22 +518,29 @@ private fun LiveTvList(
                 )
             }
         }
-        if (matchedGames.isNotEmpty()) {
+        if (quickTune.isNotEmpty()) {
             item(key = "header:nfl-live") { SectionHeader("🏈 Live NFL & Fantasy Quick-Tune") }
             item(key = "nfl-live-strip") {
                 LazyRow(
                     modifier = Modifier.focusRestorer(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(matchedGames, key = { "nfl:${it.id}" }) { game ->
-                        val match = fantasyState.matchesFor(game.id).firstOrNull()
-                        val myCount = fantasyState.matchup?.me?.startersIn(game.id)?.size ?: 0
-                        val oppCount = fantasyState.matchup?.opp?.startersIn(game.id)?.size ?: 0
+                    items(quickTune, key = { quickTuneKey(it.game.id) }) { card ->
+                        val game = card.game
+                        val match = card.bestMatch
+                        val counts = GuideStakes.counts(GameStakes(game, card.yours.size, card.theirs.size))
                         Surface(
                             onClick = {
                                 if (match != null) {
                                     uiScope.launch {
-                                        val (src, ch) = model.resolveMatch(match) ?: return@launch
+                                        // The bridge's best channel first, then its others, on this TV's sources.
+                                        val found = card.matches.firstNotNullOfOrNull { model.resolveMatch(it) }
+                                        if (found == null) {
+                                            editProblem = "Couldn't find ${game.away.abbr} @ ${game.home.abbr} on this TV's sources."
+                                            return@launch
+                                        }
+                                        editProblem = null
+                                        val (src, ch) = found
                                         navigator.push(Screen.Player(src.id, listOf(ch), 0, onChannel = {}))
                                     }
                                 }
@@ -525,7 +561,7 @@ private fun LiveTvList(
                                 ),
                                 focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
                             ),
-                            modifier = Modifier.width(236.dp),
+                            modifier = Modifier.width(236.dp).remembersFocus(focus, quickTuneKey(game.id)),
                         ) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(
@@ -549,12 +585,9 @@ private fun LiveTvList(
                                     maxLines = 1,
                                 )
                                 Text(
-                                    buildString {
-                                        if (myCount > 0) append("$myCount yours")
-                                        if (myCount > 0 && oppCount > 0) append(" · ")
-                                        if (oppCount > 0) append("$oppCount opp")
-                                        if (isEmpty() && match != null) append(match.channelName)
-                                    }.ifEmpty { "▶ Watch live" },
+                                    listOfNotNull(counts, match?.channelName?.takeIf { it.isNotBlank() })
+                                        .joinToString(" · ")
+                                        .ifEmpty { "▶ Watch live" },
                                     color = Palette.accent2,
                                     fontSize = 12.sp,
                                     maxLines = 1,
@@ -597,6 +630,17 @@ private fun LiveTvList(
                         "★  Favorites",
                         onClick = { onOpen(source, ChannelListContent.Favorites) },
                         modifier = Modifier.remembersFocus(focus, favoritesKey(source)),
+                    )
+                }
+            }
+            val guide = guideContent(model.edits(source).favorites.isNotEmpty(), shownFolders)
+            if (list != null && list.isNotEmpty() && problem == null && source.kind != SourceKind.APP && guide != null) {
+                item(key = guideKey(source)) {
+                    ListRow(
+                        "▦  TV guide",
+                        onClick = { onGuide(source, guide.first) },
+                        subtitle = "What's on now and next · ${guide.second}",
+                        modifier = Modifier.remembersFocus(focus, guideKey(source)),
                     )
                 }
             }
@@ -668,6 +712,9 @@ private fun LiveTvList(
         ActionMenu(
             folder.name,
             listOf(
+                MenuAction("Open in TV guide") {
+                    onGuide(source, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName)))
+                },
                 MenuAction("Hide this folder") {
                     // Its row goes away: focus goes to the next one.
                     val rows = shown[source.id].orEmpty()

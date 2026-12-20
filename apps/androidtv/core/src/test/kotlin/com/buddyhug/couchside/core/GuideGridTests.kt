@@ -234,4 +234,34 @@ class GuideGridTest {
         val early = GuideCell(Sunday.at(17, 40), Sunday.at(18, 10), null)
         assertEquals(Sunday.at(18), GuideGrid.view(Sunday.at(19), twoHours, early, Sunday.at(18), utc))
     }
+
+    // Paging and jumps
+
+    @Test
+    fun `a page moves several rows and stops at the ends`() {
+        val focus = GuideFocus(3, Sunday.at(18))
+        assertEquals(GuideFocus(9, Sunday.at(18)), GuideGrid.page(focus, 6, 20))
+        assertEquals(GuideFocus(0, Sunday.at(18)), GuideGrid.page(focus, -6, 20))
+        assertEquals(GuideFocus(4, Sunday.at(18)), GuideGrid.page(focus, 6, 5))
+        assertNull(GuideGrid.page(GuideFocus(0, Sunday.at(18)), -6, 20))
+        assertNull(GuideGrid.page(focus, 6, 0))
+    }
+
+    @Test
+    fun `fast-forward and rewind land on the cell an hour away, inside the grid`() {
+        val from = Sunday.at(17)
+        val to = Sunday.at(23)
+        val cells = GuideGrid.cells(listOf(Sunday.pregame, Sunday.game, Sunday.highlights), from, to, utc)
+        val hour = Duration.ofHours(1)
+        val onPregame = GuideFocus(2, Sunday.at(17, 30))
+        // 18:30 is in the game, so the focus goes to the game's start.
+        assertEquals(GuideFocus(2, Sunday.at(18)), GuideGrid.jump(cells, onPregame, hour, from, to))
+        // Back from the highlights to the game.
+        assertEquals(GuideFocus(2, Sunday.at(18)), GuideGrid.jump(cells, GuideFocus(2, Sunday.at(21, 15)), hour.negated(), from, to))
+        // An hour before the grid starts is its first cell, already focused.
+        assertNull(GuideGrid.jump(cells, onPregame, hour.negated(), from, to))
+        // Far past the end is the last cell.
+        assertEquals(cells.last().start, GuideGrid.jump(cells, onPregame, Duration.ofHours(30), from, to)?.time)
+        assertNull(GuideGrid.jump(emptyList(), onPregame, hour, from, to))
+    }
 }
