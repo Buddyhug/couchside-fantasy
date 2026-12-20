@@ -11,6 +11,8 @@ export type MatchupInputs = {
   /** Full-game projections by Yahoo player key, from a projection source. None by default. */
   projections?: ReadonlyMap<string, number>;
   winHistory?: readonly WinPoint[];
+  /** One ID per player across leagues (HANDOFF 4.11, match/crosswalk.ts), sent as `pid`. None by default. */
+  playerId?: (player: YahooPlayer) => string | undefined;
 };
 
 type Side = YahooMatchup['me'];
@@ -33,7 +35,7 @@ const NONE: ReadonlyMap<string, number> = new Map();
  * Win chance: by the score once nobody has a game left, else Yahoo's win probability,
  * else HANDOFF 4.6's formula.
  */
-export function buildMatchup({ yahoo, league, games, projections = NONE, winHistory = [] }: MatchupInputs): Matchup {
+export function buildMatchup({ yahoo, league, games, projections = NONE, winHistory = [], playerId }: MatchupInputs): Matchup {
   const known = hasWeek(games, yahoo.week);
   const place = (side: Side): Placed[] =>
     side.roster.map((player) => {
@@ -48,8 +50,8 @@ export function buildMatchup({ yahoo, league, games, projections = NONE, winHist
   const decided = yahoo.status === 'final' || toPlay.length === 0;
   const perPlayer = projections.size > 0 && toPlay.every(({ player }) => projections.has(player.id));
 
-  const me = team(yahoo.me, mine, perPlayer ? projections : shareOut(yahoo.me), perPlayer, decided);
-  const opp = team(yahoo.opp, theirs, perPlayer ? projections : shareOut(yahoo.opp), perPlayer, decided);
+  const me = team(yahoo.me, mine, perPlayer ? projections : shareOut(yahoo.me), perPlayer, decided, playerId);
+  const opp = team(yahoo.opp, theirs, perPlayer ? projections : shareOut(yahoo.opp), perPlayer, decided, playerId);
   const myPoints = yahoo.me.points;
   const yahooChance = yahoo.me.winProbability ?? (yahoo.opp.winProbability === undefined ? undefined : 1 - yahoo.opp.winProbability);
 
@@ -77,14 +79,23 @@ export function buildMatchup({ yahoo, league, games, projections = NONE, winHist
 }
 
 /** One side: its roster with each player's state and game, and its projected final. */
-function team(side: Side, placed: readonly Placed[], projected: ReadonlyMap<string, number>, perPlayer: boolean, decided: boolean) {
+function team(
+  side: Side,
+  placed: readonly Placed[],
+  projected: ReadonlyMap<string, number>,
+  perPlayer: boolean,
+  decided: boolean,
+  playerId?: (player: YahooPlayer) => string | undefined,
+) {
   const left = new Map<string, number>();
   const roster = placed.map(({ player, game, state }): FantasyPlayer => {
     const projection = projected.get(player.id);
     const rest = projection === undefined ? undefined : remaining(projection, player.points, state, game);
     if (rest !== undefined && isStarter(player.slot)) left.set(player.id, rest);
+    const pid = playerId?.(player);
     return {
       id: player.id,
+      ...(pid ? { pid } : {}),
       name: player.name,
       pos: player.pos,
       slot: player.slot,

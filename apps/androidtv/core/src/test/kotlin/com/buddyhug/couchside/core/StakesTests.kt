@@ -89,3 +89,22 @@ class StakesTest {
         assertTrue(stakes.of(chase("y1", 16.6), t0).isEmpty())
     }
 }
+
+class PlayerKeyTest {
+    private fun player(id: String, name: String, team: String, pid: String?) =
+        com.buddyhug.couchside.core.fantasy.FantasyPlayer(id, name, "RB", "RB", team, pid = pid)
+
+    @Test
+    fun `matches by the bridge's crosswalk id when both have one, even if the names differ`() {
+        val yahoo = player("470.p.35552", "Kenneth Walker III", "SEA", "8151")
+        val sleeper = player("sleeper.p.8151", "Kenneth Walker", "SEA", "8151")
+        assertEquals(Stakes.playerKey(yahoo), Stakes.playerKey(sleeper))
+        // Same name and team, but the crosswalk says they're two players.
+        assertTrue(Stakes.playerKey(player("a", "Josh Allen", "BUF", "4984")) != Stakes.playerKey(player("b", "Josh Allen", "BUF", "9999")))
+    }
+
+    @Test
+    fun `falls back to name and team without one`() {
+        assertEquals(Stakes.playerKey(player("a", "Ja'Marr Chase", "CIN", null)), Stakes.playerKey(player("b", "ja'marr chase ", "cin", null)))
+    }
+}

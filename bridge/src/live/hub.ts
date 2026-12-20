@@ -28,7 +28,7 @@ import {
   type RemoteAction,
 } from '../ws/messages.js';
 import { YahooApiError } from '../yahoo/api.js';
-import type { ScoreboardMatchup, YahooMatchup } from '../yahoo/matchup.js';
+import type { ScoreboardMatchup, YahooMatchup, YahooPlayer } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
 
 /** What the hub reads from Yahoo. YahooLeagues does it; a replay of recorded answers can stand in. */
@@ -99,6 +99,8 @@ export type LiveHubDeps = {
   selectTeam?: (deviceId: string, teamKey: string) => boolean;
   /** Player projections. None by default (HANDOFF §10, question 7). */
   projections?: ProjectionSource;
+  /** One ID per player across Yahoo, ESPN and Sleeper (HANDOFF 4.11), sent as each player's `pid`. None by default. */
+  playerId?: (player: YahooPlayer) => string | undefined;
   /** Polled while devices are connected. Leave it out when games are pushed with setGames, as a replay does. */
   feed?: GameFeed;
   /** Your sources' channels and guides, for matching games to channels (HANDOFF 4.3). None: no matches. */
@@ -972,7 +974,14 @@ export class LiveHub {
   }
 
   private build(watch: Watch): Matchup {
-    return buildMatchup({ yahoo: watch.yahoo!, league: watch.league!, games: this.games, projections: watch.projections, winHistory: watch.history });
+    return buildMatchup({
+      yahoo: watch.yahoo!,
+      league: watch.league!,
+      games: this.games,
+      projections: watch.projections,
+      winHistory: watch.history,
+      ...(this.deps.playerId ? { playerId: this.deps.playerId } : {}),
+    });
   }
 
   private publish(watch: Watch, matchup: Matchup | null): void {

@@ -1,0 +1,372 @@
+{
+  "4199": {
+    "player_id": "4199",
+    "first_name": "Jared",
+    "last_name": "Goff",
+    "position": "QB",
+    "team": "DET",
+    "fantasy_positions": [
+      "QB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Jared Goff",
+    "espn_id": 3046779,
+    "yahoo_id": 28026,
+    "gsis_id": "00-0033106"
+  },
+  "9221": {
+    "player_id": "9221",
+    "first_name": "Jahmyr",
+    "last_name": "Gibbs",
+    "position": "RB",
+    "team": "DET",
+    "fantasy_positions": [
+      "RB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Jahmyr Gibbs",
+    "espn_id": 4429795,
+    "yahoo_id": 37164,
+    "gsis_id": "00-0038542"
+  },
+  "8138": {
+    "player_id": "8138",
+    "first_name": "James",
+    "last_name": "Cook",
+    "position": "RB",
+    "team": "BUF",
+    "fantasy_positions": [
+      "RB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "James Cook",
+    "espn_id": 4379399,
+    "yahoo_id": 35514,
+    "gsis_id": "00-0037248"
+  },
+  "9493": {
+    "player_id": "9493",
+    "first_name": "Puka",
+    "last_name": "Nacua",
+    "position": "WR",
+    "team": "LAR",
+    "fantasy_positions": [
+      "WR"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Puka Nacua",
+    "espn_id": 4426515,
+    "yahoo_id": 37247,
+    "gsis_id": "00-0039075"
+  },
+  "3321": {
+    "player_id": "3321",
+    "first_name": "Tyreek",
+    "last_name": "Hill",
+    "position": "WR",
+    "team": "MIA",
+    "fantasy_positions": [
+      "WR"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Tyreek Hill",
+    "espn_id": 3116406,
+    "yahoo_id": 30175,
+    "gsis_id": "00-0033040"
+  },
+  "9484": {
+    "player_id": "9484",
+    "first_name": "Dalton",
+    "last_name": "Kincaid",
+    "position": "TE",
+    "team": "BUF",
+    "fantasy_positions": [
+      "TE"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Dalton Kincaid",
+    "espn_id": 4385690,
+    "yahoo_id": 37078,
+    "gsis_id": "00-0038124"
+  },
+  "8146": {
+    "player_id": "8146",
+    "first_name": "Zay",
+    "last_name": "Flowers",
+    "position": "WR",
+    "team": "BAL",
+    "fantasy_positions": [
+      "WR"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Zay Flowers",
+    "espn_id": 4429615,
+    "yahoo_id": 37091,
+    "gsis_id": "00-0038563"
+  },
+  "17": {
+    "player_id": "17",
+    "first_name": "Jason",
+    "last_name": "Sanders",
+    "position": "K",
+    "team": "MIA",
+    "fantasy_positions": [
+      "K"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Jason Sanders",
+    "espn_id": 3124679,
+    "yahoo_id": 31227,
+    "gsis_id": "00-0034596"
+  },
+  "DET": {
+    "player_id": "DET",
+    "first_name": "Detroit",
+    "last_name": "Lions",
+    "position": "DEF",
+    "team": "DET",
+    "fantasy_positions": [
+      "DEF"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true
+  },
+  "4866": {
+    "player_id": "4866",
+    "first_name": "Rhamondre",
+    "last_name": "Stevenson",
+    "position": "RB",
+    "team": "NE",
+    "fantasy_positions": [
+      "RB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Rhamondre Stevenson",
+    "espn_id": 4569173,
+    "yahoo_id": 33508,
+    "gsis_id": "00-0036240"
+  },
+  "8183": {
+    "player_id": "8183",
+    "first_name": "Brock",
+    "last_name": "Purdy",
+    "position": "QB",
+    "team": "SF",
+    "fantasy_positions": [
+      "QB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Brock Purdy",
+    "espn_id": 4361741,
+    "yahoo_id": 35606,
+    "gsis_id": "00-0037834"
+  },
+  "3198": {
+    "player_id": "3198",
+    "first_name": "Derrick",
+    "last_name": "Henry",
+    "position": "RB",
+    "team": "BAL",
+    "fantasy_positions": [
+      "RB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Derrick Henry",
+    "espn_id": 3043078,
+    "yahoo_id": 29279,
+    "gsis_id": "00-0032764"
+  },
+  "5892": {
+    "player_id": "5892",
+    "first_name": "David",
+    "last_name": "Montgomery",
+    "position": "RB",
+    "team": "DET",
+    "fantasy_positions": [
+      "RB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "David Montgomery",
+    "espn_id": 4035538,
+    "yahoo_id": 31862,
+    "gsis_id": "00-0035685"
+  },
+  "6786": {
+    "player_id": "6786",
+    "first_name": "CeeDee",
+    "last_name": "Lamb",
+    "position": "WR",
+    "team": "DAL",
+    "fantasy_positions": [
+      "WR"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "CeeDee Lamb",
+    "espn_id": 4241389,
+    "yahoo_id": 32703,
+    "gsis_id": "00-0036358"
+  },
+  "7525": {
+    "player_id": "7525",
+    "first_name": "DeVonta",
+    "last_name": "Smith",
+    "position": "WR",
+    "team": "PHI",
+    "fantasy_positions": [
+      "WR"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "DeVonta Smith",
+    "espn_id": 4241478,
+    "yahoo_id": 33389,
+    "gsis_id": "00-0036912"
+  },
+  "5022": {
+    "player_id": "5022",
+    "first_name": "Dallas",
+    "last_name": "Goedert",
+    "position": "TE",
+    "team": "PHI",
+    "fantasy_positions": [
+      "TE"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Dallas Goedert",
+    "espn_id": 3121023,
+    "yahoo_id": 31010,
+    "gsis_id": "00-0034373"
+  },
+  "5872": {
+    "player_id": "5872",
+    "first_name": "Deebo",
+    "last_name": "Samuel",
+    "position": "WR",
+    "team": "SF",
+    "fantasy_positions": [
+      "WR"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Deebo Samuel",
+    "espn_id": 3126486,
+    "yahoo_id": 31868,
+    "gsis_id": "00-0035719"
+  },
+  "4227": {
+    "player_id": "4227",
+    "first_name": "Jake",
+    "last_name": "Elliott",
+    "position": "K",
+    "team": "PHI",
+    "fantasy_positions": [
+      "K"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Jake Elliott",
+    "espn_id": 3050478,
+    "yahoo_id": 30098,
+    "gsis_id": "00-0033787"
+  },
+  "SF": {
+    "player_id": "SF",
+    "first_name": "San Francisco",
+    "last_name": "49ers",
+    "position": "DEF",
+    "team": "SF",
+    "fantasy_positions": [
+      "DEF"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true
+  },
+  "8151": {
+    "player_id": "8151",
+    "first_name": "Kenneth",
+    "last_name": "Walker III",
+    "position": "RB",
+    "team": "SEA",
+    "fantasy_positions": [
+      "RB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Kenneth Walker III",
+    "espn_id": null,
+    "yahoo_id": 35552,
+    "gsis_id": "00-0037261"
+  },
+  "9999": {
+    "player_id": "9999",
+    "first_name": "Josh",
+    "last_name": "Allen",
+    "position": "LB",
+    "team": "JAX",
+    "fantasy_positions": [
+      "LB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Josh Allen",
+    "espn_id": 3046401,
+    "yahoo_id": 28474,
+    "gsis_id": "00-0032761"
+  },
+  "4984": {
+    "player_id": "4984",
+    "first_name": "Josh",
+    "last_name": "Allen",
+    "position": "QB",
+    "team": "BUF",
+    "fantasy_positions": [
+      "QB"
+    ],
+    "status": "Active",
+    "sport": "nfl",
+    "active": true,
+    "full_name": "Josh Allen",
+    "espn_id": 3918298,
+    "yahoo_id": 30977,
+    "gsis_id": "00-0034857"
+  },
+  "broken": {
+    "first_name": "No",
+    "last_name": "Id"
+  }
+}

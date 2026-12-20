@@ -78,8 +78,8 @@ object FantasyGuide {
 
     /**
      * The active team's players, then each other team's not already listed, tagged with that
-     * team. The same player on two teams is one chip: until the player crosswalk (HANDOFF 4.11)
-     * matches players across providers, by name and NFL team.
+     * team. The same player on two teams is one chip, matched by the bridge's crosswalk ID
+     * (HANDOFF 4.11), or by name and NFL team when a player has none ([Stakes.playerKey]).
      */
     private fun tagged(
         gameId: String,
