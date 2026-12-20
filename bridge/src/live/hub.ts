@@ -1073,9 +1073,9 @@ export class LiveHub {
   }
 
   /**
-   * ESPN gave no data for a public league. Like Sleeper, there's no signing out: an ESPN that's
-   * out is retried soon. A league that went private is retried at the quiet pace, in case the
-   * commissioner makes it public again.
+   * ESPN gave no data. An ESPN that's out is retried soon. A private league read without
+   * cookies, or with cookies ESPN turned down, is retried at the quiet pace: new cookies
+   * (PUT /device/espn/cookies) wake the device's teams straight away.
    */
   private espnFailed(watch: Watch, err: unknown): number {
     const reason = err instanceof EspnApiError ? err.reason : err instanceof TypeError ? 'unavailable' : 'unexpected';
@@ -1090,7 +1090,10 @@ export class LiveHub {
         this.report(watch, { code: 'espn_unavailable', message: "ESPN can't be reached right now. The matchup will catch up when it can." });
         return UNAVAILABLE_MS;
       case 'private':
-        this.report(watch, { code: 'espn_private', message: 'This ESPN league is private now. Couchside reads public ESPN leagues for now.' });
+        this.report(watch, { code: 'espn_private', message: "This ESPN league is private. Add your ESPN sign-in cookies to read it: on the pairing page, or in the bridge's .env." });
+        return this.cadence.yahooQuietMs;
+      case 'denied':
+        this.report(watch, { code: 'espn_denied', message: 'ESPN turned down the ESPN cookies for this league. They may have expired: copy them from espn.com again.' });
         return this.cadence.yahooQuietMs;
       case 'not_found':
         this.report(watch, { code: 'espn_error', message: 'ESPN has no such league this season.' });
