@@ -29,8 +29,8 @@ import { SleeperApi } from './sleeper/api.js';
 import { espnProvider, sleeperProvider, yahooProvider } from './providers/adapters.js';
 import { EspnLeagues } from './espn/adapter.js';
 import { EspnFantasyApi } from './espn/api.js';
-import { EspnLeagueStore } from './espn/accounts.js';
-import { registerEspnRoutes } from './espn/routes.js';
+import { EspnLeagueStore, espnLeagueInputSchema } from './espn/accounts.js';
+import { listEspnTeams, registerEspnRoutes, saveEspnLeague } from './espn/routes.js';
 import { Providers } from './providers/registry.js';
 import { SleeperAccountStore } from './sleeper/accounts.js';
 import { registerSleeperRoutes, saveSleeperUsername } from './sleeper/routes.js';
@@ -232,6 +232,29 @@ export async function buildBridge({
       enabled: () => sleeper !== null,
       save: (deviceId, username, log) =>
         saveSleeperUsername({ accounts: sleeperAccounts, api: sleeperApi, onChanged: (id) => live.settingsChanged(id), log }, deviceId, username),
+    },
+    // The optional ESPN step: a public league by ID or link, then the TV's team. Read at request
+    // time too: ESPN is set up below, only when Yahoo is and the bridge isn't replaying.
+    espn: {
+      enabled: () => espn !== null,
+      teams: async (input) => {
+        const league = espnLeagueInputSchema.safeParse(input);
+        if (!league.success) return { ok: false, message: "That isn't an ESPN league. Its ID is the number after leagueId= in the league's link." };
+        const found = await listEspnTeams({ read: (id) => espn!.read(id) }, league.data);
+        if (!found.ok) return { ok: false, message: found.body.message };
+        return { ok: true, league: league.data, name: found.body.name, teams: found.body.teams.map(({ team, name, owner }) => ({ team, name, owner })) };
+      },
+      save: async (deviceId, input, team) => {
+        const league = espnLeagueInputSchema.safeParse(input);
+        if (!league.success) return { ok: false, message: "That isn't an ESPN league." };
+        const deps = { read: (id: string) => espn!.read(id), store: espnLeagues, onChanged: (id: string) => live.settingsChanged(id) };
+        const saved = await saveEspnLeague(deps, deviceId, league.data, team);
+        if (!saved.ok) return { ok: false, message: saved.body.message };
+        const found = await listEspnTeams(deps, league.data);
+        const teamName = found.ok ? found.body.teams.find((t) => t.team === team)?.name : undefined;
+        const leagueName = found.ok ? found.body.name : null;
+        return { ok: true, label: `${teamName ?? `team ${team}`} in ${leagueName ?? `ESPN league ${league.data}`}` };
+      },
     },
     ...(yahoo.ready && !demoLeague
       ? {

@@ -83,6 +83,7 @@ import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
+import com.buddyhug.couchside.core.fantasy.EspnLeagues
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyLayout
@@ -265,6 +266,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var removeTeamPicker by remember { mutableStateOf(false) }
     // Typing this TV's Sleeper username, from the Teams menu.
     var sleeperEntry by remember { mutableStateOf<TextEntry?>(null) }
+    // Adding a public ESPN league from the Teams menu: typing it, and the leagues already added.
+    var espnEntry by remember { mutableStateOf<TextEntry?>(null) }
+    var espnManage by remember { mutableStateOf<EspnLeagues?>(null) }
     var toastSpotPicker by remember { mutableStateOf(false) }
     var exitConfirm by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -745,6 +749,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         }
     }
 
+    /** Typing a public ESPN league; its teams to pick from follow (EspnTeamPicker). */
+    fun findEspn(): TextEntry = espnLeagueEntry { typed ->
+        fantasy.findEspnLeague(typed) { activeAlert = teamsNotice("espn", "Couldn't read that league", it) }
+    }
+
     /** Says which team is now active: the island shows its name for a moment, as the mockup's does. */
     fun announceTeam(teamKey: String) {
         // The spoiler-shielded view, so nothing here is further on than the stream.
@@ -758,7 +767,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         if (!settings.cycleTeams || !overlay) return@LaunchedEffect
         while (true) {
             delay(TeamSwitcher.CYCLE_MS)
-            if (menus.isNotEmpty() || teamPicker || sleeperEntry != null || chatOpen || guideOpen || moving) continue
+            if (menus.isNotEmpty() || teamPicker || sleeperEntry != null || espnEntry != null || espnManage != null || fantasy.espnPick != null || chatOpen || guideOpen || moving) continue
             val next = TeamSwitcher.nextLive(fantasy.store.state.value) ?: continue
             if (fantasy.selectTeam(next)) announceTeam(next)
         }
@@ -1169,6 +1178,18 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         }
                     }
                 })
+                add(MenuAction("ESPN league…") {
+                    teamPicker = false
+                    scope.launch {
+                        val added = try {
+                            fantasy.espnLeagues()
+                        } catch (e: Exception) {
+                            activeAlert = teamsNotice("espn", "Couldn't ask the bridge", e.message ?: "Try again in a moment")
+                            return@launch
+                        }
+                        if (added.leagues.isEmpty()) espnEntry = findEspn() else espnManage = added
+                    }
+                })
             },
             onDismiss = { teamPicker = false },
             focused = teams.indexOfFirst { it.teamKey == active }.coerceAtLeast(0),
@@ -1176,6 +1197,35 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     }
 
     sleeperEntry?.let { entry -> TextEntryDialog(entry, onClose = { sleeperEntry = null }) }
+
+    espnManage?.let { added ->
+        ActionMenu(
+            title = "ESPN leagues",
+            actions = buildList {
+                if (added.leagues.size < added.max) {
+                    add(MenuAction("+ Add a public ESPN league") { espnEntry = findEspn() })
+                }
+                for (league in added.leagues) {
+                    add(MenuAction("Change team · ${league.label}") { fantasy.findEspnLeague(league.espnId) { activeAlert = teamsNotice("espn", "Couldn't read that league", it) } })
+                }
+                for (league in added.leagues) {
+                    add(
+                        MenuAction("− Remove ${league.label}", color = Palette.hot) {
+                            fantasy.removeEspnLeague(league) { result ->
+                                activeAlert = result.fold(
+                                    { teamsNotice("espn", "ESPN league removed", league.label) },
+                                    { teamsNotice("espn", "ESPN league not removed", it.message ?: "Try again in a moment") },
+                                )
+                            }
+                        },
+                    )
+                }
+            },
+            onDismiss = { espnManage = null },
+        )
+    }
+    espnEntry?.let { entry -> TextEntryDialog(entry, onClose = { espnEntry = null }) }
+    EspnTeamPicker(fantasy) { title, subtitle -> activeAlert = teamsNotice("espn", title, subtitle) }
 
     if (removeTeamPicker) {
         ActionMenu(

@@ -8,6 +8,10 @@ import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.BridgeProtocol
 import com.buddyhug.couchside.core.fantasy.CommissionerFeed
+import com.buddyhug.couchside.core.fantasy.EspnLeague
+import com.buddyhug.couchside.core.fantasy.EspnLeagueHttp
+import com.buddyhug.couchside.core.fantasy.EspnLeagueTeams
+import com.buddyhug.couchside.core.fantasy.EspnLeagues
 import com.buddyhug.couchside.core.fantasy.CommissionerPoll
 import com.buddyhug.couchside.core.fantasy.CommissionerPollsFeed
 import com.buddyhug.couchside.core.fantasy.CommissionerPost
@@ -736,17 +740,149 @@ class FantasyModel(
         return call(BridgeHttp.SLEEPER_PATH, method = "PUT", body = BridgeHttp.sleeperUsername(name)) { BridgeHttp.sleeperAccount(it) }
     }
 
+    /**
+     * This TV's public ESPN leagues as last read or saved, as a count or why it couldn't be:
+     * Fantasy settings shows it. Null until asked.
+     */
+    var espnStatus by mutableStateOf<String?>(null)
+        private set
+
+    private fun espnSummary(list: EspnLeagues): String = when (list.leagues.size) {
+        0 -> "None added"
+        1 -> list.leagues[0].label
+        else -> "${list.leagues.size} leagues"
+    }
+
+    /** Asks the bridge for this TV's ESPN leagues, for [espnStatus]. */
+    fun refreshEspn() {
+        scope.launch {
+            espnStatus = try {
+                espnSummary(espnLeagues())
+            } catch (e: BridgeHttpException) {
+                e.message
+            }
+        }
+    }
+
+    /**
+     * An ESPN league found from what was typed, whose teams the TV shows to pick from, and where
+     * the list starts: the team from a pasted link, or the one already picked. Null when none.
+     */
+    var espnPick by mutableStateOf<EspnPick?>(null)
+        private set
+
+    /**
+     * Finds the ESPN league in [typed] (its number or a link) on the app's own scope, so leaving
+     * the entry screen doesn't drop it, and shows its teams in [espnPick]; [onProblem] gets why not.
+     */
+    fun findEspnLeague(typed: String, onProblem: (String) -> Unit = {}) {
+        val ref = EspnLeagueHttp.ref(typed)
+        espnStatus = "Asking ESPN…"
+        scope.launch {
+            try {
+                val league = espnTeams(typed)
+                val current = espnLeagues().leagues.firstOrNull { it.espnId == league.espnId }?.teamNumber
+                if (league.teams.isEmpty()) {
+                    espnStatus = "ESPN shows no teams in that league yet."
+                    onProblem("ESPN shows no teams in that league yet.")
+                } else {
+                    refreshEspn()
+                    espnPick = EspnPick(league, EspnLeagueHttp.startAt(league.teams, ref?.team ?: current))
+                }
+            } catch (e: BridgeHttpException) {
+                espnStatus = e.message
+                onProblem(e.message ?: "Try again in a moment.")
+            }
+        }
+    }
+
+    fun closeEspnPick() {
+        espnPick = null
+    }
+
+    /** The public ESPN leagues this TV added (`GET /device/espn`). */
+    suspend fun espnLeagues(): EspnLeagues = call(EspnLeagueHttp.PATH) { EspnLeagueHttp.leagues(it) }
+
+    /** A public ESPN league's teams, to pick this TV's from. [typed] is its number or a link. */
+    suspend fun espnTeams(typed: String): EspnLeagueTeams =
+        call(EspnLeagueHttp.TEAMS_PATH, query = "league" to typed.trim()) { EspnLeagueHttp.teams(it) }
+
+    /**
+     * Adds ESPN league [league] with [team] as this TV's, on the app's own scope, then follows
+     * that team too: as the active one when the TV follows none yet. [onResult] gets the league
+     * as saved, and whether the TV now follows it (it can already follow 8 teams).
+     */
+    fun saveEspnLeague(league: String, team: Int, onResult: (Result<Pair<EspnLeague, Boolean>>) -> Unit = {}) {
+        espnStatus = "Checking with ESPN…"
+        scope.launch {
+            val result = try {
+                val list = call(EspnLeagueHttp.PATH, method = "PUT", body = EspnLeagueHttp.follow(league, team)) { EspnLeagueHttp.leagues(it) }
+                espnStatus = espnSummary(list)
+                val saved = list.leagues.first { it.espnId == league }
+                val followed = try {
+                    if (store.state.value.following == null) {
+                        call("device/settings", method = "PUT", body = BridgeHttp.follow(saved.leagueId, saved.teamId)) { }
+                    } else if (store.state.value.teams.none { it.teamKey == saved.teamId }) {
+                        call("device/teams", method = "POST", body = EspnLeagueHttp.followTeam(saved)) { }
+                    }
+                    true
+                } catch (e: BridgeHttpException) {
+                    false
+                }
+                Result.success(saved to followed)
+            } catch (e: BridgeHttpException) {
+                espnStatus = e.message
+                Result.failure(e)
+            } catch (e: NoSuchElementException) {
+                Result.failure(BridgeHttpException(0, null, "The bridge didn't keep that league. Try again."))
+            }
+            onResult(result)
+        }
+    }
+
+    /**
+     * Removes ESPN league [league] from this TV, and stops following its team when the TV
+     * follows others too (the bridge keeps at least one).
+     */
+    fun removeEspnLeague(league: EspnLeague, onResult: (Result<Unit>) -> Unit = {}) {
+        scope.launch {
+            val result = try {
+                val teams = store.state.value.teams
+                if (teams.size > 1 && teams.any { it.teamKey == league.teamId }) {
+                    try {
+                        removeTeam(league.teamId)
+                    } catch (_: BridgeHttpException) {
+                        // Still remove the league: the team just stays in the list until removed.
+                    }
+                }
+                call(EspnLeagueHttp.leaguePath(league.leagueId), method = "DELETE") { }
+                espnStatus = espnSummary(espnLeagues())
+                Result.success(Unit)
+            } catch (e: BridgeHttpException) {
+                Result.failure(e)
+            }
+            onResult(result)
+        }
+    }
+
+    /** An ESPN league's teams to pick from, starting at [start]. */
+    data class EspnPick(val league: EspnLeagueTeams, val start: Int)
+
     private suspend fun <T> call(
         path: String,
         method: String = "GET",
         body: String? = null,
         signedIn: Boolean = true,
+        query: Pair<String, String>? = null,
         read: (String) -> T,
     ): T {
         val bridge = bridge ?: throw BridgeHttpException(0, null, "Type your bridge's address first.")
         val token = settings.deviceToken
         if (signedIn && token == null) throw BridgeHttpException(401, null, "Pair this TV with the bridge first.")
-        val request = Request.Builder().url(BridgeHttp.endpoint(bridge, path)).apply {
+        val url = BridgeHttp.endpoint(bridge, path).let { endpoint ->
+            if (query == null) endpoint else endpoint.newBuilder().addQueryParameter(query.first, query.second).build()
+        }
+        val request = Request.Builder().url(url).apply {
             if (signedIn) header("Authorization", "Bearer $token")
             when (method) {
                 // With no body, send no content type too: the bridge refuses an empty JSON body.

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
@@ -58,16 +61,22 @@ fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit, 
         val start = if (focused in actions.indices) focused else 0
         Panel(Modifier.width(460.dp)) {
             Text(title, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            actions.forEachIndexed { index, action ->
-                ActionButton(
-                    action.label,
-                    onClick = {
-                        onDismiss()
-                        action.onClick()
-                    },
-                    modifier = Modifier.fillMaxWidth().then(if (index == start) Modifier.focusRequester(first) else Modifier),
-                    color = action.color,
-                )
+            // A long list, such as a 14-team league's, scrolls; focus brings each row into view.
+            Column(
+                Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                actions.forEachIndexed { index, action ->
+                    ActionButton(
+                        action.label,
+                        onClick = {
+                            onDismiss()
+                            action.onClick()
+                        },
+                        modifier = Modifier.fillMaxWidth().then(if (index == start) Modifier.focusRequester(first) else Modifier),
+                        color = action.color,
+                    )
+                }
             }
         }
         LaunchedEffect(Unit) {

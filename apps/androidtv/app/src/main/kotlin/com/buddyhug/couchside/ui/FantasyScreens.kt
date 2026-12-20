@@ -62,6 +62,7 @@ private const val BRIDGE_ADDRESS = "fantasy:address"
 private const val PAIR = "fantasy:pair"
 private const val LEAGUE = "fantasy:league"
 private const val SLEEPER = "fantasy:sleeper"
+private const val ESPN = "fantasy:espn"
 private const val LAYOUT = "fantasy:layout"
 private const val LOOK = "fantasy:look"
 private const val FLOAT_OVER_APPS = "fantasy:float_over_apps"
@@ -89,12 +90,13 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
     val scope = rememberCoroutineScope()
     LaunchedEffect(paired) {
         if (paired && fantasy.sleeperStatus == null) fantasy.refreshSleeper()
+        if (paired && fantasy.espnStatus == null) fantasy.refreshEspn()
     }
     val keys = buildSet {
         addAll(listOf("tab:live", "tab:sources", tabKey))
         add(BRIDGE_ADDRESS)
         if (bridge != null) add(PAIR)
-        if (paired) addAll(listOf(LEAGUE, SLEEPER, UNPAIR))
+        if (paired) addAll(listOf(LEAGUE, SLEEPER, ESPN, UNPAIR))
         addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS, NFL_THEME, COMMISH, CLOUD_SAVE, CLOUD_RESTORE))
     }
     FocusFallback(focus, keys, tabKey)
@@ -168,6 +170,16 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                         }
                     },
                     modifier = Modifier.remembersFocus(focus, SLEEPER),
+                )
+            }
+            // Public ESPN leagues (docs/bridge-api.md, /device/espn): add one, or pick another
+            // team in one already added. Removing one is in the player's Teams menu.
+            item(key = ESPN) {
+                FieldRow(
+                    "Public ESPN leagues: add one by its ID or link",
+                    fantasy.espnStatus ?: "Asking the bridge…",
+                    onClick = { navigator.push(Screen.EnterText(espnLeagueEntry { typed -> fantasy.findEspnLeague(typed) })) },
+                    modifier = Modifier.remembersFocus(focus, ESPN),
                 )
             }
         }
@@ -307,6 +319,8 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
             )
         }
     }
+    // The ESPN league found from the row above: its teams, to pick this TV's. The row says how it went.
+    EspnTeamPicker(fantasy) { _, _ -> }
 }
 
 /** Where things stand, in a line or two. */
