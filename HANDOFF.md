@@ -388,3 +388,14 @@ Couchside-Fantasy/
 | Yahoo throttling | 20–30 second polling, caching, backoff, one poller shared by all clients. |
 | Spoiler shield guesses wrong | PROGRAM-DATE-TIME when present, otherwise a visible calibrate button. |
 | No Mac, so the Swift can't be run locally | Every push compiles on a GitHub Mac, and builds reach the Apple TV through TestFlight. Mac minutes are limited, so push changes in batches. |
+
+## 12. Implemented Milestones (Dec 2026)
+
+All Phase 0–5 Android TV & Bridge features plus user-requested upgrades are merged on `main`:
+- **IPTV Player & Codecs (PR #46)**: Bundled FFmpeg audio decoders (`nextlib-media3ext`), explicit HLS/MPEG-TS demuxer flags, heap-capped `DefaultLoadControl` (32 MB single / 10 MB multiview), 1.0× live speed, isolated `streamHttp`, wake lock, and Stream Guardian failover (PR #50).
+- **Chillio × Netflix Movies & Shows (PR #47, #55, #62)**: Full-bleed frosted-glass Movies & Shows tabs, Continue Watching, **My Watchlist**, VOD Search, Audio/Subtitle Track Picker, **Up-Next autoplay countdown**, **Playback Speed**, and **Sleep Timer**.
+- **Fantasy Hub, Standings & 32 NFL Team Themes (PR #48, #51, #57, #60)**: Dynamic 32-team NFL palette across the entire app, dedicated full-screen **Fantasy Hub** (live matchup hero, rosters with 1-click Watch, **League Standings** with playoff cut line & weekly league scoreboard, live NFL scoreboard, inline Commissioner feed), plus **Universal Search** across Live TV, Movies, Shows & Fantasy (PR #58).
+- **Chillio EPG & Live TV Overhaul (PR #52, #56, #59)**: Frosted-glass EPG with live Fantasy `🏈 YOURS / OPP` & `🔴 RZ` badges, plus **Live NFL & Fantasy Quick-Tune** strip on Live TV.
+- **Commissioner's Room & Polls (PR #49, #61)**: SQLite-backed league bulletins, pinning, optional `COMMISSIONER_PIN`, broadcast to TV Chat & GroupMe, **Auto-Draft Power Rankings**, and **League Polls** with web + Android TV remote voting (`/commissioner`).
+- **Universal Spoiler Shield, Projections & Overlays (PR #50)**: `SpoilerBuffer` across matchups/plays/chat/smart-lights, Sleeper per-player projections, Rooting Radar, Smart Director Auto-Follow, Shield `FloatingIslandService` over other apps, NFL RedZone shortcut, and Phone TV Remote (`/chat`).
+- **Cloud Management & Docker Deploy (PR #53, #54, #56)**: Admin Console (`/admin`) with optional `ADMIN_TOKEN`, device revocation, TV UI preference cloud backups (`GET/PUT /api/admin/backups/:profileId`), verified `couchside-bridge:latest` Docker image, plus `bridge/fly.toml` and `bridge/render.yaml`.
