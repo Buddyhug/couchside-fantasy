@@ -16,10 +16,10 @@ Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` wh
 - The Siri Remote has no free dragging. Use focus, swipes and long-press move mode (HANDOFF 4.4).
 
 ## Never
-- Put secrets (Yahoo client secret, APNs key, IPTV credentials, M3U URLs with passwords) in code, logs, fixtures or commits. Use `.env`; `.env.example` holds placeholders only.
+- Put secrets (Yahoo client secret, Yahoo tokens, ESPN `espn_s2`/`SWID` cookies, APNs key, IPTV credentials, M3U URLs with passwords) in code, logs, fixtures or commits. Use `.env`; `.env.example` holds placeholders only.
 - Add channels, providers or anything that points to or ranks unlicensed streaming services. Couchside ships empty, and users add their own lawful sources.
 - Show fantasy league, team or owner names unescaped. They're user-written text.
-- Change roster or lineup data in Yahoo. The bridge only reads.
+- Change roster or lineup data on Yahoo, ESPN or Sleeper. The bridge only reads.
 
 ## Commands (fill in as they become real)
 - Bridge (Node 24 LTS): `cd bridge && npm ci --ignore-scripts && npm test`, then `npm run dev` for a local server at http://localhost:8787/health

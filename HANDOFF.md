@@ -21,6 +21,7 @@ Couchside is David's live-TV player: first a native Apple TV app (Swift/SwiftUI,
 | **Trash Talk / watch party** | League-only chat over the video with presence (who's watching what), quick taunts, a Gloat button after you score, and emoji bursts. **Spoiler shield** holds plays until your own stream shows them. |
 | **Red Zone multiview** | A 2×2 grid of the games your players are in. Sound follows whichever game has your player closest to scoring, within your stream limit. |
 | **iPhone Live Activity** | Your score on the lock screen and in the Dynamic Island, for when you leave the TV or the game is in an app Couchside can't play. |
+| **Multiple teams** | Follow every team you manage, across leagues on **Yahoo, ESPN and Sleeper**, and switch between them from the panel or the island. One team is *active* (panel, island, chat); alerts, the Guide and multiview count players from all of them. See 4.10. |
 
 **Visual source of truth:** `design/mockup.html`. Open it in a browser; it's laid out at 1920×1080 and scales to the window. The keys mirror the remote: `F` fantasy panel, `I` island, `E` expand island, `C` chat, `M` multiview, `P` iPhone preview, `G` guide, `A` auto-follow, `L` overlay or side by side, `T` the league theme, `←/→` move island. `mockup.html#side` opens it in side by side, `#ddc` with the league theme on, and `#side,ddc` both. Static captures are in `design/screens/`.
 
@@ -255,6 +256,57 @@ Use the same definitions as the mockup, then tune them:
 - Mute/hide per user. No public rooms.
 - League, team and owner names come from users: treat them as display text only and escape them everywhere.
 
+### 4.10 Multiple teams
+
+*Status on main, Dec 20, 2026: designed on Dec 14 and carried over from David's PC, not built yet. Main follows one league per device (`device_settings` holds one `league_id` and `team_id`) and has a quick switcher on the Shield that changes which league that is. Building this means `teamKey` in the protocol and one matchup per followed team in the snapshot; `docs/bridge-api.md` changes in the same PR that builds it.*
+
+David may manage teams in more than one league. Couchside follows several and switches between them instead of assuming one. Build this in from Phase 1, not as a later add-on: every matchup, play and Live Activity update carries the team it belongs to.
+
+**Terms**
+- **Followed teams:** the teams a device has chosen (`PUT /device/settings`). Up to 8, from any mix of Yahoo, ESPN and Sleeper (4.11). One linked account covers every team on it, so adding a team in a league you're already linked to never means pairing again.
+- **Active team:** the one the panel, island, "What you need", win-chance graph, chat and presence show. Each device has its own; the TV and the iPhone can differ. Remembered on the bridge, so it survives an app restart.
+- **`teamKey`:** the bridge's ID for a team, unique across leagues and providers: the provider's name plus its own IDs, for example `yahoo:449.l.12345.t.3`, `espn:2026.123456.7` or `sleeper:1180000000000000000.4` (league ID and roster ID). Every protocol message that is about a team uses it.
+
+**Switching**
+- From the panel header (a list of followed teams, each with its live score, like a mini scoreboard), from the focused island (swipe up/down), or from a Team item in the info panel's menu.
+- The TV already holds every followed matchup from the snapshot, so the panel and island switch at once, with no wait on the bridge. The app also sends `team.select`, and the bridge answers with that league's chat and presence.
+- The island briefly shows the new team's name on a switch so it's clear what changed. Optional setting, off by default: **Cycle teams** on the island every 10 seconds while more than one is live.
+- Switching never touches the stream.
+
+**What counts across all followed teams**
+- **Red-zone and score alerts** fire for players on any followed team, labeled with the team (league name if team names clash). A player can help one team and hurt another (yours in league A, your opponent's in league B); the alert shows both, for example `+6.5 Team A · −6.5 Team B`, each scored by its own league's rules.
+- **Auto-follow** prefers the active team's players, then your other teams' players, then opponents'.
+- **Fantasy Guide** ranks a game by the distinct players in it from all followed teams, yours above opponents', and shows a chip per team.
+- **Multiview** draws from every followed team (4.7).
+- **Chat:** messages from every followed league arrive; the chat panel shows the active league, and the others add to an unread count on the switcher. Presence is for the active league only.
+
+**Not covered here**
+- A screen showing every matchup at once is the backlog's **all-teams board** (Phase 5).
+
+### 4.11 Fantasy providers: Yahoo, ESPN, Sleeper
+
+*Status on main, Dec 20, 2026: designed on Dec 15 and carried over from David's PC. Built so far: Yahoo, and a Sleeper adapter (`bridge/src/sleeper/`) that reads one bridge-wide `SLEEPER_USERNAME` rather than an account linked per device. Not built: the shared `FantasyProvider` interface, linking Sleeper and ESPN from the phone page, ESPN itself, and the player crosswalk. Sleeper projections (`bridge/src/projections/sleeper.ts`) use Sleeper's PPR, half-PPR or standard totals, not each league's own scoring settings.*
+
+*Decided Dec 15, 2026:* ESPN and Sleeper are built alongside Yahoo instead of waiting in the backlog. Neither is much work once the provider interface exists, because everything above it (calc, alerts, chat, the TV) already works on `teamKey`.
+
+**The interface.** Each adapter implements `FantasyProvider`: `link(credentials)`, `listLeagues(account, season)`, `fetchMatchups(teamKeys, week)` (one call covering every followed team on that provider, batched where it can be), `fetchPlayers()` (the provider's player list, cached daily) and `scoringSettings(league)`. The poller groups followed teams by provider and calls each adapter once per tick. A provider that fails marks only its own teams "stale" in the snapshot; the others keep updating.
+
+| | Yahoo | ESPN | Sleeper |
+|---|---|---|---|
+| **API** | Official Fantasy Sports API | Unofficial: the JSON the ESPN fantasy website itself uses (`lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/…`, `view=mMatchupScore`, `mRoster`, `mLiveScoring`, `mSettings`) | Official, public, read-only (`api.sleeper.app/v1`, docs.sleeper.com) |
+| **Linking on the phone page** | OAuth sign-in | Public league: league ID only. Private league: the `espn_s2` and `SWID` cookies, which the page explains how to copy from a desktop browser signed in to ESPN (ESPN's own login has a captcha, so the bridge can't sign in for you) | Username only, no password |
+| **Finding your leagues** | The account's teams this season | With `SWID`, ESPN's fan API lists the account's leagues; otherwise you type the league ID | `/user/<id>/leagues/nfl/<season>` |
+| **Live points** | Yes | Yes (`mLiveScoring`) | Yes: `matchups/<week>` has team `points` and per-player `players_points` |
+| **Projections** | Yes | Yes (in the player data) | Not in the documented API. Use the undocumented projections endpoint the Sleeper app uses, behind the adapter; if it fails, the matchup comes with `projectionsAvailable: false` (below) |
+| **Credentials to store** | Refresh token | `espn_s2` + `SWID`, encrypted like the Yahoo token. They last months, not forever: on a 401 the bridge sends `provider_reauth_required` and the TV asks for new ones | None (the username is public) |
+| **Terms** | Read-only access agreement (4.1) | No public terms for this API; personal use, keep traffic low | Free for non-commercial use; a commercial launch needs a license from Sleeper |
+
+**Player IDs across providers.** Yahoo, ESPN and Sleeper each number players differently, and the game feed has its own IDs. `match/` keeps one canonical player ID and a crosswalk to each provider's. Sleeper's player list (`/players/nfl`, about 15 MB, fetched at most once a day) seeds the crosswalk. *Checked Dec 20, 2026:* it carries ESPN and Yahoo IDs for only about a quarter of active players (227 and 236 of 894 QBs, RBs, WRs, TEs and kickers on a team), so name + NFL team + position does most of the matching. That key is unique for all 894 today; spelling differences between sites are the remaining risk. Anything still unmatched is logged for a manual fix. This is what lets one play show `+6.5 Saquon Dis · −6.5 Lamar of the Jungle` (4.10).
+
+**When projections are missing** (only Sleeper, and only if its undocumented endpoint breaks): the panel shows points without "Proj", "What you need" and the win-chance graph are hidden for that team, and alerts still fire. Don't borrow another provider's projections; their scoring rules differ.
+
+**Risk to plan for.** The ESPN adapter is the fragile one: ESPN has changed this API's host and shape before without notice. Keep fixtures from real responses (`bridge/test/fixtures/espn/`), and make a broken ESPN adapter degrade to "ESPN teams stale" rather than break the snapshot.
+
 ---
 
 ## 5. Data and protocol
@@ -373,9 +425,10 @@ Couchside-Fantasy/
 3. **Sources:** which will you use on game day: IPTV only, or also an HDHomeRun with Channels DVR, or TV Everywhere through Channels? This sets Phase 3 test fixtures.
 4. **Apple Developer Program ($99 a year):** with no Mac, TestFlight is how builds get onto the Apple TV, and push (the Live Activity) needs the program too. OK to enroll? With the Shield as the main TV, this no longer holds up Phase 0. It matters again for the Apple TV app and the iPhone companion.
 5. **League rollout:** just you first, or invite the league to chat in Phase 4? Do most of them use iPhone or Android? The web page covers both.
-6. **Other leagues:** only the Yahoo ½-PPR Superflex league, or more (affects the multi-league view)?
+6. **Other leagues:** *Decided Dec 14, 2026: Couchside follows several teams and switches between them (4.10). Decided Dec 15, 2026: ESPN and Sleeper are supported alongside Yahoo (4.11).*
 7. **Player projections:** Yahoo's API gives each team's weekly projection and a win probability, but not each player's projection. The panel's per-player numbers, "Counting on / Root against" and the win chance in 4.6 are built on those. Either (a) use Yahoo's team projections only for now, with players showing their points alone, or (b) add an unofficial source of player projections, such as ESPN's or Sleeper's, behind an interface as the game feed is, scored by the league's settings. Scraping Yahoo's own pages is out.
    *Answered 13 Dec 2026: (a) for now, keeping the way open to (b). The `ProjectionSource` interface (`bridge/src/projections/`) is where a source plugs in. How the numbers are worked out meanwhile is in 4.6 and `docs/bridge-api.md`.*
+8. **ESPN leagues:** are your ESPN leagues private? If so, you'll copy two cookies from a desktop browser once a season (4.11). Public leagues need only the league ID.
 
 ## 11. Known risks
 
