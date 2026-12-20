@@ -36,6 +36,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #80, #81: on the Shield, Left focuses the island and Up/Down switch teams; a Cycle teams setting (off by default) rotates through live teams every 10 seconds.
   - #82: iPhone multi-team: a team strip on the Matchup tab, `hello {teams:true}`, unread badges, Live Activity follows the switch.
   - #84: Shield red-zone alerts and auto-follow rank drives by tier: the active team's starters, then other followed teams' (labeled), then the active team's opponents (`AlertCenter.TIER_*`).
+  - #85: the Shield's Fantasy Guide ranks games by every followed team's distinct starters and tags other teams' players with their league (`FantasyGuide.cards(..., teams, activeTeamKey)`).
 
 ## Open PRs and who owns them
 
@@ -65,7 +66,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 provider interface** (`FantasyProvider`) and the player crosswalk (Sleeper's `/players/nfl` seeds it, then name + team + position matching). The backup of Claude's earlier Sleeper crosswalk work is in project files at `couchside/pc-backup-2026-12-20/`.
 5. **ESPN fantasy adapter.** Start with public leagues (league ID only), then private ones (`espn_s2`/`SWID` stored encrypted like Yahoo's token). It needs real ESPN response fixtures in `bridge/test/fixtures/espn/`. The Claude cloud container can't reach `lm-api-reads.fantasy.espn.com` or `site.api.espn.com`, so capture them where the network allows. Open question for David: are his ESPN leagues private?
-6. **Multi-team leftovers:** the Guide's per-team chips, and `+6.5 Team A · −6.5 Team B` alerts (needs the 4.11 crosswalk). Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82), auto-follow tiers (#84).
+6. **Multi-team leftovers:** `+6.5 Team A · −6.5 Team B` alerts (needs the 4.11 crosswalk). Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82), auto-follow tiers (#84), Guide team chips (#85).
 7. **Shield multiview spike**: measure how many streams the Shield decodes at once (HANDOFF 4.7), and record the result with a date.
 
 ## Useful facts
