@@ -1,4 +1,4 @@
-# Render.com Blueprint for Couchside Fantasy Bridge (Docker + persistent SQLite disk).
+# Render.com Blueprint copy (Render discovers the canonical blueprint at ../render.yaml).
 services:
   - type: web
     name: couchside-bridge
@@ -26,6 +26,24 @@ services:
       - key: YAHOO_CLIENT_ID
         sync: false
       - key: YAHOO_CLIENT_SECRET
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: SLEEPER_USERNAME
+        sync: false
+      - key: LIGHTS_WEBHOOK_URL
+        sync: false
+      - key: LIGHTS_MIN_POINTS
+        value: "4.0"
+      - key: GROUPME_BOT_ID
+        sync: false
+      - key: GROUPME_GROUP_ID
+        sync: false
+      - key: GROUPME_ACCESS_TOKEN
+        sync: false
+      - key: GROUPME_LEAGUE_ID
+        sync: false
+      - key: GROUPME_WEBHOOK_SECRET
         sync: false
       - key: COMMISSIONER_PIN
         sync: false

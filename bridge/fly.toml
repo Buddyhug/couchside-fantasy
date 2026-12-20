@@ -1,5 +1,13 @@
 # Fly.io cloud deployment manifest for Couchside Fantasy Bridge.
-# Deploy: cd bridge && fly launch --copy-config --no-deploy && fly volumes create bridge_data --size 1 && fly deploy
+# Deploy:
+#   cd bridge
+#   fly launch --copy-config --no-deploy
+#   fly volumes create bridge_data --size 1
+#   fly secrets set PUBLIC_URL=... TOKEN_ENCRYPTION_KEY=... YAHOO_CLIENT_ID=... YAHOO_CLIENT_SECRET=... ADMIN_TOKEN=... COMMISSIONER_PIN=...
+#   fly deploy
+# Note: Fly.io mounts fresh volumes owned by root:root, while Dockerfile runs as USER node.
+# After first deploy (if SQLite reports EACCES), run once:
+#   fly ssh console -C "chown -R node:node /data" && fly machines restart
 app = "couchside-bridge"
 primary_region = "iad"
 
