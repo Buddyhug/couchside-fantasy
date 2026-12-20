@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 17:05 UTC, by Claude (thread "Fix Couchside after Gemini's build"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 20, 2026, 19:16 UTC, by Claude (thread "Improve Live TV and guide screens"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -44,13 +44,14 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #91: Sleeper username from the TV (Teams menu → Sleeper username…, and Fantasy settings) and from the phone's page after the Yahoo sign-in (`POST /pair/sleeper`, one-time 15-minute ticket), both through `saveSleeperUsername` in `bridge/src/sleeper/routes.ts`.
   - Public ESPN leagues on the bridge (`bridge/src/espn/`, migration 12 `espn_leagues`, `/device/espn` routes, `espn_unavailable`/`espn_private`/`espn_error` on the WebSocket).
   - Private ESPN leagues: `espn_s2`/`SWID` per device (migration 13 `espn_cookies`, sealed), `/device/espn/cookies`, the pairing page's "Private league?" boxes, and `ESPN_S2`/`ESPN_SWID` in `.env` for devices without their own. `espn_denied` when ESPN turns them down.
+  - #96: Shield TV guide and Live TV. Guide tags count every followed team (core `GuideStakes`, from `FantasyGuide.cards`), a game's program cells get a stripe and tag when they air at kickoff, a NOW line, Channel Up/Down/Page/L1/R1 paging and Rewind/Fast-forward hour jumps (`GuideGrid.page`/`jump`). Live TV has a "TV guide" row per source and "Open in TV guide" on a folder's menu; Quick-Tune ranks by every team. Not yet tried on the Shield.
   - #94: add a public ESPN league from the TV (Teams menu → ESPN league…: type the ID or paste the link, pick the team, and the TV follows it; change team or remove there too; Fantasy settings has an add row) and from the phone's page after the Yahoo sign-in (`POST /pair/espn`, same ticket as the Sleeper step). Core `EspnLeagues.kt`; long `ActionMenu`s scroll now.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #96 | Shield guide: every followed team's tags on channels and game programs, NOW line, Channel Up/Down paging, Rewind/Fast-forward hour jumps; Live TV: TV guide row per source, Quick-Tune counts every team | "Improve Live TV and guide screens" | #96, waiting for CI |
+| (none) | | | |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
