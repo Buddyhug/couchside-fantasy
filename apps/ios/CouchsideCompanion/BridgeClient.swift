@@ -1,0 +1,367 @@
+import ActivityKit
+import Foundation
+import Observation
+import Security
+
+enum ConnectionState: Equatable, Sendable {
+    case disconnected
+    case connecting
+    case connected
+    case error(String)
+}
+
+@MainActor
+@Observable
+final class BridgeClient {
+    var bridgeAddress: String {
+        didSet { UserDefaults.standard.set(bridgeAddress, forKey: Self.addressKey) }
+    }
+    var leagueTheme: Bool {
+        didSet { UserDefaults.standard.set(leagueTheme, forKey: Self.themeKey) }
+    }
+    private(set) var deviceToken: String?
+    private(set) var connectionState: ConnectionState = .disconnected
+    private(set) var matchup: Matchup?
+    private(set) var games: [NFLGame] = []
+    private(set) var messages: [ChatMessage] = []
+    private(set) var presence: [PresenceMember] = []
+    private(set) var lastPlay: PlayEvent?
+    private(set) var liveActivityActive = false
+    private(set) var statusBanner: String?
+
+    private var socketTask: URLSessionWebSocketTask?
+    private var receiveLoop: Task<Void, Never>?
+    private var pushTokenTask: Task<Void, Never>?
+    private var currentActivity: Activity<CouchsideActivityAttributes>?
+
+    private static let addressKey = "couchside_bridge_address"
+    private static let themeKey = "couchside_league_theme"
+    private static let keychainService = "com.buddyhug.couchside.companion"
+    private static let keychainAccount = "device_token"
+
+    init() {
+        self.bridgeAddress = UserDefaults.standard.string(forKey: Self.addressKey) ?? ""
+        self.leagueTheme = UserDefaults.standard.bool(forKey: Self.themeKey)
+        self.deviceToken = Self.loadTokenFromKeychain()
+        self.currentActivity = Activity<CouchsideActivityAttributes>.activities.first
+        self.liveActivityActive = self.currentActivity != nil
+    }
+
+    var isConfigured: Bool {
+        normalizedBaseURL != nil && !(deviceToken ?? "").isEmpty
+    }
+
+    var normalizedBaseURL: URL? {
+        let trimmed = bridgeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let withScheme = trimmed.contains("://") ? trimmed : "http://\(trimmed)"
+        let clean = withScheme.hasSuffix("/") ? String(withScheme.dropLast()) : withScheme
+        return URL(string: clean)
+    }
+
+    func saveCredentials(address: String, token: String) {
+        bridgeAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        deviceToken = cleanToken.isEmpty ? nil : cleanToken
+        if let cleanToken = deviceToken {
+            Self.saveTokenToKeychain(cleanToken)
+            connect()
+        } else {
+            Self.deleteTokenFromKeychain()
+            disconnect()
+        }
+    }
+
+    func signOut() {
+        disconnect()
+        Task { await endLiveActivity() }
+        deviceToken = nil
+        Self.deleteTokenFromKeychain()
+        matchup = nil
+        games = []
+        messages = []
+        presence = []
+    }
+
+    func connect() {
+        guard let base = normalizedBaseURL, let token = deviceToken, !token.isEmpty else {
+            connectionState = .disconnected
+            return
+        }
+        disconnect()
+        guard var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
+        comps.scheme = comps.scheme == "https" ? "wss" : "ws"
+        comps.path = (comps.path.hasSuffix("/") ? String(comps.path.dropLast()) : comps.path) + "/ws"
+        guard let wsURL = comps.url else { return }
+
+        var request = URLRequest(url: wsURL)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let task = URLSession.shared.webSocketTask(with: request)
+        socketTask = task
+        connectionState = .connecting
+        task.resume()
+
+        let hello = #"{"t":"hello","v":1,"device":"phone","appVersion":"0.1.0"}"#
+        task.send(.string(hello)) { _ in }
+
+        receiveLoop = Task { [weak self] in
+            await self?.listen(task: task)
+        }
+    }
+
+    func disconnect() {
+        receiveLoop?.cancel()
+        receiveLoop = nil
+        socketTask?.cancel(with: .goingAway, reason: nil)
+        socketTask = nil
+        connectionState = .disconnected
+    }
+
+    func sendChat(_ text: String, kind: String = "text") {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let task = socketTask else { return }
+        let payload: [String: Any] = ["t": "chat.send", "v": 1, "text": String(trimmed.prefix(140)), "kind": kind]
+        sendJSON(payload, on: task)
+    }
+
+    func react(messageId: String, emoji: String) {
+        guard let task = socketTask else { return }
+        sendJSON(["t": "chat.react", "v": 1, "messageId": messageId, "emoji": emoji], on: task)
+    }
+
+    func sendRemote(action: String, gameId: String? = nil, delayDeltaSec: Int? = nil, delaySec: Int? = nil) {
+        guard let task = socketTask else { return }
+        var payload: [String: Any] = ["t": "remote.command", "v": 1, "action": action]
+        if let gameId { payload["gameId"] = gameId }
+        if let delayDeltaSec { payload["delayDeltaSec"] = delayDeltaSec }
+        if let delaySec { payload["delaySec"] = delaySec }
+        sendJSON(payload, on: task)
+    }
+
+    // MARK: - ActivityKit Live Activity + APNs token registration
+
+    func startLiveActivity() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            statusBanner = "Enable Live Activities for Couchside in iOS Settings."
+            return
+        }
+        guard let m = matchup else {
+            statusBanner = "Wait for your matchup snapshot before starting the Live Activity."
+            return
+        }
+        let attributes = CouchsideActivityAttributes(
+            leagueName: m.leagueName,
+            myTeam: m.me.teamName,
+            oppTeam: m.opp.teamName,
+            leagueTheme: leagueTheme
+        )
+        let state = makeContentState(from: m)
+        do {
+            let activity = try Activity<CouchsideActivityAttributes>.request(
+                attributes: attributes,
+                content: ActivityContent(state: state, staleDate: nil),
+                pushType: .token
+            )
+            currentActivity = activity
+            liveActivityActive = true
+            statusBanner = "Live Activity started!"
+            observePushTokens(for: activity)
+        } catch {
+            statusBanner = "Couldn't start Live Activity: \(error.localizedDescription)"
+        }
+    }
+
+    func endLiveActivity() async {
+        pushTokenTask?.cancel()
+        pushTokenTask = nil
+        if let activity = currentActivity {
+            let finalState = matchup.map(makeContentState(from:)) ?? activity.content.state
+            await activity.end(ActivityContent(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
+            currentActivity = nil
+        }
+        liveActivityActive = false
+        await deletePushTokenOnBridge()
+    }
+
+    private func observePushTokens(for activity: Activity<CouchsideActivityAttributes>) {
+        pushTokenTask?.cancel()
+        pushTokenTask = Task { [weak self] in
+            for await tokenData in activity.pushTokenUpdates {
+                let hex = tokenData.map { String(format: "%02x", $0) }.joined()
+                await self?.uploadPushToken(hex: hex)
+            }
+        }
+    }
+
+    private func updateLiveActivityIfNeeded() {
+        guard let activity = currentActivity, let m = matchup else { return }
+        let state = makeContentState(from: m)
+        Task {
+            if m.status == "final" {
+                await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .default)
+                self.currentActivity = nil
+                self.liveActivityActive = false
+            } else {
+                await activity.update(ActivityContent(state: state, staleDate: nil))
+            }
+        }
+    }
+
+    private func makeContentState(from m: Matchup) -> CouchsideActivityAttributes.ContentState {
+        let yetToPlay = m.me.starters.filter { $0.state == "pre" }.count
+        let last: CouchsideActivityAttributes.ContentState.LastPlay? = lastPlay.flatMap { play in
+            guard let side = play.side, let pts = play.fantasyPoints else { return nil }
+            return .init(side: side, text: play.text, points: pts)
+        }
+        return .init(
+            me: m.me.points,
+            opp: m.opp.points,
+            winChance: m.winChance,
+            need: m.need,
+            yetToPlay: yetToPlay,
+            last: last
+        )
+    }
+
+    private func uploadPushToken(hex: String) async {
+        guard let base = normalizedBaseURL, let token = deviceToken else { return }
+        let url = base.appendingPathComponent("device/push-token")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["pushToken": hex])
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
+    private func deletePushTokenOnBridge() async {
+        guard let base = normalizedBaseURL, let token = deviceToken else { return }
+        let url = base.appendingPathComponent("device/push-token")
+        var req = URLRequest(url: url)
+        req.httpMethod = "DELETE"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
+    // MARK: - WebSocket Loop
+
+    private func listen(task: URLSessionWebSocketTask) async {
+        while !Task.isCancelled {
+            do {
+                let message = try await task.receive()
+                connectionState = .connected
+                switch message {
+                case .string(let text):
+                    handle(text: text)
+                case .data(let data):
+                    if let text = String(data: data, encoding: .utf8) {
+                        handle(text: text)
+                    }
+                @unknown default:
+                    break
+                }
+            } catch {
+                if Task.isCancelled { return }
+                connectionState = .error("Disconnected. Retrying…")
+                try? await Task.sleep(for: .seconds(4))
+                if !Task.isCancelled {
+                    connect()
+                }
+                return
+            }
+        }
+    }
+
+    private func handle(text: String) {
+        guard let data = text.data(using: .utf8),
+              let env = try? JSONDecoder().decode(ServerEnvelope.self, from: data) else {
+            return
+        }
+        switch env.t {
+        case "snapshot":
+            matchup = env.matchup
+            games = env.games ?? []
+            messages = env.chat?.recent ?? []
+            presence = env.presence ?? []
+            updateLiveActivityIfNeeded()
+        case "matchup":
+            matchup = env.matchup
+            updateLiveActivityIfNeeded()
+        case "game":
+            if let g = env.game {
+                if let idx = games.firstIndex(where: { $0.id == g.id }) {
+                    games[idx] = g
+                } else {
+                    games.append(g)
+                }
+            }
+        case "play":
+            if let p = env.play {
+                lastPlay = p
+                updateLiveActivityIfNeeded()
+            }
+        case "chat":
+            if let msg = env.message {
+                if let idx = messages.firstIndex(where: { $0.id == msg.id }) {
+                    messages[idx] = msg
+                } else {
+                    messages.append(msg)
+                }
+            }
+        case "react":
+            if let id = env.messageId, let rx = env.reactions,
+               let idx = messages.firstIndex(where: { $0.id == id }) {
+                messages[idx].reactions = rx
+            }
+        case "presence":
+            presence = env.presence ?? []
+        default:
+            break
+        }
+    }
+
+    private func sendJSON(_ obj: [String: Any], on task: URLSessionWebSocketTask) {
+        guard let data = try? JSONSerialization.data(withJSONObject: obj),
+              let text = String(data: data, encoding: .utf8) else { return }
+        task.send(.string(text)) { _ in }
+    }
+
+    // MARK: - Keychain Storage (never store tokens in UserDefaults)
+
+    private static func saveTokenToKeychain(_ token: String) {
+        let data = Data(token.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+        ]
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    private static func loadTokenFromKeychain() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var ref: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &ref) == errSecSuccess,
+              let data = ref as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func deleteTokenFromKeychain() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+}
