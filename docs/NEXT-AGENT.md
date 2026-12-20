@@ -51,6 +51,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
+| #102 | iPhone: the Live Activity is updated only when its content differs from what it shows (APNs pushes included); `connectionState` is set only when it changes | Claude ("Second performance sweep, extra high") | Draft. Compiles on `ios.yml`; ask David before merging |
 | #97 | Bridge: a returning TV gets its snapshot at once (stale-first, deltas follow); Sleeper projections share one download per week and are served stale while refreshing | Claude ("Speed up the Shield app and bridge") | Draft, waiting on CI and David's OK |
 | #98 | Shield: R8-optimized release build signed with the debug key (install `app-release.apk`; CI keeps it as an artifact); `SpoilerBuffer.displayed` keeps object identity so the overlay doesn't recompose every second; blinking dots/spinner read animation in draw | Claude ("Speed up the Shield app and bridge") | Draft. Needs a run on the Shield (playback, AC-3, VOD, overlay, pairing) before merge, since R8 is new |
 
