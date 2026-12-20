@@ -76,7 +76,6 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var isPlaying by remember { mutableStateOf(true) }
     var positionMs by remember { mutableLongStateOf(screen.startPositionMs) }
     var durationMs by remember { mutableLongStateOf(0L) }
-    var exitConfirm by remember { mutableStateOf(false) }
     var trackMenuOpen by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1.0f) }
     var sleepRemainingSec by remember { mutableStateOf<Int?>(null) }
@@ -209,7 +208,8 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         if (showUpNext) {
             upNextDismissed = true
         } else {
-            exitConfirm = true
+            persistProgress()
+            onClose()
         }
     }
 
@@ -435,22 +435,6 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             title = "Audio, Subtitles & Playback",
             actions = actions,
             onDismiss = { trackMenuOpen = false },
-            focused = 0,
-        )
-    }
-
-    if (exitConfirm) {
-        ActionMenu(
-            title = "Leave $currentTitle?",
-            actions = listOf(
-                MenuAction("Keep watching") { exitConfirm = false },
-                MenuAction("Exit player") {
-                    exitConfirm = false
-                    persistProgress()
-                    onClose()
-                },
-            ),
-            onDismiss = { exitConfirm = false },
             focused = 0,
         )
     }

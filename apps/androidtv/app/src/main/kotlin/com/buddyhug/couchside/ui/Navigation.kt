@@ -1,18 +1,22 @@
 package com.buddyhug.couchside.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
@@ -166,7 +170,11 @@ class Navigator(private val states: SaveableStateHolder) {
 fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val states = rememberSaveableStateHolder()
     val navigator = remember(states) { Navigator(states) }
+    val activity = LocalContext.current as? Activity
+    var confirmExitApp by remember { mutableStateOf(false) }
+
     BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
+    BackHandler(enabled = !navigator.canGoBack) { confirmExitApp = true }
 
     val entry = navigator.current
     Box(Modifier.fillMaxSize().background(Palette.background)) {
@@ -174,6 +182,20 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             states.SaveableStateProvider(entry.id) {
                 ScreenContent(entry.screen, model, fantasy, http, navigator)
             }
+        }
+        if (confirmExitApp) {
+            ActionMenu(
+                title = "Exit Couchside?",
+                actions = listOf(
+                    MenuAction("Stay in Couchside") { confirmExitApp = false },
+                    MenuAction("Exit app") {
+                        confirmExitApp = false
+                        activity?.finish()
+                    },
+                ),
+                onDismiss = { confirmExitApp = false },
+                focused = 0,
+            )
         }
     }
 }
