@@ -95,7 +95,12 @@ export class EspnLeagues implements MatchupReader {
     return value;
   }
 
-  #boxscore(deviceId: string, leagueId: string, week: number, matchupPeriodId: number): Promise<EspnLeague> {
+  /** One week's boxscores for a league, kept briefly. With a device, read with its cookies if it has them. */
+  readBoxscores(leagueId: string, week: number, matchupPeriodId: number, deviceId?: string): Promise<EspnLeague> {
+    return this.#boxscore(deviceId, leagueId, week, matchupPeriodId);
+  }
+
+  #boxscore(deviceId: string | undefined, leagueId: string, week: number, matchupPeriodId: number): Promise<EspnLeague> {
     const season = this.#season();
     const { cookies, scope } = this.#scope(deviceId);
     const key = `${scope}:${season}:${leagueId}:${week}:${matchupPeriodId}`;

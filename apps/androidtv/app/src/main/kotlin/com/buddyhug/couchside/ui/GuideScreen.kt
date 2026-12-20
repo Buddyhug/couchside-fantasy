@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -48,6 +49,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -251,15 +253,26 @@ fun GuideScreen(
     }
 }
 
+/**
+ * The guide grid itself. [embedded] when it sits beside Live TV's
+ * categories: Left on a row's first program and Up on the first channel
+ * then move the focus out of the grid, to the categories and the
+ * Channels | Guide switch. The grid takes the focus as it shows only when
+ * [takeFocus], so moving through the categories doesn't pull it in.
+ */
 @Composable
-private fun GuideGridView(
+internal fun GuideGridView(
     screen: Screen.Guide,
     model: AppModel,
     fantasyState: FantasyState,
     source: SourceConfig,
     channels: List<LiveChannel>,
     onPlay: (Int) -> Unit,
+    embedded: Boolean = false,
+    takeFocus: Boolean = true,
+    onFocusTaken: () -> Unit = {},
 ) {
+    val focusManager = LocalFocusManager.current
     val zone = remember { ZoneId.systemDefault() }
     val times = rememberTimeFormatter()
     val now = rememberMinuteClock().value
@@ -307,9 +320,17 @@ private fun GuideGridView(
             Key.ChannelDown, Key.PageDown, Key.ButtonR1 -> if (down) move(GuideGrid.page(focus(), pageRows(), channels.size), sideways = false)
             Key.MediaRewind -> if (down) jump(JUMP.negated())
             Key.MediaFastForward -> if (down) jump(JUMP)
-            Key.DirectionLeft -> if (down) focus().let { move(GuideGrid.left(cellsOf(it.row), it), sideways = true) }
+            Key.DirectionLeft -> if (down) {
+                focus().let {
+                    val next = GuideGrid.left(cellsOf(it.row), it)
+                    if (next == null && embedded) focusManager.moveFocus(FocusDirection.Left) else move(next, sideways = true)
+                }
+            }
             Key.DirectionRight -> if (down) focus().let { move(GuideGrid.right(cellsOf(it.row), it), sideways = true) }
-            Key.DirectionUp -> if (down) move(GuideGrid.vertical(focus(), -1, channels.size), sideways = false)
+            Key.DirectionUp -> if (down) {
+                val next = GuideGrid.vertical(focus(), -1, channels.size)
+                if (next == null && embedded) focusManager.moveFocus(FocusDirection.Up) else move(next, sideways = false)
+            }
             Key.DirectionDown -> if (down) move(GuideGrid.vertical(focus(), 1, channels.size), sideways = false)
             // On release, as a click is, so the player doesn't see the press end.
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (event.type == KeyEventType.KeyUp) onPlay(focus().row)
@@ -325,9 +346,11 @@ private fun GuideGridView(
 
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
+        if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
         try {
             requester.requestFocus()
+            onFocusTaken()
         } catch (e: IllegalStateException) {
             // Gone before it could take focus.
         }

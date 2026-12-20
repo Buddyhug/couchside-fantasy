@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { openDb } from '../src/db/index.js';
-import { fetchYahooStandings } from '../src/league/standings.js';
+import type { EspnLeague } from '../src/espn/api.js';
+import { fetchEspnStandings, fetchYahooStandings } from '../src/league/standings.js';
 import { DemoLeague } from '../src/replay/demo-league.js';
 import type { YahooReads } from '../src/yahoo/api.js';
 import type { JsonObject } from '../src/yahoo/json.js';
@@ -160,5 +161,49 @@ describe('League Standings API', () => {
     expect(res?.leagueName).toBe('Doo Doo & Chuckles');
     expect(res?.standings[0]).toMatchObject({ rank: 1, teamName: 'Chuckles', wins: 11, losses: 2, streak: 'W5' });
     expect(res?.matchups[0]).toMatchObject({ homeTeam: 'Chuckles', awayTeam: 'Doo Doo', homePoints: 112.4, awayPoints: 98.6, status: 'live' });
+  });
+
+  it('parses real ESPN league standings and weekly matchups from fixtures with isDemo=false', async () => {
+    const league2018 = JSON.parse(
+      readFileSync(new URL('./fixtures/espn/league-2018.json', import.meta.url), 'utf8'),
+    ) as EspnLeague;
+    const box2018 = JSON.parse(
+      readFileSync(new URL('./fixtures/espn/boxscore-2018-week13.json', import.meta.url), 'utf8'),
+    ) as EspnLeague;
+    const week13League: EspnLeague = {
+      ...league2018,
+      scoringPeriodId: 13,
+      status: { ...league2018.status, currentMatchupPeriod: 13, latestScoringPeriod: 13 },
+      teams: league2018.teams?.map((t) =>
+        t.id === 11
+          ? { ...t, record: { overall: { wins: 10, losses: 3, ties: 0, pointsFor: 2097.92, pointsAgainst: 1710.5, streakType: 'WIN', streakLength: 3 } } }
+          : t,
+      ),
+    };
+    const fakeEspn = {
+      read: async () => week13League,
+      readBoxscores: async () => box2018,
+    };
+
+    const res = await fetchEspnStandings(fakeEspn, 'espn:368876', 'tv-1');
+    expect(res).not.toBeNull();
+    expect(res?.isDemo).toBe(false);
+    expect(res?.leagueName).toBe('Couch & Co. League');
+    expect(res?.week).toBe(13);
+    expect(res?.playoffTeams).toBe(6);
+    expect(res?.standings).toHaveLength(10);
+    expect(res?.standings[0]).toMatchObject({
+      rank: 1,
+      teamId: 'espn:368876.t.11',
+      teamName: "Couch's Best",
+      wins: 10,
+      losses: 3,
+      pointsFor: 2097.92,
+      pointsAgainst: 1710.5,
+      streak: 'W3',
+      playoffSeed: true,
+    });
+    expect(res?.standings[6]?.playoffSeed).toBe(false);
+    expect(res?.matchups.some((m) => m.homeTeam === 'Sofa Kings' && m.awayTeam === "Couch's Best" && m.homePoints === 151.8 && m.awayPoints === 128)).toBe(true);
   });
 });

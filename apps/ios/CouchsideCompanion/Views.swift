@@ -64,6 +64,7 @@ struct ConnectView: View {
 
 struct MatchupView: View {
     @Bindable var client: BridgeClient
+    @State private var showEspnLeagues = false
 
     var body: some View {
         let accent = client.leagueTheme
@@ -186,8 +187,24 @@ struct MatchupView: View {
                         .labelsHidden()
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Sign Out", role: .destructive) { client.signOut() }
+                    Menu {
+                        Button {
+                            showEspnLeagues = true
+                        } label: {
+                            Label("ESPN Leagues", systemImage: "sportscourt")
+                        }
+                        Button(role: .destructive) {
+                            client.signOut()
+                        } label: {
+                            Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
                 }
+            }
+            .sheet(isPresented: $showEspnLeagues) {
+                EspnLeaguesView(client: client)
             }
         }
     }
