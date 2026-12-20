@@ -234,8 +234,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             FantasyGuide.sourceMatches(it.sourceId, source.kind, source.id) && channel.matchesBridge(it)
         }?.gameId ?: program?.let { GameMatch.gameFor(it.title, it.summary, fantasyState.games.values)?.id }
     }
-    val guideCards = remember(fantasyState.games, matchup, fantasyState.matches) {
-        FantasyGuide.cards(fantasyState.games.values, matchup, fantasyState.matches)
+    val guideCards = remember(fantasyState.games, matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey) {
+        FantasyGuide.cards(fantasyState.games.values, matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey)
     }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
     var multiviewFocus by rememberSaveable { mutableIntStateOf(0) }

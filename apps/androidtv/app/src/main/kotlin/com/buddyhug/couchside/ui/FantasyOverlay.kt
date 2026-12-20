@@ -1162,23 +1162,25 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (card.mine.isNotEmpty() && card.opp.isNotEmpty()) {
+            if (card.yours.isNotEmpty() && card.theirs.isNotEmpty()) {
                 Spacer(Modifier.width(u.dp(8f)))
-                Text("⚡ ${card.mine.size}v${card.opp.size}", color = c.accent2, fontSize = u.sp(11.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            } else if (card.mine.isNotEmpty()) {
+                Text("⚡ ${card.yours.size}v${card.theirs.size}", color = c.accent2, fontSize = u.sp(11.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            } else if (card.yours.isNotEmpty()) {
                 Spacer(Modifier.width(u.dp(8f)))
-                Text("${card.mine.size} yours", color = c.accent, fontSize = u.sp(12f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("${card.yours.size} yours", color = c.accent, fontSize = u.sp(12f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
         }
         Spacer(Modifier.height(u.dp(10f)))
-        val chips = card.mine.map { it to true } + card.opp.map { it to false }
+        // HANDOFF 4.10: another followed team's player carries that team's tag, as the mockup's superscript.
+        val chips = card.yours.map { it to true } + card.theirs.map { it to false }
         if (chips.isNotEmpty()) {
             val shown = chips.take(4)
             Row(horizontalArrangement = Arrangement.spacedBy(u.dp(5f)), verticalAlignment = Alignment.CenterVertically) {
-                for ((player, mine) in shown) {
+                for ((entry, mine) in shown) {
                     val fg = if (mine) c.accent else c.opp
+                    val tag = if (entry.active) "" else entry.tags.joinToString(" · ")
                     Text(
-                        FantasyGuide.shortName(player.name),
+                        if (tag.isEmpty()) FantasyGuide.shortName(entry.player.name) else "${FantasyGuide.shortName(entry.player.name)} · $tag",
                         color = fg,
                         fontSize = u.sp(10.5f),
                         fontWeight = FontWeight.Bold,

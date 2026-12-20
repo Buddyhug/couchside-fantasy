@@ -15,9 +15,26 @@ data class FantasyGuideCard(
     val opp: List<FantasyPlayer>,
     /** Matched channels from the bridge, best first. Empty when no source matched. */
     val matches: List<ChannelMatch>,
+    /**
+     * Every followed team's starters in this game (HANDOFF 4.10), each player once: the active
+     * team's first, then the others', tagged with their team. Just [mine] with one team.
+     */
+    val yours: List<GuidePlayer> = mine.map { GuidePlayer(it, active = true) },
+    /** The same for the followed teams' opponents. */
+    val theirs: List<GuidePlayer> = opp.map { GuidePlayer(it, active = true) },
 ) {
     val bestMatch: ChannelMatch? get() = matches.firstOrNull()
 }
+
+/**
+ * A player chip on a guide card. [active] when the player is the active team's; otherwise
+ * [tags] names the followed teams they're on, as the mockup's superscript does.
+ */
+data class GuidePlayer(
+    val player: FantasyPlayer,
+    val active: Boolean,
+    val tags: List<String> = emptyList(),
+)
 
 /**
  * The Fantasy Guide strip's ranking and labels (HANDOFF §1, §4.2, §4.3; mockup's `renderChips()`).
@@ -30,17 +47,27 @@ object FantasyGuide {
      * Every game in [games], ranked by how many of your starters are in it (and your
      * opponent's), with live games ahead of pregame and final ones — matching the mockup's
      * `(pre || final ? -10 : 0) + mine * 3 + opp` score, with deterministic tie-breakers.
+     * With several followed [teams] (HANDOFF 4.10), every team counts: a game ranks by the
+     * distinct players in it from all of them, yours above opponents'. [matchup] is the
+     * active team's, as shown; [teams] supplies the others.
      */
     fun cards(
         games: Collection<Game>,
         matchup: Matchup?,
         matches: List<ChannelMatch>,
+        teams: List<FollowedTeam> = emptyList(),
+        activeTeamKey: String? = null,
     ): List<FantasyGuideCard> {
         val byGame = matches.groupBy { it.gameId }
+        val others = teams.filter { it.teamKey != activeTeamKey && it.matchup != null }
         return games.map { game ->
             val mine = matchup?.me?.startersIn(game.id) ?: emptyList()
             val opp = matchup?.opp?.startersIn(game.id) ?: emptyList()
-            FantasyGuideCard(game, mine, opp, byGame[game.id].orEmpty())
+            FantasyGuideCard(
+                game, mine, opp, byGame[game.id].orEmpty(),
+                yours = tagged(game.id, mine, others) { it.me },
+                theirs = tagged(game.id, opp, others) { it.opp },
+            )
         }.sortedWith(
             compareByDescending<FantasyGuideCard> { score(it) }
                 .thenBy { statusOrder(it.game.status) }
@@ -49,11 +76,50 @@ object FantasyGuide {
         )
     }
 
+    /**
+     * The active team's players, then each other team's not already listed, tagged with that
+     * team. The same player on two teams is one chip: until the player crosswalk (HANDOFF 4.11)
+     * matches players across providers, by name and NFL team.
+     */
+    private fun tagged(
+        gameId: String,
+        active: List<FantasyPlayer>,
+        others: List<FollowedTeam>,
+        side: (Matchup) -> FantasyTeam,
+    ): List<GuidePlayer> {
+        val out = LinkedHashMap<String, GuidePlayer>()
+        for (p in active) out[playerKey(p)] = GuidePlayer(p, active = true)
+        for (team in others) {
+            val tag = teamTag(team)
+            for (p in side(team.matchup ?: continue).startersIn(gameId)) {
+                val key = playerKey(p)
+                val seen = out[key]
+                out[key] = when {
+                    seen == null -> GuidePlayer(p, active = false, tags = listOf(tag))
+                    seen.active || tag in seen.tags -> seen
+                    else -> seen.copy(tags = seen.tags + tag)
+                }
+            }
+        }
+        return out.values.toList()
+    }
+
+    private fun playerKey(p: FantasyPlayer): String =
+        "${p.name.trim().lowercase(Locale.US)}|${p.nflTeam.uppercase(Locale.US)}"
+
+    /** A followed team's tag on a chip: its league's name, kept short ("Dynasty Leag…"). */
+    fun teamTag(team: FollowedTeam): String {
+        val name = team.matchup?.leagueName?.takeIf { it.isNotBlank() } ?: TeamSwitcher.name(team)
+        return if (name.length <= TAG_MAX) name else name.take(TAG_MAX - 1).trimEnd() + "…"
+    }
+
+    private const val TAG_MAX = 12
+
     private fun score(card: FantasyGuideCard): Int {
-        val base = (if (card.game.isOn) 0 else -10) + card.mine.size * 3 + card.opp.size
+        val base = (if (card.game.isOn) 0 else -10) + card.yours.size * 3 + card.theirs.size
         if (!card.game.isOn) return base
-        val myRz = card.mine.any { it.state == PlayerState.RedZone }
-        val oppRz = card.opp.any { it.state == PlayerState.RedZone }
+        val myRz = card.yours.any { it.player.state == PlayerState.RedZone }
+        val oppRz = card.theirs.any { it.player.state == PlayerState.RedZone }
         return base + (if (myRz) 4 else 0) + (if (oppRz) 2 else 0)
     }
 
