@@ -53,6 +53,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 |---|---|---|---|
 | #97 | Bridge: a returning TV gets its snapshot at once (stale-first, deltas follow); Sleeper projections share one download per week and are served stale while refreshing | Claude ("Speed up the Shield app and bridge") | Draft, waiting on CI and David's OK |
 | #98 | Shield: R8-optimized release build signed with the debug key (install `app-release.apk`; CI keeps it as an artifact); `SpoilerBuffer.displayed` keeps object identity so the overlay doesn't recompose every second; blinking dots/spinner read animation in draw | Claude ("Speed up the Shield app and bridge") | Draft. Needs a run on the Shield (playback, AC-3, VOD, overlay, pairing) before merge, since R8 is new |
+| #101 | Shield Live TV as one screen (categories, channels, muted preview, Channels/Guide switch), `LiveTvScreen.kt`; replaces Live TV's folder list | Claude ("Overhaul Live TV and TV guide") | Open, waiting on CI and David's OK |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
