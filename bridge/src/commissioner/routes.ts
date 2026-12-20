@@ -1,12 +1,14 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { COMMISSIONER_CATEGORIES, SIDE_BET_STATUSES, type CommissionerCategory, type CommissionerStore, type SideBetStatus } from './store.js';
 import { commissionerWebPage } from './page.js';
+import { PinGuard, pinOf, type PinCheck } from './pin.js';
 
 export type CommissionerRouteDeps = {
   store: CommissionerStore;
   /** COMMISSIONER_PIN. Without it, nothing that only the commissioner may do is allowed. */
   pin?: string;
+  /** Checks the PIN and locks out guessing. Shared with the standings route; made from `pin` when left out. */
+  pinGuard?: PinGuard;
   /** A paired TV or phone's device ID from its bearer token, or null. */
   authenticateDevice?: (req: FastifyRequest) => string | null;
   /** A leaguemate signed in on the chat page (Yahoo session cookie): an ID for them, or null. */
@@ -19,19 +21,18 @@ type Caller = { role: 'commissioner' | 'device' | 'member'; id: string };
 
 export function registerCommissionerRoutes(
   app: FastifyInstance,
-  { store, pin, authenticateDevice, authenticateMember, onBroadcast }: CommissionerRouteDeps,
+  { store, pin, pinGuard, authenticateDevice, authenticateMember, onBroadcast }: CommissionerRouteDeps,
 ): void {
-  const pinMatches = (req: FastifyRequest, bodyPin?: unknown): boolean => {
-    if (!pin) return false;
-    const headerPin = typeof req.headers['x-commissioner-pin'] === 'string' ? req.headers['x-commissioner-pin'] : undefined;
-    const provided = headerPin ?? (typeof bodyPin === 'string' ? bodyPin : '');
-    const a = Buffer.from(provided);
-    const b = Buffer.from(pin);
-    return a.length === b.length && timingSafeEqual(a, b);
-  };
+  const guard = pinGuard ?? new PinGuard(pin ? { pin } : {});
+  const checkPin = (req: FastifyRequest, bodyPin?: unknown) => guard.check(req.ip, pinOf(req.headers, bodyPin));
+  const tooMany = (reply: FastifyReply, retryAfterSec: number) =>
+    void reply
+      .code(429)
+      .header('Retry-After', String(retryAfterSec))
+      .send({ error: 'too_many_pin_attempts', message: 'Too many wrong PINs. Try again in a few minutes.' });
 
-  const caller = (req: FastifyRequest, bodyPin?: unknown): Caller | null => {
-    if (pinMatches(req, bodyPin)) return { role: 'commissioner', id: 'commissioner' };
+  const caller = (req: FastifyRequest, pinResult: PinCheck): Caller | null => {
+    if (pinResult.result === 'ok') return { role: 'commissioner', id: 'commissioner' };
     const device = authenticateDevice?.(req);
     if (device) return { role: 'device', id: `device:${device}` };
     const member = authenticateMember?.(req);
@@ -41,8 +42,13 @@ export function registerCommissionerRoutes(
 
   /** Posts, polls and deleting bets: the commissioner only, which needs COMMISSIONER_PIN set. */
   const commissionerOnly = (req: FastifyRequest, reply: FastifyReply, bodyPin?: unknown): boolean => {
-    if (pinMatches(req, bodyPin)) return true;
-    void (pin
+    const checked = checkPin(req, bodyPin);
+    if (checked.result === 'ok') return true;
+    if (checked.result === 'locked') {
+      tooMany(reply, checked.retryAfterSec);
+      return false;
+    }
+    void (guard.enabled
       ? reply.code(403).send({ error: 'Invalid Commissioner PIN' })
       : reply.code(403).send({ error: 'commissioner_disabled', message: "Set COMMISSIONER_PIN in the bridge's .env to post, run polls or remove bets." }));
     return false;
@@ -50,8 +56,10 @@ export function registerCommissionerRoutes(
 
   /** Reading, voting and side bets: the commissioner, a paired device, or a signed-in leaguemate. */
   const leagueOnly = (req: FastifyRequest, reply: FastifyReply, bodyPin?: unknown): Caller | null => {
-    const who = caller(req, bodyPin);
-    if (!who) void reply.code(401).send({ error: 'unauthorized', message: 'Pair this device, sign in on the chat page, or enter the Commissioner PIN.' });
+    const checked = checkPin(req, bodyPin);
+    const who = caller(req, checked);
+    if (!who && checked.result === 'locked') tooMany(reply, checked.retryAfterSec);
+    else if (!who) void reply.code(401).send({ error: 'unauthorized', message: 'Pair this device, sign in on the chat page, or enter the Commissioner PIN.' });
     return who;
   };
 

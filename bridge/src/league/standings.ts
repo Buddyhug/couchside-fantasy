@@ -1,9 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from '../db/index.js';
 import { LEAGUE_KEY, type YahooReads } from '../yahoo/api.js';
 import { child, isObject, members, number, resource, text } from '../yahoo/json.js';
 import type { Fetch } from '../yahoo/oauth.js';
+import { PinGuard, pinOf } from '../commissioner/pin.js';
 
 export type StandingRow = {
   rank: number;
@@ -255,19 +255,14 @@ export function registerStandingsRoutes(
     authenticate?: (req: FastifyRequest) => string | null;
     /** COMMISSIONER_PIN: lets the Commissioner's Room web page read standings for Power Rankings. */
     commissionerPin?: string;
+    /** Shared with the Commissioner's Room, so wrong PINs count against one limit. Made from `commissionerPin` when left out. */
+    pinGuard?: PinGuard;
     db?: Db;
   },
 ): void {
   const fetchFn = opts.fetch ?? globalThis.fetch;
 
-  const pinMatches = (req: FastifyRequest): boolean => {
-    const pin = opts.commissionerPin;
-    const given = req.headers['x-commissioner-pin'];
-    if (!pin || typeof given !== 'string') return false;
-    const a = Buffer.from(given);
-    const b = Buffer.from(pin);
-    return a.length === b.length && timingSafeEqual(a, b);
-  };
+  const guard = opts.pinGuard ?? new PinGuard(opts.commissionerPin ? { pin: opts.commissionerPin } : {});
 
   const unavailable = { error: 'standings_unavailable', message: 'The league site did not answer. Try again in a minute.' };
 
@@ -279,7 +274,14 @@ export function registerStandingsRoutes(
     // Only a paired device, or the commissioner with the PIN. Standings used to answer anyone,
     // reading Yahoo with whichever TV had been active last.
     const deviceId = opts.authenticate?.(req) ?? null;
-    const commissioner = !deviceId && pinMatches(req);
+    const checked = deviceId ? undefined : guard.check(req.ip, pinOf(req.headers));
+    const commissioner = checked?.result === 'ok';
+    if (checked?.result === 'locked') {
+      return reply
+        .code(429)
+        .header('Retry-After', String(checked.retryAfterSec))
+        .send({ error: 'too_many_pin_attempts', message: 'Too many wrong PINs. Try again in a few minutes.' });
+    }
     if (!deviceId && !commissioner) {
       return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device, or enter the Commissioner PIN.' });
     }
