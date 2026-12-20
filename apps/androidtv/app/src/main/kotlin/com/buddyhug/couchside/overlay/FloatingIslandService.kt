@@ -281,15 +281,15 @@ class FloatingIslandService : Service() {
         val state = spoilerBuffer.displayed(raw, delaySec, Instant.now())
         val matchup = state.matchup
         if (matchup == null) {
-            container.visibility = View.GONE
+            container.showing(View.GONE)
             return
         }
-        container.visibility = View.VISIBLE
+        container.showing(View.VISIBLE)
         val marks = settings.leagueTheme
         val leftMark = if (marks) "😂 " else ""
         val rightMark = if (marks) " 💩" else ""
-        scoreView?.text = "$leftMark${FantasyText.points(matchup.me.points)} – ${FantasyText.points(matchup.opp.points)}$rightMark"
-        metaView?.text = "${matchup.winChance}% WIN"
+        scoreView?.showing("$leftMark${FantasyText.points(matchup.me.points)} – ${FantasyText.points(matchup.opp.points)}$rightMark")
+        metaView?.showing("${matchup.winChance}% WIN")
 
         val redZoneStarter = matchup.me.starters.firstOrNull { it.state == PlayerState.RedZone }
         val latestScore = state.changes.firstOrNull()
@@ -300,12 +300,23 @@ class FloatingIslandService : Service() {
         }
         alertView?.apply {
             if (line != null) {
-                text = line
-                visibility = View.VISIBLE
+                showing(line)
+                showing(View.VISIBLE)
             } else {
-                visibility = View.GONE
+                showing(View.GONE)
             }
         }
+    }
+
+    // This runs every second over whatever app is in front. Setting a TextView's text, even to
+    // the same words, makes Android measure and lay the island out again, so only what changed
+    // is set.
+    private fun TextView.showing(value: String) {
+        if (text?.toString() != value) text = value
+    }
+
+    private fun View.showing(value: Int) {
+        if (visibility != value) visibility = value
     }
 
     private fun gravityFor(spot: IslandSpot): Int = when (spot) {

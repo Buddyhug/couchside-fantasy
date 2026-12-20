@@ -194,18 +194,33 @@ class SpoilerBuffer(private val maxHistoryPerStream: Int = 120) {
         val hiddenChatCount = (raw.chat.size - shownChat.size).coerceAtLeast(0)
         val shownUnread = (raw.unreadChat - hiddenChatCount).coerceAtLeast(0)
 
-        return raw.copy(
-            matchup = shownMatchup,
-            teams = shownTeams,
-            games = shownGames,
-            plays = shownPlays,
-            changes = shownChanges,
-            chat = shownChat,
+        // The player asks for this view every second while the overlay shows. Each piece that
+        // reads the same as last time is handed back as the same object, and the whole view too
+        // when nothing moved, so Compose skips the panel, lineups and scorebug instead of
+        // redrawing all of them every second over the video.
+        val last = lastShown
+        val shown = raw.copy(
+            matchup = same(shownMatchup, last?.matchup),
+            teams = same(shownTeams, last?.teams),
+            games = same(shownGames, last?.games),
+            plays = same(shownPlays, last?.plays),
+            changes = same(shownChanges, last?.changes),
+            chat = same(shownChat, last?.chat),
             unreadChat = shownUnread,
         )
+        if (last != null && shown == last) return last
+        lastShown = shown
+        return shown
     }
 
+    /** The view [displayed] gave last, handed back while it reads the same. */
+    private var lastShown: FantasyState? = null
+
+    /** [previous] when it reads the same as [current], so the caller keeps one object. */
+    private fun <T> same(current: T, previous: T?): T = if (previous != null && previous == current) previous else current
+
     fun clear() {
+        lastShown = null
         matchupKey = null
         matchupHistory.clear()
         gameHistory.clear()

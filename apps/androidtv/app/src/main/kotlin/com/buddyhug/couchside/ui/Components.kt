@@ -39,7 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -276,9 +276,12 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
 @Composable
 fun Spinner(modifier: Modifier = Modifier.size(28.dp)) {
     val turning = rememberInfiniteTransition(label = "spinner")
-    val angle by turning.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
-    Canvas(modifier.rotate(angle)) {
-        drawArc(Palette.accent, 0f, 270f, useCenter = false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+    val angle = turning.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
+    // The angle is read while drawing, so the spinner redraws each frame without recomposing.
+    Canvas(modifier) {
+        rotate(angle.value) {
+            drawArc(Palette.accent, 0f, 270f, useCenter = false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        }
     }
 }
 
