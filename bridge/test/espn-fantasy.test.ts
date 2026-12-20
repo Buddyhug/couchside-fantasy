@@ -6,6 +6,7 @@ import { currentPeriod, EspnLeagues, nflSeason } from '../src/espn/adapter.js';
 import { EspnApiError, EspnFantasyApi, type EspnLeague } from '../src/espn/api.js';
 import { leagueSettings, teamName } from '../src/espn/parse.js';
 import { registerEspnRoutes } from '../src/espn/routes.js';
+import { LiveHub } from '../src/live/hub.js';
 import { scoreProjection } from '../src/projections/sleeper.js';
 import { espnProvider, yahooProvider } from '../src/providers/adapters.js';
 import { Providers } from '../src/providers/registry.js';
@@ -218,16 +219,47 @@ describe('EspnLeagues', () => {
     expect(calls.filter((c) => c.kind === 'boxscores')).toEqual([{ kind: 'boxscores', season: '2018', leagueId: '368876', week: 13, period: 13 }]);
     const mine = full.me.roster;
     expect(mine).toHaveLength(15);
-    expect(mine.find((p) => p.name === 'Patrick Mahomes')).toEqual({ id: 'espn.p.3139477', name: 'Patrick Mahomes', pos: 'QB', slot: 'QB', nflTeam: 'KC', points: 41 });
+    const mahomes = mine.find((p) => p.name === 'Patrick Mahomes');
+    expect(mahomes).toMatchObject({ id: 'espn.p.3139477', name: 'Patrick Mahomes', pos: 'QB', slot: 'QB', nflTeam: 'KC', points: 41 });
+    expect(mahomes?.projected).toBeGreaterThan(20);
     expect(mine.find((p) => p.name === 'Adam Humphries')).toMatchObject({ pos: 'WR', slot: 'FLEX', nflTeam: 'TB', points: 19.1 });
     expect(mine.find((p) => p.name === 'Redskins D/ST')).toMatchObject({ pos: 'DEF', slot: 'BN', nflTeam: 'WSH' });
     expect(mine.find((p) => p.name === 'Greg Zuerlein')).toMatchObject({ pos: 'K', slot: 'K', nflTeam: 'LAR' });
     expect(mine.find((p) => p.name === 'Marlon Mack')).toMatchObject({ slot: 'BN', status: 'Q' });
-    // The starters add up to ESPN's score for the team.
+    // The starters add up to ESPN's score for the team, and carry ESPN's per-player projections.
     const starters = mine.filter((p) => p.slot !== 'BN' && p.slot !== 'IR');
     expect(starters).toHaveLength(9);
     expect(Math.round(starters.reduce((sum, p) => sum + p.points, 0) * 10) / 10).toBe(151.8);
+    expect(starters.every((p) => typeof p.projected === 'number')).toBe(true);
     expect(full.opp.roster.length).toBeGreaterThan(9);
+  });
+
+  it('LiveHub uses ESPN native per-player projections and only asks fallback ProjectionSource for players missing one', async () => {
+    const { espn } = setup();
+    const asked: string[][] = [];
+    const fallbackProjections = {
+      projections: async (req: { players: readonly { id: string }[] }) => {
+        asked.push(req.players.map((p) => p.id));
+        return new Map(req.players.map((p) => [p.id, 9.5]));
+      },
+    };
+    const hub = new LiveHub({
+      yahoo: espn,
+      following: () => ({ leagueId: 'espn:368876', teamId: 'espn:368876.t.2' }),
+      projections: fallbackProjections,
+      log: { warn: () => undefined },
+      cadence: { rostersMs: 60_000 },
+    });
+    const sent: string[] = [];
+    const socket = { readyState: 1, send: (msg: string) => sent.push(msg), once: () => undefined, close: () => undefined } as unknown as Parameters<LiveHub['connect']>[0];
+    await hub.connect(socket, 'tv1');
+    hub.close();
+
+    const snap = JSON.parse(sent[0]!) as { matchup: { me: { roster: Array<{ name: string; projected: number | null }> } } };
+    const mahomes = snap.matchup.me.roster.find((p) => p.name === 'Patrick Mahomes');
+    expect(mahomes?.projected).toBeGreaterThan(20);
+    // Fallback source was never asked for Mahomes since ESPN sent his native projection.
+    expect(asked.flat()).not.toContain('espn.p.3139477');
   });
 
   it('finds the team on the away side too, and answers null for a team with no matchup', async () => {

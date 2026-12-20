@@ -261,6 +261,7 @@ function toPlayer(entry: EspnRosterEntry, week: number): YahooPlayer {
   const pos = (player?.defaultPositionId !== undefined && POSITIONS[player.defaultPositionId]) || '';
   const status = injury(player?.injuryStatus);
   const name = player?.fullName?.trim() || [player?.firstName, player?.lastName].filter(Boolean).join(' ').trim() || String(entry.playerId);
+  const proj = weekTotal(player, week, 1);
   return {
     id: espnPlayerId(entry.playerId),
     name,
@@ -268,6 +269,7 @@ function toPlayer(entry: EspnRosterEntry, week: number): YahooPlayer {
     slot: SLOTS[entry.lineupSlotId] ?? 'BN',
     nflTeam: proTeam(player?.proTeamId),
     points: round1(pool?.appliedStatTotal ?? weekTotal(player, week, 0) ?? 0),
+    ...(proj !== undefined && Number.isFinite(proj) ? { projected: round1(proj) } : {}),
     ...(status ? { status } : {}),
   };
 }
