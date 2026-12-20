@@ -45,7 +45,11 @@ sealed interface Screen {
     }
 
     /** The same channels in the guide grid, with what's on over the next hours. */
-    class Guide(val sourceId: String, val content: ChannelListContent) : Screen {
+    class Guide(
+        val sourceId: String,
+        val content: ChannelListContent,
+        val startAll: Boolean = false,
+    ) : Screen {
         /** The focused channel: the one played last, or the one that had focus. */
         val focusKey: MutableState<String?> = mutableStateOf(null)
 

@@ -155,13 +155,17 @@ fun GuideScreen(
         return
     }
     val edits = model.edits(source)
-    val initialCategory: GuideCategory = remember(screen.content, edits) {
-        when (val c = screen.content) {
-            ChannelListContent.Favorites -> GuideCategory.Favorites
-            is ChannelListContent.Folder -> GuideCategory.Folder(
-                c.folder,
-                edits.folderNames[c.folder.id] ?: c.folder.name,
-            )
+    val initialCategory: GuideCategory = remember(screen.content, screen.startAll, edits) {
+        if (screen.startAll) {
+            GuideCategory.All
+        } else {
+            when (val c = screen.content) {
+                ChannelListContent.Favorites -> GuideCategory.Favorites
+                is ChannelListContent.Folder -> GuideCategory.Folder(
+                    c.folder,
+                    edits.folderNames[c.folder.id] ?: c.folder.name,
+                )
+            }
         }
     }
     var activeCategory by remember { mutableStateOf(initialCategory) }
