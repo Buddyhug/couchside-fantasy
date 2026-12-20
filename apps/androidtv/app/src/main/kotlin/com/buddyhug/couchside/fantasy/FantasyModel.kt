@@ -426,6 +426,8 @@ class FantasyModel(
 
     fun setAutoFollow(on: Boolean) = update { it.copy(autoFollow = on) }
 
+    fun setCycleTeams(on: Boolean) = update { it.copy(cycleTeams = on) }
+
     fun setAutoFollowOpponents(on: Boolean) = update { it.copy(autoFollowOpponents = on) }
 
     fun setSpoilerShield(on: Boolean) = update { it.copy(spoilerShield = on) }

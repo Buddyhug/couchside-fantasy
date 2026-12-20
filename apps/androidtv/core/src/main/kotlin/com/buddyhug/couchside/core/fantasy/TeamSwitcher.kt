@@ -15,6 +15,34 @@ object TeamSwitcher {
     /** How long the island shows the new team's name after a switch, as the mockup does. */
     const val NAME_FLASH_MS = 2_600L
 
+    /** How often Cycle teams moves on to the next team that's playing. */
+    const val CYCLE_MS = 10_000L
+
+    /**
+     * Cycle teams' next stop (HANDOFF 4.10): the next followed team, after the active one and
+     * going round, with a starter playing now. Null unless two or more are playing, so it
+     * stays put on a quiet Sunday morning or with one game left.
+     */
+    fun nextLive(state: FantasyState): String? {
+        val teams = state.teams
+        if (teams.count { isLive(it) } < 2) return null
+        val at = teams.indexOfFirst { it.teamKey == state.activeTeamKey }.coerceAtLeast(0)
+        return (1 until teams.size).asSequence()
+            .map { teams[(at + it) % teams.size] }
+            .firstOrNull { isLive(it) }
+            ?.teamKey
+    }
+
+    /** The toast for turning Cycle teams on or off, worded as the mockup's. */
+    fun cycleToggle(on: Boolean, now: java.time.Instant): OverlayAlert = OverlayAlert(
+        id = "cycle-$on-${now.toEpochMilli()}",
+        badge = if (on) "ON" else "OFF",
+        title = "Cycle teams",
+        subtitle = if (on) "The island rotates through your playing teams every 10 seconds" else "The island stays on the team you pick",
+        createdAt = now,
+        durationMs = 4_000L,
+    )
+
     /** What ← does to the island. */
     enum class IslandLeft {
         /** Open it; with two or more teams it's focused too, so ↑/↓ switch teams. */

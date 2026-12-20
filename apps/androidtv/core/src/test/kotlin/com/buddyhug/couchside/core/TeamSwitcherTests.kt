@@ -234,3 +234,44 @@ class IslandTeamFocusTest {
         assertNull(TeamSwitcher.islandStep(up = false, down = false))
     }
 }
+
+class CycleTeamsTest {
+    private val now = Snapshot.at
+
+    private fun quiet(m: com.buddyhug.couchside.core.fantasy.Matchup) = m.copy(
+        me = m.me.copy(roster = m.me.roster.map { it.copy(state = com.buddyhug.couchside.core.fantasy.PlayerState.Pre) }),
+        opp = m.opp.copy(roster = m.opp.roster.map { it.copy(state = com.buddyhug.couchside.core.fantasy.PlayerState.Pre) }),
+    )
+
+    private fun teams(vararg live: Boolean): com.buddyhug.couchside.core.fantasy.FantasyState {
+        val snapshot = Snapshot.message
+        val main = snapshot.teams.single().let { if (live[0]) it else it.copy(matchup = quiet(it.matchup!!)) }
+        val others = live.drop(1).mapIndexed { i, on ->
+            val m = if (on) snapshot.matchup!! else quiet(snapshot.matchup!!)
+            FollowedTeam("sleeper:$i.r.1", "sleeper:$i", "sleeper:$i.r.1", m)
+        }
+        return Fantasy.reduce(com.buddyhug.couchside.core.fantasy.FantasyState(), snapshot.copy(teams = listOf(main) + others), now)
+    }
+
+    @Test
+    fun `moves on to the next team that's playing, going round`() {
+        assertTrue(TeamSwitcher.isLive(Snapshot.message.teams.single()))
+        // main (live), sleeper:0 (quiet), sleeper:1 (live)
+        val state = teams(true, false, true)
+        assertEquals("sleeper:1.r.1", TeamSwitcher.nextLive(state))
+        assertEquals("470.l.10001.t.3", TeamSwitcher.nextLive(Fantasy.switchTeam(state, "sleeper:1.r.1")))
+    }
+
+    @Test
+    fun `stays put unless two or more teams are playing`() {
+        assertNull(TeamSwitcher.nextLive(teams(true, false, false)))
+        assertNull(TeamSwitcher.nextLive(teams(false, false, false)))
+        assertNull(TeamSwitcher.nextLive(teams(true)))
+    }
+
+    @Test
+    fun `is off unless turned on`() {
+        assertFalse(com.buddyhug.couchside.core.fantasy.BridgeSettings().cycleTeams)
+        assertEquals("ON", TeamSwitcher.cycleToggle(true, now).badge)
+    }
+}
