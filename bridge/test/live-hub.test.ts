@@ -4,6 +4,7 @@ import { Devices } from '../src/devices.js';
 import type { Game, GameFeed } from '../src/feed/types.js';
 import { FEED_STALE_MS, LiveHub, type Cadence, type LiveHubDeps, type MatchupReader, type Peer } from '../src/live/hub.js';
 import type { ProjectionRequest, ProjectionSource } from '../src/projections/types.js';
+import { SleeperApiError } from '../src/sleeper/api.js';
 import { YahooApi } from '../src/yahoo/api.js';
 import { YAHOO_TOKEN_URL } from '../src/yahoo/oauth.js';
 import { YahooLeagues } from '../src/yahoo/reader.js';
@@ -331,6 +332,54 @@ describe('when the game feed fails', () => {
     await vi.advanceTimersByTimeAsync(4 * 60_000);
     const gaps = times.slice(1).map((t, i) => t - times[i]!);
     expect(gaps.slice(0, 7)).toEqual([2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]);
+  });
+});
+
+describe('when Sleeper gives no data', () => {
+  /** A Sleeper league's matchup (the fixture's numbers), whose scoreboard reads fail with each of `failures` in turn. */
+  function sleeperHub(failures: unknown[]) {
+    const matchup = fixtureMatchup();
+    let reads = 0;
+    const reader: MatchupReader = {
+      league: async () => ({ leagueId: 'sleeper:118', name: 'Made-up Sleeper League', season: '2026', scoring: 'PPR', myTeamId: '470.l.10001.t.3', settings: { receptionPoints: 1, superflex: false } }),
+      scoreboard: async () => {
+        const failure = failures[reads++];
+        if (failure !== undefined) throw failure;
+        return matchup;
+      },
+      rosters: async () => matchup,
+    };
+    const warnings: string[] = [];
+    const live = new LiveHub({ yahoo: reader, following: () => ({ leagueId: 'sleeper:118', teamId: '470.l.10001.t.3' }), log: { warn: (_d, m) => warnings.push(m) }, cadence: BY_HAND });
+    hubs.push(live);
+    live.setGames(week14Games());
+    return { live, warnings };
+  }
+
+  it("names Sleeper, not Yahoo, once, and sends the matchup again when Sleeper answers", async () => {
+    const down = new SleeperApiError('Sleeper answered HTTP 503', 503);
+    const { live, warnings } = sleeperHub([down, down]);
+    const peer = await connected(live, 'tv');
+    await live.refresh();
+    expect(peer.of('error')).toEqual([
+      { t: 'error', v: 1, code: 'sleeper_unavailable', message: "Sleeper can't be reached right now. The matchup will catch up when it can." },
+    ]);
+    await live.refresh();
+    expect(peer.last('matchup').matchup.me.points).toBe(85.9);
+    expect(warnings).toContain('Sleeper gave no data');
+    expect(JSON.stringify(peer.sent)).not.toContain('Yahoo');
+  });
+
+  it('counts a network failure as Sleeper being out, and a 429 as being asked to slow down', async () => {
+    const offline = sleeperHub([new TypeError('fetch failed')]);
+    expect((await connected(offline.live, 'tv')).last('error').code).toBe('sleeper_unavailable');
+    const busy = sleeperHub([new SleeperApiError('Sleeper answered HTTP 429', 429)]);
+    expect((await connected(busy.live, 'tv')).last('error')).toMatchObject({ code: 'sleeper_unavailable', message: expect.stringContaining('slow down') });
+  });
+
+  it("says the bridge couldn't read the matchup from Sleeper when the adapter itself fails", async () => {
+    const { live } = sleeperHub([new Error('unexpected shape')]);
+    expect((await connected(live, 'tv')).last('error')).toEqual({ t: 'error', v: 1, code: 'sleeper_error', message: "The bridge couldn't read this matchup from Sleeper." });
   });
 });
 

@@ -39,6 +39,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #85: the Shield's Fantasy Guide ranks games by every followed team's distinct starters and tags other teams' players with their league (`FantasyGuide.cards(..., teams, activeTeamKey)`).
   - #86: a Shield scoring alert for a player on several followed teams shows every side, `+6.5 Team A · −6.0 Team B`, each by its league's points (`Stakes.kt`, 90-second window; name + NFL team matching until the 4.11 crosswalk).
   - #88: player crosswalk (HANDOFF 4.11, `bridge/src/match/crosswalk.ts`): Sleeper's `/players/nfl` read daily, Sleeper's ESPN/Yahoo IDs, then a unique name + team + position match. Every `FantasyPlayer` carries `pid` (Sleeper's player ID); the Shield's `Stakes.playerKey` uses it.
+  - Sleeper failures are named and retried: `sleeper_unavailable` (retried in 30 to 60 seconds) and `sleeper_error`, instead of "couldn't read from Yahoo" and a 5-minute wait. The Shield's status line names the matchup's provider.
 
 ## Open PRs and who owns them
 

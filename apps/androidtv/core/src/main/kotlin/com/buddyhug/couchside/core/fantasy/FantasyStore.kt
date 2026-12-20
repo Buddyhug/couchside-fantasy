@@ -29,6 +29,13 @@ sealed interface BridgeLink {
 data class BridgeProblem(val code: String, val message: String) {
     /** Yahoo took the sign-in back, as when its password changed: this TV gets no more league data until it pairs again. */
     val needsPairing: Boolean get() = code == "yahoo_reauth_required"
+
+    /** The fantasy site the problem is with, for the panel's status line. */
+    val provider: String get() = when {
+        code.startsWith("sleeper_") -> "Sleeper"
+        code.startsWith("espn_") -> "ESPN"
+        else -> "Yahoo"
+    }
 }
 
 /** The bridge's game feed stopped answering at [since] (an ISO time), so the games on screen may be behind. */
