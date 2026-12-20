@@ -16,7 +16,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
-## State of main (after #82)
+## State of main (after #86)
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).
 - Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). The container can't build Android, because dl.google.com is blocked, so rely on CI.
