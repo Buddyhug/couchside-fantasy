@@ -18,6 +18,8 @@ data class BridgeSettings(
     val islandOpen: Boolean = false,
     /** Auto-follow red-zone alerts (the mockup's A): switches channels when your starter enters the red zone. */
     val autoFollow: Boolean = false,
+    /** Cycle teams (HANDOFF 4.10, the mockup's island setting): every 10 seconds, the next followed team that's playing. Off by default. */
+    val cycleTeams: Boolean = false,
     /** Include high-leverage opponent red-zone drives in alerts and Smart Director auto-follow. */
     val autoFollowOpponents: Boolean = false,
     /** Spoiler shield (HANDOFF 4.5): holds scores, games, plays and chat until your stream catches up. */

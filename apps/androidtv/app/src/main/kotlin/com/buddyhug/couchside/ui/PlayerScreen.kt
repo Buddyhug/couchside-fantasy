@@ -458,6 +458,12 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 activeAlert = AlertCenter.autoFollowToggle(next, Instant.now())
                 menus = emptyList()
             },
+            MenuAction(if (settings.cycleTeams) "Cycle teams: On" else "Cycle teams: Off") {
+                val next = !settings.cycleTeams
+                fantasy.setCycleTeams(next)
+                activeAlert = TeamSwitcher.cycleToggle(next, Instant.now())
+                menus = emptyList()
+            },
             MenuAction(if (settings.autoFollowOpponents) "Director: Include opponent threats (On)" else "Director: Include opponent threats (Off)") {
                 fantasy.setAutoFollowOpponents(!settings.autoFollowOpponents)
                 menus = emptyList()
@@ -737,6 +743,18 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         // The spoiler-shielded view, so nothing here is further on than the stream.
         val team = fantasyState.team(teamKey) ?: return
         teamFlash = TeamSwitcher.name(team) to Instant.now().plusMillis(TeamSwitcher.NAME_FLASH_MS)
+    }
+
+    // Cycle teams (HANDOFF 4.10): every 10 seconds, the next followed team that's playing.
+    // Off by default; it never touches the stream, and waits while a menu or the chat is open.
+    LaunchedEffect(settings.cycleTeams, overlay) {
+        if (!settings.cycleTeams || !overlay) return@LaunchedEffect
+        while (true) {
+            delay(TeamSwitcher.CYCLE_MS)
+            if (menus.isNotEmpty() || teamPicker || chatOpen || guideOpen || moving) continue
+            val next = TeamSwitcher.nextLive(fantasy.store.state.value) ?: continue
+            if (fantasy.selectTeam(next)) announceTeam(next)
+        }
     }
 
     fun moveIsland(move: Move) {
