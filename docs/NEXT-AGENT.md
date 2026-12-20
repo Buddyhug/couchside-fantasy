@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 09:10 UTC, by Claude (thread "Fix Couchside after Gemini's build"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 20, 2026, 09:20 UTC, by Claude (thread "Make handoff notes honest and build iPhone app"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -10,7 +10,7 @@ It's a fantasy-football companion for live TV.
 - **Bridge** (`bridge/`, Node 24 / TypeScript, Fastify, SQLite): reads Yahoo (and Sleeper) fantasy data and ESPN's NFL scoreboard, then pushes matchups and games to TVs over a WebSocket.
 - **Shield app** (`apps/androidtv/`, Kotlin): the main TV since Dec 11.
 - **Apple TV app** (`apps/tvos/`): paused at Phase 0.
-- **iPhone companion** (`apps/ios/`): has never been compiled successfully yet.
+- **iPhone companion** (`apps/ios/`): compiles on a GitHub Mac since #68 (`.github/workflows/ios.yml`, push-only, archive checked by `apps/ios/scripts/check-archive.sh`). It has never run on an iPhone or simulator: that needs the Apple Developer Program. It follows one team only (no `hello {teams:true}` yet).
 
 The owner is David (GitHub `Buddyhug`). He has no Mac.
 
@@ -32,12 +32,13 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #75, #76: this file.
   - #77: Commissioner PIN guessing locked out. After 5 wrong PINs per address in 15 minutes, every PIN from that address gets 429 (`src/commissioner/pin.ts`, shared with standings).
   - #73: following up to 8 teams with a switcher on the bridge and the Shield (HANDOFF 4.10). It adds migration 11 `device_teams`, the `teams` snapshot field, `teamKey` on messages, `team.select`, and `/device/teams`. The old protocol still works for clients that don't send `hello {teams:true}`.
+  - #68: HANDOFF §7 ticks only boxes with evidence (6 of 24); the iPhone app compiles on a GitHub Mac (`ios.yml`).
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #68 | HANDOFF ticks only boxes with evidence; iPhone app compiled on a GitHub Mac (`.github/workflows/ios.yml`) | "Make handoff notes honest and build iPhone app" | Draft; waits on the Mac build |
+| (none) | | | |
 
 **Migrations:** 10 is `sleeper_accounts` (#69) and 11 is `device_teams` (#73). The next one is 12. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
@@ -56,7 +57,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Land #68** once its Mac build is green.
+1. **Land any open PRs** once green (none open as of this update).
 2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 provider interface** (`FantasyProvider`) and the player crosswalk (Sleeper's `/players/nfl` seeds it, then name + team + position matching). The backup of Claude's earlier Sleeper crosswalk work is in project files at `couchside/pc-backup-2026-12-20/`.
