@@ -60,6 +60,8 @@ export async function runChecks(deps: CheckDeps): Promise<Section[]> {
 
   const here = await health(`${bridge}/health`, fetchImpl, timeoutMs);
   const bridgeFindings = [hereFinding(bridge, here)];
+  const feed = feedFinding(here);
+  if (feed) bridgeFindings.push(feed);
   if (phoneAddress) {
     bridgeFindings.push(...phoneFindings(phoneAddress, await health(`${phoneAddress}/health`, fetchImpl, timeoutMs), here, config.port));
   }
@@ -131,7 +133,7 @@ async function appFinding(app: YahooApp, fetchImpl: Fetch): Promise<Finding> {
 }
 
 type Health =
-  | { kind: 'bridge'; healthy: boolean; version: string; status: number }
+  | { kind: 'bridge'; healthy: boolean; version: string; status: number; feed?: string; gamesAt?: string }
   | { kind: 'other'; status: number }
   | { kind: 'unreachable'; why: string; code: string | undefined };
 
@@ -143,9 +145,12 @@ async function health(url: string, fetchImpl: Fetch, timeoutMs: number): Promise
   } catch (err) {
     return { kind: 'unreachable', why: unreachableWhy(err, timeoutMs), code: errorCode(err) };
   }
-  const body = (await res.json().catch(() => undefined)) as { ok?: unknown; version?: unknown } | undefined;
+  const body = (await res.json().catch(() => undefined)) as { ok?: unknown; version?: unknown; games?: { feed?: unknown; updatedAt?: unknown } } | undefined;
   if (typeof body?.ok === 'boolean' && typeof body.version === 'string') {
-    return { kind: 'bridge', healthy: body.ok, version: printable(body.version), status: res.status };
+    const found: Health = { kind: 'bridge', healthy: body.ok, version: printable(body.version), status: res.status };
+    if (typeof body.games?.feed === 'string') found.feed = printable(body.games.feed);
+    if (typeof body.games?.updatedAt === 'string') found.gamesAt = printable(body.games.updatedAt);
+    return found;
   }
   return { kind: 'other', status: res.status };
 }
@@ -184,6 +189,14 @@ function hereFinding(bridge: string, here: Health): Finding {
     case 'unreachable':
       return problem(`Not running at ${bridge}: ${here.why}. Start it with npm run dev, then check again.`);
   }
+}
+
+/** Only when ESPN's scoreboard is failing: the bridge reports it on /health (docs/bridge-api.md). */
+function feedFinding(here: Health): Finding | undefined {
+  if (here.kind !== 'bridge' || (here.feed !== 'failing' && here.feed !== 'stale')) return undefined;
+  const since = here.gamesAt ? `Its games are from ${here.gamesAt}.` : 'It has no games from ESPN yet.';
+  const told = here.feed === 'stale' ? ' TVs are showing that scores are delayed.' : '';
+  return problem(`ESPN's scoreboard isn't answering the bridge. ${since}${told} It keeps trying, up to once a minute.`);
 }
 
 function phoneFindings(address: string, there: Health, here: Health, port: number): Finding[] {

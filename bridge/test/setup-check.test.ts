@@ -117,6 +117,18 @@ async function check(env: Record<string, string>, bridgeAt: string, deviceToken:
 }
 
 describe('npm run check', () => {
+  it("says when ESPN's scoreboard isn't answering the bridge", async () => {
+    const here = 'http://localhost:8787';
+    const stale = { body: { ok: true, version: VERSION, games: { feed: 'stale', updatedAt: '2026-12-20T18:20:00.000Z' } } };
+    const { sections } = await check(READY_ENV, here, undefined, { [YAHOO_TOKEN_URL]: YAHOO_KNOWS_APP, [`${here}/health`]: stale, [PHONE_ADDRESS_HEALTH]: stale });
+    expect(problems(sections)).toContain(
+      "ESPN's scoreboard isn't answering the bridge. Its games are from 2026-12-20T18:20:00.000Z. TVs are showing that scores are delayed. It keeps trying, up to once a minute.",
+    );
+    const fine = { body: { ok: true, version: VERSION, games: { feed: 'ok', updatedAt: '2026-12-20T18:20:00.000Z' } } };
+    const again = await check(READY_ENV, here, undefined, { [YAHOO_TOKEN_URL]: YAHOO_KNOWS_APP, [`${here}/health`]: fine, [PHONE_ADDRESS_HEALTH]: fine });
+    expect(problems(again.sections).filter((p) => p.includes('ESPN'))).toEqual([]);
+  });
+
   it('finds nothing to fix when all is ready, and shows the matchup a TV would get', async () => {
     const { address, deviceToken } = await bridge();
     const { sections, asked } = await check(READY_ENV, address, deviceToken, {

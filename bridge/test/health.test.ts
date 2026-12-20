@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
+import { buildApp, buildBridge } from '../src/app.js';
+import type { Game } from '../src/feed/types.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
   version: string;
@@ -15,7 +16,7 @@ describe('GET /health', () => {
     await app.close();
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true, version: pkg.version });
+    expect(res.json()).toEqual({ ok: true, version: pkg.version, games: { feed: 'off', updatedAt: null } });
   });
 
   it('answers 503 when the database is unavailable', async () => {
@@ -26,7 +27,31 @@ describe('GET /health', () => {
     await app.close();
 
     expect(res.statusCode).toBe(503);
-    expect(res.json()).toEqual({ ok: false, version: pkg.version });
+    expect(res.json()).toEqual({ ok: false, version: pkg.version, games: { feed: 'off', updatedAt: null } });
+  });
+
+  it("reports the game feed without letting ESPN's outages fail the health check", async () => {
+    let down = true;
+    const games: Game[] = [{ id: '1', week: 16, kickoff: '2026-12-20T18:00:00.000Z', home: { abbr: 'NE', name: 'Patriots' }, away: { abbr: 'BUF', name: 'Bills' }, status: 'pre', redZone: false, homeScore: 0, awayScore: 0 }];
+    const feed = {
+      games: async () => {
+        if (down) throw new Error('ESPN scoreboard answered HTTP 503');
+        return games;
+      },
+    };
+    const { app, live } = await buildBridge({ config: { logLevel: 'silent' }, db: new Database(':memory:'), feed, liveNow: () => Date.parse('2026-12-20T17:00:00.000Z') });
+    const status = async () => {
+      const res = await app.inject({ method: 'GET', url: '/health' });
+      expect(res.statusCode).toBe(200);
+      return (res.json() as { games: unknown }).games;
+    };
+    expect(await status()).toEqual({ feed: 'idle', updatedAt: null });
+    await live.refresh();
+    expect(await status()).toEqual({ feed: 'failing', updatedAt: null });
+    down = false;
+    await live.refresh();
+    expect(await status()).toEqual({ feed: 'ok', updatedAt: '2026-12-20T17:00:00.000Z' });
+    await app.close();
   });
 });
 
