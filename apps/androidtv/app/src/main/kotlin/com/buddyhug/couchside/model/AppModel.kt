@@ -488,6 +488,12 @@ class AppModel(
     fun cachedVodMovies(sourceId: String): List<XtreamVodStream> =
         vodListCache.entries.filter { it.key.first == sourceId }.flatMap { it.value }.distinctBy { it.id }
 
+    /** Every cached VOD movie across all Xtream sources, paired with its source. */
+    fun allCachedVodMovies(): List<Pair<SourceConfig, XtreamVodStream>> =
+        sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
+            cachedVodMovies(src.id).map { src to it }
+        }
+
     fun cachedVodInfo(source: SourceConfig, vodId: Int): XtreamVodInfo? = vodInfoCache[source.id to vodId]
 
     suspend fun vodInfo(source: SourceConfig, vodId: Int): XtreamVodInfo =
@@ -501,6 +507,16 @@ class AppModel(
 
     fun cachedSeriesList(sourceId: String): List<XtreamSeries> =
         seriesListCache.entries.filter { it.key.first == sourceId }.flatMap { it.value }.distinctBy { it.id }
+
+    /** Every cached TV series across all Xtream sources, paired with its source. */
+    fun allCachedSeries(): List<Pair<SourceConfig, XtreamSeries>> =
+        sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
+            cachedSeriesList(src.id).map { src to it }
+        }
+
+    /** Loads every series on [source] (when the person wants full-catalog actor filmography). */
+    suspend fun allSeries(source: SourceConfig): List<XtreamSeries> =
+        seriesListCache[source.id to "__ALL__"] ?: xtreamClient(source).series(null).also { seriesListCache[source.id to "__ALL__"] = it }
 
     fun cachedSeriesInfo(source: SourceConfig, seriesId: Int): XtreamSeriesInfo? = seriesInfoCache[source.id to seriesId]
 
