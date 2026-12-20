@@ -14,4 +14,8 @@ xcodegen generate
 open CouchsideCompanion.xcodeproj
 ```
 
-A ready-to-enable macOS GitHub Actions workflow is included at `apps/ios/ci/ios.yml`. Copy it to `.github/workflows/ios.yml` (with a token that has `workflow` scope, or via the GitHub web UI) to archive both targets (`CouchsideCompanion` + `CouchsideLiveActivity`) on macOS CI on every push touching `apps/ios/`.
+GitHub archives both targets (`CouchsideCompanion` + `CouchsideLiveActivity`) on a Mac on every push that touches `apps/ios/` (`.github/workflows/ios.yml`), unsigned, then checks the extension is embedded (`scripts/check-archive.sh`). Read failures with `gh run view --log-failed`.
+
+## Status
+
+Compiles on GitHub's Mac only. It has never run on an iPhone or in a simulator, never paired with a bridge, and no Live Activity has been pushed to a device: that needs the Apple Developer Program (signing, an APNs key in the bridge's `.env`).

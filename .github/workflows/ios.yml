@@ -1,14 +1,13 @@
-# Builds the Couchside iPhone Companion app + Live Activity widget extension on a GitHub Mac.
+# Builds the Couchside iPhone Companion and its Live Activity widget extension
+# on a GitHub Mac: a Release archive without code signing, then a check that
+# both the app and the extension landed in it. David has no Mac, so this is how
+# every change under apps/ios/ gets compiled. Mac minutes use up the free
+# allowance fastest, so like tvos.yml this runs only on pushes that change the
+# app (a pull request shows its branch's push result) or by hand.
 name: iOS Companion
 
 on:
   push:
-    paths:
-      - 'apps/ios/**'
-      - '!apps/ios/**/*.md'
-      - '.github/actions/xcodegen/**'
-      - '.github/workflows/ios.yml'
-  pull_request:
     paths:
       - 'apps/ios/**'
       - '!apps/ios/**/*.md'
@@ -34,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Show Xcode, Swift and iOS SDK
+      - name: Show Xcode, Swift and the iOS SDK
         run: |
           xcodebuild -version
           swift --version
@@ -47,3 +46,6 @@ jobs:
 
       - name: Archive (Release, no code signing)
         run: bash scripts/archive.sh "$RUNNER_TEMP/CouchsideCompanion.xcarchive"
+
+      - name: Check the archive
+        run: bash scripts/check-archive.sh "$RUNNER_TEMP/CouchsideCompanion.xcarchive"
