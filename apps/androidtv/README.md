@@ -87,9 +87,20 @@ Each field opens a typing screen. The Shield's keyboard works with the remote, b
 
 **Big playlists.** An answer Couchside holds in memory stops at 16 MB (`MAX_RESPONSE_BYTES` and `readAtMost` in `Http.kt`). A provider's playlist that lists every movie and series too can run to 100 MB, and a 91 MB one once made the Shield run out of memory and close Couchside. A playlist over the limit is now a problem that says so, and when its link carries an Xtream login, Couchside adds that login instead, the same way as above, since an Xtream login loads its channels a folder at a time. Guides go to a file and are read from there, so the limit doesn't apply to them.
 
+## Live TV
+
+Live TV is one screen, laid out like the guides of IPTV apps such as AnyTV and TiviMate (`LiveTvScreen.kt`, Dec 20, 2026):
+
+- **Categories** down the left: Search, Recent, Live NFL (the week's games a source carries, red zone first, when the bridge has matched any), then each source with its Favorites, its folders as edited, and Edit folders. Moving onto a category shows its channels at once; a folder that isn't loaded yet loads once the focus stops on it.
+- **Channels** in the middle: number, logo, name, what's on now with a bar for how far in it is, and a fantasy tag when the channel shows a game that matters to a followed team. OK plays it full screen; holding OK offers Add to/Remove from Favorites, Hide and Edit.
+- **Preview** on the right: the focused channel, muted and at most 720p, once the focus has rested on it for a moment (so flicking past channels doesn't open each), with now and next and the program's description. It lets go of its stream as soon as a channel plays, or Live TV is left. A provider that allows a single connection may still be slow to let the full-screen player in right after a preview.
+- **Channels | Guide** over the list switches the middle and right to the guide grid for the same category ([below](#guide)), with the categories still on the left. Left on a program at the grid's start goes back to the categories, and Up on the first channel to the switch. The remote's Guide or Menu key switches too.
+
+It replaces the earlier list of folders, then a channel list, then the guide: the channel list and guide screens are still there for Search's folders.
+
 ## Editing channels
 
-A source's channel list can be edited on the Shield without changing the source. In Live TV, **Edit folders and channels** under a source opens the editor, and so does the source's own screen in Sources. Holding down OK on a folder or channel in Live TV offers the quick changes: hide it, add it to Favorites, or edit it.
+A source's channel list can be edited on the Shield without changing the source. In Live TV, **Edit folders** under a source in the categories opens the editor, and so does the source's own screen in Sources. Holding down OK on a folder or channel in Live TV offers the quick changes: hide it, add it to Favorites, or edit it.
 
 - **Folders** (Xtream categories, M3U groups): show or hide, rename, put in order.
 - **Channels:** show or hide, rename, renumber, put in order, move to another folder, add to Favorites. A folder's shown channels can be numbered in order from a starting number.
@@ -118,7 +129,7 @@ Search needs each source's whole channel list, so it starts loading the lists wh
 
 ## Recent
 
-**Recent**, under Search in Live TV, is a row of the last 10 channels watched, from every source, the latest first. Each card shows the channel's logo, number and name, what's on now, and its folder (and its source, when there are several). It's there for game days: OK on a card plays that channel, and Up and Down in the player then flip between the source's other channels in Recent.
+**Recent**, a category in Live TV, lists the last 10 channels watched, from every source, the latest first. Each card shows the channel's logo, number and name, what's on now, and its folder (and its source, when there are several). It's there for game days: OK on a card plays that channel, and Up and Down in the player then flip between the source's other channels in Recent.
 
 - **What counts.** A channel opened from a list counts at once. One reached with Up or Down in the player counts once it's been on for 5 seconds, so flicking past channels doesn't fill Recent.
 - **What shows.** What Live TV shows, as with Search: a channel hidden since, or in a folder hidden since, is left out unless it's a favorite. So is a channel its source no longer has, or whose source can't be reached right now.
@@ -129,7 +140,7 @@ Recent is kept on the Shield in one small file in the app's no-backup folder (`r
 
 ## Guide
 
-**Guide**, the first row in every folder and in Favorites, and **TV guide** on Live TV under each source (its Favorites, or its first folder when it has none; holding OK on a folder offers **Open in TV guide** too), shows the same channels as a grid: the channels down the side, with their logos, and their programs along a timeline from the half hour that's on now to 12 hours later, two hours at a time. Above the grid, the focused program's channel, title, times, how long it has left or how soon it starts, and its description.
+**Guide**, the switch over Live TV's channels and the first row of a folder opened from Search, shows the same channels as a grid: the channels down the side, with their logos, and their programs along a timeline from the half hour that's on now to 12 hours later, two hours at a time. Above the grid, the focused program's channel, title, times, how long it has left or how soon it starts, and its description.
 
 - **What shows.** The channels as the list shows them, edits and all. A program is as wide as it runs. One on now has a bar along its bottom up to the moment, and a mark under the times shows the moment. A stretch the guide says nothing about shows as empty half hours. Guides often leave a minute or two between programs: a gap under 10 minutes goes to the program before it, so the focus never lands on a sliver, and the details still give the program's own times.
 - **The remote.** Left and right move from program to program, and the timeline follows. Up and down move from channel to channel and keep the time, so the focus doesn't drift sideways past short programs. Channel Up and Down (or Page Up and Down, or a controller's shoulder buttons) move a screenful of channels at a time, and Rewind and Fast-forward jump an hour back or ahead along the timeline. A line down the grid marks now. OK plays the channel, and Up and Down in the player then go through the folder's channels. Back comes back to the guide, on the channel that was playing.

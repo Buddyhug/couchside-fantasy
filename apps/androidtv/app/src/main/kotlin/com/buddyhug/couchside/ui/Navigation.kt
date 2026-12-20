@@ -189,7 +189,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
                     onAddM3U = { navigator.push(Screen.AddM3U()) },
                 )
             } else {
-                HomeScreen(model, fantasy, navigator)
+                HomeScreen(model, fantasy, navigator, http)
             }
         is Screen.AddXtream -> AddXtreamScreen(
             screen.form,

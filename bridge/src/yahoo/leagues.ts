@@ -23,7 +23,7 @@ export type LeagueSettings = {
   superflex: boolean;
   /**
    * The league's full scoring rules, points per unit of each stat, keyed by Sleeper's stat
-   * names (`pass_yd`, `rec`, `rush_td`…). Only Sleeper leagues have them so far; a projection
+   * names (`pass_yd`, `rec`, `rush_td`…). Sleeper and ESPN leagues have them; a projection
    * source scores with them instead of `receptionPoints` when they are there.
    */
   scoringRules?: Readonly<Record<string, number>>;

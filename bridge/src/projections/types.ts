@@ -26,6 +26,11 @@ export type ProjectionRequest = {
 export interface ProjectionSource {
   /** Full-game projections, by Yahoo player key. Players it can't match are left out. */
   projections(request: ProjectionRequest): Promise<ReadonlyMap<string, number>>;
+  /**
+   * Starts fetching a week's projections before the players are known, so the first
+   * `projections` call for it waits less. Optional, best effort, and never throws.
+   */
+  warmWeek?(season: string, week: number): Promise<void>;
 }
 
 /** The default: no player projections, so the matchup works from Yahoo's team projections. */
