@@ -42,6 +42,7 @@ data class GuidePlayer(
  */
 object FantasyGuide {
     private val suffixes = setOf("jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v")
+    private val spaces = Regex("\\s+")
 
     /**
      * Every game in [games], ranked by how many of your starters are in it (and your
@@ -131,7 +132,7 @@ object FantasyGuide {
 
     /** Short player name for a guide card chip ("Ja'Marr Chase" → "Chase", "Marvin Harrison Jr." → "Harrison Jr."). */
     fun shortName(name: String): String {
-        val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val parts = name.trim().split(spaces).filter { it.isNotEmpty() }
         if (parts.size <= 1) return parts.firstOrNull().orEmpty()
         val last = parts.last()
         return if (parts.size >= 3 && last.lowercase(Locale.US) in suffixes) {

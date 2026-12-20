@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.core.fantasy
 
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Which of the week's games a channel is showing, from what its guide says is
@@ -47,14 +48,24 @@ object GameMatch {
         names(team, text) || places[team.abbr.uppercase(Locale.US)]?.let { has(text, it) } == true
 
     private fun has(text: String, phrase: String): Boolean {
-        val words = words(phrase)
+        val words = phraseWords.getOrPut(phrase) { words(phrase) }
         return words.isNotBlank() && text.contains(words)
     }
+
+    /**
+     * The words of the team names and places asked about so far. The guide asks for every
+     * program on the rows it shows, against each game, so they're worked out once, not each
+     * time. Only names from the scoreboard and [places] go in, so it stays small.
+     */
+    private val phraseWords = ConcurrentHashMap<String, String>()
+
+    /** What separates words. Compiled once: [words] runs for every program the guide shows. */
+    private val separators = Regex("[^\\p{L}\\p{N}]+")
 
     /** Lowercase words with single spaces between them, and a space at each end. */
     private fun words(text: String?): String {
         if (text.isNullOrBlank()) return ""
-        val words = text.lowercase(Locale.US).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val words = text.lowercase(Locale.US).split(separators).filter { it.isNotEmpty() }
         return if (words.isEmpty()) "" else words.joinToString(" ", prefix = " ", postfix = " ")
     }
 }

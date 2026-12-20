@@ -22,34 +22,51 @@ object MatchupHomeChannel {
     private val CHANNELS_URI: Uri = TvContract.Channels.CONTENT_URI
     private val PREVIEW_PROGRAMS_URI: Uri = Uri.parse("content://android.media.tv/preview_program")
 
+    // What was last written, so a matchup that changed in ways the card doesn't show (a
+    // player's state, a projection) writes nothing. The ids save two queries of the TV
+    // provider on each write; they're looked up again after a write fails.
+    private var channelId: Long? = null
+    private var programId: Long? = null
+    private var written: Pair<String, String>? = null
+
+    /**
+     * Shows [matchup] on the card. During games the matchup changes every few seconds, so
+     * this writes to the TV provider only when the card's title or subtitle would change:
+     * each write is calls into another process and wakes the launcher, over the video.
+     */
+    @Synchronized
     fun publish(context: Context, matchup: Matchup) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val text = HomeChannelText.title(matchup) to HomeChannelText.subtitle(matchup)
+        if (text == written) return
         try {
             val resolver = context.contentResolver
-            val channelId = findOrCreateChannel(context) ?: return
+            val channel = channelId ?: findOrCreateChannel(context)?.also { channelId = it } ?: return
             val launchUri = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .toUri(Intent.URI_INTENT_SCHEME)
 
             val values = ContentValues().apply {
-                put("channel_id", channelId)
+                put("channel_id", channel)
                 put("type", 0) // TYPE_MOVIE / generic live card
-                put("title", HomeChannelText.title(matchup))
-                put("short_description", HomeChannelText.subtitle(matchup))
+                put("title", text.first)
+                put("short_description", text.second)
                 put("intent_uri", launchUri)
                 put("internal_provider_id", INTERNAL_PROGRAM_ID)
                 put("browsable", 1)
                 put("weight", 100)
             }
 
-            val existing = findProgramId(context, channelId)
-            if (existing != null) {
-                resolver.update(ContentUris.withAppendedId(PREVIEW_PROGRAMS_URI, existing), values, null, null)
-            } else {
-                resolver.insert(PREVIEW_PROGRAMS_URI, values)
-            }
+            val existing = programId ?: findProgramId(context, channel)
+            val updated = existing != null &&
+                resolver.update(ContentUris.withAppendedId(PREVIEW_PROGRAMS_URI, existing), values, null, null) > 0
+            programId = if (updated) existing else resolver.insert(PREVIEW_PROGRAMS_URI, values)?.let(ContentUris::parseId)
+            if (programId != null) written = text else channelId = null
         } catch (_: Exception) {
-            // Device launcher doesn't support preview channels or denied permission.
+            // Device launcher doesn't support preview channels or denied permission, or the
+            // channel was removed: look it up again next time.
+            channelId = null
+            programId = null
         }
     }
 

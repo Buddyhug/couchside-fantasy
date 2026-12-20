@@ -65,6 +65,15 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 ```
 
 Couchside then has its own banner in the Shield's apps row. Both builds are signed with the PC's own debug key, so a build from another machine won't install over it until Couchside is uninstalled, and uninstalling forgets the saved sources.
+After an install, Android only compiles the app ahead of time when the Shield sits idle, maybe a day later, so the first runs are slower than they will be. To compile it now, start Couchside once, wait ten seconds (it hands Android its baseline profile on the first start), then:
+
+```powershell
+& $adb shell cmd package compile -m speed-profile -f com.buddyhug.couchside
+& $adb shell am force-stop com.buddyhug.couchside
+& $adb shell am start -n com.buddyhug.couchside/.MainActivity
+```
+
+These send no keys, so they're safe while the Shield is shared, but the force-stop closes Couchside if someone is watching it.
 
 **The Shield is shared.** Other apps run on it, and other tools may drive it over adb too. Keys from adb go to whatever app is in front, so before sending any, check that Couchside is:
 

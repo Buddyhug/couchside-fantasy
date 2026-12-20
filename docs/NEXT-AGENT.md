@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 21:40 UTC, by Antigravity (iPhone ESPN Leagues UI + PRs #100–#105 landed). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 20, 2026, 22:00 UTC, by Antigravity (all open PRs #97–#106 merged to main). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -47,17 +47,17 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #96: Shield TV guide and Live TV. Guide tags count every followed team (core `GuideStakes`, from `FantasyGuide.cards`), a game's program cells get a stripe and tag when they air at kickoff, a NOW line, Channel Up/Down/Page/L1/R1 paging and Rewind/Fast-forward hour jumps (`GuideGrid.page`/`jump`). Live TV has a "TV guide" row per source and "Open in TV guide" on a folder's menu; Quick-Tune ranks by every team. Not yet tried on the Shield.
   - #94: add a public ESPN league from the TV (Teams menu → ESPN league…: type the ID or paste the link, pick the team, and the TV follows it; change team or remove there too; Fantasy settings has an add row) and from the phone's page after the Yahoo sign-in (`POST /pair/espn`, same ticket as the Sleeper step). Core `EspnLeagues.kt`; long `ActionMenu`s scroll now.
   - #97, #100: bridge stale-first returning-TV snapshots, shared weekly Sleeper projections with `ProjectionSource.warmWeek`, and concurrent Sleeper roster/league loads.
+  - #98, #99: Shield R8-optimized release build (`app-release.apk`, signed with debug key), `SpoilerBuffer.displayed` object identity, draw-phase blinking dots/spinner, overlay redraw elimination, and cheaper guide tags.
   - #101: Shield Live TV unified hub (`LiveTvScreen.kt` — categories, channels, muted preview, Channels/Guide switch).
   - #102: iPhone Live Activity only pushes updates when displayed state changes; skip redraws on unchanged WebSocket connection state.
   - #103, #104, #105: ESPN `mSettings` scoring rules mapping (`scoringRules`), ESPN native per-player weekly projections wired into `LiveHub` (Sleeper fallback), and ESPN league standings (`fetchEspnStandings` + `readBoxscores`).
-  - iPhone ESPN League UI (`apps/ios/CouchsideCompanion/EspnLeaguesView.swift`): add/remove public ESPN leagues by ID or URL, pick team (`mine` highlighted), and set/clear sealed private-league cookies (`espn_s2`/`SWID`) via `/device/espn` and `/device/espn/cookies`.
+  - #106: iPhone ESPN League UI (`apps/ios/CouchsideCompanion/EspnLeaguesView.swift`): add/remove public ESPN leagues by ID or URL, pick team (`mine` highlighted), and set/clear sealed private-league cookies (`espn_s2`/`SWID`) via `/device/espn` and `/device/espn/cookies`.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #98 | Shield: R8-optimized release build signed with the debug key (install `app-release.apk`; CI keeps it as an artifact); `SpoilerBuffer.displayed` keeps object identity so the overlay doesn't recompose every second; blinking dots/spinner read animation in draw | Claude ("Speed up the Shield app and bridge") | Open (ready). Needs a run on the Shield from David's Windows PC (playback, AC-3, VOD, overlay, pairing) before merge — WSL host has a different debug keystore and cannot `adb install -r` without wiping saved Xtream login |
-| #99 | Shield: second performance pass (stacked on #98 `perf/shield-smoothness`) | Claude ("Second performance sweep, extra high") | Draft, stacked on #98; wait for #98 to land first |
+| *(none)* | All open PRs (#97–#106) are merged to `main` | — | — |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
@@ -76,7 +76,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Land remaining open PRs** once verified on the Shield (#98, then stacked #99).
+1. **Install latest `main` on the Shield** from David's Windows PC (`:app:assembleRelease`) to get #98 + #99 + #101 together on the Windows PC signing key.
 2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 providers:** done. `bridge/src/providers/` has the `FantasyProvider` interface, Yahoo and Sleeper adapters, and the `Providers` registry, which routes by ID and lists the other sites' leagues when one site is out. The player crosswalk is done too (#88). ESPN's adapter is `espnProvider` in `providers/adapters.ts`. The backup of Claude's earlier provider sketch (a fuller interface with `link`/`fetchMatchups`) is in project files at `couchside/pc-backup-2026-12-20/`.

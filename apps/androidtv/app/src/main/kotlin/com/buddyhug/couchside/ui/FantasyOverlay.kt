@@ -36,6 +36,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -84,7 +86,6 @@ import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.Standing
 import com.buddyhug.couchside.core.fantasy.Tag
 import com.buddyhug.couchside.core.fantasy.TeamSwitcher
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -172,9 +173,6 @@ val LocalFantasyColors = staticCompositionLocalOf { FantasyColors.Standard }
 val LocalOverlayUnits = staticCompositionLocalOf { OverlayUnits(0.5f) }
 
 private val feedTime = DateTimeFormatter.ofPattern("h:mm", Locale.US)
-
-/** The scorebug and the island tell a point that just came in for this long. */
-private val FRESH = Duration.ofSeconds(12)
 
 /** A blinking status dot: playing, in the red zone, yet to play, or done. */
 @Composable
@@ -779,7 +777,9 @@ private fun FeedRow(change: PointsChange) {
 /**
  * The island (the mockup's I and E): the score and win chance in a pill, and
  * opened, what you need and your players on now. It grows a little when a
- * score comes in. [width] is the column's in side by side.
+ * score comes in. [width] is the column's in side by side. [now] is to the
+ * minute, for the games' kickoff times; [clock] ticks each second, and only
+ * lights a player's points that just went up ([Lineup.freshScorers]).
  */
 @Composable
 fun Island(
@@ -789,6 +789,7 @@ fun Island(
     moving: Boolean,
     side: Boolean = false,
     now: Instant,
+    clock: State<Instant>,
     modifier: Modifier = Modifier,
     width: Dp? = null,
     /** Focused for ↑/↓ team switching (HANDOFF 4.10). */
@@ -800,6 +801,9 @@ fun Island(
     val u = LocalOverlayUnits.current
     val shape = RoundedCornerShape(if (open) u.dp(24f) else u.dp(30f))
     val latest = state.changes.firstOrNull()
+    // Read through a derived state, so the island recomposes when a player's points light up
+    // or go out, not on every tick of the clock.
+    val fresh by remember(state.changes, clock) { derivedStateOf { Lineup.freshScorers(state.changes, clock.value) } }
     val bump = remember { Animatable(1f) }
     LaunchedEffect(latest?.at) {
         if (latest == null) return@LaunchedEffect
@@ -880,7 +884,7 @@ fun Island(
             ) {
                 Text(FantasyText.islandNeed(matchup), color = c.mute, fontSize = u.sp(12f), modifier = Modifier.padding(start = u.dp(6f), end = u.dp(6f), top = u.dp(6f), bottom = u.dp(8f)))
                 Lineup.playing(matchup.me).forEach { player ->
-                    val fresh = state.changes.any { it.playerId == player.id && it.delta > 0 && Duration.between(it.at, now) < FRESH }
+                    val lit = player.id in fresh
                     Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
                     Row(
                         Modifier.padding(horizontal = u.dp(6f), vertical = u.dp(7f)),
@@ -893,7 +897,7 @@ fun Island(
                         state.game(player.gameId)?.let {
                             Text(FantasyText.clock(it, now, ZoneId.systemDefault()), color = c.dim, fontSize = u.sp(11f), maxLines = 1)
                         }
-                        Text(FantasyText.points(player.points), color = if (fresh) c.accent else c.text, fontSize = u.sp(13f), fontWeight = FontWeight.ExtraBold)
+                        Text(FantasyText.points(player.points), color = if (lit) c.accent else c.text, fontSize = u.sp(13f), fontWeight = FontWeight.ExtraBold)
                     }
                 }
                 Row(Modifier.padding(start = u.dp(6f), end = u.dp(6f), top = u.dp(6f))) {
