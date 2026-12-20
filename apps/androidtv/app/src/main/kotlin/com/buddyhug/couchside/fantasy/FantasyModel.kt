@@ -293,6 +293,34 @@ class FantasyModel(
         refreshCommissionerPolls()
     }
 
+    /** Pings the bridge's `/health` endpoint and returns a human-readable status + latency. */
+    suspend fun testBridgeHealth(): String {
+        val base = bridge ?: return "No bridge address set."
+        val url = base.newBuilder().addPathSegment("health").build()
+        return withContext(Dispatchers.IO) {
+            val started = System.currentTimeMillis()
+            try {
+                val req = Request.Builder().url(url).build()
+                http.newCall(req).execute().use { res ->
+                    val ms = System.currentTimeMillis() - started
+                    if (res.isSuccessful) {
+                        "Connected · ${ms}ms · HTTP ${res.code} OK"
+                    } else {
+                        "Bridge replied HTTP ${res.code} (${ms}ms)"
+                    }
+                }
+            } catch (e: Exception) {
+                "Unreachable: ${e.message ?: e::class.simpleName}"
+            }
+        }
+    }
+
+    /** Master Sunday Game Day switch: enables or disables Spoiler Shield + Red-Zone Auto-Follow together. */
+    fun setGameDayMode(enabled: Boolean) {
+        setSpoilerShield(enabled)
+        setAutoFollow(enabled)
+    }
+
     /** Fetches league standings & weekly matchups from the bridge. */
     suspend fun refreshStandings(leagueId: String? = store.state.value.following?.leagueId) {
         val base = bridge ?: return

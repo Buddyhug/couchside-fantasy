@@ -1,0 +1,692 @@
+package com.buddyhug.couchside.ui
+
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.fantasy.BridgeLink
+import com.buddyhug.couchside.core.fantasy.OverlayLayout
+import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
+import com.buddyhug.couchside.fantasy.FantasyModel
+import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.overlay.FloatingIslandService
+import kotlinx.coroutines.launch
+
+enum class SettingsCategory(val icon: String, val label: String) {
+    FANTASY("🏈", "Fantasy"),
+    SOURCES("📡", "Sources & TV"),
+    PLAYBACK("▶", "Playback"),
+    APPEARANCE("🎨", "Appearance & App"),
+}
+
+enum class StartupDestination(val key: String, val label: String) {
+    LIVE_TV("live_tv", "Live TV"),
+    TV_GUIDE("tv_guide", "Full-Screen TV Guide"),
+    MOVIES("movies", "Movies"),
+    FANTASY("fantasy", "Fantasy Hub"),
+    ;
+
+    companion object {
+        private const val PREFS = "couchside_app_prefs"
+        private const val KEY_STARTUP = "startup_destination"
+
+        fun load(context: Context): StartupDestination {
+            val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STARTUP, null)
+            return entries.firstOrNull { it.key == saved } ?: LIVE_TV
+        }
+
+        fun save(context: Context, dest: StartupDestination) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_STARTUP, dest.key).apply()
+        }
+    }
+}
+
+/**
+ * Chillio-style compact 4-category Settings screen:
+ * left frosted-glass sidebar (Fantasy, Sources & TV, Playback, Appearance & App)
+ * and right grouped glass cards. All Fantasy setup lives cleanly here.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun SettingsScreen(
+    model: AppModel,
+    fantasy: FantasyModel,
+    navigator: Navigator,
+    initialCategory: SettingsCategory = SettingsCategory.FANTASY,
+) {
+    var category by remember(initialCategory) { mutableStateOf(initialCategory) }
+    val state by fantasy.store.state.collectAsState()
+    val settings = fantasy.settings
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var startupDest by remember { mutableStateOf(StartupDestination.load(context)) }
+    var preferHls by remember { mutableStateOf(model.trackPreferences.preferHls) }
+    var preferSoftware by remember { mutableStateOf(model.trackPreferences.preferSoftwareDecoders) }
+    var statusToast by remember { mutableStateOf<String?>(null) }
+    var bridgeHealth by remember { mutableStateOf<String?>(null) }
+    var testingHealth by remember { mutableStateOf(false) }
+
+    LaunchedEffect(fantasy.paired) {
+        if (fantasy.paired && fantasy.sleeperStatus == null) fantasy.refreshSleeper()
+        if (fantasy.paired && fantasy.espnStatus == null) fantasy.refreshEspn()
+    }
+
+    Row(
+        modifier = Modifier.fillMaxSize().padding(bottom = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        // Left Chillio Sidebar (4 Compact Categories)
+        Column(
+            modifier = Modifier
+                .width(240.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0x880E1420))
+                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(20.dp))
+                .padding(14.dp)
+                .focusRestorer(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                "SETTINGS",
+                color = Palette.mute,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.6.sp,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+            SettingsCategory.entries.forEach { cat ->
+                val selected = category == cat
+                val badge = when (cat) {
+                    SettingsCategory.FANTASY -> if (fantasy.paired) "${state.teams.size.coerceAtLeast(1)}" else null
+                    SettingsCategory.SOURCES -> "${model.sources.size}"
+                    else -> null
+                }
+                SettingsSidebarItem(
+                    icon = cat.icon,
+                    label = cat.label,
+                    badge = badge,
+                    selected = selected,
+                    onClick = { category = cat },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            val linkText = when (state.link) {
+                BridgeLink.Live -> "● Bridge Connected"
+                BridgeLink.Connecting -> "○ Connecting…"
+                is BridgeLink.Retrying -> "○ Reconnecting…"
+                else -> "○ Bridge Not Paired"
+            }
+            Text(
+                linkText,
+                color = if (state.link == BridgeLink.Live) Palette.accent else Palette.mute,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+
+        // Right Compact Category Panel
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            statusToast?.let { msg ->
+                item("toast") {
+                    Text(
+                        msg,
+                        color = Palette.accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Palette.accent.copy(alpha = 0.14f))
+                            .border(1.dp, Palette.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+            }
+
+            when (category) {
+                SettingsCategory.FANTASY -> {
+                    item("fantasy-header") {
+                        SettingsSectionHeader(
+                            title = "Fantasy Setup",
+                            subtitle = "Bridge pairing, Yahoo/ESPN/Sleeper leagues, Sunday Game Day Mode, and overlay controls.",
+                        )
+                    }
+                    item("fantasy-grid") {
+                        val gameDayOn = settings.spoilerShield && settings.autoFollow
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            // Left Column: Bridge & Accounts
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsGroupLabel("BRIDGE & ACCOUNTS")
+                                SettingsActionRow(
+                                    title = "Bridge Address",
+                                    subtitle = settings.address ?: "Not set",
+                                    trailing = "Edit ›",
+                                    onClick = {
+                                        navigator.push(
+                                            Screen.EnterText(
+                                                TextEntry("Your bridge's address", settings.address.orEmpty(), TextKind.ADDRESS, hint = "http://192.168.1.20:8787") {
+                                                    if (!fantasy.setAddress(it)) throw EntryProblem("Enter a valid http:// or https:// address.")
+                                                },
+                                            ),
+                                        )
+                                    },
+                                )
+                                if (fantasy.bridge != null) {
+                                    SettingsActionRow(
+                                        title = if (fantasy.paired) "Pair Again" else "Pair This TV",
+                                        subtitle = "Scan QR with phone to link Yahoo / Bridge",
+                                        trailing = "QR ›",
+                                        onClick = { navigator.push(Screen.Pair) },
+                                    )
+                                }
+                                if (fantasy.paired) {
+                                    SettingsActionRow(
+                                        title = "Leagues & Teams",
+                                        subtitle = state.matchup?.leagueName?.ifBlank { null } ?: "${state.teams.size} followed",
+                                        trailing = "Manage ›",
+                                        onClick = { navigator.push(Screen.Leagues) },
+                                    )
+                                    SettingsActionRow(
+                                        title = "Overlay Layout",
+                                        subtitle = if (settings.layout == OverlayLayout.SideBySide) "Side-by-Side" else "Floating Overlay",
+                                        trailing = "Switch",
+                                        onClick = {
+                                            val next = if (settings.layout == OverlayLayout.Overlay) OverlayLayout.SideBySide else OverlayLayout.Overlay
+                                            fantasy.setLayout(next)
+                                        },
+                                    )
+                                    SettingsActionRow(
+                                        title = "Cloud Backup",
+                                        subtitle = "Save or restore settings to your bridge",
+                                        trailing = "Save",
+                                        onClick = {
+                                            scope.launch {
+                                                val ok = fantasy.savePreferencesToCloud()
+                                                statusToast = if (ok) "Settings backed up to bridge." else "Backup failed — check bridge connection."
+                                            }
+                                        },
+                                    )
+                                    SettingsActionRow(
+                                        title = "Forget TV Sign-in",
+                                        subtitle = "Unpair this Shield from the bridge",
+                                        trailing = "Unpair",
+                                        onClick = {
+                                            fantasy.unpair()
+                                            statusToast = "Unpaired from bridge."
+                                        },
+                                    )
+                                }
+                            }
+
+                            // Right Column: Sunday Game Day Mode & Protection
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsGroupLabel("GAME DAY & PROTECTION")
+                                SettingsToggleRow(
+                                    title = "🏈 Sunday Game Day Mode",
+                                    subtitle = "Master switch: Spoiler Shield + Red-Zone Auto-Follow",
+                                    checked = gameDayOn,
+                                    onToggle = { fantasy.setGameDayMode(!gameDayOn) },
+                                )
+                                SettingsToggleRow(
+                                    title = "Universal Spoiler Shield",
+                                    subtitle = "Holds scores & chat behind stream delay",
+                                    checked = settings.spoilerShield,
+                                    onToggle = { fantasy.setSpoilerShield(!settings.spoilerShield) },
+                                )
+                                SettingsToggleRow(
+                                    title = "Red-Zone Auto-Follow",
+                                    subtitle = "Auto-tune drives featuring your starters",
+                                    checked = settings.autoFollow,
+                                    onToggle = { fantasy.setAutoFollow(!settings.autoFollow) },
+                                )
+                                SettingsToggleRow(
+                                    title = "Cycle Live Teams (10s)",
+                                    subtitle = "Rotate floating island across live matchups",
+                                    checked = settings.cycleTeams,
+                                    onToggle = { fantasy.setCycleTeams(!settings.cycleTeams) },
+                                )
+                                SettingsToggleRow(
+                                    title = "Mini-Island Over Other Apps",
+                                    subtitle = "Float score pill over YouTube TV / Prime",
+                                    checked = settings.floatingIslandOverApps,
+                                    onToggle = {
+                                        val next = !settings.floatingIslandOverApps
+                                        if (next && !FloatingIslandService.canDrawOverlays(context)) {
+                                            try {
+                                                context.startActivity(FloatingIslandService.permissionIntent(context))
+                                                statusToast = "Grant 'Display over other apps' in Shield settings, then toggle again."
+                                            } catch (_: Exception) {
+                                                statusToast = "Grant overlay permission in Shield Settings → Apps → Special app access."
+                                            }
+                                        } else {
+                                            fantasy.setFloatingIslandOverApps(next)
+                                            if (!next) FloatingIslandService.stop(context)
+                                        }
+                                    },
+                                )
+                                SettingsToggleRow(
+                                    title = "Family Chat Filter",
+                                    subtitle = "Mask profanity in Trash Talk bubbles",
+                                    checked = settings.swearFilter,
+                                    onToggle = { fantasy.setSwearFilter(!settings.swearFilter) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SettingsCategory.SOURCES -> {
+                    item("sources-header") {
+                        SettingsSectionHeader(
+                            title = "Sources & TV Guide",
+                            subtitle = "Manage IPTV logins, M3U playlists, hidden folders, and your startup screen.",
+                        )
+                    }
+                    item("sources-grid") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsGroupLabel("CONNECTED SOURCES")
+                                model.sources.forEach { src ->
+                                    SettingsActionRow(
+                                        title = src.label,
+                                        subtitle = when (src.kind) {
+                                            SourceKind.XTREAM -> "Xtream Codes · Live, Movies & Shows"
+                                            SourceKind.M3U -> "M3U Playlist & XMLTV"
+                                            SourceKind.APP -> "App Source"
+                                        },
+                                        trailing = "Edit ›",
+                                        onClick = { navigator.push(Screen.SourceDetail(src.id)) },
+                                    )
+                                }
+                                SettingsActionRow(
+                                    title = "+ Add Xtream Login",
+                                    subtitle = "Connect IPTV portal URL, username & password",
+                                    trailing = "Add ›",
+                                    onClick = { navigator.push(Screen.AddXtream()) },
+                                )
+                                SettingsActionRow(
+                                    title = "+ Add M3U / Channels DVR",
+                                    subtitle = "Add an M3U playlist with XMLTV guide",
+                                    trailing = "Add ›",
+                                    onClick = { navigator.push(Screen.AddM3U()) },
+                                )
+                            }
+
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsGroupLabel("STARTUP & GUIDE")
+                                SettingsActionRow(
+                                    title = "Startup Screen",
+                                    subtitle = "Opens when Couchside launches",
+                                    trailing = startupDest.label,
+                                    onClick = {
+                                        val list = StartupDestination.entries
+                                        val next = list[(list.indexOf(startupDest) + 1) % list.size]
+                                        startupDest = next
+                                        StartupDestination.save(context, next)
+                                        statusToast = "Startup screen set to ${next.label}."
+                                    },
+                                )
+                                SettingsActionRow(
+                                    title = "Full-Screen 3h TV Guide",
+                                    subtitle = "Press Left at start of guide to unhide Categories",
+                                    trailing = "Active",
+                                    onClick = {},
+                                )
+                                SettingsActionRow(
+                                    title = "TV Insights & Actor Search",
+                                    subtitle = "Cast portraits & filmography via TVMaze + Wikipedia",
+                                    trailing = "Active",
+                                    onClick = {},
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SettingsCategory.PLAYBACK -> {
+                    item("playback-header") {
+                        SettingsSectionHeader(
+                            title = "Playback & Codecs",
+                            subtitle = "Tuned for NVIDIA Shield hardware decoding with FFmpeg software fallback.",
+                        )
+                    }
+                    item("playback-list") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsToggleRow(
+                                title = "Hardware + FFmpeg Fallback",
+                                subtitle = if (preferSoftware) "Currently forcing FFmpeg software decoders" else "NVIDIA Shield hardware first, FFmpeg fallback for MP2/AC-3/DTS",
+                                checked = !preferSoftware,
+                                onToggle = {
+                                    preferSoftware = !preferSoftware
+                                    model.trackPreferences.preferSoftwareDecoders = preferSoftware
+                                },
+                            )
+                            SettingsToggleRow(
+                                title = "Prefer HLS over MPEG-TS",
+                                subtitle = "Default MPEG-TS with automatic bidirectional HLS failover",
+                                checked = preferHls,
+                                onToggle = {
+                                    preferHls = !preferHls
+                                    model.trackPreferences.preferHls = preferHls
+                                },
+                            )
+                            SettingsActionRow(
+                                title = "Stream Guardian Failover",
+                                subtitle = "Switch to a healthy backup channel if a game stream stalls",
+                                trailing = settings.streamGuardian.label,
+                                onClick = {
+                                    val next = when (settings.streamGuardian) {
+                                        StreamGuardianMode.Prompt -> StreamGuardianMode.Auto
+                                        StreamGuardianMode.Auto -> StreamGuardianMode.Off
+                                        StreamGuardianMode.Off -> StreamGuardianMode.Prompt
+                                    }
+                                    fantasy.setStreamGuardian(next)
+                                },
+                            )
+                        }
+                    }
+                }
+
+                SettingsCategory.APPEARANCE -> {
+                    item("appearance-header") {
+                        SettingsSectionHeader(
+                            title = "Appearance & Diagnostics",
+                            subtitle = "32 NFL team color palettes, league look, bridge health test, and cache tools.",
+                        )
+                    }
+                    item("appearance-themes") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsGroupLabel("THEMES")
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.weight(1f)) {
+                                    val activeTeam = NflTeamThemes.byCode(settings.nflTeamTheme)
+                                    SettingsActionRow(
+                                        title = "NFL 32-Team Themes",
+                                        subtitle = activeTeam?.name ?: "Couchside Neon (Default)",
+                                        trailing = "Pick ›",
+                                        onClick = { navigator.push(Screen.NflThemes) },
+                                    )
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    SettingsToggleRow(
+                                        title = "💩😂 Doo Doo & Chuckles",
+                                        subtitle = "Gold & brown league color look",
+                                        checked = settings.leagueTheme,
+                                        onToggle = { fantasy.setLeagueTheme(!settings.leagueTheme) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item("appearance-tools") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsGroupLabel("HEALTH & CACHE TOOLS")
+                            SettingsActionRow(
+                                title = if (testingHealth) "Testing Bridge Connection…" else "Test Bridge Connection",
+                                subtitle = bridgeHealth ?: "Check Tailscale reachability & response latency",
+                                trailing = "Test ›",
+                                onClick = {
+                                    if (!testingHealth) {
+                                        testingHealth = true
+                                        scope.launch {
+                                            bridgeHealth = fantasy.testBridgeHealth()
+                                            testingHealth = false
+                                        }
+                                    }
+                                },
+                            )
+                            SettingsActionRow(
+                                title = "Refresh EPG & Artwork Cache",
+                                subtitle = "Clears cached channel lists, guides, and VOD metadata",
+                                trailing = "Clear",
+                                onClick = {
+                                    model.clearCaches()
+                                    statusToast = "Caches cleared — fresh EPG & VOD data will load automatically."
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text(subtitle, color = Palette.mute, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun SettingsGroupLabel(text: String) {
+    Text(
+        text,
+        color = Color(0xFF8C9AB0),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+    )
+}
+
+@Composable
+private fun SettingsSidebarItem(
+    icon: String,
+    label: String,
+    badge: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    val bg = when {
+        focused -> Color.White
+        selected -> Palette.accent.copy(alpha = 0.2f)
+        else -> Color.Transparent
+    }
+    val fg = when {
+        focused -> Color(0xFF080B10)
+        selected -> Palette.accent
+        else -> Color(0xE0FFFFFF)
+    }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = bg,
+            contentColor = fg,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF080B10),
+            pressedContainerColor = Color.White,
+            pressedContentColor = Color(0xFF080B10),
+        ),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.02f, pressedScale = 0.99f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, if (selected) Palette.accent.copy(alpha = 0.45f) else Color.Transparent), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(icon, fontSize = 14.sp)
+                Text(label, color = fg, fontSize = 13.5.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium)
+            }
+            if (badge != null) {
+                Text(
+                    badge,
+                    color = if (focused) Color(0xFF080B10) else Palette.accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    subtitle: String,
+    trailing: String,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x88141B29),
+            contentColor = Color.White,
+            focusedContainerColor = Color(0xDD1E293B),
+            focusedContentColor = Color.White,
+            pressedContainerColor = Color(0xDD1E293B),
+            pressedContentColor = Color.White,
+        ),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x1EFFFFFF)), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = Palette.mute, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                trailing,
+                color = if (focused) Color.Black else Palette.accent,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (focused) Palette.accent else Color(0x1FFFFFFF))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Surface(
+        onClick = onToggle,
+        modifier = Modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0x88141B29),
+            contentColor = Color.White,
+            focusedContainerColor = Color(0xDD1E293B),
+            focusedContentColor = Color.White,
+            pressedContainerColor = Color(0xDD1E293B),
+            pressedContentColor = Color.White,
+        ),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x1EFFFFFF)), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = Palette.mute, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(
+                modifier = Modifier
+                    .width(42.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (checked) Palette.accent else Color(0x33FFFFFF))
+                    .padding(3.dp),
+                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                )
+            }
+        }
+    }
+}

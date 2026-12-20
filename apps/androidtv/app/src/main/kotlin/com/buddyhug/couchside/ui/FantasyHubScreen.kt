@@ -58,17 +58,23 @@ import com.buddyhug.couchside.model.AppModel
 import java.time.Instant
 
 private enum class HubSection(val label: String) {
-    MATCHUP("Matchup & Rosters"),
+    MATCHUP("Matchup & Stats"),
     STANDINGS("🏆 Standings"),
     GAMES("NFL Scoreboard"),
-    FEED("Commish & Feed"),
-    SETTINGS("Settings"),
+    FEED("📢 Commish & Feed"),
+}
+
+private enum class RosterViewMode(val label: String) {
+    HEAD_TO_HEAD("You vs Opp"),
+    MY_TEAM("My Lineup"),
+    OPPONENT("Opponent"),
 }
 
 /**
- * Dedicated full-screen Chillio frosted-glass Fantasy Hub page:
- * live matchup scoreboard, starter/bench rosters, NFL scoreboard with 1-click Watch,
- * Commissioner's Room bulletins, live play/chat feed, and quick access to NFL Team Themes & Settings.
+ * Dedicated full-screen Chillio frosted-glass Fantasy Stats & Commissioner's Room page:
+ * live matchup scoreboard, Quick-Tune NFL strip, Head-to-Head position breakdown,
+ * pinned Commissioner's Room updates, League Standings, NFL Scoreboard, and Live Feed.
+ * All setup/configuration lives cleanly in Settings -> Fantasy.
  */
 @Composable
 fun FantasyHubScreen(
@@ -77,11 +83,12 @@ fun FantasyHubScreen(
     focus: FocusMemory,
     tabKey: String,
     navigator: Navigator,
+    onOpenFantasySettings: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val state by fantasy.store.state.collectAsState()
-    var section by remember { mutableStateOf(if (fantasy.paired) HubSection.MATCHUP else HubSection.SETTINGS) }
-    var showOpponentRoster by remember { mutableStateOf(false) }
+    var section by remember { mutableStateOf(HubSection.MATCHUP) }
+    var rosterMode by remember { mutableStateOf(RosterViewMode.HEAD_TO_HEAD) }
 
     LaunchedEffect(fantasy.paired) {
         if (fantasy.paired) {
@@ -95,6 +102,16 @@ fun FantasyHubScreen(
     val inactiveAlert = remember(matchup) { matchup?.let { AlertCenter.inactivesAlert(it, Instant.now()) } }
     val mondayRecap = remember(matchup) { matchup?.let { MondayRecap.of(it) } }
     val liveRecap = remember(matchup, state.changes) { matchup?.let { LiveRecap.of(it, state.changes) } }
+    val quickGames = remember(state.games, matchup, state.matches) {
+        state.games.values
+            .filter { it.status != GameStatus.Final && state.matchesFor(it.id).isNotEmpty() }
+            .sortedWith(
+                compareByDescending<Game> { it.redZone }
+                    .thenByDescending { matchup?.me?.startersIn(it.id)?.size ?: 0 }
+                    .thenByDescending { it.status == GameStatus.Live },
+            )
+            .take(8)
+    }
 
     fun tuneGame(gameId: String) {
         val match = state.matchesFor(gameId).firstOrNull() ?: return
@@ -139,32 +156,97 @@ fun FantasyHubScreen(
                     onOpenCommish = { navigator.push(Screen.CommissionerRoom) },
                     onOpenThemes = { navigator.push(Screen.NflThemes) },
                     onOpenLeagues = { navigator.push(Screen.Leagues) },
-                    onOpenPair = { navigator.push(Screen.Pair) },
+                    onOpenPair = { onOpenFantasySettings() },
                 )
             }
 
-            item("section-pills") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(HubSection.entries, key = { it.name }) { item ->
-                        val selected = section == item
-                        Surface(
-                            onClick = { section = item },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (selected) Palette.accent else Color(0x99121826),
-                                focusedContainerColor = Color.White,
-                                contentColor = if (selected) Color.Black else Color.White,
-                                focusedContentColor = Color.Black,
-                            ),
-                        ) {
-                            Text(
-                                item.label,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                            )
+            // Quick-Tune NFL Games Strip: 1-click jump from Fantasy stats straight into live games with your starters.
+            if (quickGames.isNotEmpty()) {
+                item("quick-tune-strip") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "QUICK-TUNE LIVE GAMES",
+                            color = Color(0xFF9AA8BE),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(quickGames, key = { "qt:${it.id}" }) { g ->
+                                val yours = matchup?.me?.startersIn(g.id)?.size ?: 0
+                                val shape = RoundedCornerShape(14.dp)
+                                Surface(
+                                    onClick = { tuneGame(g.id) },
+                                    shape = ClickableSurfaceDefaults.shape(shape),
+                                    colors = ClickableSurfaceDefaults.colors(
+                                        containerColor = if (g.redZone) Palette.hot.copy(alpha = 0.22f) else Color(0x99141B29),
+                                        focusedContainerColor = Color.White,
+                                        contentColor = Color.White,
+                                        focusedContentColor = Color.Black,
+                                    ),
+                                    border = ClickableSurfaceDefaults.border(
+                                        border = Border(BorderStroke(1.dp, if (g.redZone) Palette.hot else Color(0x28FFFFFF)), shape = shape),
+                                        focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape),
+                                    ),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Text(
+                                            "${g.away.abbr} ${g.awayScore} @ ${g.home.abbr} ${g.homeScore}",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                        if (g.redZone) {
+                                            Text("🔴 RZ", color = Palette.hot, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                        if (yours > 0) {
+                                            Text("$yours YOURS", color = Palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text("▶ Watch", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
                         }
                     }
+                }
+            }
+
+            item("section-pills") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(HubSection.entries, key = { it.name }) { item ->
+                            val selected = section == item
+                            Surface(
+                                onClick = { section = item },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = if (selected) Palette.accent else Color(0x99121826),
+                                    focusedContainerColor = Color.White,
+                                    contentColor = if (selected) Color.Black else Color.White,
+                                    focusedContentColor = Color.Black,
+                                ),
+                            ) {
+                                Text(
+                                    item.label,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                                )
+                            }
+                        }
+                    }
+                    HubToggleChip(
+                        label = "⚙ Fantasy Settings",
+                        selected = false,
+                        onClick = onOpenFantasySettings,
+                    )
                 }
             }
 
@@ -223,53 +305,140 @@ fun FantasyHubScreen(
                                 }
                             }
                         }
+                        if (fantasy.commissionerPosts.isNotEmpty()) {
+                            item("commish-pinned-banner") {
+                                val top = fantasy.commissionerPosts.first()
+                                HubGlassCard {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            "📢 COMMISSIONER'S ROOM  ·  ${top.title}",
+                                            color = Palette.gold,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        HubToggleChip(
+                                            label = "All Updates (${fantasy.commissionerPosts.size}) →",
+                                            selected = false,
+                                            onClick = { navigator.push(Screen.CommissionerRoom) },
+                                        )
+                                    }
+                                    Text(
+                                        top.body,
+                                        color = Color(0xFFD8E1EE),
+                                        fontSize = 13.5.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
                         item("roster-toggle") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                HubToggleChip(
-                                    label = "${matchup.me.teamName} (${FantasyText.points(matchup.me.points)})",
-                                    selected = !showOpponentRoster,
-                                    onClick = { showOpponentRoster = false },
-                                )
-                                HubToggleChip(
-                                    label = "${matchup.opp.teamName} (${FantasyText.points(matchup.opp.points)})",
-                                    selected = showOpponentRoster,
-                                    onClick = { showOpponentRoster = true },
-                                )
+                                RosterViewMode.entries.forEach { mode ->
+                                    val label = when (mode) {
+                                        RosterViewMode.HEAD_TO_HEAD -> "⚔ You vs Opp"
+                                        RosterViewMode.MY_TEAM -> "${matchup.me.teamName} (${FantasyText.points(matchup.me.points)})"
+                                        RosterViewMode.OPPONENT -> "${matchup.opp.teamName} (${FantasyText.points(matchup.opp.points)})"
+                                    }
+                                    HubToggleChip(
+                                        label = label,
+                                        selected = rosterMode == mode,
+                                        onClick = { rosterMode = mode },
+                                    )
+                                }
                             }
                         }
-                        val team = if (showOpponentRoster) matchup.opp else matchup.me
-                        item("starters-header") {
-                            Text("Starters", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        }
-                        items(team.starters, key = { "st:${team.teamId}:${it.id}" }) { player ->
-                            val game = state.game(player.gameId)
-                            val canWatch = player.gameId != null && state.matchesFor(player.gameId!!).isNotEmpty()
-                            HubPlayerRow(
-                                player = player,
-                                game = game,
-                                mine = !showOpponentRoster,
-                                canWatch = canWatch,
-                                onWatch = { player.gameId?.let(::tuneGame) },
-                            )
-                        }
-                        if (team.bench.isNotEmpty()) {
-                            item("bench-header") {
-                                Text("Bench & IR", color = Palette.mute, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        if (rosterMode == RosterViewMode.HEAD_TO_HEAD) {
+                            val pairsCount = maxOf(matchup.me.starters.size, matchup.opp.starters.size)
+                            item("h2h-header") {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(matchup.me.teamName.uppercase(), color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("POSITION MATCHUP", color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(matchup.opp.teamName.uppercase(), color = Palette.hot, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                             }
-                            items(team.bench, key = { "bn:${team.teamId}:${it.id}" }) { player ->
+                            items(pairsCount, key = { "h2h:$it" }) { idx ->
+                                val myP = matchup.me.starters.getOrNull(idx)
+                                val oppP = matchup.opp.starters.getOrNull(idx)
+                                val slot = myP?.slot ?: oppP?.slot ?: ""
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(Modifier.weight(1f)) {
+                                        if (myP != null) {
+                                            HubPlayerRow(
+                                                player = myP,
+                                                game = state.game(myP.gameId),
+                                                mine = true,
+                                                canWatch = myP.gameId != null && state.matchesFor(myP.gameId!!).isNotEmpty(),
+                                                onWatch = { myP.gameId?.let(::tuneGame) },
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        slot,
+                                        color = Palette.mute,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Box(Modifier.weight(1f)) {
+                                        if (oppP != null) {
+                                            HubPlayerRow(
+                                                player = oppP,
+                                                game = state.game(oppP.gameId),
+                                                mine = false,
+                                                canWatch = oppP.gameId != null && state.matchesFor(oppP.gameId!!).isNotEmpty(),
+                                                onWatch = { oppP.gameId?.let(::tuneGame) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            val showOpp = rosterMode == RosterViewMode.OPPONENT
+                            val team = if (showOpp) matchup.opp else matchup.me
+                            item("starters-header") {
+                                Text("Starters", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            }
+                            items(team.starters, key = { "st:${team.teamId}:${it.id}" }) { player ->
                                 val game = state.game(player.gameId)
                                 val canWatch = player.gameId != null && state.matchesFor(player.gameId!!).isNotEmpty()
                                 HubPlayerRow(
                                     player = player,
                                     game = game,
-                                    mine = !showOpponentRoster,
+                                    mine = !showOpp,
                                     canWatch = canWatch,
                                     onWatch = { player.gameId?.let(::tuneGame) },
                                 )
+                            }
+                            if (team.bench.isNotEmpty()) {
+                                item("bench-header") {
+                                    Text("Bench & IR", color = Palette.mute, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                items(team.bench, key = { "bn:${team.teamId}:${it.id}" }) { player ->
+                                    val game = state.game(player.gameId)
+                                    val canWatch = player.gameId != null && state.matchesFor(player.gameId!!).isNotEmpty()
+                                    HubPlayerRow(
+                                        player = player,
+                                        game = game,
+                                        mine = !showOpp,
+                                        canWatch = canWatch,
+                                        onWatch = { player.gameId?.let(::tuneGame) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -531,14 +700,6 @@ fun FantasyHubScreen(
                                     fontSize = 14.sp,
                                 )
                             }
-                        }
-                    }
-                }
-
-                HubSection.SETTINGS -> {
-                    item("embedded-settings") {
-                        Box(Modifier.fillMaxWidth().height(540.dp)) {
-                            FantasyList(fantasy, focus, tabKey, navigator)
                         }
                     }
                 }

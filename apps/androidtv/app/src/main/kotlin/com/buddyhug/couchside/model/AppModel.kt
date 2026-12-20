@@ -523,6 +523,21 @@ class AppModel(
     suspend fun seriesInfo(source: SourceConfig, seriesId: Int): XtreamSeriesInfo =
         seriesInfoCache[source.id to seriesId] ?: xtreamClient(source).seriesInfo(seriesId).also { seriesInfoCache[source.id to seriesId] = it }
 
+    /** Clears cached EPG, channel lists, and VOD/series metadata so fresh data is loaded. */
+    fun clearCaches() {
+        vodCatCache.clear()
+        vodListCache.clear()
+        vodInfoCache.clear()
+        seriesCatCache.clear()
+        seriesListCache.clear()
+        seriesInfoCache.clear()
+        xmltvGuides.clear()
+        folders.forget { true }
+        xtreamFolders.forget { true }
+        xtreamLists.forget { true }
+        playlists.forget { true }
+    }
+
     fun vodStreamUrl(source: SourceConfig, vodId: Int, extension: String?): String? =
         source.xtream?.vodStreamUrl(vodId, extension)
 
