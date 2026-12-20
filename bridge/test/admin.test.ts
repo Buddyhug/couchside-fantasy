@@ -128,4 +128,29 @@ describe('Cloud Management Admin Dashboard', () => {
     await app.close();
     db.close();
   });
+
+  it('stays off, with every admin call refused, when ADMIN_TOKEN is not set', async () => {
+    const db = tempDb();
+    const created = new Devices(db, Date.now).add();
+    const app = await buildApp({ config: { logLevel: 'silent' }, db });
+
+    const page = await app.inject({ method: 'GET', url: '/admin' });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('ADMIN_TOKEN');
+    for (const [method, url] of [
+      ['GET', '/api/admin/overview'],
+      ['DELETE', `/api/admin/devices/${created.deviceId}`],
+      ['GET', '/api/admin/backups/shield-tv'],
+      ['PUT', '/api/admin/backups/shield-tv'],
+    ] as const) {
+      const res = await app.inject({ method, url, payload: method === 'PUT' ? { layout: 'Overlay' } : undefined });
+      expect(res.statusCode, `${method} ${url}`).toBe(403);
+      expect(res.json()).toMatchObject({ error: 'admin_disabled' });
+    }
+    // The device is still paired.
+    expect(new Devices(db, Date.now).verify(created.deviceToken)).not.toBeNull();
+
+    await app.close();
+    db.close();
+  });
 });

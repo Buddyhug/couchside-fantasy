@@ -337,6 +337,12 @@ export async function buildBridge({
   registerCommissionerRoutes(app, {
     store: commissioner,
     ...(config.commissionerPin ? { pin: config.commissionerPin } : {}),
+    // authenticateDevice is defined below; these run per request, after it exists.
+    authenticateDevice: (req) => authenticateDevice(req),
+    authenticateMember: (req) => {
+      const session = chatSessions.verifyCookieHeader(req.headers.cookie);
+      return session ? `${session.leagueId}:${session.teamId}` : null;
+    },
     onBroadcast: (post) => {
       const summary = `🏛️ ${post.title}: ${post.body}`.slice(0, 140);
       live.injectExternalChat({
@@ -387,6 +393,7 @@ export async function buildBridge({
     fetch,
     yahooApi,
     authenticate: authenticateDevice,
+    ...(config.commissionerPin ? { commissionerPin: config.commissionerPin } : {}),
     db,
   });
 
