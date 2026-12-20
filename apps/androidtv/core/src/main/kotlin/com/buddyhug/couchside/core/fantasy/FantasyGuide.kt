@@ -104,8 +104,7 @@ object FantasyGuide {
         return out.values.toList()
     }
 
-    private fun playerKey(p: FantasyPlayer): String =
-        "${p.name.trim().lowercase(Locale.US)}|${p.nflTeam.uppercase(Locale.US)}"
+    private fun playerKey(p: FantasyPlayer): String = Stakes.playerKey(p)
 
     /** A followed team's tag on a chip: its league's name, kept short ("Dynasty Leag…"). */
     fun teamTag(team: FollowedTeam): String {

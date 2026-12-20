@@ -118,6 +118,8 @@ object AlertCenter {
         now: Instant,
         includeOpponents: Boolean = false,
         lastAutoTuneAt: Instant? = null,
+        /** Recorded with this same update first; adds every followed team's stake to a score alert. */
+        stakes: Stakes? = null,
     ): AlertDecision {
         if (before == null) return AlertDecision()
         val afterMatchup = after.matchup
@@ -212,6 +214,7 @@ object AlertCenter {
             val game = after.game(player?.gameId)
             val onScreen = player?.gameId != null && player.gameId == gameOnScreen
             val subtitle = listOfNotNull(
+                player?.let { stakes?.line(it, now) },
                 game?.let { "${it.away.abbr} vs ${it.home.abbr}" },
                 if (onScreen) "on screen now" else null,
             ).joinToString(" · ").ifEmpty { afterTop.nflTeam }
@@ -266,7 +269,7 @@ object AlertCenter {
      * Your starters only. [evaluate] already covers their red-zone drives (and auto-follows
      * them after the active team's), so this matters when it had nothing to say.
      */
-    fun otherTeams(before: FantasyState?, after: FantasyState, now: Instant): OverlayAlert? {
+    fun otherTeams(before: FantasyState?, after: FantasyState, now: Instant, stakes: Stakes? = null): OverlayAlert? {
         if (before == null || before.activeTeamKey != after.activeTeamKey) return null
         for (team in after.teams) {
             if (team.teamKey == after.activeTeamKey) continue
@@ -295,11 +298,30 @@ object AlertCenter {
                         id = "score-${team.teamKey}-${p.id}-${now.toEpochMilli()}",
                         badge = FantasyText.delta(delta),
                         title = "$label: ${p.name} (${p.pos} · ${p.nflTeam})",
-                        subtitle = "${TeamSwitcher.score(team)} · ${TeamSwitcher.header(team)}",
+                        subtitle = stakes?.line(p, now) ?: "${TeamSwitcher.score(team)} · ${TeamSwitcher.header(team)}",
                         createdAt = now,
                         durationMs = 6_000L,
                     )
                 }
+            }
+            // An opponent's play here says nothing on its own, but when the same player just
+            // scored for another of your teams, the alert shows both sides (HANDOFF 4.10).
+            if (stakes == null) continue
+            val oppWas = was.opp.roster.associateBy { it.id }
+            for (p in isNow.opp.starters) {
+                val prior = oppWas[p.id] ?: continue
+                val delta = p.points - prior.points
+                if (delta < MIN_SCORE_DELTA) continue
+                val line = stakes.line(p, now) ?: continue
+                return OverlayAlert(
+                    id = "score-${team.teamKey}-${p.id}-${now.toEpochMilli()}",
+                    badge = FantasyText.delta(-delta),
+                    title = "${p.name} (${p.pos} · ${p.nflTeam})",
+                    subtitle = line,
+                    isOpponent = true,
+                    createdAt = now,
+                    durationMs = 6_000L,
+                )
             }
         }
         return null

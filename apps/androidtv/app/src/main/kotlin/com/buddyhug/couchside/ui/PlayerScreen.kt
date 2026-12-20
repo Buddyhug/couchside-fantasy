@@ -101,6 +101,7 @@ import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
+import com.buddyhug.couchside.core.fantasy.Stakes
 import com.buddyhug.couchside.core.fantasy.StreamGuardian
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.SwearFilter
@@ -248,6 +249,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var activeAlert by remember { mutableStateOf<OverlayAlert?>(null) }
     var pendingBackupMatch by remember { mutableStateOf<ChannelMatch?>(null) }
     var lastAutoTuneAt by remember { mutableStateOf<Instant?>(null) }
+    // Each followed team's recent points per player, so one play's alert can show every side of it (HANDOFF 4.10).
+    val stakes = remember { Stakes() }
     var lastInactivesAlertId by remember { mutableStateOf<String?>(null) }
     var lastSeenChatId by remember { mutableStateOf(fantasyState.chat.lastOrNull()?.id) }
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
@@ -715,6 +718,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             return@LaunchedEffect
         }
         val nowInstant = Instant.now()
+        stakes.record(previousFantasy, fantasyState, nowInstant)
         val decision = AlertCenter.evaluate(
             before = previousFantasy,
             after = fantasyState,
@@ -723,8 +727,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             now = nowInstant,
             includeOpponents = settings.autoFollowOpponents,
             lastAutoTuneAt = lastAutoTuneAt,
+            stakes = stakes,
         )
-        val otherTeam = if (decision.alert == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant) else null
+        val otherTeam = if (decision.alert == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant, stakes) else null
         previousFantasy = fantasyState
         (decision.alert ?: otherTeam)?.let { activeAlert = it }
         decision.autoTuneGameId?.let { target ->
