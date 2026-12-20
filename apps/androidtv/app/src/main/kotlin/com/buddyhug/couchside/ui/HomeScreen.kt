@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,7 +98,19 @@ private fun sourceKey(source: SourceConfig) = "source:${source.id}"
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, http: OkHttpClient) {
-    var tab by rememberSaveable { mutableIntStateOf(LIVE_TV) }
+    val context = LocalContext.current
+    val initialStartup = remember { StartupDestination.load(context) }
+    var tab by rememberSaveable {
+        mutableIntStateOf(
+            when (initialStartup) {
+                StartupDestination.MOVIES -> MOVIES
+                StartupDestination.FANTASY -> FANTASY
+                else -> LIVE_TV
+            },
+        )
+    }
+    var settingsCategory by remember { mutableStateOf(SettingsCategory.FANTASY) }
+    var startupGuideLaunched by rememberSaveable { mutableStateOf(false) }
     val focus = rememberFocusMemory(TAB_LIVE)
     val liveTab = remember { FocusRequester() }
     val guideTab = remember { FocusRequester() }
@@ -124,6 +137,13 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         navigator.push(screen)
     }
 
+    LaunchedEffect(initialStartup, startupGuideLaunched) {
+        if (initialStartup == StartupDestination.TV_GUIDE && !startupGuideLaunched) {
+            startupGuideLaunched = true
+            openTopGuide()
+        }
+    }
+
     val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY
 
     Box(
@@ -141,7 +161,17 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             when (tab) {
                 MOVIES -> MoviesTab(model, navigator)
                 SHOWS -> ShowsTab(model, navigator)
-                else -> FantasyHubScreen(model, fantasy, focus, TAB_FANTASY, navigator)
+                else -> FantasyHubScreen(
+                    model,
+                    fantasy,
+                    focus,
+                    TAB_FANTASY,
+                    navigator,
+                    onOpenFantasySettings = {
+                        settingsCategory = SettingsCategory.FANTASY
+                        tab = SOURCES
+                    },
+                )
             }
         } else {
             Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp)) {
@@ -156,12 +186,11 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         fallbackKey = TAB_LIVE,
                         onSearch = { openSearch(navigator, model) },
                     )
-                    else -> SourcesList(
-                        model,
-                        focus,
-                        onOpen = { navigator.push(Screen.SourceDetail(it.id)) },
-                        onAddXtream = { navigator.push(Screen.AddXtream()) },
-                        onAddM3U = { navigator.push(Screen.AddM3U()) },
+                    else -> SettingsScreen(
+                        model = model,
+                        fantasy = fantasy,
+                        navigator = navigator,
+                        initialCategory = settingsCategory,
                     )
                 }
             }
