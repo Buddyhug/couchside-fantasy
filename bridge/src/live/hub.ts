@@ -745,7 +745,13 @@ export class LiveHub {
     const all = this.join(conn.deviceId);
     // A guide read can take minutes: the snapshot doesn't wait, and the matches follow when it's done.
     this.deps.guides?.wake?.().catch(() => undefined);
-    await within(Promise.all([this.wakeFeed(), ...all.map((w) => this.wake(w))]), this.cadence.firstReadWaitMs);
+    // Warm: the bridge already holds this week's games and every followed team's matchup, as when
+    // the TV comes back from another app or its socket dropped. The snapshot goes out at once with
+    // what's held, and anything the fresh reads change follows as deltas, instead of the TV waiting
+    // seconds for Yahoo before it shows anything.
+    const warm = (!this.deps.feed || this.gamesAt !== undefined) && all.every((w) => w.readAt !== undefined);
+    const reads = within(Promise.all([this.wakeFeed(), ...all.map((w) => this.wake(w))]), this.cadence.firstReadWaitMs);
+    if (!warm) await reads;
     // Superseded by a later snapshot, or gone.
     if (conn.pending !== pending || !this.connections.has(conn)) return;
 
@@ -776,6 +782,8 @@ export class LiveHub {
     const problem = signedOut ? SIGNED_OUT : following && !this.deps.yahoo ? NOT_SET_UP : watch?.problem;
     if (problem) send(conn, errorMessage(problem.code, problem.message));
     if (this.feedStaleSince) send(conn, feedMessage(this.feedStaleSince));
+    // Callers still get a promise that settles once the matchups are current.
+    if (warm) await reads;
   }
 
   private disconnect(conn: Connection): void {
