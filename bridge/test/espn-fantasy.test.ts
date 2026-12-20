@@ -6,6 +6,8 @@ import { currentPeriod, EspnLeagues, nflSeason } from '../src/espn/adapter.js';
 import { EspnApiError, EspnFantasyApi, type EspnLeague } from '../src/espn/api.js';
 import { leagueSettings, teamName } from '../src/espn/parse.js';
 import { registerEspnRoutes } from '../src/espn/routes.js';
+import { LiveHub } from '../src/live/hub.js';
+import { scoreProjection } from '../src/projections/sleeper.js';
 import { espnProvider, yahooProvider } from '../src/providers/adapters.js';
 import { Providers } from '../src/providers/registry.js';
 import type { Fetch } from '../src/yahoo/oauth.js';
@@ -93,12 +95,66 @@ describe('EspnFantasyApi', () => {
 });
 
 describe('ESPN league settings and names', () => {
-  it('reads PPR and superflex from the league', () => {
-    expect(leagueSettings(fixture('league-2018'))).toEqual({ receptionPoints: 1, superflex: false });
+  it('reads PPR, superflex, and full scoringRules from the league', () => {
+    const settings = leagueSettings(fixture('league-2018'));
+    expect(settings.receptionPoints).toBe(1);
+    expect(settings.superflex).toBe(false);
+    expect(settings.scoringRules).toMatchObject({
+      pass_yd: 0.04,
+      pass_td: 6,
+      pass_int: -2,
+      pass_2pt: 2,
+      rush_yd: 0.1,
+      rush_td: 6,
+      rush_2pt: 2,
+      rec: 1,
+      rec_yd: 0.1,
+      rec_td: 6,
+      rec_2pt: 2,
+      fum_lost: -2,
+      fgm_0_19: 3,
+      fgm_20_29: 3,
+      fgm_30_39: 3,
+      fgm_40_49: 4,
+      fgm_50p: 5,
+      fgmiss: -1,
+      xpm: 1,
+      xpmiss: -1,
+      // D/ST stats read from pointsOverrides["16"]
+      sack: 1,
+      int: 2,
+      fum_rec: 2,
+      blk_kick: 2,
+      safe: 2,
+      pts_allow_0: 10,
+    });
+
     const op = fixture('league-2018');
     op.settings!.rosterSettings!.lineupSlotCounts!['7'] = 1;
     op.settings!.scoringSettings!.scoringItems = [{ statId: 53, points: 0.5 }];
-    expect(leagueSettings(op)).toEqual({ receptionPoints: 0.5, superflex: true });
+    expect(leagueSettings(op)).toEqual({ receptionPoints: 0.5, superflex: true, scoringRules: { rec: 0.5 } });
+
+    const empty = fixture('league-2018');
+    empty.settings!.scoringSettings!.scoringItems = [];
+    expect(leagueSettings(empty)).toEqual({ receptionPoints: 0, superflex: false });
+  });
+
+  it('scores Sleeper projections with ESPN league scoringRules (e.g. 6-pt passing TDs and -2 INTs)', () => {
+    const settings = leagueSettings(fixture('league-2018'));
+    const projections = JSON.parse(
+      readFileSync(new URL('./fixtures/sleeper/projections-2026-15.json', import.meta.url), 'utf8'),
+    ) as Array<{ player?: { first_name?: string; last_name?: string }; stats?: Record<string, number> }>;
+    const allen = projections.find((p) => p.player?.last_name === 'Allen')!;
+    const jsn = projections.find((p) => p.player?.last_name === 'Smith-Njigba')!;
+
+    const allenEspn = scoreProjection(allen.stats, settings.receptionPoints, settings.scoringRules)!;
+    const allenStd = scoreProjection(allen.stats, settings.receptionPoints)!;
+    // league-2018 gives 6 pts/pass TD (vs 4 standard) and -2/INT (vs -1 standard)
+    expect(allenEspn).toBeCloseTo(25.2, 1);
+    expect(allenEspn).toBeGreaterThan(allenStd);
+
+    const jsnEspn = scoreProjection(jsn.stats, settings.receptionPoints, settings.scoringRules)!;
+    expect(jsnEspn).toBeCloseTo(23.97, 1);
   });
 
   it('uses the one team name ESPN sends since 2024, else location and nickname', () => {
@@ -136,7 +192,7 @@ describe('EspnLeagues', () => {
         season: '2018',
         scoring: 'PPR',
         myTeamId: 'espn:368876.t.2',
-        settings: { receptionPoints: 1, superflex: false },
+        settings: leagueSettings(fixture('league-2018')),
       },
     ]);
     expect(calls[0]).toEqual({ kind: 'league', season: '2018', leagueId: '368876' });
@@ -163,16 +219,47 @@ describe('EspnLeagues', () => {
     expect(calls.filter((c) => c.kind === 'boxscores')).toEqual([{ kind: 'boxscores', season: '2018', leagueId: '368876', week: 13, period: 13 }]);
     const mine = full.me.roster;
     expect(mine).toHaveLength(15);
-    expect(mine.find((p) => p.name === 'Patrick Mahomes')).toEqual({ id: 'espn.p.3139477', name: 'Patrick Mahomes', pos: 'QB', slot: 'QB', nflTeam: 'KC', points: 41 });
+    const mahomes = mine.find((p) => p.name === 'Patrick Mahomes');
+    expect(mahomes).toMatchObject({ id: 'espn.p.3139477', name: 'Patrick Mahomes', pos: 'QB', slot: 'QB', nflTeam: 'KC', points: 41 });
+    expect(mahomes?.projected).toBeGreaterThan(20);
     expect(mine.find((p) => p.name === 'Adam Humphries')).toMatchObject({ pos: 'WR', slot: 'FLEX', nflTeam: 'TB', points: 19.1 });
     expect(mine.find((p) => p.name === 'Redskins D/ST')).toMatchObject({ pos: 'DEF', slot: 'BN', nflTeam: 'WSH' });
     expect(mine.find((p) => p.name === 'Greg Zuerlein')).toMatchObject({ pos: 'K', slot: 'K', nflTeam: 'LAR' });
     expect(mine.find((p) => p.name === 'Marlon Mack')).toMatchObject({ slot: 'BN', status: 'Q' });
-    // The starters add up to ESPN's score for the team.
+    // The starters add up to ESPN's score for the team, and carry ESPN's per-player projections.
     const starters = mine.filter((p) => p.slot !== 'BN' && p.slot !== 'IR');
     expect(starters).toHaveLength(9);
     expect(Math.round(starters.reduce((sum, p) => sum + p.points, 0) * 10) / 10).toBe(151.8);
+    expect(starters.every((p) => typeof p.projected === 'number')).toBe(true);
     expect(full.opp.roster.length).toBeGreaterThan(9);
+  });
+
+  it('LiveHub uses ESPN native per-player projections and only asks fallback ProjectionSource for players missing one', async () => {
+    const { espn } = setup();
+    const asked: string[][] = [];
+    const fallbackProjections = {
+      projections: async (req: { players: readonly { id: string }[] }) => {
+        asked.push(req.players.map((p) => p.id));
+        return new Map(req.players.map((p) => [p.id, 9.5]));
+      },
+    };
+    const hub = new LiveHub({
+      yahoo: espn,
+      following: () => ({ leagueId: 'espn:368876', teamId: 'espn:368876.t.2' }),
+      projections: fallbackProjections,
+      log: { warn: () => undefined },
+      cadence: { rostersMs: 60_000 },
+    });
+    const sent: string[] = [];
+    const socket = { readyState: 1, send: (msg: string) => sent.push(msg), once: () => undefined, close: () => undefined } as unknown as Parameters<LiveHub['connect']>[0];
+    await hub.connect(socket, 'tv1');
+    hub.close();
+
+    const snap = JSON.parse(sent[0]!) as { matchup: { me: { roster: Array<{ name: string; projected: number | null }> } } };
+    const mahomes = snap.matchup.me.roster.find((p) => p.name === 'Patrick Mahomes');
+    expect(mahomes?.projected).toBeGreaterThan(20);
+    // Fallback source was never asked for Mahomes since ESPN sent his native projection.
+    expect(asked.flat()).not.toContain('espn.p.3139477');
   });
 
   it('finds the team on the away side too, and answers null for a team with no matchup', async () => {
