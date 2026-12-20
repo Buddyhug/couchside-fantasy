@@ -1,5 +1,5 @@
 import type { MatchupReader } from '../live/hub.js';
-import { scoringLabel } from '../yahoo/leagues.js';
+import { scoringLabel, type LeagueSettings } from '../yahoo/leagues.js';
 import type { ScoreboardMatchup, ScoreboardTeam, YahooMatchup, YahooPlayer } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
 import { SleeperApi, type SleeperLeague, type SleeperMatchupEntry, type SleeperPlayerInfo, type SleeperRoster } from './api.js';
@@ -8,7 +8,13 @@ export type PlayerDirectory = (playerId: string) => SleeperPlayerInfo | undefine
 
 export type SleeperLeaguesDeps = {
   api: SleeperApi;
-  username: string;
+  /**
+   * The bridge-wide Sleeper username (SLEEPER_USERNAME in .env). Used for every device that
+   * hasn't set its own, so bridges set up before per-device usernames keep working.
+   */
+  username?: string | undefined;
+  /** The Sleeper username a device set for itself (PUT /device/sleeper), if any. */
+  usernameFor?: (deviceId: string) => string | undefined;
   /** Resolves Sleeper player IDs to name/position/team/injury status. */
   players: PlayerDirectory;
   /** Optional warmup hook so player names/positions/teams are ready before the first roster poll. */
@@ -19,36 +25,46 @@ export type SleeperLeaguesDeps = {
 
 const DEFAULT_LEAGUES_CACHE_MS = 15 * 60_000;
 
+type LoadedLeagues = { fetchedAt: number; list: LeagueInfo[]; raw: Map<string, SleeperLeague> };
+
 /**
  * Adapts Sleeper's public read-only API into the bridge's `MatchupReader` interface
  * (HANDOFF §7 Phase 5), so the TV app and LiveHub work with Sleeper leagues without
  * protocol changes. IDs are prefixed with `sleeper:` so they never collide with Yahoo.
+ *
+ * Each device can have its own Sleeper username; a device without one uses the bridge-wide
+ * username. Leagues are cached per username, so devices sharing one share the cache.
  */
 export class SleeperLeagues implements MatchupReader {
-  #userId: string | undefined;
   #season: string | undefined;
   #week = 1;
-  #leaguesCache: { fetchedAt: number; list: LeagueInfo[]; raw: Map<string, SleeperLeague> } | undefined;
+  readonly #leaguesCache = new Map<string, LoadedLeagues>();
 
   constructor(private readonly deps: SleeperLeaguesDeps) {}
 
-  /** All NFL leagues for the configured Sleeper username in the current season. */
-  async leagues(): Promise<LeagueInfo[]> {
-    const { list } = await this.#loadLeagues();
+  /** The Sleeper username a device's leagues come from: its own, else the bridge's. */
+  usernameOf(deviceId?: string): string | undefined {
+    const own = deviceId ? this.deps.usernameFor?.(deviceId)?.trim() : undefined;
+    return own || this.deps.username?.trim() || undefined;
+  }
+
+  /** All NFL leagues this season where the device's Sleeper user has a team. */
+  async leagues(deviceId?: string): Promise<LeagueInfo[]> {
+    const { list } = await this.#loadLeagues(this.usernameOf(deviceId));
     return list;
   }
 
-  async league(_deviceId: string, leagueId: string): Promise<LeagueInfo | undefined> {
-    const { list } = await this.#loadLeagues();
+  async league(deviceId: string, leagueId: string): Promise<LeagueInfo | undefined> {
+    const { list } = await this.#loadLeagues(this.usernameOf(deviceId));
     return list.find((l) => l.leagueId === leagueId);
   }
 
-  async scoreboard(_deviceId: string, leagueId: string, teamId: string): Promise<ScoreboardMatchup | null> {
+  async scoreboard(deviceId: string, leagueId: string, teamId: string): Promise<ScoreboardMatchup | null> {
     const rawId = stripPrefix(leagueId);
     const rosterId = Number(teamId.split('.r.')[1]);
     if (!Number.isFinite(rosterId)) return null;
 
-    const { raw } = await this.#loadLeagues();
+    const { raw } = await this.#loadLeagues(this.usernameOf(deviceId));
     const league = raw.get(leagueId);
     const [rosters, users, entries] = await Promise.all([
       this.deps.api.rosters(rawId),
@@ -86,12 +102,12 @@ export class SleeperLeagues implements MatchupReader {
     };
   }
 
-  async rosters(_deviceId: string, board: ScoreboardMatchup): Promise<YahooMatchup> {
+  async rosters(deviceId: string, board: ScoreboardMatchup): Promise<YahooMatchup> {
     const leagueId = board.me.teamId.split('.r.')[0] ?? '';
     const rawId = stripPrefix(leagueId);
     const myRid = Number(board.me.teamId.split('.r.')[1]);
     const oppRid = Number(board.opp.teamId.split('.r.')[1]);
-    const { raw } = await this.#loadLeagues();
+    const { raw } = await this.#loadLeagues(this.usernameOf(deviceId));
     const positions = raw.get(leagueId)?.roster_positions ?? [];
     if (this.#season && this.deps.warmPlayers) {
       await this.deps.warmPlayers(this.#season, board.week);
@@ -115,17 +131,25 @@ export class SleeperLeagues implements MatchupReader {
     };
   }
 
-  async #loadLeagues(): Promise<{ list: LeagueInfo[]; raw: Map<string, SleeperLeague> }> {
+  async #loadLeagues(username: string | undefined): Promise<{ list: LeagueInfo[]; raw: Map<string, SleeperLeague> }> {
+    if (!username) return { list: [], raw: new Map() };
+    const key = username.toLowerCase();
     const nowMs = (this.deps.now ?? Date.now)();
     const ttlMs = this.deps.cacheTtlMs ?? DEFAULT_LEAGUES_CACHE_MS;
-    if (this.#leaguesCache && nowMs - this.#leaguesCache.fetchedAt < ttlMs) return this.#leaguesCache;
-    const [user, state] = await Promise.all([this.deps.api.user(this.deps.username), this.deps.api.nflState()]);
-    if (!user) return { list: [], raw: new Map() };
-    this.#userId = user.user_id;
+    const cached = this.#leaguesCache.get(key);
+    if (cached && nowMs - cached.fetchedAt < ttlMs) return cached;
+    const [user, state] = await Promise.all([this.deps.api.user(username), this.deps.api.nflState()]);
     this.#season = state.season;
     this.#week = Math.max(1, state.week || 1);
+    if (!user) {
+      // An unknown username: remember that for a while too, rather than asking on every poll.
+      const none = { fetchedAt: nowMs, list: [], raw: new Map<string, SleeperLeague>() };
+      this.#leaguesCache.set(key, none);
+      return none;
+    }
+    const userId = user.user_id;
 
-    const sleeperLeagues = await this.deps.api.leagues(this.#userId, this.#season);
+    const sleeperLeagues = await this.deps.api.leagues(userId, this.#season);
     const raw = new Map<string, SleeperLeague>();
     const list: LeagueInfo[] = [];
 
@@ -133,11 +157,9 @@ export class SleeperLeagues implements MatchupReader {
       const leagueId = `sleeper:${lg.league_id}`;
       raw.set(leagueId, lg);
       const rosters = await this.deps.api.rosters(lg.league_id);
-      const mine = rosters.find((r) => r.owner_id === this.#userId);
+      const mine = rosters.find((r) => r.owner_id === userId || (r.co_owners ?? []).includes(userId));
       if (!mine) continue;
-      const receptionPoints = lg.scoring_settings?.rec ?? 0;
-      const superflex = (lg.roster_positions ?? []).includes('SUPER_FLEX');
-      const settings = { receptionPoints, superflex };
+      const settings = sleeperLeagueSettings(lg);
       list.push({
         leagueId,
         name: lg.name,
@@ -148,9 +170,24 @@ export class SleeperLeagues implements MatchupReader {
       });
     }
 
-    this.#leaguesCache = { fetchedAt: nowMs, list, raw };
-    return this.#leaguesCache;
+    const loaded = { fetchedAt: nowMs, list, raw };
+    this.#leaguesCache.set(key, loaded);
+    return loaded;
   }
+}
+
+/**
+ * A Sleeper league's settings: the reception points and superflex flag the scoring label is
+ * made from, and the league's full scoring rules, so projections are scored the league's way.
+ */
+export function sleeperLeagueSettings(lg: Pick<SleeperLeague, 'scoring_settings' | 'roster_positions'>): LeagueSettings {
+  const scoringRules: Record<string, number> = {};
+  for (const [stat, perUnit] of Object.entries(lg.scoring_settings ?? {})) {
+    if (typeof perUnit === 'number' && Number.isFinite(perUnit)) scoringRules[stat] = perUnit;
+  }
+  const receptionPoints = scoringRules.rec ?? 0;
+  const superflex = (lg.roster_positions ?? []).includes('SUPER_FLEX');
+  return Object.keys(scoringRules).length > 0 ? { receptionPoints, superflex, scoringRules } : { receptionPoints, superflex };
 }
 
 /** Maps Sleeper's starters, bench, and IR into protocol-normalized `YahooPlayer` entries. */

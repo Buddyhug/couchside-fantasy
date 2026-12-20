@@ -11,8 +11,11 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
 | `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. In the [demo league](#replays-demo-league), pairs the TV itself, with no sign-in, and a page says so. |
 | `GET /oauth/yahoo/callback` | Yahoo | Stores tokens, completes pairing, notifies the TV over the WebSocket. |
-| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account (and optional `SLEEPER_USERNAME`) has a team. Yahoo keys look like `470.l.10001` / `470.l.10001.t.3`; Sleeper keys look like `sleeper:<leagueId>` / `sleeper:<leagueId>.r.<rosterId>`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. In the [demo league](#replays-demo-league), that league alone, `0.l.1`, with `myTeamId` `0.l.1.t.1`. |
+| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account, and its Sleeper username (its own from `PUT /device/sleeper`, else the bridge's `SLEEPER_USERNAME`), has a team, as owner or co-owner. Yahoo keys look like `470.l.10001` / `470.l.10001.t.3`; Sleeper keys look like `sleeper:<leagueId>` / `sleeper:<leagueId>.r.<rosterId>`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. In the [demo league](#replays-demo-league), that league alone, `0.l.1`, with `myTeamId` `0.l.1.t.1`. |
 | `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. Accepts Yahoo (`470.l.10001` / `470.l.10001.t.3`) and Sleeper (`sleeper:<id>` / `sleeper:<id>.r.<rosterId>`) keys from `GET /leagues`. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. In the [demo league](#replays-demo-league), 204 for the demo league, but nothing is kept. |
+| `GET /device/sleeper` | paired device | `{username, source}`: the Sleeper username the device's Sleeper leagues come from. `source` is `device` (set with PUT), `bridge` (`SLEEPER_USERNAME` from `.env`) or `none` (`username: null`). |
+| `PUT /device/sleeper` | paired device | `{username}` → 200 `{username, source: "device"}`, with the username as Sleeper spells it. Sleeper needs no sign-in, so nothing secret is kept. 400 `bad_request` for a malformed name, 400 `unknown_user` when Sleeper has no such user, 503 `sleeper_unavailable` when Sleeper can't be reached. The device's live data follows the new leagues at once. |
+| `DELETE /device/sleeper` | paired device | → 204. Forgets the device's own username, so it goes back to `SLEEPER_USERNAME`. |
 | `GET /device/preferences` | paired device | `?profileId=shield-tv` → `{profileId, preferences, updatedAt}` (or 404). Reads non-secret TV UI preferences synced by a paired device, independent of `ADMIN_TOKEN`. |
 | `PUT /device/preferences` | paired device | `?profileId=shield-tv` with non-secret TV UI preferences (`nflTeamTheme`, `layout`, `leagueTheme`, `islandSpot`, `toastSpot`, `swearFilter`, `autoFollow`, `spoilerShield`) → `{profileId, preferences, updatedAt}`. |
 | `POST /device/push-token` | paired iOS companion | `{pushToken}` (hex APNs ActivityKit push-to-update token) → 204. Registers the device for Live Activity score pushes via APNs HTTP/2 (`bridge/src/push/apns.ts`). |
@@ -132,6 +135,8 @@ Rosters come in Yahoo's order: starters by slot, then the bench and IR. Team, le
 - `projected`, `remaining`, `countingOn` and `rootAgainst` stay empty, and `playerProjections` is false.
 
 With player projections for every starter still to play, everything follows HANDOFF 4.6 player by player, and `playerProjections` is true.
+
+The player projections come from Sleeper's weekly projections (`bridge/src/projections/sleeper.ts`). In a Sleeper league each player's projected stats are scored by that league's own `scoring_settings` (6-point passing TDs, TE premium, bonuses…), which matches what Sleeper's app shows to within a tenth of a point. Yahoo leagues use Sleeper's preset totals for the league's points per reception.
 
 ```ts
 

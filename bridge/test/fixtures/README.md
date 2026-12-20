@@ -34,3 +34,5 @@ Create each folder in the change that first uses it.
   The guide readers' tests use them, and so do the matcher's (`test/match-channels.test.ts`): each of the five games in `sunday.xml` has to land on its channel in `playlist.m3u`. When a real Sunday shows the matcher a listing it gets wrong, add a made-up listing of the same shape to `sunday.xml`, with a test.
 
   Before adding a real guide or playlist from your own sources, replace its channel names and ids with made-up ones and remove every link: a provider's links carry your login.
+- `sleeper/projections-2026-15.json`: ten real rows of Sleeper's public week-15 2026 projections (`api.sleeper.app/projections/nfl/2026/15`), two QBs, RBs, WRs and TEs, a kicker and a defense, with the ADP fields dropped. Public NFL data, nothing from a league.
+- `sleeper/league-ppr.json`: a made-up Sleeper league with Sleeper's default PPR `scoring_settings`. Scored by those rules, every row above lands within 0.1 of Sleeper's own `pts_ppr` (and of `pts_half_ppr` with `rec: 0.5`); `test/sleeper-scoring.test.ts` checks it.

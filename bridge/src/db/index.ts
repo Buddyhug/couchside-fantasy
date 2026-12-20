@@ -188,6 +188,19 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_side_bets_league_time ON side_bets (league_id, created_at DESC);
     `,
   },
+  {
+    id: 10,
+    name: 'sleeper usernames per device',
+    sql: `
+      -- The Sleeper username a device follows leagues for. Sleeper's API is public and
+      -- read-only, so this is no secret. A device without a row uses SLEEPER_USERNAME.
+      CREATE TABLE sleeper_accounts (
+        device_id  TEXT PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+        username   TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */
