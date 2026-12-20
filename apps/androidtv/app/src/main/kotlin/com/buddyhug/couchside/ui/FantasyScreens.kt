@@ -313,6 +313,7 @@ private fun status(fantasy: FantasyModel, state: FantasyState): Pair<String, Str
                 FantasyText.header(matchup).ifBlank { null },
                 "${matchup.winChance}% win chance",
                 problem?.message,
+                state.scoresDelayed?.message,
                 (link as? BridgeLink.Retrying)?.let { "Reconnecting: ${it.reason}" },
             ).joinToString(" · ")
         }

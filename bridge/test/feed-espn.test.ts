@@ -183,4 +183,23 @@ describe('EspnGameFeed', () => {
     const feed = new EspnGameFeed({ fetch: fetch as unknown as typeof globalThis.fetch });
     await expect(feed.games()).rejects.toThrow('HTTP 503');
   });
+
+  it("warns once when ESPN's answers have games it can't read, and again only when that changes", async () => {
+    const kickoff = '2026-12-20T18:00:00.000Z';
+    const board = (bad: number) => {
+      const b = espnBoard([{ id: '1', kickoff, state: 'pre' }]) as { events: unknown[] };
+      for (let i = 0; i < bad; i++) b.events.push('nonsense');
+      return b;
+    };
+    const answers = [board(1), board(1), board(2), board(0), board(1)];
+    const fetch = vi.fn(async () => json(answers.shift()));
+    const warnings: object[] = [];
+    const feed = new EspnGameFeed({ fetch: fetch as unknown as typeof globalThis.fetch, log: { warn: (details) => warnings.push(details) } });
+    for (let i = 0; i < 5; i++) expect((await feed.games()).map((g) => g.id)).toEqual(['1']);
+    expect(warnings).toEqual([
+      { skipped: 1, read: 1 },
+      { skipped: 2, read: 1 },
+      { skipped: 1, read: 1 },
+    ]);
+  });
 });

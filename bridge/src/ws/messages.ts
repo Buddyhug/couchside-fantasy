@@ -57,6 +57,18 @@ export function gameMessage(game: Game): string {
   return JSON.stringify({ t: 'game', v: 1, game });
 }
 
+/**
+ * Whether the games are current. Stale (`staleSince` set) once the game feed has failed
+ * for a while during games, so clocks and scores may be behind; null when it answers again.
+ */
+export function feedMessage(staleSince: string | null): string {
+  return JSON.stringify(
+    staleSince
+      ? { t: 'feed', v: 1, staleSince, message: "ESPN's scoreboard isn't answering. Game clocks and scores may be behind." }
+      : { t: 'feed', v: 1, staleSince: null },
+  );
+}
+
 export type RemoteAction =
   | 'tune_game'
   | 'tune_redzone'

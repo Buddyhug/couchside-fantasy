@@ -13,6 +13,7 @@ import { NO_PLAYER_PROJECTIONS, type ProjectionSource } from '../projections/typ
 import {
   chatMessage,
   errorMessage,
+  feedMessage,
   gameMessage,
   matchesMessage,
   matchupMessage,
@@ -72,6 +73,10 @@ export const CADENCE: Readonly<Cadence> = {
 const KICKOFF_LEAD_MS = 15 * 60_000;
 const RATE_LIMITED_MS = 60_000;
 const UNAVAILABLE_MS = 30_000;
+/** While the feed fails, each wait doubles from its pace, up to this (or the pace, when that's longer). */
+const FEED_BACKOFF_MAX_MS = 60_000;
+/** The feed failing this long while games are on makes the games stale: devices are told (`feed`). */
+export const FEED_STALE_MS = 30_000;
 
 type Problem = { code: string; message: string };
 
@@ -172,7 +177,12 @@ export class LiveHub {
   private matchedGames: string | undefined;
   private feedTimer: NodeJS.Timeout | undefined;
   private feedReading: Promise<void> | undefined;
-  private feedFailing = false;
+  /** Failed polls in a row. */
+  private feedFailures = 0;
+  /** When the first of them failed. */
+  private feedFailingSince: number | undefined;
+  /** The `feed` message devices last got: stale since when, or null once the feed answers again. */
+  private feedStaleSince: string | null = null;
   private closed = false;
 
   constructor(private readonly deps: LiveHubDeps) {
@@ -651,6 +661,7 @@ export class LiveHub {
     );
     const problem = signedOut ? SIGNED_OUT : following && !this.deps.yahoo ? NOT_SET_UP : watch?.problem;
     if (problem) send(conn, errorMessage(problem.code, problem.message));
+    if (this.feedStaleSince) send(conn, feedMessage(this.feedStaleSince));
   }
 
   private disconnect(conn: Connection): void {
@@ -938,13 +949,19 @@ export class LiveHub {
     this.feedTimer = undefined;
     const reading = (async () => {
       try {
-        const games = await this.deps.feed!.games();
+        const games = this.withMissingGames(await this.deps.feed!.games());
         this.gamesAt = this.now();
-        this.feedFailing = false;
+        this.feedFailures = 0;
+        this.feedFailingSince = undefined;
         this.setGames(games);
+        this.announceFeed(null);
       } catch (err) {
-        if (!this.feedFailing) this.deps.log.warn({ err: String(err) }, 'the game feed gave no games');
-        this.feedFailing = true;
+        if (this.feedFailures === 0) this.deps.log.warn({ err: String(err) }, 'the game feed gave no games');
+        this.feedFailures++;
+        this.feedFailingSince ??= this.now();
+        if (this.busy() && this.now() - this.feedFailingSince >= FEED_STALE_MS) {
+          this.announceFeed(new Date(this.feedFailingSince).toISOString());
+        }
       }
     })().then(() => {
       this.feedReading = undefined;
@@ -954,20 +971,63 @@ export class LiveHub {
     return reading;
   }
 
+  /**
+   * The feed's answer, made safe to show. ESPN sometimes leaves a game out, as when one
+   * event doesn't parse, or answers with no games at all for a poll. Taken as it came,
+   * that would look like a new week, start every device over and leave the missing
+   * games' players looking idle. So a game missing from an answer for the same week
+   * keeps its last known state, and an empty answer while games are still to finish
+   * counts as a failed poll.
+   */
+  private withMissingGames(answer: readonly Game[]): Game[] {
+    if (answer.length === 0) {
+      if (this.games.some((g) => g.status !== 'final')) throw new Error('the game feed answered with no games while games are still to finish');
+      return [];
+    }
+    const week = this.games[0]?.week;
+    if (week === undefined || answer.some((g) => g.week !== week)) return [...answer];
+    const byId = new Map(answer.map((g) => [g.id, g]));
+    const missing = this.games.filter((g) => !byId.has(g.id));
+    if (missing.length === 0) return [...answer];
+    this.deps.log.warn({ missing: missing.map((g) => g.id) }, 'the game feed left out games it listed before; keeping their last state');
+    const known = new Set(this.games.map((g) => g.id));
+    return [...this.games.map((g) => byId.get(g.id) ?? g), ...answer.filter((g) => !known.has(g.id))];
+  }
+
+  /** Tells every device when the games went stale, or that they're current again (null). Only when that changed. */
+  private announceFeed(staleSince: string | null): void {
+    if (staleSince === this.feedStaleSince) return;
+    if (staleSince === null) this.deps.log.warn({}, 'the game feed is answering again');
+    this.feedStaleSince = staleSince;
+    const message = feedMessage(staleSince);
+    for (const conn of this.connections) if (conn.ready) send(conn, message);
+  }
+
   private scheduleFeed(): void {
     clearTimeout(this.feedTimer);
     this.feedTimer = undefined;
     if (this.closed || !this.deps.feed || this.connections.size === 0) return;
-    this.feedTimer = setTimeout(() => void this.pollFeed(), this.feedInterval());
+    this.feedTimer = setTimeout(() => void this.pollFeed(), this.feedDelay());
     this.feedTimer.unref?.();
   }
 
+  /** The wait before the next poll: the pace, doubling with each failure in a row. */
+  private feedDelay(): number {
+    const pace = this.feedInterval();
+    if (this.feedFailures === 0) return pace;
+    return Math.min(pace * 2 ** this.feedFailures, Math.max(pace, FEED_BACKOFF_MAX_MS));
+  }
+
   private feedInterval(): number {
+    return this.busy() ? this.cadence.feedLiveMs : this.cadence.feedQuietMs;
+  }
+
+  /** A game is on, or one kicks off soon. */
+  private busy(): boolean {
     const now = this.now();
-    const busy = this.games.some(
+    return this.games.some(
       (g) => g.status === 'live' || g.status === 'half' || (g.status === 'pre' && Date.parse(g.kickoff) - now < KICKOFF_LEAD_MS),
     );
-    return busy ? this.cadence.feedLiveMs : this.cadence.feedQuietMs;
   }
 }
 

@@ -105,7 +105,7 @@ function guideBook(): GuideBook | undefined {
 const bridge = await buildBridge({
   config,
   db,
-  feed: replay ? undefined : new EspnGameFeed(),
+  feed: replay ? undefined : new EspnGameFeed({ log: { warn: (details, message) => console.warn(message, details) } }),
   projections: replay ? undefined : new SleeperProjectionSource(),
   liveNow: replay ? () => replay.now() : undefined,
   recordedYahoo: replay?.hasYahoo && !demoLeague ? new RecordedLeagues(replay, replay.matchups) : undefined,

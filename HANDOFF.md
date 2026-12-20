@@ -434,7 +434,7 @@ Couchside-Fantasy/
 
 | Risk | Mitigation |
 |---|---|
-| Unofficial game feed changes or blocks us | Keep it behind the `GameFeed` interface, cache, and keep a licensed feed as a swap-in. |
+| Unofficial game feed changes or blocks us | Keep it behind the `GameFeed` interface, cache, and keep a licensed feed as a swap-in. While it fails the bridge backs off to a minute and, after 30 seconds during games, tells the TV that scores may be behind (`feed`); games it drops from one answer keep their last state (Dec 20). |
 | EPG titles are messy, so matches are wrong | Scoring plus aliases plus manual override; measure accuracy every Sunday from replay logs. |
 | The TV can't decode 4 streams | Phase 4 spike first, then lower the tile resolution or drop to 3 tiles. |
 | One Shield, shared with other apps and tools | Keys sent over adb go to whatever app is in front. Check that Couchside is in front before sending any, and don't test while something else is driving the Shield ([apps/androidtv/README.md](apps/androidtv/README.md#installing-on-the-shield)). |

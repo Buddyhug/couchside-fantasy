@@ -12,6 +12,7 @@ import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.MatchupStatus
 import com.buddyhug.couchside.core.fantasy.PlayerState
+import com.buddyhug.couchside.core.fantasy.ScoresDelayed
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.fantasy.TeamSide
 import kotlinx.serialization.json.JsonObject
@@ -130,6 +131,12 @@ class BridgeProtocolTest {
             ServerMessage.Error("yahoo_unavailable", "Yahoo isn't answering."),
             BridgeProtocol.decode("""{"t":"error","v":1,"code":"yahoo_unavailable","message":"Yahoo isn't answering."}"""),
         )
+        assertEquals(
+            ServerMessage.FeedChanged("2026-12-20T18:20:00.000Z", "ESPN's scoreboard isn't answering."),
+            BridgeProtocol.decode("""{"t":"feed","v":1,"staleSince":"2026-12-20T18:20:00.000Z","message":"ESPN's scoreboard isn't answering."}"""),
+        )
+        assertEquals(ServerMessage.FeedChanged(null), BridgeProtocol.decode("""{"t":"feed","v":1,"staleSince":null}"""))
+        assertEquals("feed", (BridgeProtocol.decode("""{"t":"feed","v":1}""") as ServerMessage.Ignored).type)
     }
 
     @Test
@@ -230,6 +237,20 @@ class FantasyStoreTest {
         assertTrue(state.problem!!.needsPairing)
         state = Fantasy.reduce(state, ServerMessage.Unsupported("snapshot", 2), now)
         assertEquals("unsupported", state.problem!!.code)
+    }
+
+    @Test
+    fun `scores show as delayed until the feed is back or a snapshot comes`() {
+        var state = Fantasy.reduce(live(), ServerMessage.FeedChanged("2026-12-20T18:20:00.000Z", "ESPN is out."), now)
+        assertEquals(ScoresDelayed("2026-12-20T18:20:00.000Z", "ESPN is out."), state.scoresDelayed)
+        state = Fantasy.reduce(state, ServerMessage.MatchupChanged(Snapshot.matchup), now)
+        assertEquals("ESPN is out.", state.scoresDelayed!!.message)
+        state = Fantasy.reduce(state, ServerMessage.FeedChanged(null), now)
+        assertNull(state.scoresDelayed)
+        state = Fantasy.reduce(state, ServerMessage.FeedChanged("2026-12-20T18:20:00.000Z"), now)
+        assertEquals(ScoresDelayed.DEFAULT_MESSAGE, state.scoresDelayed!!.message)
+        state = Fantasy.reduce(state, Snapshot.message, now)
+        assertNull(state.scoresDelayed)
     }
 
     @Test

@@ -314,11 +314,12 @@ private fun syncLabel(state: FantasyState): String = when {
     state.problem != null -> "Yahoo ● ${if (state.problem?.needsPairing == true) "Pair again" else "Problem"}"
     state.link is BridgeLink.Retrying -> "Reconnecting…"
     state.link == BridgeLink.Connecting -> "Connecting…"
+    state.scoresDelayed != null -> "Scores ● Delayed"
     else -> "Yahoo ● Synced"
 }.uppercase(Locale.US)
 
 private fun syncColor(state: FantasyState, c: FantasyColors): Color =
-    if (state.problem != null || state.link is BridgeLink.Retrying) c.hot else c.mute
+    if (state.problem != null || state.link is BridgeLink.Retrying || state.scoresDelayed != null) c.hot else c.mute
 
 @Composable
 private fun Side(name: String, mark: String, points: Double, projected: Double, color: Color, align: Alignment.Horizontal, modifier: Modifier) {
