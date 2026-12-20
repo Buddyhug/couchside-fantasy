@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,12 +45,14 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -55,9 +60,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
+import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.GameStakes
@@ -106,6 +116,30 @@ private val JUMP: Duration = Duration.ofHours(1)
  * Channels showing a game, and the game's program cells, are tagged with
  * how many of the followed teams' starters are in it ([GuideStakes]).
  */
+private sealed interface GuideCategory {
+    val key: String
+    val label: String
+
+    data object Recent : GuideCategory {
+        override val key = "cat:recent"
+        override val label = "Recent"
+    }
+
+    data object Favorites : GuideCategory {
+        override val key = "cat:favorites"
+        override val label = "Favorites"
+    }
+
+    data object All : GuideCategory {
+        override val key = "cat:all"
+        override val label = "All Channels"
+    }
+
+    data class Folder(val folder: SourceFolder, override val label: String) : GuideCategory {
+        override val key = "cat:folder:${folder.id}"
+    }
+}
+
 @Composable
 fun GuideScreen(
     screen: Screen.Guide,
@@ -120,18 +154,76 @@ fun GuideScreen(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    val content = screen.content
-    val needsWhole = model.needsWholeList(source, content)
-    var loaded by remember { mutableStateOf(model.cachedChannels(source, content)) }
-    var problem by remember { mutableStateOf<String?>(null) }
+    val edits = model.edits(source)
+    val initialCategory: GuideCategory = remember(screen.content, edits) {
+        when (val c = screen.content) {
+            ChannelListContent.Favorites -> GuideCategory.Favorites
+            is ChannelListContent.Folder -> GuideCategory.Folder(
+                c.folder,
+                edits.folderNames[c.folder.id] ?: c.folder.name,
+            )
+        }
+    }
+    var activeCategory by remember { mutableStateOf(initialCategory) }
+    var drawerOpen by remember { mutableStateOf(false) }
+    var folders by remember(source.id) { mutableStateOf(model.cachedFolders(source)) }
+    val recent = rememberRecent(model)
+
+    LaunchedEffect(source.id) {
+        if (folders == null) {
+            folders = try {
+                model.folders(source)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    val drawerCategories: List<GuideCategory> = remember(folders, edits) {
+        buildList {
+            add(GuideCategory.Recent)
+            add(GuideCategory.Favorites)
+            add(GuideCategory.All)
+            val shown = folders?.let { EditedChannelList(ChannelList(it), edits).shownFolders }.orEmpty()
+            shown.forEach { f ->
+                add(GuideCategory.Folder(SourceFolder(f.id, f.sourceName), f.name))
+            }
+        }
+    }
+
+    val contentForLoad: ChannelListContent? = when (val cat = activeCategory) {
+        GuideCategory.Recent -> null
+        GuideCategory.Favorites -> ChannelListContent.Favorites
+        GuideCategory.All -> null
+        is GuideCategory.Folder -> ChannelListContent.Folder(cat.folder)
+    }
+    val needsWhole = when (activeCategory) {
+        GuideCategory.All -> true
+        GuideCategory.Recent -> false
+        else -> contentForLoad?.let { model.needsWholeList(source, it) } ?: false
+    }
+    var loaded by remember(activeCategory.key) {
+        mutableStateOf(
+            when (activeCategory) {
+                GuideCategory.Recent -> null
+                GuideCategory.All -> model.cachedWholeList(source)
+                else -> contentForLoad?.let { model.cachedChannels(source, it) }
+            },
+        )
+    }
+    var problem by remember(activeCategory.key) { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var playProblem by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(attempt, needsWhole) {
+    LaunchedEffect(activeCategory.key, attempt, needsWhole) {
+        if (activeCategory == GuideCategory.Recent) return@LaunchedEffect
         val current = loaded
         if (current != null && (current.isWhole || !needsWhole)) return@LaunchedEffect
         try {
-            loaded = model.channels(source, content)
+            loaded = when (activeCategory) {
+                GuideCategory.All -> model.wholeList(source)
+                else -> contentForLoad?.let { model.channels(source, it) }
+            }
             problem = null
         } catch (e: CancellationException) {
             throw e
@@ -140,22 +232,28 @@ fun GuideScreen(
         }
     }
 
-    val edits = model.edits(source)
-    val list = remember(loaded, edits) {
-        loaded?.let { channels ->
-            val edited = EditedChannelList(channels.list, edits)
-            channels.live(
-                when (content) {
-                    ChannelListContent.Favorites -> edited.shownFavorites
-                    is ChannelListContent.Folder -> edited.shownChannels(content.folder.id)
-                },
-            )
+    val list: List<LiveChannel>? = remember(activeCategory, loaded, edits, recent.rows, recent.settled) {
+        when (val cat = activeCategory) {
+            GuideCategory.Recent -> {
+                if (!recent.settled && recent.rows.isEmpty()) null
+                else recent.rows.filter { it.source.id == source.id }.map { it.channel }
+            }
+            GuideCategory.Favorites -> loaded?.let { channels ->
+                channels.live(EditedChannelList(channels.list, edits).shownFavorites)
+            }
+            GuideCategory.All -> loaded?.let { channels ->
+                val edited = EditedChannelList(channels.list, edits)
+                val allShown = edited.shownFolders.flatMap { edited.shownChannels(it.id) }.distinctBy { it.id }
+                channels.live(allShown)
+            }
+            is GuideCategory.Folder -> loaded?.let { channels ->
+                channels.live(EditedChannelList(channels.list, edits).shownChannels(cat.folder.id))
+            }
         }
     }
-    val title = when (content) {
-        ChannelListContent.Favorites -> "Favorites"
-        is ChannelListContent.Folder -> edits.folderNames[content.folder.id] ?: content.folder.name
-    }
+    val title = activeCategory.label
+
+    BackHandler(enabled = drawerOpen) { drawerOpen = false }
 
     Box(
         Modifier
@@ -197,7 +295,7 @@ fun GuideScreen(
                     )
                 }
                 Text(
-                    "OK Watch  ·  ←/→ Timeline  ·  ↑/↓ Channels  ·  CH± Page  ·  ⏪/⏩ Hour",
+                    "◀ Categories  ·  OK Watch  ·  ←/→ Timeline  ·  ↑/↓ Channels  ·  CH± Page",
                     color = Palette.mute,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -208,32 +306,51 @@ fun GuideScreen(
             when {
                 shownProblem != null -> {
                     val retry = remember { FocusRequester() }
-                    LaunchedEffect(shownProblem) {
+                    LaunchedEffect(shownProblem, drawerOpen) {
+                        if (drawerOpen) return@LaunchedEffect
                         withFrameNanos { }
                         try {
                             retry.requestFocus()
-                        } catch (e: IllegalStateException) {
-                            // Gone before it could take focus.
+                        } catch (_: IllegalStateException) {
                         }
                     }
                     Message(shownProblem)
-                    ActionButton(
-                        "Try again",
-                        onClick = {
-                            problem = null
-                            attempt += 1
-                        },
-                        modifier = Modifier.focusRequester(retry),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ActionButton("◀ Categories", onClick = { drawerOpen = true })
+                        ActionButton(
+                            "Try again",
+                            onClick = {
+                                problem = null
+                                attempt += 1
+                            },
+                            modifier = Modifier.focusRequester(retry),
+                        )
+                    }
                 }
                 list == null -> Loading()
-                list.isEmpty() -> Message(
-                    if (content == ChannelListContent.Favorites) {
-                        "No favorites to show. Hold down OK on a channel to add it."
-                    } else {
-                        "No channels here."
-                    },
-                )
+                list.isEmpty() -> {
+                    val openCatsFocus = remember { FocusRequester() }
+                    LaunchedEffect(activeCategory.key, drawerOpen) {
+                        if (drawerOpen) return@LaunchedEffect
+                        withFrameNanos { }
+                        try {
+                            openCatsFocus.requestFocus()
+                        } catch (_: IllegalStateException) {
+                        }
+                    }
+                    Message(
+                        when (activeCategory) {
+                            GuideCategory.Recent -> "No recent channels yet. Watch a channel and it will appear here."
+                            GuideCategory.Favorites -> "No favorites to show. Hold down OK on a channel to add it."
+                            else -> "No channels here."
+                        },
+                    )
+                    ActionButton(
+                        "◀ Categories",
+                        onClick = { drawerOpen = true },
+                        modifier = Modifier.focusRequester(openCatsFocus),
+                    )
+                }
                 else -> GuideGridView(
                     screen,
                     model,
@@ -248,8 +365,146 @@ fun GuideScreen(
                             onPlay(list, index)
                         }
                     },
+                    takeFocus = !drawerOpen,
+                    onLeftAtStart = { drawerOpen = true },
                     onClose = onClose,
                 )
+            }
+        }
+
+        if (drawerOpen) {
+            GuideCategoriesDrawer(
+                categories = drawerCategories,
+                activeKey = activeCategory.key,
+                onSelect = { picked ->
+                    if (picked.key != activeCategory.key) {
+                        activeCategory = picked
+                        screen.focusKey.value = null
+                    }
+                    drawerOpen = false
+                },
+                onDismiss = { drawerOpen = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuideCategoriesDrawer(
+    categories: List<GuideCategory>,
+    activeKey: String,
+    onSelect: (GuideCategory) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val activeIndex = remember(categories, activeKey) {
+        categories.indexOfFirst { it.key == activeKey }.coerceAtLeast(0)
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (activeIndex - 3).coerceAtLeast(0))
+    val activeFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        try {
+            activeFocus.requestFocus()
+        } catch (_: IllegalStateException) {
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x99030508))
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                    onDismiss()
+                    true
+                } else {
+                    false
+                }
+            },
+    ) {
+        Column(
+            modifier = Modifier
+                .width(276.dp)
+                .fillMaxHeight()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xF5101826), Color(0xF8070B12)),
+                    ),
+                )
+                .border(1.dp, Color(0x28FFFFFF))
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "CATEGORIES",
+                    color = Palette.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.4.sp,
+                )
+                Text(
+                    "▶ Hide",
+                    color = Palette.mute,
+                    fontSize = 11.sp,
+                )
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(categories, key = { it.key }) { cat ->
+                    val isSelected = cat.key == activeKey
+                    val displayLabel = when (cat) {
+                        GuideCategory.Recent -> "↺  Recent"
+                        GuideCategory.Favorites -> "★  Favorites"
+                        GuideCategory.All -> "⊞  All Channels"
+                        is GuideCategory.Folder -> cat.label
+                    }
+                    var focused by remember { mutableStateOf(false) }
+                    val shape = RoundedCornerShape(10.dp)
+                    Surface(
+                        onClick = { onSelect(cat) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (isSelected) Modifier.focusRequester(activeFocus) else Modifier)
+                            .onFocusChanged { focused = it.isFocused },
+                        shape = ClickableSurfaceDefaults.shape(shape),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = if (isSelected) Palette.accent.copy(alpha = 0.18f) else Color.Transparent,
+                            contentColor = if (isSelected) Color.White else Palette.text,
+                            focusedContainerColor = Color.White,
+                            focusedContentColor = Color.Black,
+                            pressedContainerColor = Color.White,
+                            pressedContentColor = Color.Black,
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.02f, pressedScale = 0.99f),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(
+                                BorderStroke(1.dp, if (isSelected) Palette.accent.copy(alpha = 0.55f) else Color.Transparent),
+                                shape = shape,
+                            ),
+                            focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape),
+                        ),
+                    ) {
+                        Text(
+                            displayLabel,
+                            color = if (focused) Color.Black else if (isSelected) Palette.accent else Palette.text,
+                            fontSize = 14.sp,
+                            fontWeight = if (focused || isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -273,6 +528,7 @@ internal fun GuideGridView(
     embedded: Boolean = false,
     takeFocus: Boolean = true,
     onFocusTaken: () -> Unit = {},
+    onLeftAtStart: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
 ) {
     val span = if (embedded) EMBEDDED_SPAN else FULLSCREEN_SPAN
@@ -327,7 +583,11 @@ internal fun GuideGridView(
             Key.DirectionLeft -> if (down) {
                 focus().let {
                     val next = GuideGrid.left(cellsOf(it.row), it)
-                    if (next == null && embedded) focusManager.moveFocus(FocusDirection.Left) else move(next, sideways = true)
+                    when {
+                        next != null -> move(next, sideways = true)
+                        onLeftAtStart != null -> onLeftAtStart()
+                        embedded -> focusManager.moveFocus(FocusDirection.Left)
+                    }
                 }
             }
             Key.DirectionRight -> if (down) focus().let { move(GuideGrid.right(cellsOf(it.row), it), sideways = true) }
@@ -350,7 +610,7 @@ internal fun GuideGridView(
     val focusedCell = focusedCells.getOrNull(GuideGrid.cellAt(focusedCells, focus.time))
 
     val requester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(takeFocus) {
         if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
         try {
