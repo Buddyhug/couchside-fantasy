@@ -144,6 +144,7 @@ data class XtreamVodInfo(
     val plot: String? = null,
     val genre: String? = null,
     val cast: String? = null,
+    val director: String? = null,
     val releaseDate: String? = null,
     val duration: String? = null,
     val backdropUrl: String? = null,
@@ -157,6 +158,7 @@ data class XtreamVodInfo(
                 plot = info?.lenientString("plot") ?: info?.lenientString("description"),
                 genre = info?.lenientString("genre"),
                 cast = info?.lenientString("cast") ?: info?.lenientString("actors"),
+                director = info?.lenientString("director"),
                 releaseDate = info?.lenientString("releasedate") ?: info?.lenientString("release_date"),
                 duration = info?.lenientString("duration"),
                 backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("movie_image")?.toHttpUrlOrNull()?.toString(),
@@ -174,6 +176,8 @@ data class XtreamSeries(
     val backdropUrl: String? = null,
     val plot: String? = null,
     val genre: String? = null,
+    val cast: String? = null,
+    val director: String? = null,
     val rating: String? = null,
     val releaseDate: String? = null,
     val categoryId: String? = null,
@@ -188,6 +192,8 @@ data class XtreamSeries(
                 backdropUrl = firstHttpUrl(json["backdrop_path"]),
                 plot = json.lenientString("plot"),
                 genre = json.lenientString("genre"),
+                cast = json.lenientString("cast"),
+                director = json.lenientString("director"),
                 rating = json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" },
                 releaseDate = json.lenientString("releaseDate") ?: json.lenientString("release_date"),
                 categoryId = json.lenientString("category_id"),
@@ -213,6 +219,7 @@ data class XtreamSeriesInfo(
     val plot: String? = null,
     val genre: String? = null,
     val cast: String? = null,
+    val director: String? = null,
     val releaseDate: String? = null,
     val backdropUrl: String? = null,
     val episodesBySeason: Map<Int, List<XtreamEpisode>> = emptyMap(),
@@ -255,11 +262,41 @@ data class XtreamSeriesInfo(
                 plot = info?.lenientString("plot"),
                 genre = info?.lenientString("genre"),
                 cast = info?.lenientString("cast"),
+                director = info?.lenientString("director"),
                 releaseDate = info?.lenientString("releaseDate") ?: info?.lenientString("release_date"),
                 backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("cover")?.toHttpUrlOrNull()?.toString(),
                 episodesBySeason = sorted,
             )
         }
+    }
+}
+
+/** Parses Xtream comma/semicolon-separated cast lists into clean, unique actor names. */
+object CastParser {
+    private val PLACEHOLDERS = setOf("n/a", "na", "none", "unknown", "tba", "-")
+
+    fun parse(raw: String?, limit: Int = 20): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val seen = linkedSetOf<String>()
+        val result = mutableListOf<String>()
+        for (part in raw.split(',', ';', '|', '\n')) {
+            val name = part.trim().replace(Regex("\\s+"), " ")
+            if (name.length < 2) continue
+            val key = name.lowercase()
+            if (key in PLACEHOLDERS) continue
+            if (seen.add(key)) {
+                result += name
+                if (result.size >= limit) break
+            }
+        }
+        return result
+    }
+
+    /** True when [raw] cast string mentions [actorQuery] (case-insensitive substring). */
+    fun matches(raw: String?, actorQuery: String): Boolean {
+        val q = actorQuery.trim()
+        if (q.length < 2 || raw.isNullOrBlank()) return false
+        return raw.contains(q, ignoreCase = true)
     }
 }
 

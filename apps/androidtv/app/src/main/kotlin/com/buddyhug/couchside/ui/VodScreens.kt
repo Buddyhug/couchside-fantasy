@@ -752,6 +752,8 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
                 extension = ext,
                 streamUrl = url,
                 startPositionMs = startMs,
+                cast = info?.cast,
+                director = info?.director,
             ),
         )
     }
@@ -759,79 +761,84 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
     Box(Modifier.fillMaxSize().background(CINEMA_BG)) {
         CinematicBackdrop(imageUrl = info?.backdropUrl ?: movie.iconUrl, fullHeight = true)
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 56.dp, vertical = 52.dp),
-            verticalArrangement = Arrangement.Center,
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                cleanDisplayTitle(movie.name).uppercase(),
-                color = Color.White,
-                fontSize = 38.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.6.sp,
-                lineHeight = 42.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(0.58f),
-            )
-            Spacer(Modifier.height(14.dp))
-            val tags = buildHeroTags(
-                year = info?.releaseDate?.take(4) ?: extractYearFromTitle(movie.name),
-                quality = detectQualityBadge(movie.name, ext),
-                rating = movie.rating,
-                genre = info?.genre?.split(",", "/")?.firstOrNull()?.trim(),
-                duration = formatDuration(info?.duration),
-            )
-            if (tags.isNotEmpty()) {
-                MetadataTagRow(tags)
-                Spacer(Modifier.height(16.dp))
-            }
-            Text(
-                info?.plot?.takeIf { it.isNotBlank() } ?: "Loading details…",
-                color = Color(0xFFD2DAE6),
-                fontSize = 15.5.sp,
-                lineHeight = 23.sp,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(0.54f),
-            )
-            info?.cast?.takeIf { it.isNotBlank() }?.let { cast ->
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Cast · $cast",
-                    color = Color(0xFF9AA5B8),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(0.54f),
-                )
-            }
-            Spacer(Modifier.height(28.dp))
-            val wlKey = "movie:${source.id}:${movie.id}"
-            val inWatchlist = model.isInWatchlist(wlKey)
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (progress != null) {
-                    HeroPrimaryButton("Resume · ${progress.minutesLeft}m left") { launch(progress.positionMs) }
-                    HeroSecondaryButton("Play from start") { launch(0L) }
-                } else {
-                    HeroPrimaryButton("Play") { launch(0L) }
-                }
-                HeroSecondaryButton(if (inWatchlist) "✓ In Watchlist" else "♥ Watchlist") {
-                    model.toggleWatchlist(
-                        WatchlistItem(
-                            key = wlKey,
-                            sourceId = source.id,
-                            kind = "movie",
-                            itemId = movie.id,
-                            title = movie.name,
-                            imageUrl = movie.iconUrl ?: info?.backdropUrl,
-                            rating = movie.rating,
-                            extension = ext,
-                        ),
+            item("movie-hero") {
+                Column {
+                    Text(
+                        cleanDisplayTitle(movie.name).uppercase(),
+                        color = Color.White,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.6.sp,
+                        lineHeight = 40.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(0.58f),
                     )
+                    Spacer(Modifier.height(12.dp))
+                    val tags = buildHeroTags(
+                        year = info?.releaseDate?.take(4) ?: extractYearFromTitle(movie.name),
+                        quality = detectQualityBadge(movie.name, ext),
+                        rating = movie.rating,
+                        genre = info?.genre?.split(",", "/")?.firstOrNull()?.trim(),
+                        duration = formatDuration(info?.duration),
+                    )
+                    if (tags.isNotEmpty()) {
+                        MetadataTagRow(tags)
+                        Spacer(Modifier.height(14.dp))
+                    }
+                    Text(
+                        info?.plot?.takeIf { it.isNotBlank() } ?: "Loading details…",
+                        color = Color(0xFFD2DAE6),
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(0.56f),
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    val wlKey = "movie:${source.id}:${movie.id}"
+                    val inWatchlist = model.isInWatchlist(wlKey)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        if (progress != null) {
+                            HeroPrimaryButton("Resume · ${progress.minutesLeft}m left") { launch(progress.positionMs) }
+                            HeroSecondaryButton("Play from start") { launch(0L) }
+                        } else {
+                            HeroPrimaryButton("Play") { launch(0L) }
+                        }
+                        HeroSecondaryButton(if (inWatchlist) "✓ In Watchlist" else "♥ Watchlist") {
+                            model.toggleWatchlist(
+                                WatchlistItem(
+                                    key = wlKey,
+                                    sourceId = source.id,
+                                    kind = "movie",
+                                    itemId = movie.id,
+                                    title = movie.name,
+                                    imageUrl = movie.iconUrl ?: info?.backdropUrl,
+                                    rating = movie.rating,
+                                    extension = ext,
+                                ),
+                            )
+                        }
+                    }
                 }
+            }
+
+            item("movie-cast") {
+                Spacer(Modifier.height(6.dp))
+                CastShelf(
+                    title = "Cast & Crew",
+                    showTitle = cleanDisplayTitle(movie.name),
+                    rawCast = info?.cast,
+                    director = info?.director,
+                    onSelectActor = { actor ->
+                        navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId))
+                    },
+                )
             }
         }
     }
@@ -938,6 +945,17 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
                 ) {
+                    item("series-cast") {
+                        CastShelf(
+                            title = "Cast & Actors",
+                            showTitle = cleanDisplayTitle(series.name),
+                            rawCast = loaded.cast ?: series.cast,
+                            director = loaded.director ?: series.director,
+                            onSelectActor = { actor ->
+                                navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId))
+                            },
+                        )
+                    }
                     items(episodes, key = { it.id }) { ep ->
                         val pKey = "ep:${source.id}:${ep.id}"
                         val prog = model.progressFor(pKey)
@@ -979,6 +997,8 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
                                     nextEpisodeId = nextEp?.id,
                                     nextEpisodeExt = nextEp?.extension,
                                     upNextQueue = remaining,
+                                    cast = loaded.cast ?: series.cast,
+                                    director = loaded.director ?: series.director,
                                 ),
                             )
                         }

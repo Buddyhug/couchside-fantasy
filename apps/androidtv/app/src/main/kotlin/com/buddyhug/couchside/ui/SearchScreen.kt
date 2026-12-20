@@ -48,8 +48,11 @@ import com.buddyhug.couchside.core.channels.search
 import com.buddyhug.couchside.core.channels.searchFolders
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
 import com.buddyhug.couchside.core.fantasy.FantasyText
+import com.buddyhug.couchside.core.xtream.CastParser
 import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
+import com.buddyhug.couchside.data.ActorSummary
+import com.buddyhug.couchside.data.MediaInsights
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
@@ -59,6 +62,7 @@ import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,14 +95,15 @@ private enum class SearchScope(val label: String) {
     LIVE("Live TV"),
     MOVIES("Movies"),
     SHOWS("Shows"),
+    ACTORS("Actors"),
     FANTASY("Fantasy"),
 }
 
 /** Typing what to search for. */
 private fun searchEntry(screen: Screen.Search) = TextEntry(
-    "Search Live TV, Movies, Shows & Fantasy",
+    "Search Live TV, Movies, Shows, Actors & Fantasy",
     screen.query.value,
-    hint = "Channel, movie, show, or fantasy player (e.g. espn, batman, allen)",
+    hint = "Channel, movie, show, actor, or fantasy player (e.g. espn, batman, tom hanks)",
 ) {
     screen.query.value = it.trim()
     screen.focusKey.value = FIRST_RESULT
@@ -245,10 +250,19 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
         if (query.length < 2) emptyList()
         else sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
             model.cachedSeriesList(src.id)
-                .filter { it.name.contains(query, ignoreCase = true) }
+                .filter { it.name.contains(query, ignoreCase = true) || CastParser.matches(it.cast, query) }
                 .take(15)
                 .map { src to it }
         }
+    }
+    var actorMatches by remember { mutableStateOf<List<ActorSummary>>(emptyList()) }
+    LaunchedEffect(query, scopeFilter) {
+        if (query.length < 2 || (scopeFilter != SearchScope.ALL && scopeFilter != SearchScope.ACTORS)) {
+            actorMatches = emptyList()
+            return@LaunchedEffect
+        }
+        delay(320)
+        actorMatches = MediaInsights.searchActors(query)
     }
     val fantasyMatches: List<Pair<Boolean, FantasyPlayer>> = remember(query, fantasyState.matchup) {
         val m = fantasyState.matchup
@@ -261,10 +275,12 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val showLive = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.LIVE
     val showMovies = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.MOVIES
     val showShows = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.SHOWS
+    val showActors = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.ACTORS
     val showFantasy = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.FANTASY
     val hasAnyResults = (showLive && rows.isNotEmpty()) ||
         (showMovies && movieMatches.isNotEmpty()) ||
         (showShows && showMatches.isNotEmpty()) ||
+        (showActors && actorMatches.isNotEmpty()) ||
         (showFantasy && fantasyMatches.isNotEmpty())
 
     Box(
@@ -277,10 +293,10 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             ),
     ) {
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
-        ScreenTitle("Search", subtitle = "Live TV · Movies · Shows · Fantasy")
+        ScreenTitle("Search", subtitle = "Live TV · Movies · Shows · Actors · Fantasy")
         Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FieldRow(
-                "Search Live TV, Movies, Shows & Fantasy",
+                "Search Live TV, Movies, Shows, Actors & Fantasy",
                 query,
                 onClick = { navigator.push(Screen.EnterText(searchEntry(screen))) },
                 modifier = Modifier.remembersFocus(focus, SEARCH_FIELD),
@@ -335,6 +351,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                     val total = (if (showLive) current?.total ?: rows.size else 0) +
                         (if (showMovies) movieMatches.size else 0) +
                         (if (showShows) showMatches.size else 0) +
+                        (if (showActors) actorMatches.size else 0) +
                         (if (showFantasy) fantasyMatches.size else 0)
                     SectionHeader(if (total == 1) "1 match" else "$total matches")
                 }
@@ -348,6 +365,19 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 contentPadding = PaddingValues(top = 8.dp, bottom = 27.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (showActors && actorMatches.isNotEmpty()) {
+                    item(key = "hdr:actors") { SectionHeader("🎭 Actors (${actorMatches.size})") }
+                    item(key = "row:actors") {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(actorMatches, key = { "act:${it.name.lowercase()}" }) { actor ->
+                                ActorPortraitCard(
+                                    actor = actor,
+                                    onClick = { navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId)) },
+                                )
+                            }
+                        }
+                    }
+                }
                 if (showFantasy && fantasyMatches.isNotEmpty()) {
                     item(key = "hdr:fantasy") { SectionHeader("🏈 Fantasy Players (${fantasyMatches.size})") }
                     items(fantasyMatches, key = { (mine, p) -> "fp:$mine:${p.id}" }) { (mine, p) ->

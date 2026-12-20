@@ -114,6 +114,13 @@ sealed interface Screen {
     /** Chillio-style Series detail screen (seasons & episodes). */
     class SeriesDetail(val sourceId: String, val series: XtreamSeries) : Screen
 
+    /** Actor profile & filmography screen. */
+    class Actor(
+        val name: String,
+        val photoUrl: String? = null,
+        val tvmazeId: Int? = null,
+    ) : Screen
+
     /** An upcoming episode queued for Up-Next autoplay in [VodPlayer]. */
     data class VodEpisode(
         val id: String,
@@ -139,6 +146,8 @@ sealed interface Screen {
         val nextEpisodeId: String? = null,
         val nextEpisodeExt: String? = null,
         val upNextQueue: List<VodEpisode> = emptyList(),
+        val cast: String? = null,
+        val director: String? = null,
     ) : Screen
 }
 
@@ -255,7 +264,14 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             onClose = { navigator.pop() },
         )
         is Screen.Search -> SearchScreen(screen, model, fantasy, navigator)
-        is Screen.Player -> PlayerScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
+        is Screen.Player -> PlayerScreen(
+            screen,
+            model,
+            fantasy,
+            http,
+            onOpenActor = { actor -> navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId)) },
+            onClose = { navigator.pop() },
+        )
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
         is Screen.SourceEditor -> SourceEditorScreen(screen.sourceId, model, navigator)
         is Screen.FolderEditor -> FolderEditorScreen(screen, model, navigator)
@@ -268,6 +284,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, navigator)
-        is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, onClose = { navigator.pop() })
+        is Screen.Actor -> ActorScreen(screen, model, navigator)
+        is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, navigator, onClose = { navigator.pop() })
     }
 }

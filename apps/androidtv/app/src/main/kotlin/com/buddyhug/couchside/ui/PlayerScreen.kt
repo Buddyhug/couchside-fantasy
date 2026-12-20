@@ -149,7 +149,14 @@ private const val WATCHED_AFTER_MS = 5_000L
  * stream doesn't restart.
  */
 @Composable
-fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, http: OkHttpClient, onClose: () -> Unit) {
+fun PlayerScreen(
+    screen: Screen.Player,
+    model: AppModel,
+    fantasy: FantasyModel,
+    http: OkHttpClient,
+    onOpenActor: (com.buddyhug.couchside.data.ActorSummary) -> Unit = {},
+    onClose: () -> Unit,
+) {
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
     var activeChannels by remember { mutableStateOf(screen.channels) }
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
@@ -288,6 +295,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var espnEntry by remember { mutableStateOf<TextEntry?>(null) }
     var espnManage by remember { mutableStateOf<EspnLeagues?>(null) }
     var toastSpotPicker by remember { mutableStateOf(false) }
+    var insightsOpen by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
@@ -373,6 +381,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     }
     BackHandler(enabled = true) {
         when {
+            insightsOpen -> insightsOpen = false
             overlay && moving -> moving = false
             overlay && multiviewOpen -> multiviewOpen = false
             overlay && toastSpotPicker -> toastSpotPicker = false
@@ -387,6 +396,15 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         }
     }
     val streamActions = buildList {
+        val insightTitle = program?.title?.takeIf { it.isNotBlank() }
+        if (insightTitle != null) {
+            add(
+                MenuAction("✨ TV Insights: $insightTitle") {
+                    menus = emptyList()
+                    insightsOpen = true
+                },
+            )
+        }
         if (source.kind == SourceKind.XTREAM) {
             add(
                 MenuAction(if (preferHls) "Stream format: HLS (switch to MPEG-TS)" else "Stream format: MPEG-TS (switch to HLS)") {
@@ -1315,6 +1333,19 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             },
             onDismiss = { toastSpotPicker = false },
             focused = ToastSpot.entries.indexOf(settings.toastSpot).coerceAtLeast(0),
+        )
+    }
+
+    if (insightsOpen) {
+        val progTitle = program?.title?.takeIf { it.isNotBlank() } ?: channel.name
+        TvInsightsOverlay(
+            title = progTitle,
+            subtitle = channel.name,
+            onSelectActor = { actor ->
+                insightsOpen = false
+                onOpenActor(actor)
+            },
+            onDismiss = { insightsOpen = false },
         )
     }
 }

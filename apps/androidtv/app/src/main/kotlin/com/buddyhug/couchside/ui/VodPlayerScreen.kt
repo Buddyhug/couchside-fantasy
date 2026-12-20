@@ -66,7 +66,7 @@ import okhttp3.OkHttpClient
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClient, onClose: () -> Unit) {
+fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClient, navigator: Navigator, onClose: () -> Unit) {
     val context = LocalContext.current
     val playback = remember { LivePlayback(context, http, model.trackPreferences, isVod = true) }
     val player = playback.player
@@ -77,6 +77,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var positionMs by remember { mutableLongStateOf(screen.startPositionMs) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var trackMenuOpen by remember { mutableStateOf(false) }
+    var insightsOpen by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1.0f) }
     var sleepRemainingSec by remember { mutableStateOf<Int?>(null) }
     var upNextDismissed by remember { mutableStateOf(false) }
@@ -205,11 +206,13 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     val showUpNext = hasNext && !upNextDismissed && remainingMs in 1_000L..25_000L
 
     BackHandler(enabled = true) {
-        if (showUpNext) {
-            upNextDismissed = true
-        } else {
-            persistProgress()
-            onClose()
+        when {
+            insightsOpen -> insightsOpen = false
+            showUpNext -> upNextDismissed = true
+            else -> {
+                persistProgress()
+                onClose()
+            }
         }
     }
 
@@ -365,7 +368,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                     Text("${formatTime(positionMs)} / ${formatTime(durationMs)}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     val nextHint = if (hasNext) " · Menu Next Ep" else ""
                     Text(
-                        "${if (isPlaying) "OK Pause" else "OK Play"} · ← -15s · → +30s · ↓ Audio/Subs$nextHint",
+                        "${if (isPlaying) "OK Pause" else "OK Play"} · ← -15s · → +30s · ↓ Insights & Audio$nextHint",
                         color = Color(0xFFB8C2D4),
                         fontSize = 13.sp,
                     )
@@ -376,6 +379,12 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
 
     if (trackMenuOpen) {
         val actions = buildList {
+            add(
+                MenuAction("✨ TV Insights (Cast & Actors)") {
+                    trackMenuOpen = false
+                    insightsOpen = true
+                },
+            )
             if (playback.audioTracks.isNotEmpty()) {
                 playback.audioTracks.forEach { choice ->
                     add(
@@ -436,6 +445,22 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             actions = actions,
             onDismiss = { trackMenuOpen = false },
             focused = 0,
+        )
+    }
+
+    if (insightsOpen) {
+        TvInsightsOverlay(
+            title = currentTitle,
+            subtitle = currentSubtitle,
+            rawCast = screen.cast,
+            director = screen.director,
+            onSelectActor = { actor ->
+                insightsOpen = false
+                player.pause()
+                persistProgress()
+                navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId))
+            },
+            onDismiss = { insightsOpen = false },
         )
     }
 }
