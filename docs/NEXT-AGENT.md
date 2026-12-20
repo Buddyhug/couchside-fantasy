@@ -16,7 +16,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
-## State of main (after #73)
+## State of main (after #82)
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).
 - Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). The container can't build Android, because dl.google.com is blocked, so rely on CI.
@@ -34,7 +34,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #73: following up to 8 teams with a switcher on the bridge and the Shield (HANDOFF 4.10). It adds migration 11 `device_teams`, the `teams` snapshot field, `teamKey` on messages, `team.select`, and `/device/teams`. The old protocol still works for clients that don't send `hello {teams:true}`.
   - #68: HANDOFF §7 ticks only boxes with evidence (6 of 24); the iPhone app compiles on a GitHub Mac (`ios.yml`).
   - #80, #81: on the Shield, Left focuses the island and Up/Down switch teams; a Cycle teams setting (off by default) rotates through live teams every 10 seconds.
-  - iPhone multi-team: a team strip on the Matchup tab, `hello {teams:true}`, unread badges, Live Activity follows the switch.
+  - #82: iPhone multi-team: a team strip on the Matchup tab, `hello {teams:true}`, unread badges, Live Activity follows the switch.
 
 ## Open PRs and who owns them
 
@@ -64,7 +64,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 provider interface** (`FantasyProvider`) and the player crosswalk (Sleeper's `/players/nfl` seeds it, then name + team + position matching). The backup of Claude's earlier Sleeper crosswalk work is in project files at `couchside/pc-backup-2026-12-20/`.
 5. **ESPN fantasy adapter.** Start with public leagues (league ID only), then private ones (`espn_s2`/`SWID` stored encrypted like Yahoo's token). It needs real ESPN response fixtures in `bridge/test/fixtures/espn/`. The Claude cloud container can't reach `lm-api-reads.fantasy.espn.com` or `site.api.espn.com`, so capture them where the network allows. Open question for David: are his ESPN leagues private?
-6. **Multi-team leftovers:** auto-follow preferring the active team's players, the Guide's per-team chips, and `+6.5 Team A · −6.5 Team B` alerts (needs the 4.11 crosswalk). Done: island team focus (#80), Cycle teams (#81), iPhone switching (this PR).
+6. **Multi-team leftovers:** auto-follow preferring the active team's players, the Guide's per-team chips, and `+6.5 Team A · −6.5 Team B` alerts (needs the 4.11 crosswalk). Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82).
 7. **Shield multiview spike**: measure how many streams the Shield decodes at once (HANDOFF 4.7), and record the result with a date.
 
 ## Useful facts
