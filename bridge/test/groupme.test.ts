@@ -37,6 +37,10 @@ describe('GroupMeBridge', () => {
     const gm = new GroupMeBridge({ config: { groupId: 'g1', webhookSecret: 's3cr3t' } });
     expect(gm.verifyWebhookSecret('s3cr3t')).toBe(true);
     expect(gm.verifyWebhookSecret('wrong')).toBe(false);
+    const open = new GroupMeBridge({ config: { groupId: 'g1' } });
+    expect(open.acceptsWebhook).toBe(false);
+    expect(open.verifyWebhookSecret(undefined)).toBe(false);
+    expect(open.verifyWebhookSecret('')).toBe(false);
 
     expect(gm.handleWebhook({ id: '1', group_id: 'g1', sender_type: 'bot', name: 'Bot', text: 'echo' })).toBeNull();
     expect(gm.handleWebhook({ id: '2', group_id: 'other', sender_type: 'user', name: 'Mike', text: 'hi' })).toBeNull();
@@ -94,6 +98,19 @@ describe('GroupMeBridge', () => {
       payload: { id: '1', group_id: 'g1', sender_type: 'user', name: 'Mike', text: 'hi' },
     });
     expect(ok.statusCode).toBe(204);
+    await app.close();
+  });
+
+  it('turns the webhook down without GROUPME_WEBHOOK_SECRET, so nobody can post into chat under any name', async () => {
+    const app = await buildApp({
+      config: { logLevel: 'silent', groupme: { groupId: 'g1', webhookSecret: undefined, botId: 'bot-1', accessToken: undefined, leagueId: undefined } },
+      db: memoryDb(),
+    });
+    for (const url of ['/webhooks/groupme', '/webhooks/groupme?secret=', '/webhooks/groupme?secret=anything']) {
+      const res = await app.inject({ method: 'POST', url, payload: { id: '1', group_id: 'g1', sender_type: 'user', name: 'Commissioner', text: 'Trade approved' } });
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ error: 'webhook_disabled' });
+    }
     await app.close();
   });
 });

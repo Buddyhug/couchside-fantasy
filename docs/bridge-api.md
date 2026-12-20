@@ -36,7 +36,7 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `DELETE /api/admin/devices/:id` | Admin | Revokes a paired device and immediately disconnects any open WebSocket for it → `{ok: true}`. |
 | `GET /api/admin/backups/:profileId` | Admin | Reads a saved UI preference backup profile by ID. |
 | `PUT /api/admin/backups/:profileId` | Admin | Writes a saved UI preference backup profile by ID. |
-| `POST /webhooks/groupme` | GroupMe | Optional incoming GroupMe webhook (checked against `GROUPME_WEBHOOK_SECRET` via `?secret=` or `x-groupme-secret` when configured). |
+| `POST /webhooks/groupme` | GroupMe | Optional incoming GroupMe webhook. Off (403 `webhook_disabled`) unless `GROUPME_WEBHOOK_SECRET` is set; then the secret must come as `?secret=` or `x-groupme-secret`, or it answers 403 `forbidden`. Without a secret, use polling (`GROUPME_GROUP_ID` + `GROUPME_ACCESS_TOKEN`). |
 | `GET /chat` | browser | Mobile companion web page. Leaguemates sign in via Yahoo (`GET /chat/login`) and get Trash Talk only (no TV Remote). Paired TV owners can connect with a device token to access both Trash Talk and TV Remote. |
 | `GET /chat/login` | browser | Redirects a leaguemate to Yahoo OAuth (sharing `/oauth/yahoo/callback`) to verify league membership and issue a signed `HttpOnly` `couchside_chat` session cookie (signed with `SESSION_SECRET`). |
 | `GET /chat/session` | browser | Returns `{authenticated: true, role: 'member', leagueId, teamId, teamName}` when a valid `couchside_chat` cookie is present, or `{authenticated: false}`. |
