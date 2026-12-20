@@ -240,7 +240,20 @@ internal fun LiveTvHub(
     var menuFor by remember { mutableStateOf<Pair<ChannelsCategory, LiveChannel>?>(null) }
     // The guide's focused channel, kept while the player is open.
     val guideFocus = rememberSaveable { mutableStateOf<String?>(null) }
+    // The guide takes the focus when it's switched on, or on the way back from a channel played from it,
+    // but not as the categories are moved through beside it.
+    var guideWantsFocus by rememberSaveable { mutableStateOf(false) }
+    fun switchView(to: String) {
+        if (to == VIEW_GUIDE && view != VIEW_GUIDE) guideWantsFocus = true
+        view = to
+    }
 
+    // Another category: the preview waits for one of its channels to be focused.
+    var previewCategory by remember { mutableStateOf(shownCategory) }
+    if (previewCategory != shownCategory) {
+        previewCategory = shownCategory
+        preview = null
+    }
     val channelsCategory = allCategories.firstOrNull { it.key == shownCategory }
     val load = channelsCategory?.let { rememberCategoryChannels(model, it.source, it.content, attempt) }
     val guideOn = view == VIEW_GUIDE && channelsCategory != null
@@ -273,7 +286,7 @@ internal fun LiveTvHub(
             .onPreviewKeyEvent { event ->
                 // The remote's Guide or Menu key switches between channels and the guide.
                 if (event.type == KeyEventType.KeyUp && (event.key == Key.Guide || event.key == Key.Menu) && channelsCategory != null) {
-                    view = if (view == VIEW_GUIDE) VIEW_CHANNELS else VIEW_GUIDE
+                    switchView(if (view == VIEW_GUIDE) VIEW_CHANNELS else VIEW_GUIDE)
                     true
                 } else {
                     false
@@ -377,14 +390,14 @@ internal fun LiveTvHub(
                     ViewChip(
                         "Channels",
                         selected = !guideOn,
-                        onClick = { view = VIEW_CHANNELS },
+                        onClick = { switchView(VIEW_CHANNELS) },
                         modifier = Modifier.remembersFocus(focus, CHIP_CHANNELS),
                     )
                     ViewChip(
                         "Guide",
                         selected = guideOn,
                         enabled = channelsCategory != null,
-                        onClick = { if (channelsCategory != null) view = VIEW_GUIDE },
+                        onClick = { if (channelsCategory != null) switchView(VIEW_GUIDE) },
                         modifier = Modifier.remembersFocus(focus, CHIP_GUIDE),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -432,12 +445,15 @@ internal fun LiveTvHub(
                                 } else {
                                     editProblem = null
                                     guideFocus.value = list[index].id
+                                    guideWantsFocus = true
                                     navigator.push(
                                         Screen.Player(channelsCategory.source.id, list, index, onChannel = { guideFocus.value = it }),
                                     )
                                 }
                             },
                             embedded = true,
+                            takeFocus = guideWantsFocus,
+                            onFocusTaken = { guideWantsFocus = false },
                         )
                     }
                 }

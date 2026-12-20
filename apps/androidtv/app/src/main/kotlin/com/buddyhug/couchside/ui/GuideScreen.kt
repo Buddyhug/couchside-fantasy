@@ -257,7 +257,8 @@ fun GuideScreen(
  * The guide grid itself. [embedded] when it sits beside Live TV's
  * categories: Left on a row's first program and Up on the first channel
  * then move the focus out of the grid, to the categories and the
- * Channels | Guide switch.
+ * Channels | Guide switch. The grid takes the focus as it shows only when
+ * [takeFocus], so moving through the categories doesn't pull it in.
  */
 @Composable
 internal fun GuideGridView(
@@ -268,6 +269,8 @@ internal fun GuideGridView(
     channels: List<LiveChannel>,
     onPlay: (Int) -> Unit,
     embedded: Boolean = false,
+    takeFocus: Boolean = true,
+    onFocusTaken: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val zone = remember { ZoneId.systemDefault() }
@@ -341,9 +344,11 @@ internal fun GuideGridView(
 
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
+        if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
         try {
             requester.requestFocus()
+            onFocusTaken()
         } catch (e: IllegalStateException) {
             // Gone before it could take focus.
         }
