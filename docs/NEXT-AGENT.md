@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 09:20 UTC, by Claude (thread "Make handoff notes honest and build iPhone app"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 20, 2026, 09:40 UTC, by Claude (thread "Follow several fantasy teams at once"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -10,7 +10,7 @@ It's a fantasy-football companion for live TV.
 - **Bridge** (`bridge/`, Node 24 / TypeScript, Fastify, SQLite): reads Yahoo (and Sleeper) fantasy data and ESPN's NFL scoreboard, then pushes matchups and games to TVs over a WebSocket.
 - **Shield app** (`apps/androidtv/`, Kotlin): the main TV since Dec 11.
 - **Apple TV app** (`apps/tvos/`): paused at Phase 0.
-- **iPhone companion** (`apps/ios/`): compiles on a GitHub Mac since #68 (`.github/workflows/ios.yml`, push-only, archive checked by `apps/ios/scripts/check-archive.sh`). It has never run on an iPhone or simulator: that needs the Apple Developer Program. It follows one team only (no `hello {teams:true}` yet).
+- **iPhone companion** (`apps/ios/`): compiles on a GitHub Mac since #68 (`.github/workflows/ios.yml`, push-only, archive checked by `apps/ios/scripts/check-archive.sh`). It has never run on an iPhone or simulator: that needs the Apple Developer Program. It sends `hello {teams:true}` and switches between followed teams from a strip on the Matchup tab (adding and removing teams stays on the TV).
 
 The owner is David (GitHub `Buddyhug`). He has no Mac.
 
@@ -33,6 +33,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #77: Commissioner PIN guessing locked out. After 5 wrong PINs per address in 15 minutes, every PIN from that address gets 429 (`src/commissioner/pin.ts`, shared with standings).
   - #73: following up to 8 teams with a switcher on the bridge and the Shield (HANDOFF 4.10). It adds migration 11 `device_teams`, the `teams` snapshot field, `teamKey` on messages, `team.select`, and `/device/teams`. The old protocol still works for clients that don't send `hello {teams:true}`.
   - #68: HANDOFF §7 ticks only boxes with evidence (6 of 24); the iPhone app compiles on a GitHub Mac (`ios.yml`).
+  - #80, #81: on the Shield, Left focuses the island and Up/Down switch teams; a Cycle teams setting (off by default) rotates through live teams every 10 seconds.
+  - iPhone multi-team: a team strip on the Matchup tab, `hello {teams:true}`, unread badges, Live Activity follows the switch.
 
 ## Open PRs and who owns them
 
@@ -62,7 +64,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 provider interface** (`FantasyProvider`) and the player crosswalk (Sleeper's `/players/nfl` seeds it, then name + team + position matching). The backup of Claude's earlier Sleeper crosswalk work is in project files at `couchside/pc-backup-2026-12-20/`.
 5. **ESPN fantasy adapter.** Start with public leagues (league ID only), then private ones (`espn_s2`/`SWID` stored encrypted like Yahoo's token). It needs real ESPN response fixtures in `bridge/test/fixtures/espn/`. The Claude cloud container can't reach `lm-api-reads.fantasy.espn.com` or `site.api.espn.com`, so capture them where the network allows. Open question for David: are his ESPN leagues private?
-6. **Multi-team leftovers** listed in #73 ("Not in this PR"), and multi-team for the iPhone.
+6. **Multi-team leftovers:** auto-follow preferring the active team's players, the Guide's per-team chips, and `+6.5 Team A · −6.5 Team B` alerts (needs the 4.11 crosswalk). Done: island team focus (#80), Cycle teams (#81), iPhone switching (this PR).
 7. **Shield multiview spike**: measure how many streams the Shield decodes at once (HANDOFF 4.7), and record the result with a date.
 
 ## Useful facts
