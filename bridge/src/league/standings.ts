@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from '../db/index.js';
+import { currentPeriod, type EspnLeagues } from '../espn/adapter.js';
+import { espnTeamId, rawLeagueId, teamName as espnTeamName } from '../espn/parse.js';
 import { LEAGUE_KEY, type YahooReads } from '../yahoo/api.js';
 import { child, isObject, members, number, resource, text } from '../yahoo/json.js';
 import type { Fetch } from '../yahoo/oauth.js';
@@ -246,12 +248,101 @@ export async function fetchYahooStandings(api: YahooReads, deviceId: string, lea
   }
 }
 
+/** Reads real ESPN league standings and weekly matchups using public or per-device cookies. */
+export async function fetchEspnStandings(
+  espn: Pick<EspnLeagues, 'read' | 'readBoxscores'>,
+  leagueId: string,
+  deviceId?: string,
+): Promise<LeagueStandings | null> {
+  const rawId = rawLeagueId(leagueId);
+  if (!rawId) return null;
+  try {
+    const league = await espn.read(rawId, deviceId);
+    const teams = league.teams ?? [];
+    if (teams.length === 0) return null;
+    const { week, matchupPeriodId } = currentPeriod(league);
+    const playoffTeams = league.settings?.scheduleSettings?.playoffTeamCount ?? Math.max(2, Math.floor(teams.length / 2));
+
+    const sorted = [...teams].sort((a, b) => {
+      const sa = a.playoffSeed;
+      const sb = b.playoffSeed;
+      if (sa !== undefined && sb !== undefined && sa !== sb) return sa - sb;
+      const wa = a.record?.overall?.wins ?? 0;
+      const wb = b.record?.overall?.wins ?? 0;
+      if (wb !== wa) return wb - wa;
+      const pa = a.record?.overall?.pointsFor ?? a.points ?? 0;
+      const pb = b.record?.overall?.pointsFor ?? b.points ?? 0;
+      return pb - pa;
+    });
+
+    const standings: StandingRow[] = sorted.map((t, i) => {
+      const rec = t.record?.overall;
+      const rank = t.playoffSeed ?? i + 1;
+      const streakLetter = rec?.streakType?.toUpperCase().startsWith('W')
+        ? 'W'
+        : rec?.streakType?.toUpperCase().startsWith('L')
+          ? 'L'
+          : '';
+      const streak = streakLetter && rec?.streakLength ? `${streakLetter}${rec.streakLength}` : '';
+      return {
+        rank,
+        teamId: espnTeamId(league.id, t.id),
+        teamName: espnTeamName(t),
+        wins: rec?.wins ?? 0,
+        losses: rec?.losses ?? 0,
+        ties: rec?.ties ?? 0,
+        pointsFor: Number((rec?.pointsFor ?? t.points ?? 0).toFixed(2)),
+        pointsAgainst: Number((rec?.pointsAgainst ?? 0).toFixed(2)),
+        streak,
+        playoffSeed: rank <= playoffTeams,
+      };
+    });
+
+    const teamMap = new Map(teams.map((t) => [t.id, espnTeamName(t)]));
+    const matchups: LeagueMatchupSummary[] = [];
+    const box = await espn.readBoxscores(rawId, week, matchupPeriodId, deviceId).catch(() => null);
+    for (const entry of box?.schedule ?? []) {
+      if (entry.matchupPeriodId !== matchupPeriodId || !entry.home || !entry.away) continue;
+      const homePts = entry.home.totalPointsLive ?? entry.home.totalPoints ?? 0;
+      const awayPts = entry.away.totalPointsLive ?? entry.away.totalPoints ?? 0;
+      const status: 'pre' | 'live' | 'final' =
+        entry.winner && entry.winner !== 'UNDECIDED'
+          ? 'final'
+          : homePts === 0 && awayPts === 0
+            ? 'pre'
+            : 'live';
+      matchups.push({
+        id: `espn-m-${entry.id}`,
+        week,
+        homeTeam: teamMap.get(entry.home.teamId) ?? `Team ${entry.home.teamId}`,
+        awayTeam: teamMap.get(entry.away.teamId) ?? `Team ${entry.away.teamId}`,
+        homePoints: Math.round(homePts * 10) / 10,
+        awayPoints: Math.round(awayPts * 10) / 10,
+        status,
+      });
+    }
+
+    return {
+      leagueId,
+      leagueName: league.settings?.name?.trim() || `ESPN league ${league.id}`,
+      week,
+      playoffTeams,
+      isDemo: false,
+      standings,
+      matchups,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function registerStandingsRoutes(
   app: FastifyInstance,
   opts: {
     demoLeague: boolean;
     fetch?: Fetch;
     yahooApi?: YahooReads | null;
+    espnLeagues?: Pick<EspnLeagues, 'read' | 'readBoxscores'> | null;
     authenticate?: (req: FastifyRequest) => string | null;
     /** COMMISSIONER_PIN: lets the Commissioner's Room web page read standings for Power Rankings. */
     commissionerPin?: string;
@@ -314,6 +405,10 @@ export function registerStandingsRoutes(
 
     if (leagueId.startsWith('sleeper:')) {
       const live = await fetchSleeperStandings(leagueId, fetchFn);
+      return live ? reply.send(live) : reply.code(502).send(unavailable);
+    }
+    if (opts.espnLeagues && leagueId.startsWith('espn:')) {
+      const live = await fetchEspnStandings(opts.espnLeagues, leagueId, reader ?? undefined);
       return live ? reply.send(live) : reply.code(502).send(unavailable);
     }
     if (opts.yahooApi && reader && LEAGUE_KEY.test(leagueId)) {

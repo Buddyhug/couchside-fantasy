@@ -483,6 +483,7 @@ export async function buildBridge({
     demoLeague: Boolean(demoLeague),
     fetch,
     yahooApi,
+    espnLeagues: espn,
     authenticate: authenticateDevice,
     ...(config.commissionerPin ? { commissionerPin: config.commissionerPin } : {}),
     pinGuard,

@@ -29,6 +29,16 @@ export class EspnApiError extends Error {
 
 export type EspnMember = { id: string; displayName?: string; firstName?: string; lastName?: string };
 
+export type EspnTeamRecord = {
+  wins?: number;
+  losses?: number;
+  ties?: number;
+  pointsFor?: number;
+  pointsAgainst?: number;
+  streakType?: string;
+  streakLength?: number;
+};
+
 export type EspnTeam = {
   id: number;
   /** Since 2024 ESPN sends one name; before that, `location` + `nickname`. */
@@ -38,6 +48,9 @@ export type EspnTeam = {
   abbrev?: string;
   owners?: string[];
   primaryOwner?: string;
+  playoffSeed?: number;
+  points?: number;
+  record?: { overall?: EspnTeamRecord };
 };
 
 export type EspnStat = {
@@ -109,7 +122,7 @@ export type EspnLeague = {
   settings?: {
     name?: string;
     rosterSettings?: { lineupSlotCounts?: Record<string, number> };
-    scheduleSettings?: { matchupPeriodCount?: number; matchupPeriods?: Record<string, number[]> };
+    scheduleSettings?: { matchupPeriodCount?: number; matchupPeriods?: Record<string, number[]>; playoffTeamCount?: number };
     scoringSettings?: { scoringItems?: { statId: number; points?: number; pointsOverrides?: Record<string, number> }[] };
   };
 };
