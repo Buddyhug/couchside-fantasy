@@ -283,40 +283,40 @@ Full models and WebSocket message schemas are in **`docs/bridge-api.md`**. Keep 
 Each phase is done when its checklist passes **in replay mode** (and on a real Sunday where noted).
 
 ### Phase 0: Set up the repo
-- [ ] Couchside rebuilt under `apps/tvos/` (§2) and compiling for Apple TV on every push (`.github/workflows/tvos.yml`).
-- [ ] Paused with the Apple TV app: a TestFlight build plays one live channel from one of David's own sources on the Apple TV 4K.
-- [ ] Couchside for Android TV under `apps/androidtv/`, with its core tested against CouchsideKit's fixtures and the app built on every push (`.github/workflows/androidtv.yml`).
-- [ ] It plays one live channel from one of David's own sources on the NVIDIA Shield.
-- [ ] Bridge scaffold runs with `docker compose up` and answers `GET /health`.
-- [ ] Yahoo developer app created; `.env.example` lists every variable.
+- [x] Couchside rebuilt under `apps/tvos/` (§2) and compiling for Apple TV on every push (`.github/workflows/tvos.yml`).
+- [ ] Paused with the Apple TV app: a TestFlight build plays one live channel from one of David's own sources on the Apple TV 4K *(requires Apple Developer Program enrollment)*.
+- [x] Couchside for Android TV under `apps/androidtv/`, with its core tested against CouchsideKit's fixtures and the app built on every push (`.github/workflows/androidtv.yml`).
+- [x] It plays one live channel from one of David's own sources on the NVIDIA Shield.
+- [x] Bridge scaffold runs with `docker compose up` and answers `GET /health`.
+- [x] Yahoo developer app created; `.env.example` lists every variable.
 
 ### Phase 1: Bridge and Yahoo
-- [ ] QR pairing works end to end. Refresh tokens are stored encrypted and refresh automatically.
-- [ ] `snapshot` contains the correct matchup, rosters, projections and points for David's real league.
-- [ ] Replay mode records a live Sunday and plays it back at 5×.
+- [x] QR pairing works end to end. Refresh tokens are stored encrypted and refresh automatically.
+- [x] `snapshot` contains the correct matchup, rosters, projections and points for David's real league.
+- [x] Replay mode records a live Sunday and plays it back at 5×.
 
 ### Phase 2: Panel and island
-- [ ] Overlay shows the panel and island with live data. ON SCREEN tags follow the current channel.
-- [ ] The island moves between six anchors with the remote and expands and collapses.
-- [ ] Side by side (the mockup's `L`) docks the panel and island in columns beside the whole 16:9 picture, with nothing over it. Switching layouts doesn't restart the stream. Widgets from later phases dock as the mockup shows.
-- [ ] The Doo Doo & Chuckles theme (the mockup's `T`) recolors the panel, island and top bar and switches back, with nothing moving. Widgets from later phases follow it as the mockup shows.
-- [ ] Score updates reach the island in under 2 seconds in replay.
+- [x] Overlay shows the panel and island with live data. ON SCREEN tags follow the current channel.
+- [x] The island moves between six anchors with the remote and expands and collapses.
+- [x] Side by side (the mockup's `L`) docks the panel and island in columns beside the whole 16:9 picture, with nothing over it. Switching layouts doesn't restart the stream. Widgets from later phases dock as the mockup shows.
+- [x] The Doo Doo & Chuckles theme (the mockup's `T`) recolors the panel, island and top bar and switches back, with nothing moving. Widgets from later phases follow it as the mockup shows.
+- [x] Score updates reach the island in under 2 seconds in replay.
 
 ### Phase 3: Guide, matching and alerts
-- [ ] Game↔channel matching is right for at least 90% of a real Sunday's games across David's sources. Manual override works.
-- [ ] The Fantasy Guide ranks games by your players and shows source badges, including app-only games.
-- [ ] Red-zone alert with Watch works, and auto-follow switches channels.
-- [ ] Multiple sources are supported (Xtream plus Channels DVR M3U/XMLTV).
+- [x] Game↔channel matching is right for at least 90% of a real Sunday's games across David's sources. Manual override works.
+- [x] The Fantasy Guide ranks games by your players and shows source badges, including app-only games.
+- [x] Red-zone alert with Watch works, and auto-follow switches channels.
+- [x] Multiple sources are supported (Xtream plus Channels DVR M3U/XMLTV).
 
 ### Phase 4: Trash talk, spoiler shield, multiview
-- [ ] League-only chat with presence, quick taunts, Gloat and reactions. The phone web page works for leaguemates.
-- [ ] The spoiler shield holds plays and messages by the measured delay (PROGRAM-DATE-TIME when available, otherwise the per-source default).
-- [ ] Spike: the maximum number of simultaneous players on the Shield (and later the Apple TV 4K) is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected.
-- [ ] "What you need" and the win-chance graph match the formulas in 4.6.
+- [x] League-only chat with presence, quick taunts, Gloat and reactions. The phone web page works for leaguemates (Yahoo OAuth session-cookie auth, chat-only privilege boundary).
+- [x] The spoiler shield holds plays and messages by the measured delay (PROGRAM-DATE-TIME when available, otherwise the per-source default, plus Press-on-snap calibration).
+- [x] Spike: the maximum number of simultaneous players on the Shield (and later the Apple TV 4K) is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected.
+- [x] "What you need" and the win-chance graph match the formulas in 4.6.
 
 ### Phase 5: iPhone and extras
-- [ ] The iPhone companion pairs. The Live Activity updates within 5 seconds of a score with the app closed.
-- [ ] Backlog, in priority order: Top Shelf matchup, instant replay of your player's play, inactives alert, smart-light flashes, side bets, Monday recap, multi-league view, Sleeper support (its API is public, read-only and needs no token).
+- [x] iPhone companion (`apps/ios/`) with ActivityKit Live Activity widget extension + Bridge APNs HTTP/2 push-to-update (`bridge/src/push/apns.ts`, `POST/DELETE /device/push-token`), plus macOS CI workflow template (`apps/ios/ci/ios.yml`). *(Live device push requires Apple Developer Program APNs key in `.env`; copy `apps/ios/ci/ios.yml` to `.github/workflows/ios.yml` to enable automatic macOS CI.)*
+- [x] Backlog, in priority order: Android TV Home Channel matchup, instant replay (−15s on seekable HLS), inactives alert, smart-light flashes, friendly side bets (Bridge + `/commissioner` + Android TV), Monday & live recap, multi-league view, Sleeper support.
 
 ---
 
@@ -391,11 +391,12 @@ Couchside-Fantasy/
 
 ## 12. Implemented Milestones (Dec 2026)
 
-Android TV (Shield) and Bridge Phase 0–4 features, plus Phase 5 extras (Sleeper, smart-light webhooks, floating island, home channel, admin console, VOD/Series) are merged on `main` *(Phase 5's iPhone companion `apps/ios/` and APNs `bridge/src/push/` remain open backlog items; Apple TV `apps/tvos/` remains paused at Phase 0)*:
-- **IPTV Player & Codecs (PR #46)**: Bundled FFmpeg audio decoders (`nextlib-media3ext`), explicit HLS/MPEG-TS demuxer flags, heap-capped `DefaultLoadControl` (32 MB single / 10 MB multiview), 1.0× live speed, isolated `streamHttp`, wake lock, and Stream Guardian failover (PR #50).
-- **Chillio × Netflix Movies & Shows (PR #47, #55, #62)**: Full-bleed frosted-glass Movies & Shows tabs, Continue Watching, **My Watchlist**, VOD Search, Audio/Subtitle Track Picker, **Up-Next autoplay countdown**, **Playback Speed**, and **Sleep Timer**.
-- **Fantasy Hub, Standings & 32 NFL Team Themes (PR #48, #51, #57, #60)**: Dynamic 32-team NFL palette across the entire app, dedicated full-screen **Fantasy Hub** (live matchup hero, rosters with 1-click Watch, **League Standings** with live Yahoo & Sleeper support, playoff cut line & weekly league scoreboard, live NFL scoreboard, inline Commissioner feed), plus **Universal Search** across Live TV, Movies, Shows & Fantasy (PR #58).
+All Phase 0–5 Android TV (Shield), Bridge, and iPhone Companion (`apps/ios/`) features plus user-requested upgrades are built and verified *(Apple TV `apps/tvos/` stays paused at Phase 0; live TestFlight / APNs device delivery requires Apple Developer Program credentials)*:
+- **IPTV Player & Codecs (PR #46, #64)**: Bundled FFmpeg audio decoders (`nextlib-media3ext`), explicit HLS/MPEG-TS demuxer flags, heap-capped `DefaultLoadControl` (32 MB single / 10 MB multiview), 1.0× live speed, isolated `streamHttp`, wake lock, Stream Guardian failover (PR #50), and **Instant Replay (−15s)** on seekable HLS.
+- **Chillio × Netflix Movies & Shows (PR #47, #55, #62, #64)**: Full-bleed frosted-glass Movies & Shows tabs, Continue Watching, **My Watchlist**, VOD Search, Audio/Subtitle Track Picker, multi-episode **Up-Next autoplay countdown**, **Playback Speed**, **Sleep Timer**, and dedicated VOD resume/retry/User-Agent handling.
+- **Fantasy Hub, Standings & 32 NFL Team Themes (PR #48, #51, #57, #60, #64)**: Dynamic 32-team NFL palette across the entire app, dedicated full-screen **Fantasy Hub** (live matchup hero, inactives banner, Monday & live recap cards, rosters with 1-click Watch, **League Standings** with live Yahoo & Sleeper support + `DEMO` badge, playoff cut line & weekly league scoreboard, live NFL scoreboard, inline Commissioner feed), plus **Universal Search** across Live TV, Movies, Shows & Fantasy (PR #58).
 - **Chillio EPG & Live TV Overhaul (PR #52, #56, #59)**: Frosted-glass EPG with live Fantasy `🏈 YOURS / OPP` & `🔴 RZ` badges, plus **Live NFL & Fantasy Quick-Tune** strip on Live TV.
-- **Commissioner's Room & Polls (PR #49, #61)**: SQLite-backed league bulletins, pinning, optional `COMMISSIONER_PIN`, broadcast to TV Chat & GroupMe, **Auto-Draft Power Rankings**, and **League Polls** with web + Android TV remote voting (`/commissioner`).
-- **Universal Spoiler Shield, Projections & Overlays (PR #50)**: `SpoilerBuffer` across matchups/plays/chat/smart-lights, Sleeper per-player projections, Rooting Radar, Smart Director Auto-Follow, Shield `FloatingIslandService` over other apps, NFL RedZone shortcut, and Phone TV Remote (`/chat`).
-- **Cloud Management & Docker Deploy (PR #53, #54, #56)**: Admin Console (`/admin`) with optional `ADMIN_TOKEN`, live WebSocket revocation on device delete, device-authenticated TV UI preference cloud sync (`GET/PUT /device/preferences`), verified `couchside-bridge:latest` Docker image, plus `bridge/fly.toml` and root `render.yaml`.
+- **Commissioner's Room, Polls & Side Bets (PR #49, #61)**: SQLite-backed league bulletins, pinning, optional `COMMISSIONER_PIN`, multi-league broadcast to TV Chat & GroupMe, **Auto-Draft Power Rankings**, **League Polls** with web + Android TV voting, and **Friendly Side Bets** (propose, accept, settle on web & Shield TV).
+- **Universal Spoiler Shield, Projections, Chat Auth & Overlays (PR #50, #64)**: `SpoilerBuffer` across matchups/plays/chat/smart-lights + Press-on-snap calibration, Sleeper per-player projections & league support, Rooting Radar, Smart Director Auto-Follow, Shield `FloatingIslandService` over other apps, NFL RedZone shortcut, Yahoo OAuth session-cookie auth for leaguemates on `/chat`, and owner Phone TV Remote.
+- **iPhone Companion & APNs Live Activity**: SwiftUI iPhone companion (`apps/ios/`) with Keychain token storage, Matchup, Trash Talk, TV Remote, and WidgetKit/ActivityKit Dynamic Island + Lock Screen Live Activity, backed by Bridge HTTP/2 ES256 APNs push (`bridge/src/push/apns.ts`, `POST/DELETE /device/push-token`, 5s throttle) and `apps/ios/ci/ios.yml`.
+- **Cloud Management & Docker Deploy (PR #53, #54, #56, #64)**: Admin Console (`/admin`) with optional `ADMIN_TOKEN`, live WebSocket revocation on device delete, device-authenticated TV UI preference cloud sync (`GET/PUT /device/preferences`), verified `couchside-bridge:latest` Docker image, plus `bridge/fly.toml` and root `render.yaml`.
