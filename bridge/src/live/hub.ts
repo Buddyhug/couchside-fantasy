@@ -821,6 +821,7 @@ export class LiveHub {
         season: league.season,
         week: matchup.week,
         receptionPoints: league.settings.receptionPoints,
+        ...(league.settings.scoringRules ? { scoringRules: league.settings.scoringRules } : {}),
         players: [...matchup.me.roster, ...matchup.opp.roster].map(({ id, name, pos, nflTeam }) => ({ id, name, pos, nflTeam })),
       });
     } catch (err) {

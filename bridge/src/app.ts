@@ -24,6 +24,8 @@ import type { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SleeperLeagues } from './sleeper/adapter.js';
 import { SleeperApi } from './sleeper/api.js';
 import { CombinedLeagues } from './sleeper/combined.js';
+import { SleeperAccountStore } from './sleeper/accounts.js';
+import { registerSleeperRoutes } from './sleeper/routes.js';
 import type { Following } from './ws/messages.js';
 import { page as htmlNoticePage } from './pairing/pages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
@@ -289,11 +291,16 @@ export async function buildBridge({
     projections instanceof SleeperProjectionSource
       ? (season: string, week: number) => projections.warmWeek(season, week)
       : undefined;
+  // Sleeper needs only a username: the bridge-wide one in .env, or one each paired device sets
+  // (PUT /device/sleeper). Devices pair through Yahoo, so per-device names need Yahoo set up.
+  const sleeperApi = new SleeperApi(fetch);
+  const sleeperAccounts = new SleeperAccountStore({ db, now });
   const sleeper =
-    !replayed && config.sleeperUsername
+    !replayed && (config.sleeperUsername || yahoo.ready)
       ? new SleeperLeagues({
-          api: new SleeperApi(fetch),
+          api: sleeperApi,
           username: config.sleeperUsername,
+          usernameFor: (deviceId) => sleeperAccounts.username(deviceId),
           players: sleeperPlayers,
           ...(sleeperWarm ? { warmPlayers: sleeperWarm } : {}),
           now,
@@ -435,6 +442,16 @@ export async function buildBridge({
     apnsPusher?.close();
     live.close();
   });
+
+  if (sleeper) {
+    registerSleeperRoutes(app, {
+      authenticate: authenticateDevice,
+      accounts: sleeperAccounts,
+      api: sleeperApi,
+      bridgeUsername: config.sleeperUsername,
+      onChanged: (deviceId) => live.settingsChanged(deviceId),
+    });
+  }
 
   registerDeviceRoutes(app, {
     authenticate: authenticateDevice,

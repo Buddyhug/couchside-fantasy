@@ -18,7 +18,16 @@ export type LeagueSummary = {
 export type YahooLeague = { leagueKey: string; name: string; season: string };
 
 /** What the scoring label is made from, out of league/{key}/settings. */
-export type LeagueSettings = { receptionPoints: number; superflex: boolean };
+export type LeagueSettings = {
+  receptionPoints: number;
+  superflex: boolean;
+  /**
+   * The league's full scoring rules, points per unit of each stat, keyed by Sleeper's stat
+   * names (`pass_yd`, `rec`, `rush_td`…). Only Sleeper leagues have them so far; a projection
+   * source scores with them instead of `receptionPoints` when they are there.
+   */
+  scoringRules?: Readonly<Record<string, number>>;
+};
 
 /** The games in a users;use_login=1/games;… answer: with game_keys=nfl, the current NFL season's. */
 function games(content: JsonObject): JsonObject[] {

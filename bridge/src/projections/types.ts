@@ -7,6 +7,11 @@ export type ProjectionRequest = {
   week: number;
   /** Points per reception in the league, which most projections depend on. */
   receptionPoints: number;
+  /**
+   * The league's full scoring rules by stat name, when the league has them (Sleeper). A source
+   * that projects stats scores each player with these, so no league borrows another's numbers.
+   */
+  scoringRules?: Readonly<Record<string, number>>;
   players: readonly Pick<YahooPlayer, 'id' | 'name' | 'pos' | 'nflTeam'>[];
 };
 

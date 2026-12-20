@@ -11,11 +11,17 @@ export type SleeperProjectionEntry = {
     position?: string;
     team?: string | null;
   };
+  /**
+   * Projected stats under Sleeper's stat names (`pass_yd`, `rec`, `rush_td`, `pts_allow_28_34`…),
+   * the same names a Sleeper league's `scoring_settings` use, plus Sleeper's own totals
+   * for the three common formats (`pts_std`, `pts_half_ppr`, `pts_ppr`).
+   */
   stats?: {
     pts_std?: number;
     pts_half_ppr?: number;
     pts_ppr?: number;
     rec?: number;
+    [stat: string]: number | undefined;
   };
 };
 
@@ -44,8 +50,9 @@ const NON_ALNUM_RE = /[^a-z0-9]+/g;
  * projections endpoint (HANDOFF §10, question 7).
  *
  * Works for both Sleeper leagues (direct `sleeper.p.<id>` match) and Yahoo leagues
- * (normalized name + team + position match, plus DEF team matching), scoring every
- * player with the league's actual `receptionPoints` (0, 0.5, 1.0, or custom).
+ * (normalized name + team + position match, plus DEF team matching). A league that sends
+ * its full scoring rules (Sleeper leagues) has every projected stat scored by those rules;
+ * otherwise each player is scored with the league's `receptionPoints` (0, 0.5, 1.0, or custom).
  */
 export class SleeperProjectionSource implements ProjectionSource {
   readonly #fetch: Fetch;
@@ -70,8 +77,10 @@ export class SleeperProjectionSource implements ProjectionSource {
     for (const player of request.players) {
       const entry = matchPlayer(player, index);
       if (!entry) continue;
-      const pts = scoreProjection(entry.stats, request.receptionPoints);
-      if (pts !== undefined && Number.isFinite(pts) && pts >= 0) {
+      const pts = scoreProjection(entry.stats, request.receptionPoints, request.scoringRules);
+      // Under a league's own rules a projection can be below zero (a defense that gives up a lot).
+      const allowNegative = request.scoringRules !== undefined;
+      if (pts !== undefined && Number.isFinite(pts) && (pts >= 0 || allowNegative)) {
         out.set(player.id, Math.round(pts * 10) / 10);
       }
     }
@@ -125,8 +134,13 @@ export class SleeperProjectionSource implements ProjectionSource {
   }
 }
 
-export function scoreProjection(stats: SleeperProjectionEntry['stats'], receptionPoints: number): number | undefined {
+export function scoreProjection(
+  stats: SleeperProjectionEntry['stats'],
+  receptionPoints: number,
+  scoringRules?: Readonly<Record<string, number>>,
+): number | undefined {
   if (!stats) return undefined;
+  if (scoringRules && Object.keys(scoringRules).length > 0) return scoreByRules(stats, scoringRules);
   const ppr = Number.isFinite(receptionPoints) ? receptionPoints : 0;
   if (typeof stats.pts_std === 'number' && Number.isFinite(stats.pts_std) && typeof stats.rec === 'number' && Number.isFinite(stats.rec)) {
     return stats.pts_std + stats.rec * ppr;
@@ -134,6 +148,23 @@ export function scoreProjection(stats: SleeperProjectionEntry['stats'], receptio
   if (ppr >= 0.9) return finite(stats.pts_ppr) ?? finite(stats.pts_half_ppr) ?? finite(stats.pts_std);
   if (ppr >= 0.4) return finite(stats.pts_half_ppr) ?? finite(stats.pts_ppr) ?? finite(stats.pts_std);
   return finite(stats.pts_std) ?? finite(stats.pts_half_ppr) ?? finite(stats.pts_ppr);
+}
+
+/**
+ * A projection under one league's own rules: each projected stat times the points the league
+ * gives per unit of it. Sleeper projects stats under the same names as its scoring settings,
+ * so this matches the projections Sleeper's app shows for that league (HANDOFF 4.11). Stats the
+ * league doesn't score, and Sleeper's preset totals (`pts_ppr`…), add nothing.
+ */
+export function scoreByRules(stats: Readonly<Record<string, unknown>>, scoringRules: Readonly<Record<string, number>>): number {
+  let total = 0;
+  for (const [stat, value] of Object.entries(stats)) {
+    const perUnit = scoringRules[stat];
+    if (typeof perUnit === 'number' && Number.isFinite(perUnit) && typeof value === 'number' && Number.isFinite(value)) {
+      total += value * perUnit;
+    }
+  }
+  return total;
 }
 
 export function normalizePlayerName(name: string): string {

@@ -23,7 +23,7 @@ export class CombinedLeagues implements LeaguesListReader {
     const out: LeagueSummary[] = [];
     if (this.yahoo) out.push(...(await this.yahoo.leagues(deviceId)));
     if (this.sleeper) {
-      const sleeperLeagues = await this.sleeper.leagues();
+      const sleeperLeagues = await this.sleeper.leagues(deviceId);
       out.push(...sleeperLeagues.map(({ leagueId, name, season, scoring, myTeamId }) => ({ leagueId, name, season, scoring, myTeamId })));
     }
     return out;

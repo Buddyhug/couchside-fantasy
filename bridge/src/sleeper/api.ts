@@ -18,7 +18,8 @@ export type SleeperLeague = {
   league_id: string;
   name: string;
   season: string;
-  scoring_settings?: { rec?: number };
+  /** Points per unit of each stat (`rec`, `pass_yd`, `rush_td`…). Sleeper may send nulls. */
+  scoring_settings?: Record<string, number | null | undefined> | null;
   roster_positions?: string[];
   settings?: { playoff_week_start?: number };
 };
@@ -32,6 +33,7 @@ export type SleeperLeagueUser = {
 export type SleeperRoster = {
   roster_id: number;
   owner_id: string | null;
+  co_owners?: string[] | null;
   players?: string[] | null;
   starters?: string[] | null;
   reserve?: string[] | null;
