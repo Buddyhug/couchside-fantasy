@@ -29,7 +29,7 @@ import { SleeperApi } from './sleeper/api.js';
 import { sleeperProvider, yahooProvider } from './providers/adapters.js';
 import { Providers } from './providers/registry.js';
 import { SleeperAccountStore } from './sleeper/accounts.js';
-import { registerSleeperRoutes } from './sleeper/routes.js';
+import { registerSleeperRoutes, saveSleeperUsername } from './sleeper/routes.js';
 import type { Following } from './ws/messages.js';
 import { page as htmlNoticePage } from './pairing/pages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
@@ -223,6 +223,12 @@ export async function buildBridge({
     pairings,
     missing: yahoo.missing,
     sockets: pairingSockets,
+    // The optional Sleeper step after a sign-in. Read at request time: Sleeper is set up below.
+    sleeper: {
+      enabled: () => sleeper !== null,
+      save: (deviceId, username, log) =>
+        saveSleeperUsername({ accounts: sleeperAccounts, api: sleeperApi, onChanged: (id) => live.settingsChanged(id), log }, deviceId, username),
+    },
     ...(yahoo.ready && !demoLeague
       ? {
           onChatCallback: async (req, reply, state, code) => {

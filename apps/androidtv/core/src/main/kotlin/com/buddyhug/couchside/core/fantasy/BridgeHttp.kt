@@ -35,6 +35,25 @@ data class LeagueInfo(
     val myTeamId: String,
 )
 
+/**
+ * `GET /device/sleeper`: the Sleeper username this TV's Sleeper leagues come from. [source] is
+ * `device` (set from the TV or the phone), `bridge` (the bridge's `SLEEPER_USERNAME`) or
+ * `none` (no username, so no Sleeper leagues).
+ */
+@Serializable
+data class SleeperAccount(val username: String? = null, val source: String = "none") {
+    /** The TV set its own, so it can go back to the bridge's. */
+    val own: Boolean get() = source == "device"
+
+    /** "dtrue", "dtrue (the bridge's)" or "Not set". */
+    val label: String
+        get() = when {
+            username.isNullOrBlank() -> "Not set"
+            own -> "$username"
+            else -> "$username (the bridge's)"
+        }
+}
+
 /** A request to the bridge that failed: its HTTP status, and the bridge's `{error, message}` when it sent one. */
 class BridgeHttpException(val status: Int, val code: String?, message: String) : Exception(message) {
     /** The bridge doesn't know this TV: pair again. */
@@ -72,6 +91,31 @@ object BridgeHttp {
 
     fun leagues(body: String): List<LeagueInfo> =
         BridgeProtocol.json.decodeFromString(ListSerializer(LeagueInfo.serializer()), body)
+
+    /** Where the TV reads and sets its Sleeper username. */
+    const val SLEEPER_PATH = "device/sleeper"
+
+    fun sleeperAccount(body: String): SleeperAccount =
+        BridgeProtocol.json.decodeFromString(SleeperAccount.serializer(), body)
+
+    /** `PUT /device/sleeper`'s body. */
+    fun sleeperUsername(username: String): String = buildJsonObject { put("username", username.trim()) }.toString()
+
+    private val sleeperName = Regex("^[A-Za-z0-9_.-]{1,64}$")
+
+    /**
+     * Why [typed] can't be a Sleeper username, as the bridge would say, so the TV can say so
+     * before asking; null when it can be. Empty means "use the bridge's", and is fine.
+     */
+    fun sleeperUsernameProblem(typed: String): String? {
+        val name = typed.trim()
+        if (name.isEmpty() || sleeperName.matches(name)) return null
+        return if (name.length > 64) {
+            "A Sleeper username is at most 64 characters."
+        } else {
+            "A Sleeper username has only letters, digits and underscores."
+        }
+    }
 
     /** `PUT /device/settings`'s body, keeping the sources the bridge has. */
     fun follow(leagueId: String, teamId: String): String = buildJsonObject {
