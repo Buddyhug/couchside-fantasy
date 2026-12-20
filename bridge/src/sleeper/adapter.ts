@@ -39,6 +39,8 @@ export class SleeperLeagues implements MatchupReader {
   #season: string | undefined;
   #week = 1;
   readonly #leaguesCache = new Map<string, LoadedLeagues>();
+  /** Loads under way, by username: the hub asks for the league and the scoreboard at once, and several teams start together. */
+  readonly #leaguesLoading = new Map<string, Promise<LoadedLeagues>>();
 
   constructor(private readonly deps: SleeperLeaguesDeps) {}
 
@@ -138,6 +140,15 @@ export class SleeperLeagues implements MatchupReader {
     const ttlMs = this.deps.cacheTtlMs ?? DEFAULT_LEAGUES_CACHE_MS;
     const cached = this.#leaguesCache.get(key);
     if (cached && nowMs - cached.fetchedAt < ttlMs) return cached;
+    let loading = this.#leaguesLoading.get(key);
+    if (!loading) {
+      loading = this.#readLeagues(username, key, nowMs).finally(() => this.#leaguesLoading.delete(key));
+      this.#leaguesLoading.set(key, loading);
+    }
+    return loading;
+  }
+
+  async #readLeagues(username: string, key: string, nowMs: number): Promise<LoadedLeagues> {
     const [user, state] = await Promise.all([this.deps.api.user(username), this.deps.api.nflState()]);
     this.#season = state.season;
     this.#week = Math.max(1, state.week || 1);
@@ -153,10 +164,11 @@ export class SleeperLeagues implements MatchupReader {
     const raw = new Map<string, SleeperLeague>();
     const list: LeagueInfo[] = [];
 
-    for (const lg of sleeperLeagues) {
+    // Every league's rosters at once, not one league after another.
+    const withRosters = await Promise.all(sleeperLeagues.map(async (lg) => ({ lg, rosters: await this.deps.api.rosters(lg.league_id) })));
+    for (const { lg, rosters } of withRosters) {
       const leagueId = `sleeper:${lg.league_id}`;
       raw.set(leagueId, lg);
-      const rosters = await this.deps.api.rosters(lg.league_id);
       const mine = rosters.find((r) => r.owner_id === userId || (r.co_owners ?? []).includes(userId));
       if (!mine) continue;
       const settings = sleeperLeagueSettings(lg);
@@ -170,7 +182,7 @@ export class SleeperLeagues implements MatchupReader {
       });
     }
 
-    const loaded = { fetchedAt: nowMs, list, raw };
+    const loaded: LoadedLeagues = { fetchedAt: nowMs, list, raw };
     this.#leaguesCache.set(key, loaded);
     return loaded;
   }

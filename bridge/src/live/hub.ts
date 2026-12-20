@@ -906,9 +906,17 @@ export class LiveHub {
     if (!yahoo || !deviceId) return undefined;
     const { leagueId, teamId } = watch.following;
     try {
-      watch.league ??= await yahoo.league(deviceId, leagueId);
+      // The scoreboard doesn't need the league, so on a first read both are asked at once: a
+      // TV that's waiting on its first matchup waits for the slower of the two, not both.
+      const leagueRead = watch.league ? undefined : yahoo.league(deviceId, leagueId);
+      const boardRead = yahoo.scoreboard(deviceId, leagueId, teamId);
+      if (leagueRead) {
+        // When the league read fails, its failure is the one to report.
+        boardRead.catch(() => undefined);
+        watch.league = await leagueRead;
+      }
       if (!watch.league) throw new YahooApiError("This device's Yahoo account has no team in that league this season.", 'not_found');
-      const board = await yahoo.scoreboard(deviceId, leagueId, teamId);
+      const board = await boardRead;
       const before = watch.yahoo;
       let next: YahooMatchup | null = null;
       if (board) {
@@ -920,6 +928,8 @@ export class LiveHub {
           before.opp.points !== board.opp.points ||
           this.now() - watch.rostersAt >= this.cadence.rostersMs;
         if (moved) {
+          // The week's projections start downloading while the rosters are read.
+          this.warmProjections(watch.league, board.week);
           next = await yahoo.rosters(deviceId, board);
           watch.rostersAt = this.now();
           watch.projections = await this.projectionsFor(watch.league, next);
@@ -938,6 +948,11 @@ export class LiveHub {
     } catch (err) {
       return this.failed(watch, deviceId, err);
     }
+  }
+
+  /** Asks the projection source to fetch a week ahead of the players, when it can. Best effort. */
+  private warmProjections(league: LeagueInfo, week: number): void {
+    this.deps.projections?.warmWeek?.(league.season, week).catch(() => undefined);
   }
 
   private async projectionsFor(league: LeagueInfo, matchup: YahooMatchup): Promise<ReadonlyMap<string, number>> {
