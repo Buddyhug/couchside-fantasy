@@ -334,41 +334,43 @@ Full models and WebSocket message schemas are in **`docs/bridge-api.md`**. Keep 
 
 Each phase is done when its checklist passes **in replay mode** (and on a real Sunday where noted).
 
+**How to read the boxes (audited Dec 20, 2026).** A box is ticked only when there is evidence a later session can check: a CI job that proves it, or a dated "tried on …" note in a README. Code on main with unit tests is not enough by itself, because the checklist asks for the behavior on the TV, in replay or on a real Sunday. On Dec 19 every box was ticked in one docs change (PRs #63–#65) without that evidence; the boxes below were re-checked and each unticked one says what is built and what is still missing.
+
 ### Phase 0: Set up the repo
-- [x] Couchside rebuilt under `apps/tvos/` (§2) and compiling for Apple TV on every push (`.github/workflows/tvos.yml`).
+- [x] Couchside rebuilt under `apps/tvos/` (§2) and compiling for Apple TV on every push (`.github/workflows/tvos.yml`). *Evidence: tvos.yml green on main since Dec 11.*
 - [ ] Paused with the Apple TV app: a TestFlight build plays one live channel from one of David's own sources on the Apple TV 4K *(requires Apple Developer Program enrollment)*.
-- [x] Couchside for Android TV under `apps/androidtv/`, with its core tested against CouchsideKit's fixtures and the app built on every push (`.github/workflows/androidtv.yml`).
-- [x] It plays one live channel from one of David's own sources on the NVIDIA Shield.
-- [x] Bridge scaffold runs with `docker compose up` and answers `GET /health`.
-- [x] Yahoo developer app created; `.env.example` lists every variable.
+- [x] Couchside for Android TV under `apps/androidtv/`, with its core tested against CouchsideKit's fixtures and the app built on every push (`.github/workflows/androidtv.yml`). *Evidence: androidtv.yml green on main.*
+- [ ] It plays one live channel from one of David's own sources on the NVIDIA Shield. *Not verified: the only dated try (Dec 11, apps/androidtv/README.md) played channels from a made-up test server on the PC, "not yet with a real provider".*
+- [x] Bridge scaffold runs with `docker compose up` and answers `GET /health`. *Evidence: the `docker` job in bridge.yml does exactly this on every bridge push. Not yet run on David's own machines (no Docker on the PC; the Proxmox host is untried).*
+- [ ] Yahoo developer app created; `.env.example` lists every variable. *Half done: `.env.example` exists, but no Yahoo developer app has been created and no `bridge/.env` has ever been filled in.*
 
 ### Phase 1: Bridge and Yahoo
-- [x] QR pairing works end to end. Refresh tokens are stored encrypted and refresh automatically.
-- [x] `snapshot` contains the correct matchup, rosters, projections and points for David's real league.
-- [x] Replay mode records a live Sunday and plays it back at 5×.
+- [ ] QR pairing works end to end. Refresh tokens are stored encrypted and refresh automatically. *Built and unit tested (pairing, yahoo-oauth, yahoo-tokens tests), but never run end to end: it needs the Yahoo developer app.*
+- [ ] `snapshot` contains the correct matchup, rosters, projections and points for David's real league. *Built against recorded Yahoo fixtures; never checked against David's real league, for the same reason.*
+- [x] Replay mode records a live Sunday and plays it back at 5×. *Evidence: `bridge/test/fixtures/sundays/2026-12-10.jsonl.br`, ESPN's scoreboard recorded live on Dec 10 (MIN @ NE, partial, see test/fixtures/README.md), replays with `--speed 5` and in tests. It holds no Yahoo data yet, so replaying a whole fantasy day is still unproven.*
 
 ### Phase 2: Panel and island
-- [x] Overlay shows the panel and island with live data. ON SCREEN tags follow the current channel.
-- [x] The island moves between six anchors with the remote and expands and collapses.
-- [x] Side by side (the mockup's `L`) docks the panel and island in columns beside the whole 16:9 picture, with nothing over it. Switching layouts doesn't restart the stream. Widgets from later phases dock as the mockup shows.
-- [x] The Doo Doo & Chuckles theme (the mockup's `T`) recolors the panel, island and top bar and switches back, with nothing moving. Widgets from later phases follow it as the mockup shows.
-- [x] Score updates reach the island in under 2 seconds in replay.
+- [ ] Overlay shows the panel and island with live data. ON SCREEN tags follow the current channel. *Built on the Android TV app; no dated try on the Shield or emulator.*
+- [ ] The island moves between six anchors with the remote and expands and collapses. *Built; no dated try.*
+- [ ] Side by side (the mockup's `L`) docks the panel and island in columns beside the whole 16:9 picture, with nothing over it. Switching layouts doesn't restart the stream. Widgets from later phases dock as the mockup shows. *Built; no dated try.*
+- [ ] The Doo Doo & Chuckles theme (the mockup's `T`) recolors the panel, island and top bar and switches back, with nothing moving. Widgets from later phases follow it as the mockup shows. *Built; no dated try.*
+- [ ] Score updates reach the island in under 2 seconds in replay. *Not measured.*
 
 ### Phase 3: Guide, matching and alerts
-- [x] Game↔channel matching is right for at least 90% of a real Sunday's games across David's sources. Manual override works.
-- [x] The Fantasy Guide ranks games by your players and shows source badges, including app-only games.
-- [x] Red-zone alert with Watch works, and auto-follow switches channels.
-- [x] Multiple sources are supported (Xtream plus Channels DVR M3U/XMLTV).
+- [ ] Game↔channel matching is right for at least 90% of a real Sunday's games across David's sources. Manual override works. *Not verified: the matcher passes its made-up fixtures (`test/fixtures/epg/sunday.xml`), but no Sunday has been recorded with David's guides, so `npm run matches` has never been run on real data (bridge/README.md, Check the matcher). Manual override is built.*
+- [ ] The Fantasy Guide ranks games by your players and shows source badges, including app-only games. *Built; no dated try.*
+- [ ] Red-zone alert with Watch works, and auto-follow switches channels. *Built; no dated try.*
+- [x] Multiple sources are supported (Xtream plus Channels DVR M3U/XMLTV). *Evidence: both kinds tried together on the Shield (Dec 11) and emulator (Dec 13–14) against the test server, apps/androidtv/README.md.*
 
 ### Phase 4: Trash talk, spoiler shield, multiview
-- [x] League-only chat with presence, quick taunts, Gloat and reactions. The phone web page works for leaguemates (Yahoo OAuth session-cookie auth, chat-only privilege boundary).
-- [x] The spoiler shield holds plays and messages by the measured delay (PROGRAM-DATE-TIME when available, otherwise the per-source default, plus Press-on-snap calibration).
-- [x] Spike: the maximum number of simultaneous players on the Shield (and later the Apple TV 4K) is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected.
-- [x] "What you need" and the win-chance graph match the formulas in 4.6.
+- [ ] League-only chat with presence, quick taunts, Gloat and reactions. The phone web page works for leaguemates. *Built and unit tested (chat-presence, chat-session); leaguemate sign-in needs the Yahoo developer app, so never tried by a leaguemate.*
+- [ ] The spoiler shield holds plays and messages by the measured delay (PROGRAM-DATE-TIME when available, otherwise the per-source default). *Built (with Press-on-snap calibration); no dated try against a real stream's delay.*
+- [ ] Spike: the maximum number of simultaneous players on the Shield (and later the Apple TV 4K) is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected. *Not done: no measurement is recorded anywhere. Multiview code exists with a fixed buffer cap (10 MB per player), which is a setting, not a measured limit.*
+- [x] "What you need" and the win-chance graph match the formulas in 4.6. *Evidence: bridge calc-matchup and calc-history tests.*
 
 ### Phase 5: iPhone and extras
-- [x] iPhone companion (`apps/ios/`) with ActivityKit Live Activity widget extension + Bridge APNs HTTP/2 push-to-update (`bridge/src/push/apns.ts`, `POST/DELETE /device/push-token`), plus macOS CI workflow template (`apps/ios/ci/ios.yml`). *(Live device push requires Apple Developer Program APNs key in `.env`; copy `apps/ios/ci/ios.yml` to `.github/workflows/ios.yml` to enable automatic macOS CI.)*
-- [x] Backlog, in priority order: Android TV Home Channel matchup, instant replay (−15s on seekable HLS), inactives alert, smart-light flashes, friendly side bets (Bridge + `/commissioner` + Android TV), Monday & live recap, multi-league view, Sleeper support.
+- [ ] The iPhone companion pairs. The Live Activity updates within 5 seconds of a score with the app closed. *Built: `apps/ios/` (SwiftUI app + ActivityKit widget extension) and the bridge's APNs push (`bridge/src/push/apns.ts`, `POST/DELETE /device/push-token`). Since Dec 20 it compiles on a GitHub Mac on every push (`.github/workflows/ios.yml`). It has never run on an iPhone or simulator: that needs the Apple Developer Program for signing and an APNs key.*
+- [ ] Backlog, in priority order: Top Shelf matchup, instant replay of your player's play, inactives alert, smart-light flashes, side bets, Monday recap, multi-league view, Sleeper support (its API is public, read-only and needs no token). *Partly built on Dec 19 for the Shield (Home Channel matchup in place of Top Shelf, −15s instant replay, inactives alert, smart-light flashes, side bets, Monday & live recap, Sleeper leagues); none has a dated try. Multi-league view isn't built: one league per device (4.10).*
 
 ---
 
@@ -444,12 +446,12 @@ Couchside-Fantasy/
 
 ## 12. Implemented Milestones (Dec 2026)
 
-All Phase 0–5 Android TV (Shield), Bridge, and iPhone Companion (`apps/ios/`) features plus user-requested upgrades are built and verified *(Apple TV `apps/tvos/` stays paused at Phase 0; live TestFlight / APNs device delivery requires Apple Developer Program credentials)*:
+What was built in December 2026, by area. **Built is not verified**: most of this was written and merged on Dec 19 with unit tests and CI builds but no try on the Shield, an iPhone or a real Sunday. §7 says what each phase still needs. *(Apple TV `apps/tvos/` stays paused at Phase 0; TestFlight and APNs device delivery need the Apple Developer Program.)*
 - **IPTV Player & Codecs (PR #46, #64)**: Bundled FFmpeg audio decoders (`nextlib-media3ext`), explicit HLS/MPEG-TS demuxer flags, heap-capped `DefaultLoadControl` (32 MB single / 10 MB multiview), 1.0× live speed, isolated `streamHttp`, wake lock, Stream Guardian failover (PR #50), and **Instant Replay (−15s)** on seekable HLS.
 - **Chillio × Netflix Movies & Shows (PR #47, #55, #62, #64)**: Full-bleed frosted-glass Movies & Shows tabs, Continue Watching, **My Watchlist**, VOD Search, Audio/Subtitle Track Picker, multi-episode **Up-Next autoplay countdown**, **Playback Speed**, **Sleep Timer**, and dedicated VOD resume/retry/User-Agent handling.
 - **Fantasy Hub, Standings & 32 NFL Team Themes (PR #48, #51, #57, #60, #64)**: Dynamic 32-team NFL palette across the entire app, dedicated full-screen **Fantasy Hub** (live matchup hero, inactives banner, Monday & live recap cards, rosters with 1-click Watch, **League Standings** with live Yahoo & Sleeper support + `DEMO` badge, playoff cut line & weekly league scoreboard, live NFL scoreboard, inline Commissioner feed), plus **Universal Search** across Live TV, Movies, Shows & Fantasy (PR #58).
 - **Chillio EPG & Live TV Overhaul (PR #52, #56, #59)**: Frosted-glass EPG with live Fantasy `🏈 YOURS / OPP` & `🔴 RZ` badges, plus **Live NFL & Fantasy Quick-Tune** strip on Live TV.
 - **Commissioner's Room, Polls & Side Bets (PR #49, #61)**: SQLite-backed league bulletins, pinning, `COMMISSIONER_PIN` (required for posts and polls since Dec 20; reading, voting and bets need a paired device or chat sign-in), multi-league broadcast to TV Chat & GroupMe, **Auto-Draft Power Rankings**, **League Polls** with web + Android TV voting, and **Friendly Side Bets** (propose, accept, settle on web & Shield TV).
 - **Universal Spoiler Shield, Projections, Chat Auth & Overlays (PR #50, #64)**: `SpoilerBuffer` across matchups/plays/chat/smart-lights + Press-on-snap calibration, Sleeper per-player projections & league support, Rooting Radar, Smart Director Auto-Follow, Shield `FloatingIslandService` over other apps, NFL RedZone shortcut, Yahoo OAuth session-cookie auth for leaguemates on `/chat`, and owner Phone TV Remote.
-- **iPhone Companion & APNs Live Activity**: SwiftUI iPhone companion (`apps/ios/`) with Keychain token storage, Matchup, Trash Talk, TV Remote, and WidgetKit/ActivityKit Dynamic Island + Lock Screen Live Activity, backed by Bridge HTTP/2 ES256 APNs push (`bridge/src/push/apns.ts`, `POST/DELETE /device/push-token`, 5s throttle) and `apps/ios/ci/ios.yml`.
-- **Cloud Management & Docker Deploy (PR #53, #54, #56, #64)**: Admin Console (`/admin`), off unless `ADMIN_TOKEN` is set (Dec 20), live WebSocket revocation on device delete, device-authenticated TV UI preference cloud sync (`GET/PUT /device/preferences`), verified `couchside-bridge:latest` Docker image. *The Fly.io and Render setups were removed on Dec 20: the bridge runs at home and phones reach it through Tailscale (§6).*
+- **iPhone Companion & APNs Live Activity**: SwiftUI iPhone companion (`apps/ios/`) with Keychain token storage, Matchup, Trash Talk, TV Remote, and WidgetKit/ActivityKit Dynamic Island + Lock Screen Live Activity, backed by Bridge HTTP/2 ES256 APNs push (`bridge/src/push/apns.ts`, `POST/DELETE /device/push-token`, 5s throttle). Compiles on a GitHub Mac on every push (`.github/workflows/ios.yml`, since Dec 20); never run on a device.
+- **Cloud Management & Docker Deploy (PR #53, #54, #56, #64)**: Admin Console (`/admin`), off unless `ADMIN_TOKEN` is set (Dec 20), live WebSocket revocation on device delete, device-authenticated TV UI preference cloud sync (`GET/PUT /device/preferences`), `couchside-bridge` Docker image (built and checked by bridge.yml's `docker` job). *The Fly.io and Render setups were removed on Dec 20: the bridge runs at home and phones reach it through Tailscale (§6).*
