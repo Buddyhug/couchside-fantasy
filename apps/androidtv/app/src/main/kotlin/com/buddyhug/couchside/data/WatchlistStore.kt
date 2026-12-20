@@ -32,14 +32,20 @@ class WatchlistStore(context: Context) {
         }
     }
 
-    fun toggle(item: WatchlistItem): List<WatchlistItem> {
-        val current = load()
-        val updated = if (current.any { it.key == item.key }) {
-            current.filterNot { it.key == item.key }
+    fun applyToggle(existing: List<WatchlistItem>, item: WatchlistItem): List<WatchlistItem> =
+        if (existing.any { it.key == item.key }) {
+            existing.filterNot { it.key == item.key }
         } else {
-            (listOf(item.copy(addedAt = System.currentTimeMillis())) + current).take(MAX_ITEMS)
+            (listOf(item.copy(addedAt = System.currentTimeMillis())) + existing).take(MAX_ITEMS)
         }
-        prefs.edit().putString(KEY_ITEMS, json.encodeToString(updated)).apply()
+
+    fun write(items: List<WatchlistItem>) {
+        prefs.edit().putString(KEY_ITEMS, json.encodeToString(items)).apply()
+    }
+
+    fun toggle(item: WatchlistItem): List<WatchlistItem> {
+        val updated = applyToggle(load(), item)
+        write(updated)
         return updated
     }
 

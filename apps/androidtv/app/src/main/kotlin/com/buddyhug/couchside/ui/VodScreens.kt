@@ -948,7 +948,20 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
                         ) {
                             val url = model.seriesEpisodeUrl(source, ep.id, ep.containerExtension) ?: return@EpisodeCard
                             val epIdx = episodes.indexOf(ep)
-                            val nextEp = episodes.getOrNull(epIdx + 1)
+                            val remaining = if (epIdx >= 0) {
+                                episodes.drop(epIdx + 1).mapNotNull { upcoming ->
+                                    val upcomingUrl = model.seriesEpisodeUrl(source, upcoming.id, upcoming.containerExtension) ?: return@mapNotNull null
+                                    Screen.VodEpisode(
+                                        id = upcoming.id,
+                                        title = "S${upcoming.season} · E${upcoming.episodeNum} · ${upcoming.title}",
+                                        url = upcomingUrl,
+                                        extension = upcoming.containerExtension,
+                                    )
+                                }
+                            } else {
+                                emptyList()
+                            }
+                            val nextEp = remaining.firstOrNull()
                             navigator.push(
                                 Screen.VodPlayer(
                                     sourceId = source.id,
@@ -961,10 +974,11 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
                                     extension = ep.containerExtension,
                                     streamUrl = url,
                                     startPositionMs = prog?.positionMs ?: 0L,
-                                    nextEpisodeTitle = nextEp?.let { "S${it.season} · E${it.episodeNum} · ${it.title}" },
-                                    nextEpisodeUrl = nextEp?.let { model.seriesEpisodeUrl(source, it.id, it.containerExtension) },
+                                    nextEpisodeTitle = nextEp?.title,
+                                    nextEpisodeUrl = nextEp?.url,
                                     nextEpisodeId = nextEp?.id,
-                                    nextEpisodeExt = nextEp?.containerExtension,
+                                    nextEpisodeExt = nextEp?.extension,
+                                    upNextQueue = remaining,
                                 ),
                             )
                         }

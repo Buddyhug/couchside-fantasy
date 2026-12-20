@@ -40,16 +40,24 @@ class WatchProgressStore(context: Context) {
         }
     }
 
-    fun save(item: WatchProgress): List<WatchProgress> {
-        val current = load().filterNot { it.key == item.key }
+    fun applySave(existing: List<WatchProgress>, item: WatchProgress): List<WatchProgress> {
+        val current = existing.filterNot { it.key == item.key }
         // Remove once watched past 93% (finished), or ignore < 15 seconds in.
         val finished = item.durationMs > 0L && item.positionMs >= (item.durationMs * 0.93).toLong()
-        val updated = if (finished || item.positionMs < 15_000L) {
+        return if (finished || item.positionMs < 15_000L) {
             current
         } else {
             (listOf(item.copy(updatedAt = System.currentTimeMillis())) + current).take(MAX_ITEMS)
         }
-        prefs.edit().putString(KEY_ITEMS, json.encodeToString(updated)).apply()
+    }
+
+    fun write(items: List<WatchProgress>) {
+        prefs.edit().putString(KEY_ITEMS, json.encodeToString(items)).apply()
+    }
+
+    fun save(item: WatchProgress): List<WatchProgress> {
+        val updated = applySave(load(), item)
+        write(updated)
         return updated
     }
 
