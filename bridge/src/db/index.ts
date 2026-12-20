@@ -219,6 +219,21 @@ export const MIGRATIONS: readonly Migration[] = [
         SELECT device_id, team_id, league_id, 0, updated_at FROM device_settings;
     `,
   },
+  {
+    id: 12,
+    name: 'espn leagues per device',
+    sql: `
+      -- The public ESPN leagues a device added, with its team in each (HANDOFF 4.11). ESPN's
+      -- public leagues need no sign-in, so nothing here is a secret. league_id is ESPN's own ID.
+      CREATE TABLE espn_leagues (
+        device_id  TEXT NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+        league_id  TEXT NOT NULL,
+        team_id    INTEGER NOT NULL,
+        added_at   TEXT NOT NULL,
+        PRIMARY KEY (device_id, league_id)
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

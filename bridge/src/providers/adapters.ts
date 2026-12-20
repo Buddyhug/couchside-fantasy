@@ -1,3 +1,5 @@
+import type { EspnLeagues } from '../espn/adapter.js';
+import { EspnApiError } from '../espn/api.js';
 import type { MatchupReader } from '../live/hub.js';
 import type { SleeperLeagues } from '../sleeper/adapter.js';
 import { YahooApiError } from '../yahoo/api.js';
@@ -32,5 +34,21 @@ export function sleeperProvider(sleeper: SleeperLeagues): FantasyProvider {
     league: (deviceId, leagueId) => sleeper.league(deviceId, leagueId),
     scoreboard: (deviceId, leagueId, teamId) => sleeper.scoreboard(deviceId, leagueId, teamId),
     rosters: (deviceId, board) => sleeper.rosters(deviceId, board),
+  };
+}
+
+/** Public ESPN leagues behind the provider interface: their league and team IDs start with `espn:`. */
+export function espnProvider(espn: EspnLeagues): FantasyProvider {
+  return {
+    id: 'espn',
+    label: 'ESPN',
+    owns: (id) => id.startsWith('espn:'),
+    // A league the device added went private: it has to hear that, not just see the league vanish.
+    mustReport: (err) => err instanceof EspnApiError && err.reason === 'private',
+    leagues: (deviceId) =>
+      espn.leagues(deviceId).then((list) => list.map(({ leagueId, name, season, scoring, myTeamId }) => ({ leagueId, name, season, scoring, myTeamId }))),
+    league: (deviceId, leagueId) => espn.league(deviceId, leagueId),
+    scoreboard: (deviceId, leagueId, teamId) => espn.scoreboard(deviceId, leagueId, teamId),
+    rosters: (deviceId, board) => espn.rosters(deviceId, board),
   };
 }

@@ -5,6 +5,7 @@ import type { Game, GameFeed } from '../src/feed/types.js';
 import { FEED_STALE_MS, LiveHub, type Cadence, type LiveHubDeps, type MatchupReader, type Peer } from '../src/live/hub.js';
 import type { ProjectionRequest, ProjectionSource } from '../src/projections/types.js';
 import { SleeperApiError } from '../src/sleeper/api.js';
+import { EspnApiError } from '../src/espn/api.js';
 import { YahooApi } from '../src/yahoo/api.js';
 import { YAHOO_TOKEN_URL } from '../src/yahoo/oauth.js';
 import { YahooLeagues } from '../src/yahoo/reader.js';
@@ -380,6 +381,51 @@ describe('when Sleeper gives no data', () => {
   it("says the bridge couldn't read the matchup from Sleeper when the adapter itself fails", async () => {
     const { live } = sleeperHub([new Error('unexpected shape')]);
     expect((await connected(live, 'tv')).last('error')).toEqual({ t: 'error', v: 1, code: 'sleeper_error', message: "The bridge couldn't read this matchup from Sleeper." });
+  });
+});
+
+describe('when ESPN gives no data', () => {
+  /** A public ESPN league's matchup (the fixture's numbers), whose scoreboard reads fail with each of `failures` in turn. */
+  function espnHub(failures: unknown[]) {
+    const matchup = fixtureMatchup();
+    let reads = 0;
+    const reader: MatchupReader = {
+      league: async () => ({ leagueId: 'espn:368876', name: 'Made-up ESPN League', season: '2026', scoring: 'PPR', myTeamId: 'espn:368876.t.2', settings: { receptionPoints: 1, superflex: false } }),
+      scoreboard: async () => {
+        const failure = failures[reads++];
+        if (failure !== undefined) throw failure;
+        return matchup;
+      },
+      rosters: async () => matchup,
+    };
+    const warnings: string[] = [];
+    const live = new LiveHub({ yahoo: reader, following: () => ({ leagueId: 'espn:368876', teamId: 'espn:368876.t.2' }), log: { warn: (_d, m) => warnings.push(m) }, cadence: BY_HAND });
+    hubs.push(live);
+    live.setGames(week14Games());
+    return { live, warnings };
+  }
+
+  it('names ESPN, not Yahoo, and sends the matchup again when ESPN answers', async () => {
+    const down = new EspnApiError('ESPN answered HTTP 503', 'unavailable', 503);
+    const { live, warnings } = espnHub([down, down]);
+    const peer = await connected(live, 'tv');
+    await live.refresh();
+    expect(peer.of('error')).toEqual([{ t: 'error', v: 1, code: 'espn_unavailable', message: "ESPN can't be reached right now. The matchup will catch up when it can." }]);
+    await live.refresh();
+    expect(peer.last('matchup').matchup.me.points).toBe(85.9);
+    expect(warnings).toContain('ESPN gave no data');
+    expect(JSON.stringify(peer.sent)).not.toContain('Yahoo');
+  });
+
+  it('says when a league went private, when ESPN asks to slow down, and when the adapter fails', async () => {
+    const closed = espnHub([new EspnApiError('This ESPN league is private.', 'private', 401)]);
+    expect((await connected(closed.live, 'tv')).last('error')).toMatchObject({ code: 'espn_private', message: expect.stringContaining('private') });
+    const busy = espnHub([new EspnApiError('ESPN answered HTTP 429', 'unavailable', 429)]);
+    expect((await connected(busy.live, 'tv')).last('error')).toMatchObject({ code: 'espn_unavailable', message: expect.stringContaining('slow down') });
+    const offline = espnHub([new TypeError('fetch failed')]);
+    expect((await connected(offline.live, 'tv')).last('error').code).toBe('espn_unavailable');
+    const broken = espnHub([new Error('unexpected shape')]);
+    expect((await connected(broken.live, 'tv')).last('error')).toEqual({ t: 'error', v: 1, code: 'espn_error', message: "The bridge couldn't read this matchup from ESPN." });
   });
 });
 

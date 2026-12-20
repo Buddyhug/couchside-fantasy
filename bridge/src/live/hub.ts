@@ -28,6 +28,7 @@ import {
   type RemoteAction,
 } from '../ws/messages.js';
 import { SleeperApiError } from '../sleeper/api.js';
+import { EspnApiError } from '../espn/api.js';
 import { YahooApiError } from '../yahoo/api.js';
 import type { ScoreboardMatchup, YahooMatchup, YahooPlayer } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
@@ -1025,6 +1026,7 @@ export class LiveHub {
   /** Yahoo gave no data: tell the followers, once per problem, and say when to try again. */
   private failed(watch: Watch, deviceId: string, err: unknown): number | undefined {
     if (watch.following.leagueId.startsWith('sleeper:')) return this.sleeperFailed(watch, err);
+    if (watch.following.leagueId.startsWith('espn:')) return this.espnFailed(watch, err);
     if (!(err instanceof YahooApiError)) {
       this.deps.log.warn({ err }, 'reading the matchup failed');
       this.report(watch, { code: 'yahoo_error', message: "The bridge couldn't read this matchup from Yahoo." });
@@ -1068,6 +1070,35 @@ export class LiveHub {
     }
     this.report(watch, { code: 'sleeper_error', message: "The bridge couldn't read this matchup from Sleeper." });
     return this.cadence.yahooQuietMs;
+  }
+
+  /**
+   * ESPN gave no data for a public league. Like Sleeper, there's no signing out: an ESPN that's
+   * out is retried soon. A league that went private is retried at the quiet pace, in case the
+   * commissioner makes it public again.
+   */
+  private espnFailed(watch: Watch, err: unknown): number {
+    const reason = err instanceof EspnApiError ? err.reason : err instanceof TypeError ? 'unavailable' : 'unexpected';
+    const status = err instanceof EspnApiError ? err.status : undefined;
+    this.deps.log.warn({ reason, status }, 'ESPN gave no data');
+    switch (reason) {
+      case 'unavailable':
+        if (status === 429) {
+          this.report(watch, { code: 'espn_unavailable', message: 'ESPN asked the bridge to slow down. The matchup will catch up in a minute.' });
+          return RATE_LIMITED_MS;
+        }
+        this.report(watch, { code: 'espn_unavailable', message: "ESPN can't be reached right now. The matchup will catch up when it can." });
+        return UNAVAILABLE_MS;
+      case 'private':
+        this.report(watch, { code: 'espn_private', message: 'This ESPN league is private now. Couchside reads public ESPN leagues for now.' });
+        return this.cadence.yahooQuietMs;
+      case 'not_found':
+        this.report(watch, { code: 'espn_error', message: 'ESPN has no such league this season.' });
+        return this.cadence.yahooQuietMs;
+      default:
+        this.report(watch, { code: 'espn_error', message: "The bridge couldn't read this matchup from ESPN." });
+        return this.cadence.yahooQuietMs;
+    }
   }
 
   private report(watch: Watch, problem: Problem): void {

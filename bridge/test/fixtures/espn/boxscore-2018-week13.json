@@ -1,0 +1,5670 @@
+{
+ "gameId": 1,
+ "id": 368876,
+ "seasonId": 2018,
+ "scoringPeriodId": 13,
+ "segmentId": 0,
+ "status": {
+  "currentMatchupPeriod": 16,
+  "finalScoringPeriod": 16,
+  "firstScoringPeriod": 1,
+  "isActive": true,
+  "latestScoringPeriod": 18
+ },
+ "schedule": [
+  {
+   "id": 60,
+   "matchupPeriodId": 13,
+   "playoffTierType": "NONE",
+   "winner": "HOME",
+   "home": {
+    "teamId": 2,
+    "totalPoints": 151.8,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 151.79999999999998,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 2976316,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.0,
+        "id": 2976316,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Michael",
+         "fullName": "Michael Thomas",
+         "id": 2976316,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Thomas",
+         "proTeamId": 18,
+         "stats": [
+          {
+           "appliedTotal": 18.872204894,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3117251,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 31.1,
+        "id": 3117251,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Christian",
+         "fullName": "Christian McCaffrey",
+         "id": 3117251,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "McCaffrey",
+         "proTeamId": 29,
+         "stats": [
+          {
+           "appliedTotal": 31.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 23.093459095,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 16799,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 12.9,
+        "id": 16799,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Allen",
+         "fullName": "Allen Robinson",
+         "id": 16799,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Robinson",
+         "proTeamId": 3,
+         "stats": [
+          {
+           "appliedTotal": 11.731263317000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.9,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2979477,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 2.1,
+        "id": 2979477,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Tevin",
+         "fullName": "Tevin Coleman",
+         "id": 2979477,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Coleman",
+         "proTeamId": 1,
+         "stats": [
+          {
+           "appliedTotal": 2.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.395476687000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 3139477,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 41.0,
+        "id": 3139477,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Patrick",
+         "fullName": "Patrick Mahomes",
+         "id": 3139477,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Mahomes",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 41.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 29.833901193,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 3123076,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 3.8,
+        "id": 3123076,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "David",
+         "fullName": "David Njoku",
+         "id": 3123076,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Njoku",
+         "proTeamId": 5,
+         "stats": [
+          {
+           "appliedTotal": 8.739819998000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 3.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2972091,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.6,
+        "id": 2972091,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Jalen",
+         "fullName": "Jalen Richard",
+         "id": 2972091,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Richard",
+         "proTeamId": 13,
+         "stats": [
+          {
+           "appliedTotal": 13.6,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.378306516,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": -16028,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 1.0,
+        "id": -16028,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Redskins",
+         "fullName": "Redskins D/ST",
+         "id": -16028,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 28,
+         "stats": [
+          {
+           "appliedTotal": 1.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.066547133999999,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 2976499,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.600000000000001,
+        "id": 2976499,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Amari",
+         "fullName": "Amari Cooper",
+         "id": 2976499,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Cooper",
+         "proTeamId": 6,
+         "stats": [
+          {
+           "appliedTotal": 14.210468484,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.600000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 14881,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 32.8,
+        "id": 14881,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Russell",
+         "fullName": "Russell Wilson",
+         "id": 14881,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Wilson",
+         "proTeamId": 26,
+         "stats": [
+          {
+           "appliedTotal": 32.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 24.920667907000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3139605,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 4.300000000000001,
+        "id": 3139605,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Marlon",
+         "fullName": "Marlon Mack",
+         "id": 3139605,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Mack",
+         "proTeamId": 11,
+         "stats": [
+          {
+           "appliedTotal": 12.564267141999999,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 4.300000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 14993,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 14.0,
+        "id": 14993,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Greg",
+         "fullName": "Greg Zuerlein",
+         "id": 14993,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Zuerlein",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 14.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.118961495,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16009,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.0,
+        "id": -16009,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Packers",
+         "fullName": "Packers D/ST",
+         "id": -16009,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 9,
+         "stats": [
+          {
+           "appliedTotal": 15.029463657,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 2576491,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 19.1,
+        "id": 2576491,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Adam",
+         "fullName": "Adam Humphries",
+         "id": 2576491,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Humphries",
+         "proTeamId": 27,
+         "stats": [
+          {
+           "appliedTotal": 19.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.515095839600002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 16020,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 12.2,
+        "id": 16020,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Spencer",
+         "fullName": "Spencer Ware",
+         "id": 16020,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Ware",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 12.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.37092873,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "away": {
+    "teamId": 11,
+    "totalPoints": 128.0,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 128.0,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2576434,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 2576434,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Melvin",
+         "fullName": "Melvin Gordon",
+         "id": 2576434,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Gordon",
+         "proTeamId": 24,
+         "stats": [
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 13982,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 3.8,
+        "id": 13982,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Julio",
+         "fullName": "Julio Jones",
+         "id": 13982,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Jones",
+         "proTeamId": 1,
+         "stats": [
+          {
+           "appliedTotal": 3.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 19.4057414993,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3116385,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 11.500000000000002,
+        "id": 3116385,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Joe",
+         "fullName": "Joe Mixon",
+         "id": 3116385,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Mixon",
+         "proTeamId": 4,
+         "stats": [
+          {
+           "appliedTotal": 16.14525267,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.500000000000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 15835,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.3,
+        "id": 15835,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Zach",
+         "fullName": "Zach Ertz",
+         "id": 15835,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Ertz",
+         "proTeamId": 21,
+         "stats": [
+          {
+           "appliedTotal": 17.3,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.891007805000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 13981,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 4.8,
+        "id": 13981,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Mark",
+         "fullName": "Mark Ingram II",
+         "id": 13981,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Ingram II",
+         "proTeamId": 18,
+         "stats": [
+          {
+           "appliedTotal": 12.083136053000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 4.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2573079,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 23.84,
+        "id": 2573079,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Carson",
+         "fullName": "Carson Wentz",
+         "id": 2573079,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Wentz",
+         "proTeamId": 21,
+         "stats": [
+          {
+           "appliedTotal": 23.84,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 19.762733796,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16034,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 20.0,
+        "id": -16034,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Texans",
+         "fullName": "Texans D/ST",
+         "id": -16034,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 34,
+         "stats": [
+          {
+           "appliedTotal": 10.604843897,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 20.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 1097,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 1097,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Adam",
+         "fullName": "Adam Vinatieri",
+         "id": 1097,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Vinatieri",
+         "proTeamId": 11,
+         "stats": [
+          {
+           "appliedTotal": 8.186633012,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 5529,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 27.96,
+        "id": 5529,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Philip",
+         "fullName": "Philip Rivers",
+         "id": 5529,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Rivers",
+         "proTeamId": 24,
+         "stats": [
+          {
+           "appliedTotal": 22.340306010699997,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 27.96,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3066158,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 36.64,
+        "id": 3066158,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Tarik",
+         "fullName": "Tarik Cohen",
+         "id": 3066158,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Cohen",
+         "proTeamId": 3,
+         "stats": [
+          {
+           "appliedTotal": 12.467350603000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 36.64,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 14922,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.7,
+        "id": 14922,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Mohamed",
+         "fullName": "Mohamed Sanu",
+         "id": 14922,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Sanu",
+         "proTeamId": 1,
+         "stats": [
+          {
+           "appliedTotal": 6.7,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.0277670083,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2976592,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.800000000000001,
+        "id": 2976592,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Sterling",
+         "fullName": "Sterling Shepard",
+         "id": 2976592,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Shepard",
+         "proTeamId": 19,
+         "stats": [
+          {
+           "appliedTotal": 9.6176489659,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 6.800000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 15853,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.800000000000001,
+        "id": 15853,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Vance",
+         "fullName": "Vance McDonald",
+         "id": 15853,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "McDonald",
+         "proTeamId": 23,
+         "stats": [
+          {
+           "appliedTotal": 7.971202621000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 6.800000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 3116406,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.0,
+        "id": 3116406,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Tyreek",
+         "fullName": "Tyreek Hill",
+         "id": 3116406,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Hill",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 6.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 20.7095167833,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": -16011,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.0,
+        "id": -16011,
+        "onTeamId": 11,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Colts",
+         "fullName": "Colts D/ST",
+         "id": -16011,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 11,
+         "stats": [
+          {
+           "appliedTotal": 12.780741011,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 17.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 61,
+   "matchupPeriodId": 13,
+   "playoffTierType": "NONE",
+   "winner": "AWAY",
+   "home": {
+    "teamId": 10,
+    "totalPoints": 137.04,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 137.04,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3116593,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 18.599999999999998,
+        "id": 3116593,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Dalvin",
+         "fullName": "Dalvin Cook",
+         "id": 3116593,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Cook",
+         "proTeamId": 16,
+         "stats": [
+          {
+           "appliedTotal": 18.599999999999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.500329712000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 13216,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.2,
+        "id": 13216,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Demaryius",
+         "fullName": "Demaryius Thomas",
+         "id": 13216,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Thomas",
+         "proTeamId": 34,
+         "stats": [
+          {
+           "appliedTotal": 11.296112256,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 6.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 14198,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 5.3999999999999995,
+        "id": 14198,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Dion",
+         "fullName": "Dion Lewis",
+         "id": 14198,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Lewis",
+         "proTeamId": 10,
+         "stats": [
+          {
+           "appliedTotal": 5.3999999999999995,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.999603777000003,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 3046779,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.079999999999998,
+        "id": 3046779,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Jared",
+         "fullName": "Jared Goff",
+         "id": 3046779,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Goff",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 10.079999999999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 25.796702715000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16014,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 16.0,
+        "id": -16014,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Rams",
+         "fullName": "Rams D/ST",
+         "id": -16014,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 16.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.052512533,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 11283,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 11283,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "DeSean",
+         "fullName": "DeSean Jackson",
+         "id": 11283,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Jackson",
+         "proTeamId": 27,
+         "stats": [
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 12483,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 12.0,
+        "id": 12483,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Matthew",
+         "fullName": "Matthew Stafford",
+         "id": 12483,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Stafford",
+         "proTeamId": 8,
+         "stats": [
+          {
+           "appliedTotal": 12.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 19.993569462399996,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 12537,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 23.0,
+        "id": 12537,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Jared",
+         "fullName": "Jared Cook",
+         "id": 12537,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Cook",
+         "proTeamId": 13,
+         "stats": [
+          {
+           "appliedTotal": 23.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.475857866000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 16733,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 20.46,
+        "id": 16733,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Odell",
+         "fullName": "Odell Beckham Jr.",
+         "id": 16733,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Beckham Jr.",
+         "proTeamId": 19,
+         "stats": [
+          {
+           "appliedTotal": 19.4743632854,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 20.46,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 15920,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 3.4000000000000004,
+        "id": 15920,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Latavius",
+         "fullName": "Latavius Murray",
+         "id": 15920,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Murray",
+         "proTeamId": 16,
+         "stats": [
+          {
+           "appliedTotal": 3.4000000000000004,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 4.469015332000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 2976516,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.5,
+        "id": 2976516,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "T.J.",
+         "fullName": "T.J. Yeldon",
+         "id": 2976516,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Yeldon",
+         "proTeamId": 30,
+         "stats": [
+          {
+           "appliedTotal": 14.315265054,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 12649,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.0,
+        "id": 12649,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Julian",
+         "fullName": "Julian Edelman",
+         "id": 12649,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Edelman",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 9.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 14.490991237800001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 17133,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 14.700000000000001,
+        "id": 17133,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Isaiah",
+         "fullName": "Isaiah Crowell",
+         "id": 17133,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Crowell",
+         "proTeamId": 20,
+         "stats": [
+          {
+           "appliedTotal": 14.700000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.673828147,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 2971573,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 21.0,
+        "id": 2971573,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Ka'imi",
+         "fullName": "Ka'imi Fairbairn",
+         "id": 2971573,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Fairbairn",
+         "proTeamId": 34,
+         "stats": [
+          {
+           "appliedTotal": 8.903848956000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 21.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": -16023,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 4.0,
+        "id": -16023,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Steelers",
+         "fullName": "Steelers D/ST",
+         "id": -16023,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 23,
+         "stats": [
+          {
+           "appliedTotal": 8.321146470999999,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 4.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "away": {
+    "teamId": 7,
+    "totalPoints": 155.86,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 155.86,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 15795,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 16.1,
+        "id": 15795,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "DeAndre",
+         "fullName": "DeAndre Hopkins",
+         "id": 15795,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Hopkins",
+         "proTeamId": 34,
+         "stats": [
+          {
+           "appliedTotal": 19.8005289712,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 16.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 2979843,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 12.4,
+        "id": 2979843,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Kenyan",
+         "fullName": "Kenyan Drake",
+         "id": 2979843,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Drake",
+         "proTeamId": 15,
+         "stats": [
+          {
+           "appliedTotal": 12.646579655,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.4,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 15847,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 38.8,
+        "id": 15847,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Travis",
+         "fullName": "Travis Kelce",
+         "id": 15847,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Kelce",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 38.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 18.845488411,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 13217,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 23.5,
+        "id": 13217,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Golden",
+         "fullName": "Golden Tate",
+         "id": 13217,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Tate",
+         "proTeamId": 21,
+         "stats": [
+          {
+           "appliedTotal": 23.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.547469897,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2330,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 16.939999999999998,
+        "id": 2330,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Tom",
+         "fullName": "Tom Brady",
+         "id": 2330,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Brady",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 16.939999999999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 19.668010721200005,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 16913,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 18.8,
+        "id": 16913,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "James",
+         "fullName": "James White",
+         "id": 16913,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "White",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 18.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.93252309,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3052117,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 28.900000000000002,
+        "id": 3052117,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Phillip",
+         "fullName": "Phillip Lindsay",
+         "id": 3052117,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Lindsay",
+         "proTeamId": 7,
+         "stats": [
+          {
+           "appliedTotal": 15.239186645,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 28.900000000000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 3068267,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.3,
+        "id": 3068267,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Austin",
+         "fullName": "Austin Ekeler",
+         "id": 3068267,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Ekeler",
+         "proTeamId": 24,
+         "stats": [
+          {
+           "appliedTotal": 18.039513138,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.3,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 2577327,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.2,
+        "id": 2577327,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Tyler",
+         "fullName": "Tyler Lockett",
+         "id": 2577327,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Lockett",
+         "proTeamId": 26,
+         "stats": [
+          {
+           "appliedTotal": 13.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.3944597427,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 16486,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.0,
+        "id": 16486,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Brett",
+         "fullName": "Brett Maher",
+         "id": 16486,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Maher",
+         "proTeamId": 6,
+         "stats": [
+          {
+           "appliedTotal": 8.790556568000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 2577417,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 16.16,
+        "id": 2577417,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Dak",
+         "fullName": "Dak Prescott",
+         "id": 2577417,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Prescott",
+         "proTeamId": 6,
+         "stats": [
+          {
+           "appliedTotal": 21.270823291,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 16.16,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 14221,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.2,
+        "id": 14221,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Doug",
+         "fullName": "Doug Baldwin",
+         "id": 14221,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Baldwin",
+         "proTeamId": 26,
+         "stats": [
+          {
+           "appliedTotal": 10.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.381810551000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3051902,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.5,
+        "id": 3051902,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Peyton",
+         "fullName": "Peyton Barber",
+         "id": 3051902,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Barber",
+         "proTeamId": 27,
+         "stats": [
+          {
+           "appliedTotal": 8.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.892287085000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 17453,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.6,
+        "id": 17453,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Cameron",
+         "fullName": "Cameron Brate",
+         "id": 17453,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Brate",
+         "proTeamId": 27,
+         "stats": [
+          {
+           "appliedTotal": 6.6,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.223785366000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16002,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.0,
+        "id": -16002,
+        "onTeamId": 7,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Bills",
+         "fullName": "Bills D/ST",
+         "id": -16002,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 2,
+         "stats": [
+          {
+           "appliedTotal": 11.712913417,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 62,
+   "matchupPeriodId": 13,
+   "playoffTierType": "NONE",
+   "winner": "AWAY",
+   "home": {
+    "teamId": 3,
+    "totalPoints": 94.88,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 94.88,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 2580,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.280000000000001,
+        "id": 2580,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Drew",
+         "fullName": "Drew Brees",
+         "id": 2580,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Brees",
+         "proTeamId": 18,
+         "stats": [
+          {
+           "appliedTotal": 22.4770370878,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.280000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 15860,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.1,
+        "id": 15860,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Jordan",
+         "fullName": "Jordan Reed",
+         "id": 15860,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Reed",
+         "proTeamId": 28,
+         "stats": [
+          {
+           "appliedTotal": 6.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.508880092999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": -16016,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": -16016,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Vikings",
+         "fullName": "Vikings D/ST",
+         "id": -16016,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 16,
+         "stats": [
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.749388319,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 2508176,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.200000000000001,
+        "id": 2508176,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "David",
+         "fullName": "David Johnson",
+         "id": 2508176,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Johnson",
+         "proTeamId": 22,
+         "stats": [
+          {
+           "appliedTotal": 17.727872965,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.200000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 13295,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 5.9,
+        "id": 13295,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Emmanuel",
+         "fullName": "Emmanuel Sanders",
+         "id": 13295,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Sanders",
+         "proTeamId": 7,
+         "stats": [
+          {
+           "appliedTotal": 16.085866281199998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 5.9,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 14912,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.1,
+        "id": 14912,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Alshon",
+         "fullName": "Alshon Jeffery",
+         "id": 14912,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Jeffery",
+         "proTeamId": 21,
+         "stats": [
+          {
+           "appliedTotal": 6.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.595613270000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 16974,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 16974,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Trey",
+         "fullName": "Trey Burton",
+         "id": 16974,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Burton",
+         "proTeamId": 3,
+         "stats": [
+          {
+           "appliedTotal": 8.262241849,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 3042778,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 14.399999999999999,
+        "id": 3042778,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Corey",
+         "fullName": "Corey Davis",
+         "id": 3042778,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Davis",
+         "proTeamId": 10,
+         "stats": [
+          {
+           "appliedTotal": 14.399999999999999,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.344401190900001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3932420,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.5,
+        "id": 3932420,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Josh",
+         "fullName": "Josh Adams",
+         "id": 3932420,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Adams",
+         "proTeamId": 21,
+         "stats": [
+          {
+           "appliedTotal": 8.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.202189622,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3051926,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.200000000000001,
+        "id": 3051926,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Gus",
+         "fullName": "Gus Edwards",
+         "id": 3051926,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Edwards",
+         "proTeamId": 33,
+         "stats": [
+          {
+           "appliedTotal": 8.200000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.389361364200003,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 3915416,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.5,
+        "id": 3915416,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "DJ",
+         "fullName": "DJ Moore",
+         "id": 3915416,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Moore",
+         "proTeamId": 29,
+         "stats": [
+          {
+           "appliedTotal": 10.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.8258010089,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3050487,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 7.1,
+        "id": 3050487,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Anthony",
+         "fullName": "Anthony Miller",
+         "id": 3050487,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Miller",
+         "proTeamId": 3,
+         "stats": [
+          {
+           "appliedTotal": 8.5507781472,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 7.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 3068939,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.0,
+        "id": 3068939,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Aldrick",
+         "fullName": "Aldrick Rosas",
+         "id": 3068939,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Rosas",
+         "proTeamId": 19,
+         "stats": [
+          {
+           "appliedTotal": 7.477095005000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 16777,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 2.7,
+        "id": 16777,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Carlos",
+         "fullName": "Carlos Hyde",
+         "id": 16777,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Hyde",
+         "proTeamId": 30,
+         "stats": [
+          {
+           "appliedTotal": 11.256586007000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 2.7,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16026,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.0,
+        "id": -16026,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Seahawks",
+         "fullName": "Seahawks D/ST",
+         "id": -16026,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 26,
+         "stats": [
+          {
+           "appliedTotal": 17.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.467240167,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "away": {
+    "teamId": 1,
+    "totalPoints": 156.4,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 156.39999999999998,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 13934,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 31.4,
+        "id": 13934,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Antonio",
+         "fullName": "Antonio Brown",
+         "id": 13934,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Brown",
+         "proTeamId": 23,
+         "stats": [
+          {
+           "appliedTotal": 18.628625707999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 31.4,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 15818,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 36.8,
+        "id": 15818,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Keenan",
+         "fullName": "Keenan Allen",
+         "id": 15818,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Allen",
+         "proTeamId": 24,
+         "stats": [
+          {
+           "appliedTotal": 18.4583599968,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 36.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 13232,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.0,
+        "id": 13232,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Jimmy",
+         "fullName": "Jimmy Graham",
+         "id": 13232,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Graham",
+         "proTeamId": 9,
+         "stats": [
+          {
+           "appliedTotal": 9.554353211,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3042519,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.2,
+        "id": 3042519,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Aaron",
+         "fullName": "Aaron Jones",
+         "id": 3042519,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Jones",
+         "proTeamId": 9,
+         "stats": [
+          {
+           "appliedTotal": 18.338849456000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16003,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.0,
+        "id": -16003,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Bears",
+         "fullName": "Bears D/ST",
+         "id": -16003,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 3,
+         "stats": [
+          {
+           "appliedTotal": 13.361135914000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 13994,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 19.3,
+        "id": 13994,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Cam",
+         "fullName": "Cam Newton",
+         "id": 13994,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Newton",
+         "proTeamId": 29,
+         "stats": [
+          {
+           "appliedTotal": 19.3,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 28.593279115999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 14874,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.52,
+        "id": 14874,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Andrew",
+         "fullName": "Andrew Luck",
+         "id": 14874,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Luck",
+         "proTeamId": 11,
+         "stats": [
+          {
+           "appliedTotal": 24.1591656254,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.52,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3128721,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.0,
+        "id": 3128721,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Sony",
+         "fullName": "Sony Michel",
+         "id": 3128721,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Michel",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 8.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.685644044999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 10475,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 2.3,
+        "id": 10475,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Greg",
+         "fullName": "Greg Olsen",
+         "id": 10475,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Olsen",
+         "proTeamId": 29,
+         "stats": [
+          {
+           "appliedTotal": 2.3,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.057518003,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3054850,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.2,
+        "id": 3054850,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Alvin",
+         "fullName": "Alvin Kamara",
+         "id": 3054850,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Kamara",
+         "proTeamId": 18,
+         "stats": [
+          {
+           "appliedTotal": 18.583812129000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 16731,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.2,
+        "id": 16731,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Brandin",
+         "fullName": "Brandin Cooks",
+         "id": 16731,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Cooks",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 10.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.840926334999999,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3919596,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.8,
+        "id": 3919596,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Chris",
+         "fullName": "Chris Carson",
+         "id": 3919596,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Carson",
+         "proTeamId": 26,
+         "stats": [
+          {
+           "appliedTotal": 13.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.793842448000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 15683,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.0,
+        "id": 15683,
+        "onTeamId": 1,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Justin",
+         "fullName": "Justin Tucker",
+         "id": 15683,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Tucker",
+         "proTeamId": 33,
+         "stats": [
+          {
+           "appliedTotal": 17.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.586559274,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": -16018,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 21.0,
+        "id": -16018,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Saints",
+         "fullName": "Saints D/ST",
+         "id": -16018,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 18,
+         "stats": [
+          {
+           "appliedTotal": 10.434306584,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 21.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2570986,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.8,
+        "id": 2570986,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Malcolm",
+         "fullName": "Malcolm Brown",
+         "id": 2570986,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Brown",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 0.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 3.1562679229999997,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 63,
+   "matchupPeriodId": 13,
+   "playoffTierType": "NONE",
+   "winner": "HOME",
+   "home": {
+    "teamId": 9,
+    "totalPoints": 154.54,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 154.54000000000002,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3115364,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 3115364,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Leonard",
+         "fullName": "Leonard Fournette",
+         "id": 3115364,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Fournette",
+         "proTeamId": 30,
+         "stats": [
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 16800,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 23.3,
+        "id": 16800,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Davante",
+         "fullName": "Davante Adams",
+         "id": 16800,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Adams",
+         "proTeamId": 9,
+         "stats": [
+          {
+           "appliedTotal": 18.332563433,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 23.3,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 16790,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 16.3,
+        "id": 16790,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Jarvis",
+         "fullName": "Jarvis Landry",
+         "id": 16790,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Landry",
+         "proTeamId": 5,
+         "stats": [
+          {
+           "appliedTotal": 11.520964449000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 16.3,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 3120348,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.9,
+        "id": 3120348,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "JuJu",
+         "fullName": "JuJu Smith-Schuster",
+         "id": 3120348,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Smith-Schuster",
+         "proTeamId": 23,
+         "stats": [
+          {
+           "appliedTotal": 17.066135161000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.9,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 15880,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 18.8,
+        "id": 15880,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Robert",
+         "fullName": "Robert Woods",
+         "id": 15880,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Woods",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 18.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 16.1091247889,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 5536,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 21.240000000000002,
+        "id": 5536,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Ben",
+         "fullName": "Ben Roethlisberger",
+         "id": 5536,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Roethlisberger",
+         "proTeamId": 23,
+         "stats": [
+          {
+           "appliedTotal": 23.473518219300004,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 21.240000000000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 11237,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.64,
+        "id": 11237,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Matt",
+         "fullName": "Matt Ryan",
+         "id": 11237,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Ryan",
+         "proTeamId": 1,
+         "stats": [
+          {
+           "appliedTotal": 9.64,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 21.561693527,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 15826,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.600000000000001,
+        "id": 15826,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Giovani",
+         "fullName": "Giovani Bernard",
+         "id": 15826,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Bernard",
+         "proTeamId": 4,
+         "stats": [
+          {
+           "appliedTotal": 5.983437706,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.600000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 16732,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.2,
+        "id": 16732,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Eric",
+         "fullName": "Eric Ebron",
+         "id": 16732,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Ebron",
+         "proTeamId": 11,
+         "stats": [
+          {
+           "appliedTotal": 14.129795427000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3045147,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 22.4,
+        "id": 3045147,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "James",
+         "fullName": "James Conner",
+         "id": 3045147,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Conner",
+         "proTeamId": 23,
+         "stats": [
+          {
+           "appliedTotal": 20.504134086,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 22.4,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 14885,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 12.700000000000001,
+        "id": 14885,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Doug",
+         "fullName": "Doug Martin",
+         "id": 14885,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Martin",
+         "proTeamId": 13,
+         "stats": [
+          {
+           "appliedTotal": 12.700000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.011781787,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3060022,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.000000000000002,
+        "id": 3060022,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Jordan",
+         "fullName": "Jordan Howard",
+         "id": 3060022,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Howard",
+         "proTeamId": 3,
+         "stats": [
+          {
+           "appliedTotal": 9.600751136600003,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.000000000000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 11122,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.0,
+        "id": 11122,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Matt",
+         "fullName": "Matt Prater",
+         "id": 11122,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Prater",
+         "proTeamId": 8,
+         "stats": [
+          {
+           "appliedTotal": 10.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.755056064000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3116165,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 21.1,
+        "id": 3116165,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Chris",
+         "fullName": "Chris Godwin",
+         "id": 3116165,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Godwin",
+         "proTeamId": 27,
+         "stats": [
+          {
+           "appliedTotal": 21.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.137293270999997,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16007,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 20.0,
+        "id": -16007,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Broncos",
+         "fullName": "Broncos D/ST",
+         "id": -16007,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 7,
+         "stats": [
+          {
+           "appliedTotal": 12.728814216000004,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 20.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "away": {
+    "teamId": 8,
+    "totalPoints": 101.3,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 101.3,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 2977644,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 31.500000000000004,
+        "id": 2977644,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Todd",
+         "fullName": "Todd Gurley II",
+         "id": 2977644,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Gurley II",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 31.500000000000004,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 23.864283696999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 13983,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 1.7000000000000002,
+        "id": 13983,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "A.J.",
+         "fullName": "A.J. Green",
+         "id": 13983,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Green",
+         "proTeamId": 4,
+         "stats": [
+          {
+           "appliedTotal": 15.221355465000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 1.7000000000000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 13229,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 5.6,
+        "id": 13229,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Rob",
+         "fullName": "Rob Gronkowski",
+         "id": 13229,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Gronkowski",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 5.6,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.291283156000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 15705,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 14.8,
+        "id": 15705,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Josh",
+         "fullName": "Josh Gordon",
+         "id": 15705,
+         "injured": true,
+         "injuryStatus": "OUT",
+         "lastName": "Gordon",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 14.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.317069733000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3916925,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 3916925,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Kerryon",
+         "fullName": "Kerryon Johnson",
+         "id": 3916925,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Johnson",
+         "proTeamId": 8,
+         "stats": [
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 14880,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.040000000000001,
+        "id": 14880,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Kirk",
+         "fullName": "Kirk Cousins",
+         "id": 14880,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Cousins",
+         "proTeamId": 16,
+         "stats": [
+          {
+           "appliedTotal": 10.040000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 22.597330862,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3128720,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 16.2,
+        "id": 3128720,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Nick",
+         "fullName": "Nick Chubb",
+         "id": 3128720,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Chubb",
+         "proTeamId": 5,
+         "stats": [
+          {
+           "appliedTotal": 17.320477856000004,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 16.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3128429,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 18.5,
+        "id": 3128429,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Courtland",
+         "fullName": "Courtland Sutton",
+         "id": 3128429,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Sutton",
+         "proTeamId": 7,
+         "stats": [
+          {
+           "appliedTotal": 10.941098654000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 18.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 2974858,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.0,
+        "id": 2974858,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Kenny",
+         "fullName": "Kenny Golladay",
+         "id": 2974858,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Golladay",
+         "proTeamId": 8,
+         "stats": [
+          {
+           "appliedTotal": 8.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 16.944952395,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3043275,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.4,
+        "id": 3043275,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Austin",
+         "fullName": "Austin Hooper",
+         "id": 3043275,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Hooper",
+         "proTeamId": 1,
+         "stats": [
+          {
+           "appliedTotal": 15.4,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.692485313,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 15994,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.8,
+        "id": 15994,
+        "onTeamId": 9,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Theo",
+         "fullName": "Theo Riddick",
+         "id": 15994,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Riddick",
+         "proTeamId": 8,
+         "stats": [
+          {
+           "appliedTotal": 8.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.654160489,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 3916387,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 16.5,
+        "id": 3916387,
+        "onTeamId": 10,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Lamar",
+         "fullName": "Lamar Jackson",
+         "id": 3916387,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Jackson",
+         "proTeamId": 33,
+         "stats": [
+          {
+           "appliedTotal": 16.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 19.642710408,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 4333,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 5.0,
+        "id": 4333,
+        "onTeamId": 8,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Matt",
+         "fullName": "Matt Bryant",
+         "id": 4333,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Bryant",
+         "proTeamId": 1,
+         "stats": [
+          {
+           "appliedTotal": 5.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.442464915,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": -16017,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.0,
+        "id": -16017,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Patriots",
+         "fullName": "Patriots D/ST",
+         "id": -16017,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 17.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.366032478999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16012,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.0,
+        "id": -16012,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Chiefs",
+         "fullName": "Chiefs D/ST",
+         "id": -16012,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 8.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.669879853000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 64,
+   "matchupPeriodId": 13,
+   "playoffTierType": "NONE",
+   "winner": "AWAY",
+   "home": {
+    "teamId": 5,
+    "totalPoints": 109.02,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 109.02000000000001,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3929630,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.6,
+        "id": 3929630,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Saquon",
+         "fullName": "Saquon Barkley",
+         "id": 3929630,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Barkley",
+         "proTeamId": 19,
+         "stats": [
+          {
+           "appliedTotal": 21.311188149000003,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 17.6,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 16737,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.8,
+        "id": 16737,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Mike",
+         "fullName": "Mike Evans",
+         "id": 16737,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Evans",
+         "proTeamId": 27,
+         "stats": [
+          {
+           "appliedTotal": 8.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 17.137545442,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 12514,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 10.399999999999999,
+        "id": 12514,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "LeSean",
+         "fullName": "LeSean McCoy",
+         "id": 12514,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "McCoy",
+         "proTeamId": 2,
+         "stats": [
+          {
+           "appliedTotal": 12.658969866000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.399999999999999,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 14924,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.7,
+        "id": 14924,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "T.Y.",
+         "fullName": "T.Y. Hilton",
+         "id": 14924,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Hilton",
+         "proTeamId": 11,
+         "stats": [
+          {
+           "appliedTotal": 16.139797955000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.7,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 3040151,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.0,
+        "id": 3040151,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "George",
+         "fullName": "George Kittle",
+         "id": 3040151,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Kittle",
+         "proTeamId": 25,
+         "stats": [
+          {
+           "appliedTotal": 13.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 14.248349114999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3049916,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 8.700000000000001,
+        "id": 3049916,
+        "onTeamId": 2,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Matt",
+         "fullName": "Matt Breida",
+         "id": 3049916,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Breida",
+         "proTeamId": 25,
+         "stats": [
+          {
+           "appliedTotal": 8.700000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.081310518999999,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3122840,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.96,
+        "id": 3122840,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Deshaun",
+         "fullName": "Deshaun Watson",
+         "id": 3122840,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Watson",
+         "proTeamId": 34,
+         "stats": [
+          {
+           "appliedTotal": 23.618934618,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 17.96,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3055899,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 11.0,
+        "id": 3055899,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Harrison",
+         "fullName": "Harrison Butker",
+         "id": 3055899,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Butker",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 11.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.29626637,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 2976212,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 9.9,
+        "id": 2976212,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Stefon",
+         "fullName": "Stefon Diggs",
+         "id": 2976212,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Diggs",
+         "proTeamId": 16,
+         "stats": [
+          {
+           "appliedTotal": 9.9,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 14.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 8439,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 17.32,
+        "id": 8439,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Aaron",
+         "fullName": "Aaron Rodgers",
+         "id": 8439,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Rodgers",
+         "proTeamId": 9,
+         "stats": [
+          {
+           "appliedTotal": 25.660221728,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 17.32,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 5528,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 7.800000000000001,
+        "id": 5528,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Larry",
+         "fullName": "Larry Fitzgerald",
+         "id": 5528,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Fitzgerald",
+         "proTeamId": 22,
+         "stats": [
+          {
+           "appliedTotal": 11.456377725000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 7.800000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 9704,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 5.0,
+        "id": 9704,
+        "onTeamId": 3,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Stephen",
+         "fullName": "Stephen Gostkowski",
+         "id": 9704,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Gostkowski",
+         "proTeamId": 17,
+         "stats": [
+          {
+           "appliedTotal": 5.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.101674202999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16010,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.0,
+        "id": -16010,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Titans",
+         "fullName": "Titans D/ST",
+         "id": -16010,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 10,
+         "stats": [
+          {
+           "appliedTotal": 13.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 14.536359882,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 17359,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.500000000000001,
+        "id": 17359,
+        "onTeamId": 5,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Damien",
+         "fullName": "Damien Williams",
+         "id": 17359,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Williams",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 6.500000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 7.930048502,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 2578533,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 11.5,
+        "id": 2578533,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Chris",
+         "fullName": "Chris Conley",
+         "id": 2578533,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Conley",
+         "proTeamId": 12,
+         "stats": [
+          {
+           "appliedTotal": 11.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.267652167000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "away": {
+    "teamId": 4,
+    "totalPoints": 116.94,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 116.94,
+     "entries": [
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 3051392,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 25.5,
+        "id": 3051392,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Ezekiel",
+         "fullName": "Ezekiel Elliott",
+         "id": 3051392,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Elliott",
+         "proTeamId": 6,
+         "stats": [
+          {
+           "appliedTotal": 21.697888774000003,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 25.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 16460,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 13.8,
+        "id": 16460,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Adam",
+         "fullName": "Adam Thielen",
+         "id": 16460,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Thielen",
+         "proTeamId": 16,
+         "stats": [
+          {
+           "appliedTotal": 13.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 22.725945108,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 2,
+       "playerId": 14886,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 12.5,
+        "id": 14886,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Lamar",
+         "fullName": "Lamar Miller",
+         "id": 14886,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Miller",
+         "proTeamId": 34,
+         "stats": [
+          {
+           "appliedTotal": 15.536675659,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 12.5,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 12563,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.6,
+        "id": 12563,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Michael",
+         "fullName": "Michael Crabtree",
+         "id": 12563,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Crabtree",
+         "proTeamId": 33,
+         "stats": [
+          {
+           "appliedTotal": 6.6,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 7.745650829,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 6,
+       "playerId": 14054,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 6.800000000000001,
+        "id": 14054,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Kyle",
+         "fullName": "Kyle Rudolph",
+         "id": 14054,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Rudolph",
+         "proTeamId": 16,
+         "stats": [
+          {
+           "appliedTotal": 6.800000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.063242668000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 4,
+       "playerId": 3045144,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.700000000000001,
+        "id": 3045144,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Tyler",
+         "fullName": "Tyler Boyd",
+         "id": 3045144,
+         "injured": true,
+         "injuryStatus": "INJURY_RESERVE",
+         "lastName": "Boyd",
+         "proTeamId": 4,
+         "stats": [
+          {
+           "appliedTotal": 11.369507745600002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 15.700000000000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3925357,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 5.2,
+        "id": 3925357,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Calvin",
+         "fullName": "Calvin Ridley",
+         "id": 3925357,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Ridley",
+         "proTeamId": 1,
+         "stats": [
+          {
+           "appliedTotal": 5.2,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 10.8703487051,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 17,
+       "playerId": 2985659,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 4.0,
+        "id": 2985659,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 5,
+         "firstName": "Wil",
+         "fullName": "Wil Lutz",
+         "id": 2985659,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Lutz",
+         "proTeamId": 18,
+         "stats": [
+          {
+           "appliedTotal": 9.344914343,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 4.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 3039707,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 3039707,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Mitchell",
+         "fullName": "Mitchell Trubisky",
+         "id": 3039707,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Trubisky",
+         "proTeamId": 3,
+         "stats": [
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 10452,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 15.8,
+        "id": 10452,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Adrian",
+         "fullName": "Adrian Peterson",
+         "id": 10452,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Peterson",
+         "proTeamId": 28,
+         "stats": [
+          {
+           "appliedTotal": 15.8,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 13.056565335000002,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 5557,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 0.0,
+        "id": 5557,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 4,
+         "firstName": "Benjamin",
+         "fullName": "Benjamin Watson",
+         "id": 5557,
+         "injured": false,
+         "injuryStatus": "QUESTIONABLE",
+         "lastName": "Watson",
+         "proTeamId": 18,
+         "stats": [
+          {
+           "appliedTotal": 5.925466563,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 0.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 23,
+       "playerId": 3115306,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 3.9000000000000004,
+        "id": 3115306,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 3,
+         "firstName": "Josh",
+         "fullName": "Josh Reynolds",
+         "id": 3115306,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Reynolds",
+         "proTeamId": 14,
+         "stats": [
+          {
+           "appliedTotal": 3.9000000000000004,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.591674319000001,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 16,
+       "playerId": -16033,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 23.0,
+        "id": -16033,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 16,
+         "firstName": "Ravens",
+         "fullName": "Ravens D/ST",
+         "id": -16033,
+         "injured": false,
+         "lastName": "D/ST",
+         "proTeamId": 33,
+         "stats": [
+          {
+           "appliedTotal": 23.0,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 8.614267085,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 0,
+       "playerId": 2574630,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 11.739999999999998,
+        "id": 2574630,
+        "onTeamId": 0,
+        "player": {
+         "defaultPositionId": 1,
+         "firstName": "Jeff",
+         "fullName": "Jeff Driskel",
+         "id": 2574630,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Driskel",
+         "proTeamId": 4,
+         "stats": [
+          {
+           "appliedTotal": 20.009783072,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 11.739999999999998,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      },
+      {
+       "injuryStatus": "NORMAL",
+       "lineupSlotId": 20,
+       "playerId": 15966,
+       "status": "NORMAL",
+       "playerPoolEntry": {
+        "appliedStatTotal": 5.1,
+        "id": 15966,
+        "onTeamId": 4,
+        "player": {
+         "defaultPositionId": 2,
+         "firstName": "Chris",
+         "fullName": "Chris Thompson",
+         "id": 15966,
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "lastName": "Thompson",
+         "proTeamId": 28,
+         "stats": [
+          {
+           "appliedTotal": 5.1,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 0,
+           "statSplitTypeId": 1
+          },
+          {
+           "appliedTotal": 9.88046293,
+           "scoringPeriodId": 13,
+           "seasonId": 2018,
+           "statSourceId": 1,
+           "statSplitTypeId": 1
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
