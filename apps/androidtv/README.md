@@ -43,12 +43,12 @@ On David's PC, open `apps/androidtv` in Android Studio, or build from PowerShell
 cd apps\androidtv
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-.\gradlew :core:test :app:assembleDebug
+.\gradlew :core:test :app:assembleRelease
 ```
 
-The APK is `app\build\outputs\apk\debug\app-debug.apk`. The first build downloads the Android SDK platform 37.1 by itself, because Compose 1.13 and Coil 3.7 are built against it.
+The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on the Shield: it's shrunk and optimized by R8 and not debuggable, so Compose runs much faster than in a debug build, and Android compiles the libraries' baseline profiles ahead of time. It's signed with the PC's debug key (there's no release key yet), so it installs over an earlier debug build and keeps the saved sources. `:app:assembleDebug` still makes `app\build\outputs\apk\debug\app-debug.apk`, for Android Studio's debugger. The first build downloads the Android SDK platform 37.1 by itself, because Compose 1.13 and Coil 3.7 are built against it.
 
-[androidtv.yml](../../.github/workflows/androidtv.yml) runs the same on Linux for every push and pull request that touches `apps/androidtv/` or the shared fixtures. To read a failure:
+[androidtv.yml](../../.github/workflows/androidtv.yml) runs the same on Linux, plus the debug build, for every push and pull request that touches `apps/androidtv/` or the shared fixtures. It keeps the release APK as the run's `couchside-androidtv-release` artifact, signed with that run's throwaway key, so installing it means uninstalling the PC's build first. To read a failure:
 
 ```powershell
 gh run view --log-failed
@@ -60,11 +60,11 @@ The Shield is plugged into the PC by USB, with USB debugging on. Install and sta
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb install -r app\build\outputs\apk\debug\app-debug.apk
+& $adb install -r app\build\outputs\apk\release\app-release.apk
 & $adb shell am start -n com.buddyhug.couchside/.MainActivity
 ```
 
-Couchside then has its own banner in the Shield's apps row. A debug build is signed with the PC's own debug key, so a build from another machine won't install over it until Couchside is uninstalled, and uninstalling forgets the saved sources.
+Couchside then has its own banner in the Shield's apps row. Both builds are signed with the PC's own debug key, so a build from another machine won't install over it until Couchside is uninstalled, and uninstalling forgets the saved sources.
 
 **The Shield is shared.** Other apps run on it, and other tools may drive it over adb too. Keys from adb go to whatever app is in front, so before sending any, check that Couchside is:
 

@@ -31,7 +31,9 @@ import com.buddyhug.couchside.core.fantasy.WinPoint
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -84,6 +86,33 @@ class CompetitiveUpgradesTest {
         assertEquals(28, SpoilerShield.calibrateSnap(t0, t0.plusSeconds(28)))
         assertEquals(0, SpoilerShield.calibrateSnap(t0.plusSeconds(5), t0))
         assertEquals(180, SpoilerShield.calibrateSnap(t0, t0.plusSeconds(300)))
+    }
+
+    @Test
+    fun `SpoilerBuffer hands back the same view while nothing new is released, so the overlay isn't redrawn every second`() {
+        val buffer = SpoilerBuffer()
+        val initial = Fantasy.reduce(FantasyState(), Snapshot.message, t0)
+        buffer.record(initial, t0)
+        val first = buffer.displayed(initial, delaySec = 35, now = t0)
+        assertSame(first, buffer.displayed(initial, delaySec = 35, now = t0.plusSeconds(1)))
+        assertSame(first, buffer.displayed(initial, delaySec = 35, now = t0.plusSeconds(2)))
+
+        // A score arrives: held back, the view is still the same object.
+        val t10 = t0.plusSeconds(10)
+        val starter = initial.matchup!!.me.starters.first()
+        val bumped = Fantasy.reduce(initial, ServerMessage.MatchupChanged(initial.matchup!!.withPoints(starter.name to starter.points + 6.0)), t10)
+        buffer.record(bumped, t10)
+        val held = buffer.displayed(bumped, delaySec = 35, now = t0.plusSeconds(20))
+        assertEquals(first.matchup, held.matchup)
+        assertSame(first.matchup, held.matchup)
+        assertSame(first.games, held.games)
+
+        // Released: a new view with the new matchup, kept the same from then on.
+        val released = buffer.displayed(bumped, delaySec = 35, now = t0.plusSeconds(46))
+        assertNotSame(first.matchup, released.matchup)
+        assertEquals(starter.points + 6.0, released.matchup!!.me.starters.first().points, 0.01)
+        assertSame(released, buffer.displayed(bumped, delaySec = 35, now = t0.plusSeconds(47)))
+        assertSame(first.games, released.games)
     }
 
     @Test

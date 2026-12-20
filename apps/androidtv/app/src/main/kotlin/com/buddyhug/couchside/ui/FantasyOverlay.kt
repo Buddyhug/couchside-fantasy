@@ -41,9 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -53,6 +51,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -189,19 +188,21 @@ private fun StatusDot(standing: Standing, size: Float = 7f) {
         Standing.Done -> c.mute
     }
     val blinking = standing == Standing.Playing || standing == Standing.RedZone
-    val alpha = if (blinking) {
+    val dot = Modifier.size(u.dp(size))
+    if (blinking) {
         val pulse = rememberInfiniteTransition(label = "dot")
-        val value by pulse.animateFloat(
+        val alpha = pulse.animateFloat(
             1f,
             0.35f,
             infiniteRepeatable(tween(if (standing == Standing.RedZone) 400 else 700, easing = LinearEasing), RepeatMode.Reverse),
             label = "pulse",
         )
-        value
+        // Read only while drawing: every live player's dot blinks, and reading the alpha here
+        // would recompose each row on every frame over the video. This way only the dot redraws.
+        Box(dot.graphicsLayer { this.alpha = alpha.value }.clip(CircleShape).background(color))
     } else {
-        1f
+        Box(dot.clip(CircleShape).background(color))
     }
-    Box(Modifier.size(u.dp(size)).alpha(alpha).clip(CircleShape).background(color))
 }
 
 @Composable
@@ -807,7 +808,11 @@ fun Island(
     }
     Column(
         modifier
-            .scale(bump.value)
+            // Read while drawing, so the bump doesn't recompose the island on each frame.
+            .graphicsLayer {
+                scaleX = bump.value
+                scaleY = bump.value
+            }
             .shadow(u.dp(18f), shape)
             .clip(shape)
             .background(c.island)

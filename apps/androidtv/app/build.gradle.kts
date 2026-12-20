@@ -21,8 +21,19 @@ android {
     }
 
     buildTypes {
+        // The build to install on the Shield. A debug build runs Compose much slower:
+        // it's debuggable, so Android interprets more of it and skips the libraries' baseline
+        // profiles, and nothing is shrunk. This one is shrunk and optimized by R8, and Android
+        // compiles the startup and scrolling paths ahead of time from the profiles that Compose,
+        // TV Material and Media3 ship (androidx.profileinstaller, which Compose brings along,
+        // installs them on a sideload, where there's no Play Store to do it).
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // There's no release key yet. Signed with this machine's debug key, so it installs
+            // over a debug build made on the same PC (adb install -r) and keeps the saved sources.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
