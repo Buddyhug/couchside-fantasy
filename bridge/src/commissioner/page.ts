@@ -80,10 +80,25 @@ export function commissionerWebPage(opts: { pinRequired: boolean }): string {
           <label><input id="pinned" type="checkbox" /> Pin to top</label>
           <label><input id="broadcast" type="checkbox" checked /> Broadcast to TV Chat &amp; GroupMe</label>
         </div>
-        <button type="submit">Publish Update</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="ghost" onclick="draftRankings()">✨ Auto-Draft Power Rankings</button>
+          <button type="submit">Publish Update</button>
+        </div>
       </div>
       <div id="status"></div>
     </form>
+  </section>
+
+  <section class="card">
+    <h3 style="margin:0 0 10px">🗳️ League Polls</h3>
+    <form id="pollForm" style="margin-bottom:14px">
+      <div class="grid">
+        <label class="field"><span>Poll Question</span><input id="pollQ" required maxlength="180" placeholder="Move trade deadline to Week 12?" /></label>
+        <label class="field"><span>Options (comma separated)</span><input id="pollOpts" required placeholder="Yes, No, Keep Week 11" /></label>
+      </div>
+      <button type="submit">Create Poll</button>
+    </form>
+    <div id="polls"></div>
   </section>
 
   <section id="feed"></section>
@@ -169,7 +184,64 @@ document.getElementById('postForm').addEventListener('submit', async (e) => {
   load();
 });
 
+window.draftRankings = async () => {
+  statusEl.textContent = 'Drafting Power Rankings from standings...';
+  const res = await fetch('/api/league/standings');
+  if (!res.ok) { statusEl.textContent = 'Could not load standings.'; return; }
+  const d = await res.json();
+  document.getElementById('title').value = 'Week ' + d.week + ' Power Rankings — ' + d.leagueName;
+  document.getElementById('category').value = 'rankings';
+  const lines = d.standings.map((r) => '#' + r.rank + ' ' + r.teamName + ' (' + r.wins + '-' + r.losses + ', ' + r.pointsFor + ' PF' + (r.streak ? ', ' + r.streak : '') + ')');
+  document.getElementById('body').value = lines.join('\\n') + '\\n\\nTop ' + d.playoffTeams + ' make the playoffs!';
+  statusEl.textContent = 'Draft ready — edit and click Publish Update.';
+};
+
+const pollsEl = document.getElementById('polls');
+async function loadPolls() {
+  const res = await fetch('/api/commissioner/polls');
+  const data = await res.json();
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  if (!data.polls.length) {
+    pollsEl.innerHTML = '<div class="sub">No active polls yet.</div>';
+    return;
+  }
+  pollsEl.innerHTML = data.polls.map((p) => {
+    const opts = p.options.map((o, i) => {
+      const c = p.counts[i] || 0;
+      const pct = p.totalVotes ? Math.round((c / p.totalVotes) * 100) : 0;
+      return \`<div style="margin:6px 0"><button class="ghost" style="width:100%;text-align:left" onclick="votePoll('\${p.id}', \${i})">\${esc(o)} — <strong>\${c}</strong> (\${pct}%)</button></div>\`;
+    }).join('');
+    return \`<div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><strong>\${esc(p.question)}</strong><button class="ghost" onclick="delPoll('\${p.id}')">Delete</button></div>\${opts}</div>\`;
+  }).join('');
+}
+
+window.votePoll = async (id, optionIdx) => {
+  await fetch('/api/commissioner/polls/' + encodeURIComponent(id) + '/vote', {
+    method: 'POST', headers: headers(), body: JSON.stringify({ optionIdx })
+  });
+  loadPolls();
+};
+
+window.delPoll = async (id) => {
+  await fetch('/api/commissioner/polls/' + encodeURIComponent(id), { method: 'DELETE', headers: headers() });
+  loadPolls();
+};
+
+document.getElementById('pollForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const question = document.getElementById('pollQ').value;
+  const options = document.getElementById('pollOpts').value.split(',').map((s) => s.trim()).filter(Boolean);
+  const res = await fetch('/api/commissioner/polls', {
+    method: 'POST', headers: headers(), body: JSON.stringify({ question, options })
+  });
+  if (!res.ok) { statusEl.textContent = 'Check PIN and enter at least 2 options.'; return; }
+  document.getElementById('pollQ').value = '';
+  document.getElementById('pollOpts').value = '';
+  loadPolls();
+});
+
 load();
+loadPolls();
 </script>
 </body>
 </html>`;

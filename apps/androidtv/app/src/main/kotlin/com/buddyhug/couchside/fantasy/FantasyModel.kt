@@ -8,6 +8,8 @@ import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.BridgeProtocol
 import com.buddyhug.couchside.core.fantasy.CommissionerFeed
+import com.buddyhug.couchside.core.fantasy.CommissionerPoll
+import com.buddyhug.couchside.core.fantasy.CommissionerPollsFeed
 import com.buddyhug.couchside.core.fantasy.CommissionerPost
 import com.buddyhug.couchside.core.fantasy.LeagueStandings
 import com.buddyhug.couchside.core.fantasy.FantasyStore
@@ -88,6 +90,9 @@ class FantasyModel(
     var commissionerPosts by mutableStateOf<List<CommissionerPost>>(emptyList())
         private set
 
+    var commissionerPolls by mutableStateOf<List<CommissionerPoll>>(emptyList())
+        private set
+
     var leagueStandings by mutableStateOf<LeagueStandings?>(null)
         private set
 
@@ -143,6 +148,50 @@ class FantasyModel(
             }
         }
         if (fetched != null) commissionerPosts = fetched
+        refreshCommissionerPolls(leagueId)
+    }
+
+    /** Fetches active Commissioner's Room polls from the bridge. */
+    suspend fun refreshCommissionerPolls(leagueId: String? = store.state.value.following?.leagueId) {
+        val base = bridge ?: return
+        val url = base.newBuilder()
+            .addPathSegments("api/commissioner/polls")
+            .apply { if (!leagueId.isNullOrBlank()) addQueryParameter("leagueId", leagueId) }
+            .build()
+        val fetched = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(url).apply {
+                    settings.deviceToken?.let { header("Authorization", "Bearer $it") }
+                }.build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@withContext null
+                    CommissionerPollsFeed.fromJson(res.body.string()).polls
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (fetched != null) commissionerPolls = fetched
+    }
+
+    /** Casts or updates this TV's vote on a Commissioner's Room poll. */
+    suspend fun voteCommissionerPoll(pollId: String, optionIdx: Int) {
+        val base = bridge ?: return
+        val url = base.newBuilder().addPathSegments("api/commissioner/polls/$pollId/vote").build()
+        val voterId = store.state.value.following?.teamId ?: "shield-tv"
+        val body = """{"voterId":"$voterId","optionIdx":$optionIdx}"""
+        withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .build()
+                http.newCall(req).execute().close()
+            } catch (_: Exception) {
+            }
+        }
+        refreshCommissionerPolls()
     }
 
     /** Fetches league standings & weekly matchups from the bridge. */

@@ -71,4 +71,42 @@ export function registerCommissionerRoutes(app: FastifyInstance, { store, pin, o
     if (!removed) return reply.code(404).send({ error: 'Post not found' });
     return reply.send({ ok: true });
   });
+
+  app.get('/api/commissioner/polls', async (req, reply) => {
+    const q = req.query as Record<string, unknown> | undefined;
+    const leagueId = typeof q?.leagueId === 'string' && q.leagueId.trim() ? q.leagueId.trim() : undefined;
+    return reply.send({ polls: store.listPolls(leagueId) });
+  });
+
+  app.post('/api/commissioner/polls', async (req, reply) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (!checkPin(req, b.pin)) return reply.code(403).send({ error: 'Invalid Commissioner PIN' });
+    const question = typeof b.question === 'string' ? b.question.trim() : '';
+    const options = Array.isArray(b.options) ? b.options.filter((x): x is string => typeof x === 'string') : [];
+    if (!question || options.length < 2) return reply.code(400).send({ error: 'Question and at least 2 options are required' });
+    const poll = store.createPoll({
+      leagueId: typeof b.leagueId === 'string' ? b.leagueId : 'all',
+      question,
+      options,
+    });
+    return reply.code(201).send({ poll });
+  });
+
+  app.post('/api/commissioner/polls/:id/vote', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const optionIdx = typeof b.optionIdx === 'number' ? b.optionIdx : Number(b.optionIdx);
+    const voterId = typeof b.voterId === 'string' && b.voterId.trim() ? b.voterId.trim() : req.ip || 'web-voter';
+    const poll = store.votePoll(id, voterId, optionIdx);
+    if (!poll) return reply.code(400).send({ error: 'Invalid poll or option' });
+    return reply.send({ poll });
+  });
+
+  app.delete('/api/commissioner/polls/:id', async (req, reply) => {
+    if (!checkPin(req)) return reply.code(403).send({ error: 'Invalid Commissioner PIN' });
+    const { id } = req.params as { id: string };
+    const removed = store.removePoll(id);
+    if (!removed) return reply.code(404).send({ error: 'Poll not found' });
+    return reply.send({ ok: true });
+  });
 }
