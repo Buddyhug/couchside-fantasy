@@ -1,0 +1,70 @@
+# Next agent: start here
+
+*Last updated: Dec 20, 2026, 06:10 UTC, by Claude (thread "Fix Couchside after Gemini's build"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+
+This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
+
+## What Couchside is
+
+It's a fantasy-football companion for live TV.
+- **Bridge** (`bridge/`, Node 24 / TypeScript, Fastify, SQLite): reads Yahoo (and Sleeper) fantasy data and ESPN's NFL scoreboard, then pushes matchups and games to TVs over a WebSocket.
+- **Shield app** (`apps/androidtv/`, Kotlin): the main TV since Dec 11.
+- **Apple TV app** (`apps/tvos/`): paused at Phase 0.
+- **iPhone companion** (`apps/ios/`): has never been compiled successfully yet.
+
+The owner is David (GitHub `Buddyhug`). He has no Mac.
+
+**Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
+
+## State of main (after #72)
+
+- Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).
+- Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). The container can't build Android, because dl.google.com is blocked, so rely on CI.
+- **The bridge is not deployed anywhere yet.** There's no `bridge/.env` on any machine. David creates it himself from `.env.example`, including his own `COMMISSIONER_PIN` and `ADMIN_TOKEN`. Never ask for secret values, and never write `.env`.
+- Recently merged:
+  - #66: admin console, Commissioner's Room and standings now locked.
+  - #67: HANDOFF 4.10/4.11 design notes.
+  - #70: game feed backoff, `feed` stale message, "Scores ● Delayed" on the Shield.
+  - #71: GroupMe webhook off without a secret.
+  - #72: the bridge closes sockets that have gone quiet.
+
+## Open PRs and who owns them
+
+| PR | What | Owner (project thread) | State |
+|---|---|---|---|
+| #68 | HANDOFF ticks only boxes with evidence; iPhone app compiled on a GitHub Mac (`.github/workflows/ios.yml`) | "Make handoff notes honest and build iPhone app" | Draft; waits on the Mac build |
+| #69 | Sleeper projections scored by each league's own rules; Sleeper username per device (`/device/sleeper`) | "Score Sleeper by league rules, multiple users" | Ready |
+| #73 | Follow up to 8 teams and switch between them (HANDOFF 4.10), bridge and Shield | "Follow several fantasy teams at once" | Draft |
+| #74 | `/health` reports the ESPN feed; `npm run check` flags a failing feed | "Fix Couchside after Gemini's build" | Ready, CI running |
+
+**Known collision:** #69 and #73 both add **migration 10** (`sleeper_accounts` and `device_teams`). Whichever merges second must renumber its migration to 11 and update its tests. Migrations are append-only: never edit one that's already on main.
+
+## Rules (non-negotiable)
+
+1. **Green CI before merge.** On Dec 19 many PRs were merged with red CI. Don't repeat that. A failing job gets fixed at its root cause. Never skip, disable or weaken a test to get green. Squash-merge.
+2. **No secrets anywhere.** That covers code, logs, fixtures, commits, PR text and chat: Yahoo client secret and tokens, ESPN `espn_s2`/`SWID`, APNs key, IPTV credentials, M3U URLs with passwords, device tokens, `ADMIN_TOKEN`, `COMMISSIONER_PIN`. Use `.env`, with placeholders only in `.env.example`. Game-day recordings in `bridge/data/recordings/` hold real league data, so never commit them.
+3. **No public hosting.** The bridge runs at home, and phones reach it over Tailscale (HANDOFF §6). Don't add Fly.io, Render, Heroku or other public deploy files. They were removed on purpose in #66. Admin and Commissioner pages stay off unless their token or PIN is set.
+4. **Don't tick HANDOFF boxes without evidence.** A box gets ticked only with a CI job or a dated "tried on <date>" note that proves it. "Built" isn't "verified". Nothing has been tried on a real Sunday with a real league yet.
+5. **Read-only on fantasy providers.** Never change rosters, lineups or anything else on Yahoo, ESPN or Sleeper.
+6. **No unlicensed streams.** Don't add channels, providers or anything that points to or ranks unlicensed streaming services. Couchside ships empty.
+7. **Escape user-written text.** League, team and owner names are user-written: escape them in HTML, and show them as plain text on TVs.
+8. **One module per PR**, with tests that use fixtures in `bridge/test/fixtures/`. Update `docs/bridge-api.md` in the same PR that changes the protocol. When Shield `core` logic that mirrors CouchsideKit changes, change both or note the difference in `apps/androidtv/README.md`.
+9. **The Shield is shared.** Before sending adb keys, check that Couchside is in front (`adb shell dumpsys activity activities | grep mResumedActivity`).
+10. Don't open, merge or push to another thread's PR unless that work is handed to you. Check this table first.
+
+## Next tasks, in order
+
+1. **Land the open PRs** (#74, #69, #73, #68), each once green, sorting out the migration 10 collision.
+2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
+3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
+4. **4.11 provider interface** (`FantasyProvider`) and the player crosswalk (Sleeper's `/players/nfl` seeds it, then name + team + position matching). The backup of Claude's earlier Sleeper crosswalk work is in project files at `couchside/pc-backup-2026-12-20/`.
+5. **ESPN fantasy adapter.** Start with public leagues (league ID only), then private ones (`espn_s2`/`SWID` stored encrypted like Yahoo's token). It needs real ESPN response fixtures in `bridge/test/fixtures/espn/`. The Claude cloud container can't reach `lm-api-reads.fantasy.espn.com` or `site.api.espn.com`, so capture them where the network allows. Open question for David: are his ESPN leagues private?
+6. **Multi-team leftovers** listed in #73 ("Not in this PR"), and multi-team for the iPhone.
+7. **Shield multiview spike**: measure how many streams the Shield decodes at once (HANDOFF 4.7), and record the result with a date.
+
+## Useful facts
+
+- Run bridge tests in a cloud container: clone main, then `cd bridge && npm ci --ignore-scripts && npx vitest run && npx tsc -p tsconfig.json`.
+- `gh pr` and GraphQL may be unavailable in agent sandboxes. Use REST: `gh api repos/Buddyhug/couchside-fantasy/pulls -F draft=true -F body=@file`, and merge with `gh api -X PUT .../pulls/N/merge -f merge_method=squash`.
+- Git on Windows stores LF and checks out CRLF.
+- Replay for demos: `cd bridge && npm run dev -- --replay test/fixtures/sundays/2026-12-10.jsonl.br --demo-league`.
