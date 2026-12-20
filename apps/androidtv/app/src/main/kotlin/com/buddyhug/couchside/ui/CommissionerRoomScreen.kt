@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +52,7 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
     }
 
     val posts = fantasy.commissionerPosts
+    val polls = fantasy.commissionerPolls
     val postUrl = fantasy.settings.address?.trimEnd('/')?.let { "$it/commissioner" }
 
     Box(
@@ -127,6 +129,58 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                             )
+                        }
+                    }
+                }
+            }
+
+            if (polls.isNotEmpty()) {
+                item("polls-hdr") {
+                    Text("🗳️ League Polls (Press OK to Vote)", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                items(polls, key = { "poll:${it.id}" }) { poll ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Palette.panel.copy(alpha = 0.88f))
+                            .padding(20.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(poll.question, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("${poll.totalVotes} votes", color = Palette.mute, fontSize = 12.sp)
+                            }
+                            poll.options.forEachIndexed { idx, opt ->
+                                val count = poll.counts.getOrElse(idx) { 0 }
+                                val frac = if (poll.totalVotes > 0) (count.toFloat() / poll.totalVotes.toFloat()).coerceIn(0f, 1f) else 0f
+                                val pct = (frac * 100).toInt()
+                                Surface(
+                                    onClick = { scope.launch { fantasy.voteCommissionerPoll(poll.id, idx) } },
+                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                                    colors = ClickableSurfaceDefaults.colors(
+                                        containerColor = Color(0x880C111B),
+                                        focusedContainerColor = Palette.panelFocused,
+                                        contentColor = Color.White,
+                                        focusedContentColor = Color.White,
+                                    ),
+                                    border = ClickableSurfaceDefaults.border(
+                                        border = Border(BorderStroke(1.dp, Color(0x22FFFFFF))),
+                                        focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(opt, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("$count ($pct%)", color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(999.dp)).background(Color(0x22FFFFFF))) {
+                                            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Palette.accent))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

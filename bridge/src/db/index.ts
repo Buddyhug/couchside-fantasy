@@ -135,6 +135,28 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 7,
+    name: 'commissioner polls and votes',
+    sql: `
+      -- League polls created in the Commissioner's Room (rule votes, trade vetoes, Game of the Week).
+      CREATE TABLE commissioner_polls (
+        id           TEXT PRIMARY KEY,
+        league_id    TEXT NOT NULL,
+        question     TEXT NOT NULL,
+        options_json TEXT NOT NULL,
+        closed       INTEGER NOT NULL DEFAULT 0,
+        created_at   TEXT NOT NULL
+      );
+      CREATE TABLE commissioner_votes (
+        poll_id    TEXT NOT NULL REFERENCES commissioner_polls (id) ON DELETE CASCADE,
+        voter_id   TEXT NOT NULL,
+        option_idx INTEGER NOT NULL,
+        voted_at   TEXT NOT NULL,
+        PRIMARY KEY (poll_id, voter_id)
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

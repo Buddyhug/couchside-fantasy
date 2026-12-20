@@ -87,4 +87,45 @@ describe("Commissioner's Room", () => {
     await app.close();
     db.close();
   });
+
+  it('creates polls, records & updates votes, and deletes polls', async () => {
+    const db = tempDb();
+    const app = await buildApp({ config: { logLevel: 'silent' }, db });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/commissioner/polls',
+      payload: { question: 'Move trade deadline?', options: ['Yes', 'No'] },
+    });
+    expect(created.statusCode).toBe(201);
+    const pollId = (created.json() as { poll: { id: string } }).poll.id;
+
+    const v1 = await app.inject({
+      method: 'POST',
+      url: `/api/commissioner/polls/${pollId}/vote`,
+      payload: { voterId: 'team-1', optionIdx: 0 },
+    });
+    expect(v1.statusCode).toBe(200);
+    expect((v1.json() as { poll: { counts: number[]; totalVotes: number } }).poll).toMatchObject({
+      counts: [1, 0],
+      totalVotes: 1,
+    });
+
+    // Changing vote updates rather than double-counting
+    const v2 = await app.inject({
+      method: 'POST',
+      url: `/api/commissioner/polls/${pollId}/vote`,
+      payload: { voterId: 'team-1', optionIdx: 1 },
+    });
+    expect((v2.json() as { poll: { counts: number[]; totalVotes: number } }).poll).toMatchObject({
+      counts: [0, 1],
+      totalVotes: 1,
+    });
+
+    const del = await app.inject({ method: 'DELETE', url: `/api/commissioner/polls/${pollId}` });
+    expect(del.statusCode).toBe(200);
+
+    await app.close();
+    db.close();
+  });
 });
