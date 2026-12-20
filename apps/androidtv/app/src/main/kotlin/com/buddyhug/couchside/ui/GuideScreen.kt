@@ -56,7 +56,11 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.channels.EditedChannelList
+import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyState
+import com.buddyhug.couchside.core.fantasy.GameStakes
+import com.buddyhug.couchside.core.fantasy.GameStatus
+import com.buddyhug.couchside.core.fantasy.GuideStakes
 import com.buddyhug.couchside.core.guide.GuideCell
 import com.buddyhug.couchside.core.guide.GuideFocus
 import com.buddyhug.couchside.core.guide.GuideGrid
@@ -84,6 +88,9 @@ private val CELL_GAP = 5.dp
 /** How much of the timeline shows at once. */
 private val SPAN: Duration = Duration.ofHours(2)
 
+/** How far Rewind and Fast-forward move along the timeline. */
+private val JUMP: Duration = Duration.ofHours(1)
+
 /**
  * The guide: a folder's channels, or a source's favorites, as they were
  * edited, down the side, and their programs along a timeline from the half
@@ -91,6 +98,10 @@ private val SPAN: Duration = Duration.ofHours(2)
  * programs, and the grid moves itself: its cells are as wide as their
  * programs, so Compose's own focus search would wander between rows. The
  * focused program's details show at the top, and OK plays its channel.
+ * Channel Up/Down (or Page Up/Down, or the shoulder buttons) page through
+ * the channels, and Rewind/Fast-forward jump an hour along the timeline.
+ * Channels showing a game, and the game's program cells, are tagged with
+ * how many of the followed teams' starters are in it ([GuideStakes]).
  */
 @Composable
 fun GuideScreen(
@@ -183,7 +194,7 @@ fun GuideScreen(
                     )
                 }
                 Text(
-                    "OK Watch  ·  ←/→ Timeline  ·  ↑/↓ Channels",
+                    "OK Watch  ·  ←/→ Timeline  ·  ↑/↓ Channels  ·  CH± Page  ·  ⏪/⏩ Hour",
                     color = Palette.mute,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -280,9 +291,20 @@ private fun GuideGridView(
         screen.focusTime.value = next.time
     }
 
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (focus().row - 2).coerceAtLeast(0))
+
+    // A page is the rows on screen less one, so the row focused last stays in sight.
+    fun pageRows(): Int = (listState.layoutInfo.visibleItemsInfo.size - 1).coerceAtLeast(1)
+
+    fun jump(by: Duration) = focus().let { move(GuideGrid.jump(cellsOf(it.row), it, by, from, to), sideways = true) }
+
     fun handle(event: KeyEvent): Boolean {
         val down = event.type == KeyEventType.KeyDown
         when (event.key) {
+            Key.ChannelUp, Key.PageUp, Key.ButtonL1 -> if (down) move(GuideGrid.page(focus(), -pageRows(), channels.size), sideways = false)
+            Key.ChannelDown, Key.PageDown, Key.ButtonR1 -> if (down) move(GuideGrid.page(focus(), pageRows(), channels.size), sideways = false)
+            Key.MediaRewind -> if (down) jump(JUMP.negated())
+            Key.MediaFastForward -> if (down) jump(JUMP)
             Key.DirectionLeft -> if (down) focus().let { move(GuideGrid.left(cellsOf(it.row), it), sideways = true) }
             Key.DirectionRight -> if (down) focus().let { move(GuideGrid.right(cellsOf(it.row), it), sideways = true) }
             Key.DirectionUp -> if (down) move(GuideGrid.vertical(focus(), -1, channels.size), sideways = false)
@@ -308,26 +330,39 @@ private fun GuideGridView(
             // Gone before it could take focus.
         }
     }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (focus.row - 2).coerceAtLeast(0))
     // The focused row stays third from the top, where it can.
     LaunchedEffect(focus.row) { listState.scrollToItem((focus.row - 2).coerceAtLeast(0)) }
 
-    fun fantasyBadgeFor(channelId: String): Pair<String, Boolean>? {
-        val matchup = fantasyState.matchup ?: return null
-        val match = fantasyState.matches.firstOrNull { it.channelId == channelId } ?: return null
-        val game = fantasyState.game(match.gameId)
-        val mine = matchup.me.startersIn(match.gameId).size
-        val opp = matchup.opp.startersIn(match.gameId).size
-        if (mine == 0 && opp == 0 && game?.redZone != true) return null
-        val label = buildString {
-            if (game?.redZone == true) append("🔴 RZ ")
-            else append("🏈 ")
-            if (mine > 0) append("$mine YOURS")
-            if (mine > 0 && opp > 0) append(" · ")
-            if (opp > 0) append("$opp OPP")
-        }.trim()
-        return label to (game?.redZone == true)
+    // What each of the week's games means to the followed teams, all of them counted.
+    val stakesByGame = remember(
+        fantasyState.games,
+        fantasyState.matchup,
+        fantasyState.matches,
+        fantasyState.teams,
+        fantasyState.activeTeamKey,
+    ) {
+        GuideStakes.byGame(
+            FantasyGuide.cards(
+                fantasyState.games.values,
+                fantasyState.matchup,
+                fantasyState.matches,
+                fantasyState.teams,
+                fantasyState.activeTeamKey,
+            ),
+        ).filterValues { it.matters && it.game.status != GameStatus.Final }
     }
+
+    // The game the bridge matched to a channel on this source that matters most, if any.
+    fun channelStakes(channel: LiveChannel): GameStakes? =
+        fantasyState.matches
+            .filter { FantasyGuide.sourceMatches(it.sourceId, source.kind, source.id) && channel.matchesBridge(it) }
+            .mapNotNull { stakesByGame[it.gameId] }
+            .maxByOrNull { it.yours * 3 + it.theirs + if (it.game.redZone) 4 else 0 }
+
+    val focusedStakes = focusedCell?.program
+        ?.let { GuideStakes.gameFor(it, stakesByGame.values.map(GameStakes::game)) }
+        ?.let { stakesByGame[it.id] }
+        ?: channelStakes(channels[focus.row])
 
     Column(Modifier.fillMaxSize().focusRequester(requester).focusable().onKeyEvent(::handle)) {
         ProgramDetails(
@@ -336,7 +371,7 @@ private fun GuideGridView(
             now,
             times,
             zone,
-            fantasyBadge = fantasyBadgeFor(channels[focus.row].id),
+            stakes = focusedStakes,
         )
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val timeline = maxWidth - CHANNEL_WIDTH - CHANNEL_GAP
@@ -363,11 +398,23 @@ private fun GuideGridView(
                             now = now,
                             numbered = numbered,
                             times = times,
-                            fantasyBadge = fantasyBadgeFor(channel.id),
+                            channelStakes = channelStakes(channel),
+                            stakesByGame = stakesByGame,
                             onPrograms = { programs[channel.id] = it },
                         )
                     }
                 }
+            }
+            // NOW, as a line down the whole grid, under the ruler's mark.
+            if (now >= viewStart && now < viewStart.plus(SPAN)) {
+                Box(
+                    Modifier
+                        .padding(top = 30.dp)
+                        .offset(x = CHANNEL_WIDTH + CHANNEL_GAP + minute * minutes(viewStart, now) - 1.dp)
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(Palette.accent.copy(alpha = 0.55f)),
+                )
             }
         }
     }
@@ -381,9 +428,11 @@ private fun ProgramDetails(
     now: Instant,
     times: DateTimeFormatter,
     zone: ZoneId,
-    fantasyBadge: Pair<String, Boolean>? = null,
+    stakes: GameStakes? = null,
 ) {
     val program = cell?.program
+    val stakesLabel = GuideStakes.label(stakes)
+    val hot = stakes?.game?.redZone == true
     val isLive = program != null && program.start <= now && now < program.end
     val progress = if (isLive) {
         (minutes(program.start, now) / minutes(program.start, program.end).coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -449,15 +498,15 @@ private fun ProgramDetails(
                         Text("·", color = Palette.dim, fontSize = 13.sp)
                         Text(whenText(cell, now, times, zone), color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
-                    if (fantasyBadge != null) {
+                    if (stakesLabel != null) {
                         Text(
-                            fantasyBadge.first,
-                            color = if (fantasyBadge.second) Color.White else Color.Black,
+                            stakesLabel,
+                            color = if (hot) Color.White else Color.Black,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (fantasyBadge.second) Palette.hot else Palette.gold)
+                                .background(if (hot) Palette.hot else Palette.gold)
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
@@ -563,7 +612,8 @@ private fun GuideRow(
     now: Instant,
     numbered: Boolean,
     times: DateTimeFormatter,
-    fantasyBadge: Pair<String, Boolean>? = null,
+    channelStakes: GameStakes?,
+    stakesByGame: Map<String, GameStakes>,
     onPrograms: (List<GuideProgram>) -> Unit,
 ) {
     val guide by rememberGuide(model, source, channel)
@@ -571,6 +621,12 @@ private fun GuideRow(
     LaunchedEffect(programs) { programs?.let(onPrograms) }
     val rowCells = remember(programs, from, to) { GuideGrid.cells(programs.orEmpty(), from, to, zone) }
     val focusedIndex = focusedTime?.let { GuideGrid.cellAt(rowCells, it) } ?: -1
+    // Which cells are a game that matters, by the guide's words and the game's kickoff.
+    val cellStakes = remember(rowCells, stakesByGame) {
+        val games = stakesByGame.values.map(GameStakes::game)
+        rowCells.map { cell -> cell.program?.let { GuideStakes.gameFor(it, games) }?.let { stakesByGame[it.id] } }
+    }
+    val channelLabel = GuideStakes.label(channelStakes)
     val shape = RoundedCornerShape(14.dp)
     val rowFocused = focusedTime != null
 
@@ -622,10 +678,10 @@ private fun GuideRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (fantasyBadge != null) {
+                if (channelLabel != null) {
                     Text(
-                        fantasyBadge.first,
-                        color = if (fantasyBadge.second) Palette.hot else Palette.gold,
+                        channelLabel,
+                        color = if (channelStakes?.game?.redZone == true) Palette.hot else Palette.gold,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
@@ -644,6 +700,7 @@ private fun GuideRow(
                 ProgramCell(
                     cell,
                     focused = index == focusedIndex,
+                    stakes = cellStakes.getOrNull(index),
                     now = now,
                     times = times,
                     inset = (-x).coerceAtLeast(0.dp),
@@ -665,11 +722,14 @@ private fun GuideRow(
 private fun ProgramCell(
     cell: GuideCell,
     focused: Boolean,
+    stakes: GameStakes?,
     now: Instant,
     times: DateTimeFormatter,
     inset: Dp,
     modifier: Modifier,
 ) {
+    val stakesLabel = GuideStakes.label(stakes)
+    val tint = if (stakes?.game?.redZone == true) Palette.hot else Palette.gold
     val shape = RoundedCornerShape(12.dp)
     val program = cell.program
     val isLive = program != null && cell.start <= now && now < cell.end
@@ -685,10 +745,25 @@ private fun ProgramCell(
             .background(bgColor)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Palette.accent else Color(0x1CFFFFFF),
+                color = when {
+                    focused -> Palette.accent
+                    stakesLabel != null -> tint.copy(alpha = 0.55f)
+                    else -> Color(0x1CFFFFFF)
+                },
                 shape = shape,
             ),
     ) {
+        if (stakesLabel != null) {
+            // A game with the followed teams' players in it: a stripe down its start.
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = inset)
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(tint),
+            )
+        }
         if (program != null) {
             Column(Modifier.align(Alignment.CenterStart).padding(start = 12.dp + inset, end = 8.dp)) {
                 Text(
@@ -709,6 +784,16 @@ private fun ProgramCell(
                         fontSize = 11.sp,
                         maxLines = 1,
                     )
+                    if (stakesLabel != null) {
+                        Text(
+                            stakesLabel,
+                            color = tint,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             if (isLive) {

@@ -145,6 +145,31 @@ object GuideGrid {
     }
 
     /**
+     * The focus after Channel Up/Down or a page key: [by] rows up (negative)
+     * or down, stopping at the first or last of [rows], at the same moment.
+     * Null when it's already there, so nothing moves.
+     */
+    fun page(focus: GuideFocus, by: Int, rows: Int): GuideFocus? {
+        if (rows <= 0) return null
+        val row = (focus.row + by).coerceIn(0, rows - 1)
+        return if (row == focus.row) null else focus.copy(row = row)
+    }
+
+    /**
+     * The focus after Fast-forward ([by] positive) or Rewind: the cell
+     * [by] later or earlier in the same row, kept inside the grid, from
+     * [from] to [to]. The focus's moment becomes that cell's start, as Left
+     * and Right do. Null when it would stay on the same cell.
+     */
+    fun jump(cells: List<GuideCell>, focus: GuideFocus, by: Duration, from: Instant, to: Instant): GuideFocus? {
+        if (cells.isEmpty() || from >= to) return null
+        val target = focus.time.plus(by).coerceIn(from, to.minusMillis(1))
+        val now = cellAt(cells, focus.time)
+        val next = cellAt(cells, target)
+        return if (next == now) null else focus.copy(time = cells[next].start)
+    }
+
+    /**
      * Where the visible part of the timeline, [span] long, starts once Left
      * or Right puts the focus on [cell], from where it started before,
      * [view]. It stays put while the cell starts inside it, short of its
