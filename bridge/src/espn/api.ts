@@ -110,7 +110,7 @@ export type EspnLeague = {
     name?: string;
     rosterSettings?: { lineupSlotCounts?: Record<string, number> };
     scheduleSettings?: { matchupPeriodCount?: number; matchupPeriods?: Record<string, number[]> };
-    scoringSettings?: { scoringItems?: { statId: number; points?: number }[] };
+    scoringSettings?: { scoringItems?: { statId: number; points?: number; pointsOverrides?: Record<string, number> }[] };
   };
 };
 
