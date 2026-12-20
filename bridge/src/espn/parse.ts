@@ -40,13 +40,100 @@ export function ownerName(league: EspnLeague, team: EspnTeam): string | undefine
 const RECEPTION_STAT = 53;
 /** ESPN's lineup slot for the OP (offensive player, so QBs too): its superflex. */
 const OP_SLOT = '7';
+/** ESPN's position/slot key for D/ST in `pointsOverrides`. */
+const DST_OVERRIDE = '16';
 
-/** The reception points and superflex flag the scoring label is made from. */
+/**
+ * Maps ESPN's numeric `statId` to Sleeper's stat key(s) used by `scoreByRules`
+ * (src/projections/sleeper.ts). ESPN's 0–39 yard field goal stat (80) covers
+ * Sleeper's three buckets below 40 yards.
+ */
+const ESPN_TO_SLEEPER_STATS: Readonly<Record<number, readonly string[]>> = {
+  // Passing
+  1: ['pass_cmp'],
+  2: ['pass_inc'],
+  3: ['pass_yd'],
+  4: ['pass_td'],
+  19: ['pass_2pt'],
+  20: ['pass_int'],
+  // Rushing
+  23: ['rush_att'],
+  24: ['rush_yd'],
+  25: ['rush_td'],
+  26: ['rush_2pt'],
+  // Receiving
+  42: ['rec_yd'],
+  43: ['rec_td'],
+  44: ['rec_2pt'],
+  53: ['rec'],
+  // Fumbles & return TDs
+  63: ['fum_rec_td'],
+  72: ['fum_lost'],
+  73: ['fum'],
+  101: ['st_td'],
+  102: ['st_td'],
+  // Kicking
+  74: ['fgm_50p'],
+  77: ['fgm_40_49'],
+  80: ['fgm_0_19', 'fgm_20_29', 'fgm_30_39'],
+  85: ['fgmiss'],
+  86: ['xpm'],
+  88: ['xpmiss'],
+};
+
+/** D/ST stats where ESPN often puts `points: 0` and the real value in `pointsOverrides["16"]`. */
+const ESPN_DST_STATS: Readonly<Record<number, readonly string[]>> = {
+  89: ['pts_allow_0'],
+  90: ['pts_allow_1_6'],
+  91: ['pts_allow_7_13'],
+  92: ['pts_allow_14_20'],
+  93: ['def_td'],
+  95: ['int'],
+  96: ['fum_rec'],
+  97: ['blk_kick'],
+  98: ['safe'],
+  99: ['sack'],
+  103: ['def_td'],
+  104: ['def_td'],
+};
+
+/**
+ * Translates ESPN's `mSettings` scoring items into Sleeper-keyed `scoringRules`
+ * so `SleeperProjectionSource` scores projected stats under this league's own rules.
+ */
+export function espnScoringRules(league: EspnLeague): Record<string, number> {
+  const items = league.settings?.scoringSettings?.scoringItems ?? [];
+  const rules: Record<string, number> = {};
+  for (const item of items) {
+    const offensiveKeys = ESPN_TO_SLEEPER_STATS[item.statId];
+    if (offensiveKeys) {
+      const pts = item.points;
+      if (typeof pts === 'number' && Number.isFinite(pts)) {
+        for (const key of offensiveKeys) rules[key] = pts;
+      }
+      continue;
+    }
+    const dstKeys = ESPN_DST_STATS[item.statId];
+    if (dstKeys) {
+      const override = item.pointsOverrides?.[DST_OVERRIDE];
+      const pts = typeof override === 'number' && Number.isFinite(override) ? override : item.points;
+      if (typeof pts === 'number' && Number.isFinite(pts)) {
+        for (const key of dstKeys) rules[key] = pts;
+      }
+    }
+  }
+  return rules;
+}
+
+/** The reception points, superflex flag, and full scoring rules (when ESPN sent mSettings). */
 export function leagueSettings(league: EspnLeague): LeagueSettings {
   const items = league.settings?.scoringSettings?.scoringItems ?? [];
   const receptionPoints = items.find((i) => i.statId === RECEPTION_STAT)?.points ?? 0;
   const superflex = (league.settings?.rosterSettings?.lineupSlotCounts?.[OP_SLOT] ?? 0) > 0;
-  return { receptionPoints, superflex };
+  const scoringRules = espnScoringRules(league);
+  return Object.keys(scoringRules).length > 0
+    ? { receptionPoints, superflex, scoringRules }
+    : { receptionPoints, superflex };
 }
 
 /** ESPN's lineup slots, as the protocol names them. IDP slots keep ESPN's names. */
