@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { espnS2Schema, swidSchema, type EspnCookies } from './espn/cookies.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -69,6 +70,9 @@ export const envSchema = z.object({
   APNS_ENV: z.enum(['development', 'production']).default('development'),
   // Phase 5 extras: Sleeper public read-only league & smart-light TD webhook
   SLEEPER_USERNAME: z.string().optional(),
+  // ESPN sign-in cookies for private ESPN leagues, used by devices that haven't set their own.
+  ESPN_S2: espnS2Schema.optional(),
+  ESPN_SWID: swidSchema.optional(),
   LIGHTS_WEBHOOK_URL: sourceUrl.optional(),
   LIGHTS_MIN_POINTS: z.coerce.number().min(0.1).max(50).default(4.0),
   // Optional GroupMe two-way chat bridge (webhook and/or LAN polling)
@@ -106,6 +110,8 @@ export type Config = {
     env: 'development' | 'production';
   };
   sleeperUsername: string | undefined;
+  /** ESPN_S2 + ESPN_SWID: private ESPN leagues for every device without its own cookies. Secret. */
+  espnCookies: EspnCookies | undefined;
   lights: {
     webhookUrl: string | undefined;
     minPoints: number;
@@ -144,6 +150,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
 
   const e = result.data;
+  if (Boolean(e.ESPN_S2) !== Boolean(e.ESPN_SWID)) {
+    throw new ConfigError(`Invalid bridge configuration (check .env):\n  ${e.ESPN_S2 ? 'ESPN_SWID' : 'ESPN_S2'}: needed with ${e.ESPN_S2 ? 'ESPN_S2' : 'ESPN_SWID'}`);
+  }
   return {
     host: e.HOST,
     port: e.PORT,
@@ -166,6 +175,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       env: e.APNS_ENV,
     },
     sleeperUsername: e.SLEEPER_USERNAME,
+    espnCookies: e.ESPN_S2 && e.ESPN_SWID ? { espnS2: e.ESPN_S2, swid: e.ESPN_SWID } : undefined,
     lights: {
       webhookUrl: e.LIGHTS_WEBHOOK_URL,
       minPoints: e.LIGHTS_MIN_POINTS,

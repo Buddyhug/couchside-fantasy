@@ -67,6 +67,8 @@ describe('loadConfig', () => {
       SESSION_SECRET: 'too-short-secret',
       M3U_URL: 'ftp://made-up-user:made-up-pass@iptv.example/get.php',
       XMLTV_URL: 'not a link, made-up-pass',
+      ESPN_S2: 'made-up-espn-s2-value; with a semicolon',
+      ESPN_SWID: 'made-up-swid',
     };
     let message = '';
     try {
@@ -82,6 +84,27 @@ describe('loadConfig', () => {
   });
 });
 
+describe('ESPN cookies', () => {
+  const S2 = 'AEBmadeUpEspnS2Value%2Bnot%2Freal%3DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  it('takes ESPN_S2 and ESPN_SWID together, as ESPN writes SWID', () => {
+    expect(loadConfig({ ESPN_S2: S2, ESPN_SWID: '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' }).espnCookies).toEqual({
+      espnS2: S2,
+      swid: '{0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}',
+    });
+    expect(loadConfig({}).espnCookies).toBeUndefined();
+  });
+
+  it('refuses one without the other, without echoing it', () => {
+    expect(() => loadConfig({ ESPN_S2: S2 })).toThrow(/ESPN_SWID: needed with ESPN_S2/);
+    try {
+      loadConfig({ ESPN_S2: S2 });
+    } catch (err) {
+      expect((err as Error).message).not.toContain(S2);
+    }
+    expect(() => loadConfig({ ESPN_SWID: '{0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}' })).toThrow(/ESPN_S2: needed with ESPN_SWID/);
+  });
+});
+
 describe('.env.example', () => {
   it('lists exactly the variables the bridge reads', () => {
     expect(Object.keys(readEnvExample()).sort()).toEqual(Object.keys(envSchema.shape).sort());
@@ -91,7 +114,7 @@ describe('.env.example', () => {
     const env = readEnvExample();
     expect(() => loadConfig(env)).not.toThrow();
     const guides = ['XTREAM_SERVER', 'XTREAM_USERNAME', 'XTREAM_PASSWORD', 'M3U_URL', 'XMLTV_URL'];
-    for (const secret of ['TOKEN_ENCRYPTION_KEY', 'YAHOO_CLIENT_SECRET', 'SESSION_SECRET', 'APNS_KEY_P8_BASE64', ...guides]) {
+    for (const secret of ['TOKEN_ENCRYPTION_KEY', 'YAHOO_CLIENT_SECRET', 'SESSION_SECRET', 'APNS_KEY_P8_BASE64', 'ESPN_S2', 'ESPN_SWID', ...guides]) {
       expect(env[secret], secret).toBe('');
     }
   });

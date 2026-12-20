@@ -38,8 +38,8 @@ function sleeperSection(form: SleeperForm): string {
   );
 }
 
-/** One team to pick on the ESPN step: ESPN's team number, its name and its manager's. */
-export type EspnTeamChoice = { team: number; name: string; owner: string | null };
+/** One team to pick on the ESPN step: ESPN's team number, its name and its manager's. `mine` when the device's ESPN cookies say it's theirs. */
+export type EspnTeamChoice = { team: number; name: string; owner: string | null; mine?: boolean };
 
 /**
  * The optional ESPN step after a sign-in (docs/bridge-api.md, Pairing): a public ESPN league
@@ -54,7 +54,27 @@ export type EspnForm = {
   typed?: string;
   picking?: { league: string; name: string | null; teams: readonly EspnTeamChoice[] };
   saved?: readonly string[];
+  /** Private leagues: `ask` shows optional espn_s2 and SWID boxes, `saved` says they're kept, `off` neither. */
+  cookies?: 'ask' | 'saved' | 'off';
 };
+
+/**
+ * The optional boxes for a private league's cookies. They're never filled in from the
+ * server: a value typed once is kept, sealed, and never shown again.
+ */
+function cookieFields(state: EspnForm['cookies']): string {
+  if (state === 'saved') return '<p class="done">Your ESPN sign-in is saved for this TV, so private leagues you\'re in can be read.</p>';
+  if (state !== 'ask') return '';
+  return (
+    '<details><summary>Private league?</summary>' +
+    '<p>Couchside reads a private league with your ESPN sign-in cookies. On a computer signed in to espn.com, open the browser\'s developer tools, then Application (or Storage), Cookies, espn.com, and copy espn_s2 and SWID. They\'re kept encrypted on your bridge and only ever sent to ESPN.</p>' +
+    '<label for="espn_s2">espn_s2</label>' +
+    '<input class="name" id="espn_s2" name="espn_s2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="2000">' +
+    '<label for="swid">SWID</label>' +
+    '<input class="name" id="swid" name="swid" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="{XXXXXXXX-XXXX-…}">' +
+    '</details>'
+  );
+}
 
 function espnSection(form: EspnForm): string {
   const saved = form.saved ?? [];
@@ -66,8 +86,8 @@ function espnSection(form: EspnForm): string {
     const choices = teams
       .map(
         (t, i) =>
-          `<label class="team"><input type="radio" name="team" value="${t.team}"${i === 0 ? ' required' : ''}>` +
-          `<span>${escapeHtml(t.name)}${t.owner ? ` <span class="owner">${escapeHtml(t.owner)}</span>` : ''}</span></label>`,
+          `<label class="team"><input type="radio" name="team" value="${t.team}"${i === 0 ? ' required' : ''}${t.mine ? ' checked' : ''}>` +
+          `<span>${escapeHtml(t.name)}${t.owner ? ` <span class="owner">${escapeHtml(t.owner)}</span>` : ''}${t.mine ? ' <span class="owner">(yours on ESPN)</span>' : ''}</span></label>`,
       )
       .join('');
     return (
@@ -80,11 +100,14 @@ function espnSection(form: EspnForm): string {
     `<section><h2>${saved.length ? 'ESPN' : 'On ESPN too?'}</h2>${done}` +
     (saved.length
       ? '<p>Add another ESPN league, or close this page.</p>'
-      : "<p>Paste your ESPN league's link, or type its ID, and pick your team. Couchside reads public ESPN leagues, so there's no sign-in. You can skip this, or add it later in the TV's Teams menu.</p>") +
+      : form.cookies === 'ask' || form.cookies === 'saved'
+        ? "<p>Paste your ESPN league's link, or type its ID, and pick your team. A public league needs no sign-in. You can skip this, or add it later in the TV's Teams menu.</p>"
+        : "<p>Paste your ESPN league's link, or type its ID, and pick your team. Couchside reads public ESPN leagues, so there's no sign-in. You can skip this, or add it later in the TV's Teams menu.</p>") +
     problem +
     `<form method="post" action="${escapeHtml(form.action)}">${ticket}` +
     '<label for="league">ESPN league ID or link</label>' +
     `<input class="name" id="league" name="league" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="300" inputmode="url" value="${escapeHtml(form.typed ?? '')}">` +
+    cookieFields(form.cookies) +
     '<button type="submit">Find the league</button></form></section>'
   );
 }

@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import type { MatchupReader } from '../live/hub.js';
 import { scoringLabel } from '../yahoo/leagues.js';
 import type { ScoreboardMatchup, YahooMatchup } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
 import type { EspnFollow } from './accounts.js';
+import { cookieHeader, type EspnCookies } from './cookies.js';
 import { EspnApiError, type EspnFantasyApi, type EspnLeague } from './api.js';
 import { espnLeagueId, espnTeamId, leagueSettings, matchupOf, parseTeamId, rawLeagueId } from './parse.js';
 
@@ -10,6 +12,8 @@ export type EspnLeaguesDeps = {
   api: Pick<EspnFantasyApi, 'league' | 'boxscores'>;
   /** The ESPN leagues a device added, with its team in each (PUT /device/espn). */
   follows: (deviceId: string) => EspnFollow[];
+  /** A device's ESPN cookies, for private leagues (PUT /device/espn/cookies). Sent on every read for that device. */
+  cookiesFor?: (deviceId: string) => EspnCookies | undefined;
   now?: () => number;
   /** The NFL season to read, such as "2026". By default, from the date: January and February belong to the season before. */
   season?: () => string;
@@ -43,10 +47,13 @@ export function currentPeriod(league: EspnLeague): { week: number; matchupPeriod
 }
 
 /**
- * Public ESPN leagues behind the bridge's `MatchupReader` (HANDOFF 4.11). A device adds a
- * league by its ID and picks its team (PUT /device/espn): without ESPN's cookies the bridge
- * can't tell which team is the person's. IDs start with `espn:` so they never collide with
- * Yahoo's or Sleeper's. Private leagues need `espn_s2`/`SWID` and aren't read yet.
+ * ESPN leagues behind the bridge's `MatchupReader` (HANDOFF 4.11). A device adds a league by
+ * its ID and picks its team (PUT /device/espn). Public leagues are read without cookies;
+ * a device that set its `espn_s2`/`SWID` (PUT /device/espn/cookies) has them sent on its
+ * reads, which opens private leagues it's in. Reads with a device's cookies are kept apart
+ * from reads with other sign-ins and from public reads, so one sign-in never shows a private
+ * league to a device without it.
+ * IDs start with `espn:` so they never collide with Yahoo's or Sleeper's.
  */
 export class EspnLeagues implements MatchupReader {
   readonly #leagues = new Map<string, Cached<EspnLeague>>();
@@ -62,14 +69,24 @@ export class EspnLeagues implements MatchupReader {
     return this.deps.season?.() ?? nflSeason(this.#now());
   }
 
-  /** The league's name, teams, settings and current week, kept for a while. */
-  read(leagueId: string): Promise<EspnLeague> {
+  /**
+   * Whose read this is, for the caches: the ESPN sign-in it carries (a hash of the cookies, so
+   * new cookies read afresh and devices on one sign-in share), else everyone's public read.
+   */
+  #scope(deviceId: string | undefined): { cookies: EspnCookies | undefined; scope: string } {
+    const cookies = deviceId ? this.deps.cookiesFor?.(deviceId) : undefined;
+    return { cookies, scope: cookies ? `signin:${createHash('sha256').update(cookieHeader(cookies)).digest('hex').slice(0, 16)}` : 'public' };
+  }
+
+  /** The league's name, teams, settings and current week, kept for a while. With a device, read with its cookies if it has them. */
+  read(leagueId: string, deviceId?: string): Promise<EspnLeague> {
     const season = this.#season();
-    const key = `${season}:${leagueId}`;
+    const { cookies, scope } = this.#scope(deviceId);
+    const key = `${scope}:${season}:${leagueId}`;
     const ttl = this.deps.leagueTtlMs ?? LEAGUE_TTL_MS;
     const hit = this.#leagues.get(key);
     if (hit && this.#now() - hit.at < ttl) return hit.value;
-    const value = this.deps.api.league(season, leagueId);
+    const value = cookies ? this.deps.api.league(season, leagueId, cookies) : this.deps.api.league(season, leagueId);
     this.#leagues.set(key, { at: this.#now(), value });
     // A failed read isn't kept: the next poll asks again.
     value.catch(() => {
@@ -78,13 +95,16 @@ export class EspnLeagues implements MatchupReader {
     return value;
   }
 
-  #boxscore(leagueId: string, week: number, matchupPeriodId: number): Promise<EspnLeague> {
+  #boxscore(deviceId: string, leagueId: string, week: number, matchupPeriodId: number): Promise<EspnLeague> {
     const season = this.#season();
-    const key = `${season}:${leagueId}:${week}:${matchupPeriodId}`;
+    const { cookies, scope } = this.#scope(deviceId);
+    const key = `${scope}:${season}:${leagueId}:${week}:${matchupPeriodId}`;
     const hit = this.#boxscores.get(key);
     if (hit && this.#now() - hit.at < BOXSCORE_TTL_MS) return hit.value;
     for (const [k, v] of this.#boxscores) if (this.#now() - v.at >= BOXSCORE_TTL_MS) this.#boxscores.delete(k);
-    const value = this.deps.api.boxscores(season, leagueId, week, matchupPeriodId);
+    const value = cookies
+      ? this.deps.api.boxscores(season, leagueId, week, matchupPeriodId, cookies)
+      : this.deps.api.boxscores(season, leagueId, week, matchupPeriodId);
     this.#boxscores.set(key, { at: this.#now(), value });
     value.catch(() => {
       if (this.#boxscores.get(key)?.value === value) this.#boxscores.delete(key);
@@ -111,7 +131,7 @@ export class EspnLeagues implements MatchupReader {
    */
   async leagues(deviceId: string): Promise<LeagueInfo[]> {
     const follows = this.deps.follows(deviceId);
-    const results = await Promise.allSettled(follows.map((f) => this.read(f.leagueId)));
+    const results = await Promise.allSettled(follows.map((f) => this.read(f.leagueId, deviceId)));
     const out: LeagueInfo[] = [];
     let firstError: unknown;
     results.forEach((r, i) => {
@@ -129,13 +149,13 @@ export class EspnLeagues implements MatchupReader {
     const raw = rawLeagueId(leagueId);
     const follow = raw ? this.deps.follows(deviceId).find((f) => f.leagueId === raw) : undefined;
     if (!follow) return undefined;
-    return this.#info(await this.read(follow.leagueId), follow.teamId);
+    return this.#info(await this.read(follow.leagueId, deviceId), follow.teamId);
   }
 
-  async #matchup(teamId: string, week?: number) {
+  async #matchup(deviceId: string, teamId: string, week?: number) {
     const team = parseTeamId(teamId);
     if (!team) throw new EspnApiError(`Not an ESPN team: ${teamId}`, 'unexpected');
-    const league = await this.read(team.leagueId);
+    const league = await this.read(team.leagueId, deviceId);
     const current = currentPeriod(league);
     const wanted = week ?? current.week;
     const periods = league.settings?.scheduleSettings?.matchupPeriods ?? {};
@@ -143,20 +163,20 @@ export class EspnLeagues implements MatchupReader {
       wanted === current.week
         ? current.matchupPeriodId
         : Number(Object.entries(periods).find(([, weeks]) => weeks.includes(wanted))?.[0] ?? wanted);
-    const box = await this.#boxscore(team.leagueId, wanted, matchupPeriodId);
+    const box = await this.#boxscore(deviceId, team.leagueId, wanted, matchupPeriodId);
     return matchupOf(box, league.teams ?? [], team.teamId, wanted, matchupPeriodId, league.settings?.scheduleSettings?.matchupPeriodCount);
   }
 
-  async scoreboard(_deviceId: string, _leagueId: string, teamId: string): Promise<ScoreboardMatchup | null> {
-    const found = await this.#matchup(teamId);
+  async scoreboard(deviceId: string, _leagueId: string, teamId: string): Promise<ScoreboardMatchup | null> {
+    const found = await this.#matchup(deviceId, teamId);
     if (!found) return null;
     const { roster: _me, ...me } = found.me;
     const { roster: _opp, ...opp } = found.opp;
     return { ...found, me, opp };
   }
 
-  async rosters(_deviceId: string, board: ScoreboardMatchup): Promise<YahooMatchup> {
-    const found = await this.#matchup(board.me.teamId, board.week);
+  async rosters(deviceId: string, board: ScoreboardMatchup): Promise<YahooMatchup> {
+    const found = await this.#matchup(deviceId, board.me.teamId, board.week);
     if (!found || found.opp.teamId !== board.opp.teamId) {
       return { ...board, me: { ...board.me, roster: [] }, opp: { ...board.opp, roster: [] } };
     }

@@ -30,6 +30,7 @@ import { espnProvider, sleeperProvider, yahooProvider } from './providers/adapte
 import { EspnLeagues } from './espn/adapter.js';
 import { EspnFantasyApi } from './espn/api.js';
 import { EspnLeagueStore, espnLeagueInputSchema } from './espn/accounts.js';
+import { EspnCookieStore, espnCookiesSchema } from './espn/cookies.js';
 import { listEspnTeams, registerEspnRoutes, saveEspnLeague } from './espn/routes.js';
 import { Providers } from './providers/registry.js';
 import { SleeperAccountStore } from './sleeper/accounts.js';
@@ -61,6 +62,7 @@ export type AppDeps = {
         | 'yahoo'
         | 'apns'
         | 'sleeperUsername'
+        | 'espnCookies'
         | 'lights'
         | 'groupme'
         | 'commissionerPin'
@@ -233,24 +235,38 @@ export async function buildBridge({
       save: (deviceId, username, log) =>
         saveSleeperUsername({ accounts: sleeperAccounts, api: sleeperApi, onChanged: (id) => live.settingsChanged(id), log }, deviceId, username),
     },
-    // The optional ESPN step: a public league by ID or link, then the TV's team. Read at request
-    // time too: ESPN is set up below, only when Yahoo is and the bridge isn't replaying.
+    // The optional ESPN step: a league by ID or link, then the TV's team, with the cookies for a
+    // private league. Read at request time too: ESPN is set up below, only when Yahoo is and the
+    // bridge isn't replaying.
     espn: {
       enabled: () => espn !== null,
-      teams: async (input) => {
+      teams: async (deviceId, input) => {
         const league = espnLeagueInputSchema.safeParse(input);
         if (!league.success) return { ok: false, message: "That isn't an ESPN league. Its ID is the number after leagueId= in the league's link." };
-        const found = await listEspnTeams({ read: (id) => espn!.read(id) }, league.data);
+        const found = await listEspnTeams(
+          { read: (id, device) => espn!.read(id, device), cookiesFor: (device) => espnCookies?.get(device) ?? config.espnCookies },
+          league.data,
+          deviceId,
+        );
         if (!found.ok) return { ok: false, message: found.body.message };
-        return { ok: true, league: league.data, name: found.body.name, teams: found.body.teams.map(({ team, name, owner }) => ({ team, name, owner })) };
+        return { ok: true, league: league.data, name: found.body.name, teams: found.body.teams.map(({ team, name, owner, mine }) => ({ team, name, owner, mine })) };
+      },
+      // Whenever ESPN is read, so is the cookie store: both need Yahoo set up and no replay.
+      cookies: (deviceId, espnS2, swid) => {
+        if (!espnCookies) return { ok: false, message: "This bridge can't keep ESPN cookies." };
+        const parsed = espnCookiesSchema.safeParse({ espnS2, swid });
+        if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Those aren't ESPN cookies." };
+        espnCookies.save(deviceId, parsed.data);
+        live.settingsChanged(deviceId);
+        return { ok: true };
       },
       save: async (deviceId, input, team) => {
         const league = espnLeagueInputSchema.safeParse(input);
         if (!league.success) return { ok: false, message: "That isn't an ESPN league." };
-        const deps = { read: (id: string) => espn!.read(id), store: espnLeagues, onChanged: (id: string) => live.settingsChanged(id) };
+        const deps = { read: (id: string, device?: string) => espn!.read(id, device), store: espnLeagues, ...(espnCookies ? { cookies: espnCookies } : {}), onChanged: (id: string) => live.settingsChanged(id) };
         const saved = await saveEspnLeague(deps, deviceId, league.data, team);
         if (!saved.ok) return { ok: false, message: saved.body.message };
-        const found = await listEspnTeams(deps, league.data);
+        const found = await listEspnTeams(deps, league.data, deviceId);
         const teamName = found.ok ? found.body.teams.find((t) => t.team === team)?.name : undefined;
         const leagueName = found.ok ? found.body.name : null;
         return { ok: true, label: `${teamName ?? `team ${team}`} in ${leagueName ?? `ESPN league ${league.data}`}` };
@@ -347,7 +363,18 @@ export async function buildBridge({
   // Public ESPN leagues: each device adds a league by its ID and picks its team (PUT /device/espn).
   // Devices pair through Yahoo, so this needs Yahoo set up, like per-device Sleeper usernames.
   const espnLeagues = new EspnLeagueStore({ db, now });
-  const espn = !replayed && yahoo.ready ? new EspnLeagues({ api: new EspnFantasyApi(fetch), follows: (deviceId) => espnLeagues.list(deviceId), now, log: app.log }) : null;
+  // A device's espn_s2/SWID for private ESPN leagues, sealed with TOKEN_ENCRYPTION_KEY like Yahoo's tokens.
+  const espnCookies = yahoo.ready && !replayed ? new EspnCookieStore({ db, key: yahoo.key, now }) : null;
+  const espn =
+    !replayed && yahoo.ready
+      ? new EspnLeagues({
+          api: new EspnFantasyApi(fetch),
+          follows: (deviceId) => espnLeagues.list(deviceId),
+          cookiesFor: (deviceId) => espnCookies?.get(deviceId) ?? config.espnCookies,
+          now,
+          log: app.log,
+        })
+      : null;
   // Every fantasy site this bridge reads, behind one interface (HANDOFF 4.11).
   const combined =
     !replayed && (leagues || sleeper || espn)
@@ -515,7 +542,8 @@ export async function buildBridge({
     registerEspnRoutes(app, {
       authenticate: authenticateDevice,
       store: espnLeagues,
-      read: (leagueId) => espn.read(leagueId),
+      read: (leagueId, deviceId) => espn.read(leagueId, deviceId),
+      ...(espnCookies ? { cookies: espnCookies, cookiesFor: (deviceId: string) => espnCookies.get(deviceId) ?? config.espnCookies, bridgeCookies: Boolean(config.espnCookies) } : {}),
       onChanged: (deviceId) => live.settingsChanged(deviceId),
     });
   }

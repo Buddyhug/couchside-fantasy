@@ -1,23 +1,31 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { espnLeagueInputSchema, espnLeagueSchema, MAX_ESPN_LEAGUES, type EspnLeagueStore } from './accounts.js';
 import { EspnApiError, type EspnLeague } from './api.js';
+import { espnCookiesSchema, type EspnCookies, type EspnCookieStore } from './cookies.js';
 import { espnLeagueId, espnTeamId, ownerName, teamName } from './parse.js';
 
 export type EspnRoutesDeps = {
   /** The device whose token is in the request's Authorization header, or null. */
   authenticate: (req: FastifyRequest) => string | null;
   store: EspnLeagueStore;
-  /** Reads a league's name and teams (EspnLeagues.read, which keeps them a while). */
-  read: (leagueId: string) => Promise<EspnLeague>;
+  /** Reads a league's name and teams (EspnLeagues.read, which keeps them a while), with the device's cookies if it has them. */
+  read: (leagueId: string, deviceId?: string) => Promise<EspnLeague>;
+  /** Each device's ESPN cookies, for private leagues. Without it, the cookie routes aren't there. */
+  cookies?: EspnCookieStore;
+  /** The cookies a device's reads carry: its own, else the bridge's (ESPN_S2/ESPN_SWID). */
+  cookiesFor?: (deviceId: string) => EspnCookies | undefined;
+  /** Whether .env has ESPN_S2/ESPN_SWID, for devices without their own. */
+  bridgeCookies?: boolean;
   /** Called after a device's leagues change, so its league list and live data follow. */
   onChanged?: (deviceId: string) => void;
 };
 
 /**
- * The public ESPN leagues a paired device follows (docs/bridge-api.md, ESPN leagues):
+ * The ESPN leagues a paired device follows (docs/bridge-api.md, ESPN leagues):
  * GET /device/espn lists them, GET /device/espn/teams?league= shows a league's teams to pick
  * from, PUT /device/espn adds one with the device's team, DELETE /device/espn/:league removes it.
- * Read-only on ESPN: nothing here changes a league.
+ * GET, PUT and DELETE /device/espn/cookies keep the device's `espn_s2`/`SWID` for private
+ * leagues; they're never sent back. Read-only on ESPN: nothing here changes a league.
  */
 export function registerEspnRoutes(app: FastifyInstance, deps: EspnRoutesDeps): void {
   const listed = async (deviceId: string) => {
@@ -26,7 +34,7 @@ export function registerEspnRoutes(app: FastifyInstance, deps: EspnRoutesDeps): 
       follows.map(async ({ leagueId, teamId }) => {
         const base = { leagueId: espnLeagueId(leagueId), teamId: espnTeamId(leagueId, teamId) };
         try {
-          const league = await deps.read(leagueId);
+          const league = await deps.read(leagueId, deviceId);
           return { ...base, name: league.settings?.name ?? null, teamName: teamName(league.teams?.find((t) => t.id === teamId), teamId) };
         } catch (err) {
           return { ...base, name: null, teamName: null, problem: failure(err).body.error };
@@ -49,7 +57,7 @@ export function registerEspnRoutes(app: FastifyInstance, deps: EspnRoutesDeps): 
     if (!deviceId) return unauthorized(reply);
     const parsed = espnLeagueInputSchema.safeParse((req.query as { league?: unknown }).league ?? '');
     if (!parsed.success) return badRequest(reply, `league: ${parsed.error.issues[0]?.message ?? 'not an ESPN league'}`);
-    const result = await listEspnTeams(deps, parsed.data);
+    const result = await listEspnTeams(deps, parsed.data, deviceId);
     return result.ok ? result.body : send(reply, req, result);
   });
 
@@ -65,6 +73,44 @@ export function registerEspnRoutes(app: FastifyInstance, deps: EspnRoutesDeps): 
     const result = await saveEspnLeague(deps, deviceId, parsed.data.league, parsed.data.team);
     return result.ok ? listed(deviceId) : send(reply, req, result);
   });
+
+  const cookies = deps.cookies;
+  if (cookies) {
+    // Says whose cookies the device's reads carry, never what they are.
+    const state = (deviceId: string) => {
+      const updatedAt = cookies.updatedAt(deviceId);
+      if (updatedAt !== undefined) return { set: true, source: 'device' as const, updatedAt };
+      return deps.bridgeCookies ? { set: true, source: 'bridge' as const, updatedAt: null } : { set: false, source: 'none' as const, updatedAt: null };
+    };
+
+    app.get('/device/espn/cookies', async (req, reply) => {
+      void reply.header('Cache-Control', 'no-store');
+      const deviceId = deps.authenticate(req);
+      if (!deviceId) return unauthorized(reply);
+      return state(deviceId);
+    });
+
+    app.put('/device/espn/cookies', { bodyLimit: 8 * 1024 }, async (req, reply) => {
+      void reply.header('Cache-Control', 'no-store');
+      const deviceId = deps.authenticate(req);
+      if (!deviceId) return unauthorized(reply);
+      const parsed = espnCookiesSchema.safeParse(req.body);
+      // The message names what's wrong, never the value.
+      if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message ?? 'espnS2 and swid are both needed');
+      cookies.save(deviceId, parsed.data);
+      req.log.info('ESPN cookies set for a device');
+      deps.onChanged?.(deviceId);
+      return state(deviceId);
+    });
+
+    app.delete('/device/espn/cookies', async (req, reply) => {
+      void reply.header('Cache-Control', 'no-store');
+      const deviceId = deps.authenticate(req);
+      if (!deviceId) return unauthorized(reply);
+      if (cookies.remove(deviceId)) deps.onChanged?.(deviceId);
+      return reply.code(204).send();
+    });
+  }
 
   app.delete('/device/espn/:league', async (req, reply) => {
     void reply.header('Cache-Control', 'no-store');
@@ -83,24 +129,39 @@ export type EspnTeamsBody = {
   leagueId: string;
   name: string | null;
   season: string;
-  teams: { teamId: string; team: number; name: string; owner: string | null }[];
+  /** `mine` marks the teams the device's ESPN account manages, when it set its cookies. */
+  teams: { teamId: string; team: number; name: string; owner: string | null; mine: boolean }[];
 };
 
-/** A league's teams, to pick the device's from. Shared with the pairing page. */
-export async function listEspnTeams(deps: Pick<EspnRoutesDeps, 'read'>, leagueId: string): Promise<({ ok: true; body: EspnTeamsBody }) | (Failure & { ok: false })> {
+/**
+ * A league's teams, to pick the device's from, read with the device's cookies when it has
+ * them. Shared with the pairing page.
+ */
+export async function listEspnTeams(
+  deps: Pick<EspnRoutesDeps, 'read' | 'cookies' | 'cookiesFor'>,
+  leagueId: string,
+  deviceId?: string,
+): Promise<({ ok: true; body: EspnTeamsBody }) | (Failure & { ok: false })> {
   let league: EspnLeague;
   try {
-    league = await deps.read(leagueId);
+    league = await deps.read(leagueId, deviceId);
   } catch (err) {
     return { ok: false, ...failure(err) };
   }
+  const swid = deviceId ? (deps.cookiesFor?.(deviceId) ?? deps.cookies?.get(deviceId))?.swid.toUpperCase() : undefined;
   return {
     ok: true,
     body: {
       leagueId: espnLeagueId(league.id),
       name: league.settings?.name ?? null,
       season: String(league.seasonId),
-      teams: (league.teams ?? []).map((t) => ({ teamId: espnTeamId(league.id, t.id), team: t.id, name: teamName(t), owner: ownerName(league, t) ?? null })),
+      teams: (league.teams ?? []).map((t) => ({
+        teamId: espnTeamId(league.id, t.id),
+        team: t.id,
+        name: teamName(t),
+        owner: ownerName(league, t) ?? null,
+        mine: swid !== undefined && [t.primaryOwner, ...(t.owners ?? [])].some((o) => o?.toUpperCase() === swid),
+      })),
     },
   };
 }
@@ -117,7 +178,7 @@ export async function saveEspnLeague(
 ): Promise<{ ok: true } | (Failure & { ok: false })> {
   let league: EspnLeague;
   try {
-    league = await deps.read(leagueId);
+    league = await deps.read(leagueId, deviceId);
   } catch (err) {
     return { ok: false, ...failure(err) };
   }
@@ -139,7 +200,18 @@ function failure(err: unknown): Failure {
     case 'private':
       return {
         status: 403,
-        body: { error: 'espn_private', message: 'This ESPN league is private. Couchside reads public ESPN leagues for now: the commissioner can make it viewable to the public in the league settings.' },
+        body: {
+          error: 'espn_private',
+          message: "This ESPN league is private. To read it, add your ESPN sign-in cookies (espn_s2 and SWID): on the pairing page, or as ESPN_S2 and ESPN_SWID in the bridge's .env.",
+        },
+      };
+    case 'denied':
+      return {
+        status: 403,
+        body: {
+          error: 'espn_denied',
+          message: "ESPN turned down the ESPN cookies for that league. They may have expired, or that ESPN account isn't in the league: copy them from espn.com again.",
+        },
       };
     case 'not_found':
       return { status: 404, body: { error: 'unknown_league', message: 'ESPN has no league with that ID this season.' } };

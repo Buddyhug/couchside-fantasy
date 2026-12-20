@@ -266,7 +266,7 @@ describe('GET, PUT and DELETE /device/espn', () => {
     expect(teams.statusCode).toBe(200);
     expect(teams.json()).toMatchObject({ leagueId: 'espn:368876', name: 'Couch & Co. League', season: '2018' });
     expect(teams.json().teams).toHaveLength(10);
-    expect(teams.json().teams[0]).toEqual({ teamId: 'espn:368876.t.1', team: 1, name: 'Gridiron Gang', owner: 'manager9' });
+    expect(teams.json().teams[0]).toEqual({ teamId: 'espn:368876.t.1', team: 1, name: 'Gridiron Gang', owner: 'manager9', mine: false });
     expect(teams.json().teams.map((t: { name: string }) => t.name)).toContain('<Draft> Dodgers');
 
     const put = await call('PUT', '/device/espn', { league: '368876', team: 2 });
@@ -312,7 +312,7 @@ describe('GET, PUT and DELETE /device/espn', () => {
     });
     const closed = await call('PUT', '/device/espn', { league: '111', team: 1 });
     expect(closed.statusCode).toBe(403);
-    expect(closed.json()).toMatchObject({ error: 'espn_private', message: expect.stringContaining('public') });
+    expect(closed.json()).toMatchObject({ error: 'espn_private', message: expect.stringContaining('espn_s2 and SWID') });
     expect((await call('GET', '/device/espn/teams?league=222')).statusCode).toBe(404);
     const out = await call('PUT', '/device/espn', { league: '333', team: 1 });
     expect(out.statusCode).toBe(503);

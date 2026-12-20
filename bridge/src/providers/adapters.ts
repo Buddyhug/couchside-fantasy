@@ -43,8 +43,9 @@ export function espnProvider(espn: EspnLeagues): FantasyProvider {
     id: 'espn',
     label: 'ESPN',
     owns: (id) => id.startsWith('espn:'),
-    // A league the device added went private: it has to hear that, not just see the league vanish.
-    mustReport: (err) => err instanceof EspnApiError && err.reason === 'private',
+    // A league the device added went private, or ESPN turned down its cookies: it has to hear
+    // that, not just see the league vanish.
+    mustReport: (err) => err instanceof EspnApiError && (err.reason === 'private' || err.reason === 'denied'),
     leagues: (deviceId) =>
       espn.leagues(deviceId).then((list) => list.map(({ leagueId, name, season, scoring, myTeamId }) => ({ leagueId, name, season, scoring, myTeamId }))),
     league: (deviceId, leagueId) => espn.league(deviceId, leagueId),

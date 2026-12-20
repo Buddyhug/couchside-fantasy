@@ -234,6 +234,20 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 13,
+    name: 'espn cookies per device',
+    sql: `
+      -- A device's ESPN sign-in cookies, for private ESPN leagues: espn_s2 and SWID, each
+      -- sealed with TOKEN_ENCRYPTION_KEY (src/secrets.ts), never kept or logged in the clear.
+      CREATE TABLE espn_cookies (
+        device_id  TEXT PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+        espn_s2    TEXT NOT NULL,
+        swid       TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

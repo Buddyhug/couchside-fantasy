@@ -21,13 +21,15 @@ export type PairingRoutesDeps = {
     save: (deviceId: string, username: string, log: FastifyRequest['log']) => Promise<{ ok: true; username: string } | { ok: false; message: string }>;
   };
   /**
-   * The optional ESPN step: whether this bridge reads ESPN, a public league's teams to pick
-   * from (`league` is ESPN's ID or a link), and how a league and team are kept for a device
-   * (espn/routes.ts, listEspnTeams and saveEspnLeague). `label` reads "team in league".
+   * The optional ESPN step: whether this bridge reads ESPN, a league's teams to pick from
+   * (`league` is ESPN's ID or a link, read with the device's cookies if it has them), how a
+   * league and team are kept for a device (espn/routes.ts, listEspnTeams and saveEspnLeague),
+   * and how a device's ESPN cookies are kept, for private leagues. `label` reads "team in league".
    */
   espn?: {
     enabled: () => boolean;
-    teams: (league: string) => Promise<{ ok: true; league: string; name: string | null; teams: EspnTeamChoice[] } | { ok: false; message: string }>;
+    teams: (deviceId: string, league: string) => Promise<{ ok: true; league: string; name: string | null; teams: EspnTeamChoice[] } | { ok: false; message: string }>;
+    cookies?: (deviceId: string, espnS2: string, swid: string) => { ok: true } | { ok: false; message: string };
     save: (deviceId: string, league: string, team: number) => Promise<{ ok: true; label: string } | { ok: false; message: string }>;
   };
   now?: () => number;
@@ -41,7 +43,7 @@ const MAX_STEP_TICKETS = 50;
  * What the page after a sign-in may still do for the TV just paired: its device, until when,
  * and what its steps have done (the Sleeper username kept, the ESPN teams added).
  */
-type Ticket = { deviceId: string; expiresAt: number; sleeper?: string; espn: string[] };
+type Ticket = { deviceId: string; expiresAt: number; sleeper?: string; espn: string[]; espnCookies?: boolean };
 
 const TRY_AGAIN_ON_TV = 'To try again, scan the code on the TV.';
 const FAILED_ON_PHONE = "Sign-in didn't finish on the phone. Scan the code to try again.";
@@ -80,7 +82,7 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
     if (sleeper?.enabled()) {
       steps.sleeper = held.sleeper ? { ticket: '', action: '', saved: held.sleeper } : { ticket, action: `${base}sleeper`, ...extra.sleeper };
     }
-    if (espn?.enabled()) steps.espn = { ticket, action: `${base}espn`, saved: held.espn, ...extra.espn };
+    if (espn?.enabled()) steps.espn = { ticket, action: `${base}espn`, saved: held.espn, cookies: espn.cookies ? (held.espnCookies ? 'saved' : 'ask') : 'off', ...extra.espn };
     const lines = base ? ['Your TV is signed in to Yahoo.', 'You can close this page.'] : ['Your TV is signed in to Yahoo.'];
     return page('Paired', lines, undefined, steps);
   };
@@ -221,7 +223,7 @@ function registerSteps(
         const typed = (text(body.league) ?? '').trim().slice(0, 300);
         const picked = text(body.team);
         const pick = async (problem?: string) => {
-          const league = await espn.teams(typed);
+          const league = await espn.teams(step.deviceId, typed);
           if (!league.ok) return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: league.message, typed } }));
           if (league.teams.length === 0) {
             return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: 'ESPN shows no teams in that league yet.', typed } }));
@@ -229,6 +231,17 @@ function registerSteps(
           const picking = { league: league.league, name: league.name, teams: league.teams };
           return html(reply, problem ? 400 : 200, pairedPage(ticket, step, '', { espn: { picking, ...(problem ? { problem } : {}) } }));
         };
+        // A private league's cookies come with the league's ID, on the first form. Kept before the
+        // league is read, so the read can use them. Never put back into the page or logged.
+        const espnS2 = (text(body.espn_s2) ?? '').trim();
+        const swid = (text(body.swid) ?? '').trim();
+        if (espn.cookies && (espnS2 || swid)) {
+          if (!espnS2 || !swid) return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: 'A private league needs both espn_s2 and SWID.', typed } }));
+          const kept = espn.cookies(step.deviceId, espnS2, swid);
+          if (!kept.ok) return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: kept.message, typed } }));
+          step.espnCookies = true;
+          req.log.info('ESPN cookies set from the pairing page');
+        }
         if (!typed) return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: "Type the league's ID, or paste its link." } }));
         if (picked === undefined) return pick();
         const team = Number(picked);
