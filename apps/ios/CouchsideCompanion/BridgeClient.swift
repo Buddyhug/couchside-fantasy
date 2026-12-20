@@ -10,6 +10,23 @@ enum ConnectionState: Equatable, Sendable {
     case error(String)
 }
 
+enum BridgeRequestError: LocalizedError, Sendable {
+    case notConfigured
+    case invalidURL
+    case server(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            return "Pair with the Fantasy Bridge first."
+        case .invalidURL:
+            return "Invalid bridge address."
+        case .server(let message):
+            return message
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class BridgeClient {
@@ -314,6 +331,108 @@ final class BridgeClient {
         req.httpMethod = "DELETE"
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         _ = try? await URLSession.shared.data(for: req)
+    }
+
+    // MARK: - ESPN Leagues (/device/espn)
+
+    private struct SaveEspnLeagueBody: Encodable, Sendable {
+        let league: String
+        let team: Int
+    }
+
+    private struct SaveEspnCookiesBody: Encodable, Sendable {
+        let espnS2: String
+        let swid: String
+    }
+
+    func fetchEspnLeagues() async throws -> EspnLeaguesResponse {
+        let (data, _) = try await apiRequest(path: "device/espn")
+        return try JSONDecoder().decode(EspnLeaguesResponse.self, from: data)
+    }
+
+    func lookupEspnTeams(leagueInput: String) async throws -> EspnTeamsResponse {
+        let trimmed = leagueInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let (data, _) = try await apiRequest(
+            path: "device/espn/teams",
+            queryItems: [URLQueryItem(name: "league", value: trimmed)]
+        )
+        return try JSONDecoder().decode(EspnTeamsResponse.self, from: data)
+    }
+
+    func saveEspnLeague(leagueInput: String, team: Int) async throws -> EspnLeaguesResponse {
+        let trimmed = leagueInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = trimmed.hasPrefix("espn:") ? String(trimmed.dropFirst(5)) : trimmed
+        let body = try JSONEncoder().encode(SaveEspnLeagueBody(league: normalized, team: team))
+        let (data, _) = try await apiRequest(path: "device/espn", method: "PUT", body: body)
+        return try JSONDecoder().decode(EspnLeaguesResponse.self, from: data)
+    }
+
+    func removeEspnLeague(leagueId: String) async throws {
+        let raw = leagueId.hasPrefix("espn:") ? String(leagueId.dropFirst(5)) : leagueId
+        _ = try await apiRequest(path: "device/espn/\(raw)", method: "DELETE")
+    }
+
+    func fetchEspnCookiesStatus() async throws -> EspnCookiesStatus {
+        let (data, _) = try await apiRequest(path: "device/espn/cookies")
+        return try JSONDecoder().decode(EspnCookiesStatus.self, from: data)
+    }
+
+    func saveEspnCookies(espnS2: String, swid: String) async throws -> EspnCookiesStatus {
+        let body = try JSONEncoder().encode(
+            SaveEspnCookiesBody(
+                espnS2: espnS2.trimmingCharacters(in: .whitespacesAndNewlines),
+                swid: swid.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        )
+        let (data, _) = try await apiRequest(path: "device/espn/cookies", method: "PUT", body: body)
+        return try JSONDecoder().decode(EspnCookiesStatus.self, from: data)
+    }
+
+    func clearEspnCookies() async throws {
+        _ = try await apiRequest(path: "device/espn/cookies", method: "DELETE")
+    }
+
+    private func apiRequest(
+        path: String,
+        queryItems: [URLQueryItem] = [],
+        method: String = "GET",
+        body: Data? = nil
+    ) async throws -> (Data, HTTPURLResponse) {
+        guard let base = normalizedBaseURL, let token = deviceToken, !token.isEmpty else {
+            throw BridgeRequestError.notConfigured
+        }
+        guard var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false) else {
+            throw BridgeRequestError.invalidURL
+        }
+        if !queryItems.isEmpty {
+            comps.queryItems = queryItems
+        }
+        guard let url = comps.url else {
+            throw BridgeRequestError.invalidURL
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = body
+        }
+
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard let http = response as? HTTPURLResponse else {
+            throw BridgeRequestError.server("Unexpected response from bridge.")
+        }
+        if http.statusCode >= 400 {
+            if let apiErr = try? JSONDecoder().decode(BridgeAPIErrorResponse.self, from: data),
+               let msg = apiErr.message, !msg.isEmpty {
+                throw BridgeRequestError.server(msg)
+            }
+            throw BridgeRequestError.server("Bridge returned HTTP \(http.statusCode).")
+        }
+        return (data, http)
     }
 
     // MARK: - WebSocket Loop

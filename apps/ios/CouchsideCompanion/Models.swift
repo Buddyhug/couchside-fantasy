@@ -109,7 +109,11 @@ struct FollowedTeam: Codable, Identifiable, Sendable {
     let teamId: String
     var matchup: Matchup?
 
-    var provider: String { teamKey.hasPrefix("sleeper:") ? "Sleeper" : "Yahoo" }
+    var provider: String {
+        if teamKey.hasPrefix("sleeper:") { return "Sleeper" }
+        if teamKey.hasPrefix("espn:") { return "ESPN" }
+        return "Yahoo"
+    }
     /// The team's own name once its matchup is in, else its league and provider.
     var name: String { matchup?.me.teamName ?? "\(provider) team" }
     /// A starter on either side is playing, as the Shield's `TeamSwitcher.isLive`.
@@ -162,4 +166,47 @@ struct ServerEnvelope: Decodable, Sendable {
         code = try? c.decodeIfPresent(String.self, forKey: .code)
         errorMessage = try? c.decodeIfPresent(String.self, forKey: .message)
     }
+}
+
+// MARK: - ESPN Leagues (/device/espn)
+
+struct EspnFollowedLeague: Codable, Identifiable, Sendable {
+    var id: String { leagueId }
+    let leagueId: String
+    let teamId: String
+    let name: String?
+    let teamName: String?
+    let problem: String?
+}
+
+struct EspnLeaguesResponse: Codable, Sendable {
+    let leagues: [EspnFollowedLeague]
+    let max: Int
+}
+
+struct EspnTeamChoice: Codable, Identifiable, Sendable {
+    var id: String { teamId }
+    let teamId: String
+    let team: Int
+    let name: String
+    let owner: String?
+    let mine: Bool
+}
+
+struct EspnTeamsResponse: Codable, Sendable {
+    let leagueId: String
+    let name: String?
+    let season: String
+    let teams: [EspnTeamChoice]
+}
+
+struct EspnCookiesStatus: Codable, Sendable {
+    let set: Bool
+    let source: String
+    let updatedAt: String?
+}
+
+struct BridgeAPIErrorResponse: Decodable, Sendable {
+    let error: String?
+    let message: String?
 }
