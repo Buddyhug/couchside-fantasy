@@ -55,6 +55,7 @@ import com.buddyhug.couchside.model.AppModel
 
 private enum class HubSection(val label: String) {
     MATCHUP("Matchup & Rosters"),
+    STANDINGS("🏆 Standings"),
     GAMES("NFL Scoreboard"),
     FEED("Commish & Feed"),
     SETTINGS("Settings"),
@@ -79,7 +80,10 @@ fun FantasyHubScreen(
     var showOpponentRoster by remember { mutableStateOf(false) }
 
     LaunchedEffect(fantasy.paired) {
-        if (fantasy.paired) fantasy.refreshCommissionerPosts()
+        if (fantasy.paired) {
+            fantasy.refreshCommissionerPosts()
+            fantasy.refreshStandings()
+        }
     }
 
     val matchup = state.matchup
@@ -219,6 +223,130 @@ fun FantasyHubScreen(
                                     canWatch = canWatch,
                                     onWatch = { player.gameId?.let(::tuneGame) },
                                 )
+                            }
+                        }
+                    }
+                }
+
+                HubSection.STANDINGS -> {
+                    val standingsData = fantasy.leagueStandings
+                    if (standingsData == null || standingsData.standings.isEmpty()) {
+                        item("no-standings") {
+                            HubGlassCard {
+                                Text("Loading league standings…", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Connect your Fantasy Bridge to view standings and weekly league matchups.", color = Palette.mute, fontSize = 14.sp)
+                            }
+                        }
+                    } else {
+                        item("standings-hdr") {
+                            Text(
+                                "🏆 ${standingsData.leagueName.ifBlank { "League" }} Standings (Top ${standingsData.playoffTeams} make playoffs)",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        items(standingsData.standings, key = { "strow:${it.teamId}" }) { row ->
+                            val isCutLine = row.rank == standingsData.playoffTeams
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    onClick = {},
+                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+                                    colors = ClickableSurfaceDefaults.colors(
+                                        containerColor = Palette.panel.copy(alpha = 0.86f),
+                                        focusedContainerColor = Palette.panelFocused,
+                                        contentColor = Palette.text,
+                                        focusedContentColor = Color.White,
+                                    ),
+                                    border = ClickableSurfaceDefaults.border(
+                                        border = Border(
+                                            BorderStroke(
+                                                1.dp,
+                                                if (row.playoffSeed) Palette.accent.copy(alpha = 0.4f) else Color(0x1EFFFFFF),
+                                            ),
+                                        ),
+                                        focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(if (row.playoffSeed) Palette.accent else Color(0x2EFFFFFF)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                "${row.rank}",
+                                                color = if (row.playoffSeed) Color.Black else Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            )
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Text(row.teamName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                "PF ${FantasyText.points(row.pointsFor)} · PA ${FantasyText.points(row.pointsAgainst)}",
+                                                color = Palette.mute,
+                                                fontSize = 12.sp,
+                                            )
+                                        }
+                                        if (row.streak.isNotBlank()) {
+                                            Text(
+                                                row.streak,
+                                                color = if (row.streak.startsWith("W")) Palette.accent else Palette.hot,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                        Text(
+                                            if (row.ties > 0) "${row.wins}-${row.losses}-${row.ties}" else "${row.wins}-${row.losses}",
+                                            color = Color.White,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                }
+                                if (isCutLine && row.rank < standingsData.standings.size) {
+                                    Text(
+                                        "— PLAYOFF CUT LINE —",
+                                        color = Palette.gold,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(start = 12.dp, top = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                        if (standingsData.matchups.isNotEmpty()) {
+                            item("league-matchups-hdr") {
+                                Text("Week ${standingsData.week} Around the League", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            }
+                            val mRows = standingsData.matchups.chunked(2)
+                            items(mRows.size, key = { "lm:$it" }) { idx ->
+                                val chunk = mRows[idx]
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    for (m in chunk) {
+                                        Box(Modifier.weight(1f)) {
+                                            HubGlassCard {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text(m.homeTeam, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(FantasyText.points(m.homePoints), color = Palette.accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text(m.awayTeam, color = Color(0xFFC8D2E2), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(FantasyText.points(m.awayPoints), color = Palette.hot, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (chunk.size == 1) Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }

@@ -9,6 +9,7 @@ import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.BridgeProtocol
 import com.buddyhug.couchside.core.fantasy.CommissionerFeed
 import com.buddyhug.couchside.core.fantasy.CommissionerPost
+import com.buddyhug.couchside.core.fantasy.LeagueStandings
 import com.buddyhug.couchside.core.fantasy.FantasyStore
 import com.buddyhug.couchside.core.fantasy.IslandColumn
 import com.buddyhug.couchside.core.fantasy.IslandSpot
@@ -87,6 +88,9 @@ class FantasyModel(
     var commissionerPosts by mutableStateOf<List<CommissionerPost>>(emptyList())
         private set
 
+    var leagueStandings by mutableStateOf<LeagueStandings?>(null)
+        private set
+
     /** For sockets: no read timeout, since the bridge can be quiet for minutes, but pings to notice a dead line. */
     private val sockets = http.newBuilder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -139,6 +143,29 @@ class FantasyModel(
             }
         }
         if (fetched != null) commissionerPosts = fetched
+    }
+
+    /** Fetches league standings & weekly matchups from the bridge. */
+    suspend fun refreshStandings(leagueId: String? = store.state.value.following?.leagueId) {
+        val base = bridge ?: return
+        val url = base.newBuilder()
+            .addPathSegments("api/league/standings")
+            .apply { if (!leagueId.isNullOrBlank()) addQueryParameter("leagueId", leagueId) }
+            .build()
+        val fetched = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(url).apply {
+                    settings.deviceToken?.let { header("Authorization", "Bearer $it") }
+                }.build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@withContext null
+                    LeagueStandings.fromJson(res.body.string())
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (fetched != null) leagueStandings = fetched
     }
 
     /** Saves non-secret TV UI preferences to the bridge's Cloud Management store. */

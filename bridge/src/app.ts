@@ -12,6 +12,7 @@ import { chatWebPage } from './chat/page.js';
 import { ChatStore } from './chat/store.js';
 import { registerCommissionerRoutes } from './commissioner/routes.js';
 import { CommissionerStore } from './commissioner/store.js';
+import { registerStandingsRoutes } from './league/standings.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
@@ -220,6 +221,8 @@ export async function buildBridge({
     },
     now,
   });
+
+  registerStandingsRoutes(app, { demoLeague: Boolean(demoLeague), fetch });
 
   if (groupme) {
     app.post('/webhooks/groupme', async (req, reply) => {
