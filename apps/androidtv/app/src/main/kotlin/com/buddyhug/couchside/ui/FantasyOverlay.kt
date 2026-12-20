@@ -405,12 +405,19 @@ private fun TeamStrip(state: FantasyState) {
 }
 
 private fun syncLabel(state: FantasyState): String = when {
-    state.problem != null -> "Yahoo ● ${if (state.problem?.needsPairing == true) "Pair again" else "Problem"}"
+    state.problem != null -> state.problem?.let { "${it.provider} ● ${if (it.needsPairing) "Pair again" else "Problem"}" }.orEmpty()
     state.link is BridgeLink.Retrying -> "Reconnecting…"
     state.link == BridgeLink.Connecting -> "Connecting…"
     state.scoresDelayed != null -> "Scores ● Delayed"
-    else -> "Yahoo ● Synced"
+    else -> "${providerOf(state.following?.leagueId)} ● Synced"
 }.uppercase(Locale.US)
+
+private fun providerOf(leagueId: String?): String = when {
+    leagueId == null -> "Yahoo"
+    leagueId.startsWith("sleeper:") -> "Sleeper"
+    leagueId.startsWith("espn:") -> "ESPN"
+    else -> "Yahoo"
+}
 
 private fun syncColor(state: FantasyState, c: FantasyColors): Color =
     if (state.problem != null || state.link is BridgeLink.Retrying || state.scoresDelayed != null) c.hot else c.mute

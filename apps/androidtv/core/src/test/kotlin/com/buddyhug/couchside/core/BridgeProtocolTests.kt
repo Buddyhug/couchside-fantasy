@@ -235,6 +235,10 @@ class FantasyStoreTest {
         assertNull(state.problem)
         state = Fantasy.reduce(state, ServerMessage.Error("yahoo_reauth_required", "Pair again."), now)
         assertTrue(state.problem!!.needsPairing)
+        assertEquals("Yahoo", state.problem.provider)
+        state = Fantasy.reduce(state, ServerMessage.Error("sleeper_unavailable", "Sleeper can't be reached right now."), now)
+        assertEquals("Sleeper", state.problem!!.provider)
+        assertFalse(state.problem.needsPairing)
         state = Fantasy.reduce(state, ServerMessage.Unsupported("snapshot", 2), now)
         assertEquals("unsupported", state.problem!!.code)
     }

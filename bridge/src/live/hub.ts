@@ -27,6 +27,7 @@ import {
   type TeamMatchup,
   type RemoteAction,
 } from '../ws/messages.js';
+import { SleeperApiError } from '../sleeper/api.js';
 import { YahooApiError } from '../yahoo/api.js';
 import type { ScoreboardMatchup, YahooMatchup, YahooPlayer } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
@@ -1023,6 +1024,7 @@ export class LiveHub {
 
   /** Yahoo gave no data: tell the followers, once per problem, and say when to try again. */
   private failed(watch: Watch, deviceId: string, err: unknown): number | undefined {
+    if (watch.following.leagueId.startsWith('sleeper:')) return this.sleeperFailed(watch, err);
     if (!(err instanceof YahooApiError)) {
       this.deps.log.warn({ err }, 'reading the matchup failed');
       this.report(watch, { code: 'yahoo_error', message: "The bridge couldn't read this matchup from Yahoo." });
@@ -1045,6 +1047,27 @@ export class LiveHub {
         this.report(watch, { code: 'yahoo_error', message: err.message });
         return this.cadence.yahooQuietMs;
     }
+  }
+
+  /**
+   * Sleeper gave no data. Its API is public, so there's no signing out: a refusal or an
+   * unreachable Sleeper is retried soon, like Yahoo being out, and the message names Sleeper.
+   * Before, every Sleeper failure said Yahoo couldn't be read and waited five minutes.
+   */
+  private sleeperFailed(watch: Watch, err: unknown): number {
+    const status = err instanceof SleeperApiError ? err.status : undefined;
+    this.deps.log.warn({ status, err: err instanceof SleeperApiError ? err.message : String(err) }, 'Sleeper gave no data');
+    if (status === 429) {
+      this.report(watch, { code: 'sleeper_unavailable', message: 'Sleeper asked the bridge to slow down. The matchup will catch up in a minute.' });
+      return RATE_LIMITED_MS;
+    }
+    // An HTTP error from Sleeper, or no answer at all (fetch throws a TypeError when the network fails).
+    if (err instanceof SleeperApiError || err instanceof TypeError) {
+      this.report(watch, { code: 'sleeper_unavailable', message: "Sleeper can't be reached right now. The matchup will catch up when it can." });
+      return UNAVAILABLE_MS;
+    }
+    this.report(watch, { code: 'sleeper_error', message: "The bridge couldn't read this matchup from Sleeper." });
+    return this.cadence.yahooQuietMs;
   }
 
   private report(watch: Watch, problem: Problem): void {
