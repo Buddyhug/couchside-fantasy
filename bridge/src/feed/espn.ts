@@ -145,15 +145,24 @@ function teamRef(t: z.infer<typeof team>): TeamRef {
 export class EspnGameFeed implements GameFeed {
   readonly #fetch: typeof fetch;
   readonly #timeoutMs: number;
+  readonly #log: { warn(details: object, message: string): void } | undefined;
+  /** Events skipped in the last answer, so a change in ESPN's format is logged once, not every 8 seconds. */
+  #skipped = 0;
 
-  constructor(options: { fetch?: typeof fetch; timeoutMs?: number } = {}) {
+  constructor(options: { fetch?: typeof fetch; timeoutMs?: number; log?: { warn(details: object, message: string): void } } = {}) {
     this.#fetch = options.fetch ?? fetch;
     this.#timeoutMs = options.timeoutMs ?? 8000;
+    this.#log = options.log;
   }
 
   async games(): Promise<Game[]> {
     const res = await this.#fetch(ESPN_SCOREBOARD_URL, { signal: AbortSignal.timeout(this.#timeoutMs) });
     if (!res.ok) throw new Error(`ESPN scoreboard answered HTTP ${res.status}`);
-    return normalizeEspnScoreboard(await res.json()).games;
+    const { games, skipped } = normalizeEspnScoreboard(await res.json());
+    if (skipped > 0 && skipped !== this.#skipped) {
+      this.#log?.warn({ skipped, read: games.length }, "ESPN's scoreboard had games the bridge couldn't read; ESPN may have changed its format");
+    }
+    this.#skipped = skipped;
+    return games;
   }
 }

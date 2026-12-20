@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DeviceSettingsStore } from '../src/device-settings.js';
 import { Devices } from '../src/devices.js';
 import type { Game, GameFeed } from '../src/feed/types.js';
-import { LiveHub, type Cadence, type LiveHubDeps, type MatchupReader, type Peer } from '../src/live/hub.js';
+import { FEED_STALE_MS, LiveHub, type Cadence, type LiveHubDeps, type MatchupReader, type Peer } from '../src/live/hub.js';
 import type { ProjectionRequest, ProjectionSource } from '../src/projections/types.js';
 import { YahooApi } from '../src/yahoo/api.js';
 import { YAHOO_TOKEN_URL } from '../src/yahoo/oauth.js';
@@ -235,6 +235,102 @@ describe('when Yahoo gives no data', () => {
       ['error', 'yahoo_unavailable'],
     ]);
     expect(peer.last('snapshot').games).toHaveLength(12);
+  });
+});
+
+describe('when the game feed fails', () => {
+  /** A feed that gives each answer in turn: games, or an Error to throw. The last one repeats. */
+  function scripted(...answers: (Game[] | Error)[]): GameFeed & { polls: number } {
+    const feed = {
+      polls: 0,
+      games: async () => {
+        const answer = answers[Math.min(feed.polls++, answers.length - 1)]!;
+        if (answer instanceof Error) throw answer;
+        return answer;
+      },
+    };
+    return feed;
+  }
+
+  it("keeps a game the feed leaves out of an answer for the same week, rather than starting every device over", async () => {
+    const moved = week14Games().map((g): Game => (g.id === '990011' ? { ...g, homeScore: g.homeScore + 7 } : g));
+    const answer = moved.filter((g) => g.id !== '990012');
+    const { live, deviceId, warnings } = setup({ hub: { feed: scripted(week14Games(), answer) } });
+    const peer = await connected(live, deviceId);
+    await live.refresh();
+    expect(peer.of('snapshot')).toHaveLength(1);
+    expect(peer.of('game').map((m) => m.game.id)).toEqual(['990011']);
+    expect(peer.last('snapshot').games).toHaveLength(12);
+    expect(warnings).toContain('the game feed left out games it listed before; keeping their last state');
+    const again = await connected(live, deviceId);
+    expect(again.last('snapshot').games.map((g: Game) => g.id)).toEqual(week14Games().map((g) => g.id));
+  });
+
+  it('still starts every device over when the feed moves on to another week', async () => {
+    const nextWeek = week14Games()
+      .slice(0, 3)
+      .map((g): Game => ({ ...g, id: `${g.id}-15`, week: 15, status: 'pre', redZone: false }));
+    const { live, deviceId } = setup({ hub: { feed: scripted(nextWeek) } });
+    const peer = await connected(live, deviceId);
+    await vi.waitFor(() => expect(peer.last('snapshot').games.map((g: Game) => g.id)).toEqual(nextWeek.map((g) => g.id)));
+  });
+
+  it('counts an answer with no games as a failed poll while games are still to finish', async () => {
+    const { live, deviceId, warnings } = setup({ hub: { feed: scripted([]) } });
+    const peer = await connected(live, deviceId);
+    expect(peer.last('snapshot').games).toHaveLength(12);
+    expect(warnings).toEqual(['the game feed gave no games']);
+  });
+
+  it('tells devices once that the games are stale after 30 seconds of failures during games, and again when the feed is back', async () => {
+    const feed = scripted(new Error('ESPN scoreboard answered HTTP 503'), new Error('timeout'), new Error('timeout'), new Error('timeout'), week14Games());
+    const { live, deviceId, clock, warnings } = setup({ hub: { feed } });
+    const failedAt = new Date(clock.now()).toISOString();
+    const peer = await connected(live, deviceId);
+    clock.advance(FEED_STALE_MS - 5_000);
+    await live.refresh();
+    expect(peer.of('feed')).toHaveLength(0);
+    clock.advance(5_000);
+    await live.refresh();
+    const stale = { t: 'feed', v: 1, staleSince: failedAt, message: "ESPN's scoreboard isn't answering. Game clocks and scores may be behind." };
+    expect(peer.of('feed')).toEqual([stale]);
+
+    const late = await connected(live, deviceId);
+    expect(late.sent.map((m) => m.t)).toEqual(['snapshot', 'feed']);
+    expect(late.last('feed')).toEqual(stale);
+
+    await live.refresh();
+    expect(peer.of('feed')).toEqual([stale, { t: 'feed', v: 1, staleSince: null }]);
+    expect(late.last('feed')).toEqual({ t: 'feed', v: 1, staleSince: null });
+    expect(warnings.filter((w) => w === 'the game feed gave no games')).toHaveLength(1);
+    expect(feed.polls).toBe(5);
+  });
+
+  it("doesn't call the games stale when none is on or about to start", async () => {
+    const quiet = week14Games().map((g): Game => ({ ...g, status: 'final', redZone: false }));
+    const { live, deviceId, clock } = setup({ hub: { feed: scripted(new Error('down')) } });
+    live.setGames(quiet);
+    const peer = await connected(live, deviceId);
+    clock.advance(10 * 60_000);
+    await live.refresh();
+    expect(peer.of('feed')).toHaveLength(0);
+  });
+
+  it('waits twice as long after each failure in a row, up to a minute', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const times: number[] = [];
+    const feed: GameFeed = {
+      games: async () => {
+        times.push(Date.now());
+        throw new Error('down');
+      },
+    };
+    const { live, db, clock } = setup({ hub: { feed }, cadence: { feedLiveMs: 1_000, feedQuietMs: 3_600_000 } });
+    const { deviceId } = new Devices(db, clock.now).add();
+    await connected(live, deviceId);
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    const gaps = times.slice(1).map((t, i) => t - times[i]!);
+    expect(gaps.slice(0, 7)).toEqual([2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]);
   });
 });
 

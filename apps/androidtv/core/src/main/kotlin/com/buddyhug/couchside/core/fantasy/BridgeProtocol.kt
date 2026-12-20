@@ -29,6 +29,12 @@ sealed interface ServerMessage {
     /** One game that changed: it replaces the game with its id, or joins the week's games. */
     data class GameChanged(val game: Game) : ServerMessage
 
+    /**
+     * Whether the games are current: [staleSince] is set once the bridge's game feed has been
+     * failing during games, so clocks and scores may be behind, and null when it answers again.
+     */
+    data class FeedChanged(val staleSince: String?, val message: String? = null) : ServerMessage
+
     /** Every game's channels on the bridge's sources, after a guide read, override, or schedule change. */
     data class MatchesChanged(val matches: List<ChannelMatch>) : ServerMessage
 
@@ -113,6 +119,10 @@ object BridgeProtocol {
                 "game" -> {
                     val game = message["game"] ?: return ServerMessage.Ignored(type, "no game")
                     ServerMessage.GameChanged(json.decodeFromJsonElement<Game>(game))
+                }
+                "feed" -> {
+                    if ("staleSince" !in message) return ServerMessage.Ignored(type, "no staleSince")
+                    ServerMessage.FeedChanged(message.string("staleSince"), message.string("message"))
                 }
                 "matches" -> {
                     val matches = message["matches"] ?: return ServerMessage.Ignored(type, "no matches")

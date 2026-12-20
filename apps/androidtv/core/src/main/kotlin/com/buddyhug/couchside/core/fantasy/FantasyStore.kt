@@ -31,6 +31,13 @@ data class BridgeProblem(val code: String, val message: String) {
     val needsPairing: Boolean get() = code == "yahoo_reauth_required"
 }
 
+/** The bridge's game feed stopped answering at [since] (an ISO time), so the games on screen may be behind. */
+data class ScoresDelayed(val since: String, val message: String) {
+    companion object {
+        const val DEFAULT_MESSAGE = "ESPN's scoreboard isn't answering. Game clocks and scores may be behind."
+    }
+}
+
 /**
  * A starter's points moving, seen by comparing one matchup with the next. It makes
  * the Live Feed until the bridge sends plays, and the island's points light up.
@@ -64,6 +71,8 @@ data class FantasyState(
     /** Unread chat count shown on the floating island while chat is closed. */
     val unreadChat: Int = 0,
     val problem: BridgeProblem? = null,
+    /** Set while the bridge's game feed is failing during games: clocks and scores may be behind. */
+    val scoresDelayed: ScoresDelayed? = null,
     /** Newest first. */
     val changes: List<PointsChange> = emptyList(),
 ) {
@@ -90,6 +99,8 @@ object Fantasy {
             chat = message.chatRecent,
             presence = message.presence,
             problem = null,
+            // The bridge sends `feed` after the snapshot while the games are still stale.
+            scoresDelayed = null,
             // A reconnect brings the same matchup back: the feed carries on.
             changes = if (sameMatchup(state.matchup, message.matchup)) state.changes else emptyList(),
         )
@@ -103,6 +114,9 @@ object Fantasy {
             },
         )
         is ServerMessage.GameChanged -> state.copy(games = state.games + (message.game.id to message.game))
+        is ServerMessage.FeedChanged -> state.copy(
+            scoresDelayed = message.staleSince?.let { ScoresDelayed(it, message.message ?: ScoresDelayed.DEFAULT_MESSAGE) },
+        )
         is ServerMessage.MatchesChanged -> state.copy(matches = message.matches)
         is ServerMessage.PlayArrived -> state.copy(plays = (listOf(message.play) + state.plays).take(MAX_CHANGES))
         is ServerMessage.ChatArrived -> {
