@@ -82,6 +82,10 @@ struct MatchupView: View {
                             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
 
+                    if client.teams.count > 1 {
+                        TeamStrip(client: client, accent: accent)
+                    }
+
                     if let m = client.matchup {
                         VStack(spacing: 12) {
                             HStack {
@@ -186,6 +190,79 @@ struct MatchupView: View {
                 }
             }
         }
+    }
+}
+
+/// The followed teams as a row of mini scoreboards (HANDOFF 4.10, Switching). Tapping one
+/// makes it the active team; other leagues' unread chat shows as a badge.
+struct TeamStrip: View {
+    let client: BridgeClient
+    let accent: Color
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(client.teams) { team in
+                    let active = team.teamKey == client.activeTeamKey
+                    let unread = client.unread(for: team)
+                    Button {
+                        client.selectTeam(team.teamKey)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 4) {
+                                if team.isLive {
+                                    Circle().fill(.red).frame(width: 6, height: 6)
+                                }
+                                Text(team.name)
+                                    .font(.caption.bold())
+                                    .lineLimit(1)
+                            }
+                            Text(Self.score(team))
+                                .font(.subheadline.bold().monospacedDigit())
+                                .foregroundStyle(active ? accent : .primary)
+                            Text(team.matchup?.leagueName ?? team.provider)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: 150, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(active ? accent : Color.clear, lineWidth: 2)
+                        )
+                        .overlay(alignment: .topTrailing) {
+                            if unread > 0 {
+                                Text(unread > 9 ? "9+" : String(unread))
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Color.pink, in: Capsule())
+                                    .offset(x: 4, y: -4)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Self.accessibility(team, active: active, unread: unread))
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private static func score(_ team: FollowedTeam) -> String {
+        guard let m = team.matchup else { return "No matchup" }
+        return String(format: "%.1f – %.1f", m.me.points, m.opp.points)
+    }
+
+    private static func accessibility(_ team: FollowedTeam, active: Bool, unread: Int) -> String {
+        var parts = [team.name, score(team)]
+        if active { parts.append("active team") }
+        if team.isLive { parts.append("live") }
+        if unread > 0 { parts.append("\(unread) unread messages") }
+        return parts.joined(separator: ", ")
     }
 }
 

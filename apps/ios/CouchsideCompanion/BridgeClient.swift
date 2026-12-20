@@ -22,6 +22,12 @@ final class BridgeClient {
     private(set) var deviceToken: String?
     private(set) var connectionState: ConnectionState = .disconnected
     private(set) var matchup: Matchup?
+    /// Every followed team with its matchup (HANDOFF 4.10), in the order they were added.
+    private(set) var teams: [FollowedTeam] = []
+    /// The team the Matchup tab, chat, presence and Live Activity are about.
+    private(set) var activeTeamKey: String?
+    /// Chat from the other followed leagues, counted by league until that team is opened.
+    private(set) var unreadByLeague: [String: Int] = [:]
     private(set) var games: [NFLGame] = []
     private(set) var messages: [ChatMessage] = []
     private(set) var presence: [PresenceMember] = []
@@ -78,6 +84,9 @@ final class BridgeClient {
         deviceToken = nil
         Self.deleteTokenFromKeychain()
         matchup = nil
+        teams = []
+        activeTeamKey = nil
+        unreadByLeague = [:]
         games = []
         messages = []
         presence = []
@@ -101,7 +110,9 @@ final class BridgeClient {
         connectionState = .connecting
         task.resume()
 
-        let hello = #"{"t":"hello","v":1,"device":"phone","appVersion":"0.1.0"}"#
+        // `teams: true`: send every followed team's matchups and plays, tagged with `teamKey`,
+        // and chat from all their leagues (docs/bridge-api.md, Multiple teams).
+        let hello = #"{"t":"hello","v":1,"device":"phone","appVersion":"0.1.0","teams":true}"#
         task.send(.string(hello)) { _ in }
 
         receiveLoop = Task { [weak self] in
@@ -136,6 +147,38 @@ final class BridgeClient {
         if let delayDeltaSec { payload["delayDeltaSec"] = delayDeltaSec }
         if let delaySec { payload["delaySec"] = delaySec }
         sendJSON(payload, on: task)
+    }
+
+    // MARK: - Followed teams (HANDOFF 4.10)
+
+    var activeTeam: FollowedTeam? { teams.first { $0.teamKey == activeTeamKey } }
+
+    func unread(for team: FollowedTeam) -> Int {
+        team.teamKey == activeTeamKey ? 0 : unreadByLeague[team.leagueId] ?? 0
+    }
+
+    /// Switches at once from the matchup already in hand, then tells the bridge, which
+    /// keeps the choice and answers with the new league's chat and presence (`team`).
+    /// A running Live Activity is about the old team, so it's replaced by one for the new one.
+    func selectTeam(_ teamKey: String) {
+        guard teamKey != activeTeamKey, let team = teams.first(where: { $0.teamKey == teamKey }) else { return }
+        activeTeamKey = teamKey
+        matchup = team.matchup
+        lastPlay = nil
+        unreadByLeague[team.leagueId] = nil
+        if let task = socketTask {
+            sendJSON(["t": "team.select", "v": 1, "teamKey": teamKey], on: task)
+        }
+        if liveActivityActive {
+            Task {
+                await endLiveActivity()
+                startLiveActivity()
+            }
+        }
+    }
+
+    private func teamName(_ teamKey: String) -> String {
+        teams.first { $0.teamKey == teamKey }?.name ?? "another team"
     }
 
     // MARK: - ActivityKit Live Activity + APNs token registration
@@ -307,13 +350,32 @@ final class BridgeClient {
         switch env.t {
         case "snapshot":
             matchup = env.matchup
+            teams = env.teams ?? []
+            activeTeamKey = env.following?.teamId
+            if let league = env.following?.leagueId { unreadByLeague[league] = nil }
+            unreadByLeague = unreadByLeague.filter { entry in teams.contains { $0.leagueId == entry.key } }
             games = env.games ?? []
             messages = env.chat?.recent ?? []
             presence = env.presence ?? []
             updateLiveActivityIfNeeded()
         case "matchup":
-            matchup = env.matchup
-            updateLiveActivityIfNeeded()
+            if let key = env.teamKey, let idx = teams.firstIndex(where: { $0.teamKey == key }) {
+                teams[idx].matchup = env.matchup
+            }
+            if env.teamKey == nil || env.teamKey == activeTeamKey {
+                matchup = env.matchup
+                updateLiveActivityIfNeeded()
+            }
+        case "team":
+            if let key = env.teamKey {
+                activeTeamKey = key
+                if let team = activeTeam {
+                    matchup = team.matchup
+                    unreadByLeague[team.leagueId] = nil
+                }
+            }
+            messages = env.chat?.recent ?? []
+            presence = env.presence ?? []
         case "game":
             if let g = env.game {
                 if let idx = games.firstIndex(where: { $0.id == g.id }) {
@@ -323,12 +385,18 @@ final class BridgeClient {
                 }
             }
         case "play":
-            if let p = env.play {
+            // Another team's plays only move its own matchup, which arrives as `matchup`;
+            // the Live Activity's last play stays the active team's.
+            if let p = env.play, p.teamKey == nil || p.teamKey == activeTeamKey {
                 lastPlay = p
                 updateLiveActivityIfNeeded()
             }
         case "chat":
-            if let msg = env.message {
+            if let msg = env.message, isOtherFollowedLeague(msg.leagueId) {
+                if !messages.contains(where: { $0.id == msg.id }) {
+                    unreadByLeague[msg.leagueId, default: 0] += 1
+                }
+            } else if let msg = env.message {
                 if let idx = messages.firstIndex(where: { $0.id == msg.id }) {
                     messages[idx] = msg
                 } else {
@@ -342,9 +410,25 @@ final class BridgeClient {
             }
         case "presence":
             presence = env.presence ?? []
+        case "error":
+            if let code = env.code {
+                let text = env.errorMessage ?? code
+                if let key = env.teamKey, key != activeTeamKey {
+                    statusBanner = "\(teamName(key)): \(text)"
+                } else {
+                    statusBanner = text
+                }
+            }
         default:
             break
         }
+    }
+
+    /// Chat from a league that belongs to another followed team, not the active one's.
+    /// Only those count as unread; anything else shows as before.
+    private func isOtherFollowedLeague(_ leagueId: String) -> Bool {
+        guard let active = activeTeam else { return false }
+        return leagueId != active.leagueId && teams.contains { $0.leagueId == leagueId }
     }
 
     private func sendJSON(_ obj: [String: Any], on task: URLSessionWebSocketTask) {

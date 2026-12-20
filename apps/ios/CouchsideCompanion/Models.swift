@@ -67,6 +67,8 @@ struct PlayEvent: Codable, Identifiable, Sendable {
     let side: String?
     let text: String
     let fantasyPoints: Double?
+    /// The followed team whose matchup this play moved (HANDOFF 4.10). Nil from older bridges.
+    let teamKey: String?
 }
 
 struct ChatMessage: Codable, Identifiable, Sendable {
@@ -92,6 +94,31 @@ struct PresenceMember: Codable, Identifiable, Sendable {
     let device: String
 }
 
+/// The active team, as the bridge names it in `snapshot.following` and the `team` message.
+struct Following: Codable, Sendable, Equatable {
+    let leagueId: String
+    let teamId: String
+}
+
+/// One of the device's followed teams (HANDOFF 4.10). `teamKey` is the team ID
+/// (`470.l.10001.t.3` on Yahoo, `sleeper:<league>.r.<roster>` on Sleeper).
+struct FollowedTeam: Codable, Identifiable, Sendable {
+    var id: String { teamKey }
+    let teamKey: String
+    let leagueId: String
+    let teamId: String
+    var matchup: Matchup?
+
+    var provider: String { teamKey.hasPrefix("sleeper:") ? "Sleeper" : "Yahoo" }
+    /// The team's own name once its matchup is in, else its league and provider.
+    var name: String { matchup?.me.teamName ?? "\(provider) team" }
+    /// A starter on either side is playing, as the Shield's `TeamSwitcher.isLive`.
+    var isLive: Bool {
+        guard let m = matchup else { return false }
+        return (m.me.starters + m.opp.starters).contains { $0.state == "live" || $0.state == "redzone" }
+    }
+}
+
 struct ChatSnapshot: Codable, Sendable {
     let recent: [ChatMessage]
 }
@@ -99,6 +126,9 @@ struct ChatSnapshot: Codable, Sendable {
 struct ServerEnvelope: Decodable, Sendable {
     let t: String
     let matchup: Matchup?
+    let teams: [FollowedTeam]?
+    let teamKey: String?
+    let following: Following?
     let games: [NFLGame]?
     let game: NFLGame?
     let play: PlayEvent?
@@ -111,13 +141,16 @@ struct ServerEnvelope: Decodable, Sendable {
     let errorMessage: String?
 
     enum CodingKeys: String, CodingKey {
-        case t, matchup, games, game, play, message, chat, presence, messageId, reactions, code
+        case t, matchup, teams, teamKey, following, games, game, play, message, chat, presence, messageId, reactions, code
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         t = try c.decode(String.self, forKey: .t)
         matchup = try? c.decodeIfPresent(Matchup.self, forKey: .matchup)
+        teams = try? c.decodeIfPresent([FollowedTeam].self, forKey: .teams)
+        teamKey = try? c.decodeIfPresent(String.self, forKey: .teamKey)
+        following = try? c.decodeIfPresent(Following.self, forKey: .following)
         games = try? c.decodeIfPresent([NFLGame].self, forKey: .games)
         game = try? c.decodeIfPresent(NFLGame.self, forKey: .game)
         play = try? c.decodeIfPresent(PlayEvent.self, forKey: .play)
