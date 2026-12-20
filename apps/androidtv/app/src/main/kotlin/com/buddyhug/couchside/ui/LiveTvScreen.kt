@@ -804,7 +804,7 @@ private fun HubChannelRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (program != null) {
-                    ProgressBar(program.progress(now).toFloat(), Modifier.padding(top = 3.dp).fillMaxWidth(0.9f))
+                    LiveProgress(program.progress(now).toFloat(), Modifier.padding(top = 3.dp).fillMaxWidth(0.9f))
                 }
                 if (tag != null) {
                     Text(
@@ -822,7 +822,7 @@ private fun HubChannelRow(
 }
 
 @Composable
-private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
+private fun LiveProgress(progress: Float, modifier: Modifier = Modifier) {
     Box(modifier.height(3.dp).clip(RoundedCornerShape(999.dp)).background(Color(0x2EFFFFFF))) {
         Box(
             Modifier
@@ -1063,7 +1063,7 @@ private fun PreviewPanel(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
-                ProgressBar(current.progress(now).toFloat(), Modifier.fillMaxWidth())
+                LiveProgress(current.progress(now).toFloat(), Modifier.fillMaxWidth())
                 current.summary?.let {
                     Text(it, color = Color(0xFFB8C4D6), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }
