@@ -14,6 +14,8 @@ export type YahooPlayer = {
   nflTeam: string;
   /** Fantasy points this week so far. */
   points: number;
+  /** The provider's own weekly projection for this player (e.g. ESPN statSourceId=1), when sent. */
+  projected?: number;
   /** Yahoo's injury or availability status, such as Q, D, O or IR, when there is one. */
   status?: string;
 };

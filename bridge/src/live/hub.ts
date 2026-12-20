@@ -941,18 +941,31 @@ export class LiveHub {
   }
 
   private async projectionsFor(league: LeagueInfo, matchup: YahooMatchup): Promise<ReadonlyMap<string, number>> {
+    const allPlayers = [...matchup.me.roster, ...matchup.opp.roster];
+    const native = new Map<string, number>();
+    const missing: typeof allPlayers = [];
+    for (const p of allPlayers) {
+      if (typeof p.projected === 'number' && Number.isFinite(p.projected)) native.set(p.id, p.projected);
+      else missing.push(p);
+    }
+    if (missing.length === 0) return native;
+
     const source = this.deps.projections ?? NO_PLAYER_PROJECTIONS;
     try {
-      return await source.projections({
+      const fallback = await source.projections({
         season: league.season,
         week: matchup.week,
         receptionPoints: league.settings.receptionPoints,
         ...(league.settings.scoringRules ? { scoringRules: league.settings.scoringRules } : {}),
-        players: [...matchup.me.roster, ...matchup.opp.roster].map(({ id, name, pos, nflTeam }) => ({ id, name, pos, nflTeam })),
+        players: missing.map(({ id, name, pos, nflTeam }) => ({ id, name, pos, nflTeam })),
       });
+      if (native.size === 0) return fallback;
+      const merged = new Map(fallback);
+      for (const [id, pts] of native) merged.set(id, pts);
+      return merged;
     } catch (err) {
       this.deps.log.warn({ err: String(err) }, 'the projection source gave no projections');
-      return new Map();
+      return native;
     }
   }
 
