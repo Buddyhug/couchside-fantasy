@@ -1,6 +1,6 @@
 # Working rules for coding sessions
 
-Read `HANDOFF.md` first, then `docs/bridge-api.md`. Open `design/mockup.html` when building any screen. It is the visual and behavior source of truth.
+Read `docs/NEXT-AGENT.md` first (current state, open PRs, next tasks), then `HANDOFF.md`, then `docs/bridge-api.md`. Open `design/mockup.html` when building any screen. It is the visual and behavior source of truth.
 
 ## How to work
 - Build in the order of HANDOFF §8 and stop at each phase's checklist (§7). Don't start a phase before the previous checklist passes.
