@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 06:15 UTC, by Claude (thread "Fix Couchside after Gemini's build"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 20, 2026, 09:05 UTC, by Claude (thread "Fix Couchside after Gemini's build"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -16,7 +16,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
-## State of main (after #74)
+## State of main (after #77)
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).
 - Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). The container can't build Android, because dl.google.com is blocked, so rely on CI.
@@ -29,7 +29,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #72: the bridge closes sockets that have gone quiet.
   - #69: Sleeper projections scored by each league's own rules, and a Sleeper username per device (`/device/sleeper`, migration 10 `sleeper_accounts`).
   - #74: `/health` reports the ESPN feed (`games.feed`), and `npm run check` flags a failing feed.
-  - #75: this file.
+  - #75, #76: this file.
+  - #77: Commissioner PIN guessing locked out. After 5 wrong PINs per address in 15 minutes, every PIN from that address gets 429 (`src/commissioner/pin.ts`, shared with standings).
 
 ## Open PRs and who owns them
 
