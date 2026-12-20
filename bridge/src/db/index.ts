@@ -201,6 +201,24 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 11,
+    name: 'followed teams',
+    sql: `
+      -- Every team a device follows (HANDOFF 4.10): up to 8, across leagues and providers.
+      -- device_settings keeps the active one. team_key is the team's id, which names its league too.
+      CREATE TABLE device_teams (
+        device_id  TEXT NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+        team_key   TEXT NOT NULL,
+        league_id  TEXT NOT NULL,
+        position   INTEGER NOT NULL,
+        added_at   TEXT NOT NULL,
+        PRIMARY KEY (device_id, team_key)
+      );
+      INSERT INTO device_teams (device_id, team_key, league_id, position, added_at)
+        SELECT device_id, team_id, league_id, 0, updated_at FROM device_settings;
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

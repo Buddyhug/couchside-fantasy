@@ -10,6 +10,8 @@ export type Play = {
   kind: 'score' | 'redzone' | 'big' | 'turnover';
   playerId?: string;
   side?: 'me' | 'opp';
+  /** The followed team whose matchup the play is about (HANDOFF 4.10). */
+  teamKey?: string;
   text: string;
   fantasyPoints?: number;
 };

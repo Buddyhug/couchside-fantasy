@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readBackupProfile, writeBackupProfile } from './admin/routes.js';
 import type { Db } from './db/index.js';
-import { deviceSettingsSchema, SLEEPER_TEAM_KEY, type DeviceSettingsStore } from './device-settings.js';
+import { deviceSettingsSchema, MAX_TEAMS, SLEEPER_TEAM_KEY, teamSchema, type DeviceSettingsStore, type Team } from './device-settings.js';
 import { ApnsTokenStore } from './push/apns.js';
 import { YahooApiError } from './yahoo/api.js';
 import { leagueKeyOf } from './yahoo/leagues.js';
@@ -19,6 +19,8 @@ export type DeviceRoutesDeps = {
   leagues: LeagueLister | null;
   /** Where a device's pick is kept. Replay's demo league keeps none. */
   settings: Pick<DeviceSettingsStore, 'save'> | null;
+  /** The teams each device follows (HANDOFF 4.10). Null where none are kept, as in replay's demo league. */
+  teams?: Pick<DeviceSettingsStore, 'teams' | 'addTeam' | 'removeTeam' | 'following'> | null;
   /** What .env still needs, while `leagues` is null. */
   missing: readonly string[];
   /** Called after a device's settings are saved, so its live data follows the new league or team. */
@@ -54,20 +56,65 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
       return reply.code(400).send({ error: 'bad_request', message: `${field}${issue?.message ?? 'not valid settings'}` });
     }
 
-    const { leagueId, teamId } = parsed.data;
-    let leagues;
-    try {
-      leagues = await deps.leagues.leagues(deviceId);
-    } catch (err) {
-      return yahooFailure(req, reply, err);
+    const { leagueId, teamId, teams } = parsed.data;
+    const wanted: Team[] = teams ?? [{ leagueId, teamId }];
+    if (teams && !teams.some((t) => t.teamId === teamId)) {
+      return reply.code(400).send({ error: 'bad_request', message: 'teams: must include the active team (leagueId and teamId).' });
     }
-    if (!leagues.some((league) => league.leagueId === leagueId)) {
-      return reply.code(400).send({ error: 'unknown_league', message: "This device's Yahoo account has no team in that league this season." });
+    if (!teams && deps.teams) {
+      const followed = deps.teams.teams(deviceId);
+      if (!followed.some((t) => t.teamId === teamId) && followed.length >= MAX_TEAMS) return tooManyTeams(reply);
     }
-    if (leagueOfTeam(teamId) !== leagueId) {
-      return reply.code(400).send({ error: 'unknown_team', message: 'That team is in another league.' });
-    }
+    const problem = await checkTeams(deps, deviceId, wanted);
+    if (problem) return problem(req, reply);
     deps.settings.save(deviceId, parsed.data);
+    deps.onSettingsSaved?.(deviceId);
+    return reply.code(204).send();
+  });
+
+  /** The teams this device follows, and which one is active (HANDOFF 4.10). */
+  app.get('/device/teams', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    if (!deps.teams) return notSetUp(reply, deps.missing);
+    return { active: deps.teams.following(deviceId)?.teamId ?? null, max: MAX_TEAMS, teams: teamsOut(deps.teams.teams(deviceId)) };
+  });
+
+  /** Follows one more team. The device's first team becomes its active one. */
+  app.post('/device/teams', { bodyLimit: 4 * 1024 }, async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    if (!deps.leagues || !deps.teams) return notSetUp(reply, deps.missing);
+    const parsed = teamSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path.length ? `${issue.path.join('.')}: ` : '';
+      return reply.code(400).send({ error: 'bad_request', message: `${field}${issue?.message ?? 'not a team'}` });
+    }
+    const problem = await checkTeams(deps, deviceId, [parsed.data]);
+    if (problem) return problem(req, reply);
+    const result = deps.teams.addTeam(deviceId, parsed.data);
+    if (result === 'full') return tooManyTeams(reply);
+    if (result === 'added') deps.onSettingsSaved?.(deviceId);
+    return reply.code(result === 'added' ? 201 : 200).send({
+      active: deps.teams.following(deviceId)?.teamId ?? null,
+      max: MAX_TEAMS,
+      teams: teamsOut(deps.teams.teams(deviceId)),
+    });
+  });
+
+  /** Stops following a team. A device keeps at least one. */
+  app.delete('/device/teams/:teamKey', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    if (!deps.teams) return notSetUp(reply, deps.missing);
+    const { teamKey } = req.params as { teamKey: string };
+    const result = deps.teams.removeTeam(deviceId, teamKey);
+    if (result === 'not_found') return reply.code(404).send({ error: 'unknown_team', message: "This device doesn't follow that team." });
+    if (result === 'last') return reply.code(400).send({ error: 'last_team', message: 'A device follows at least one team. Pick another before removing this one.' });
     deps.onSettingsSaved?.(deviceId);
     return reply.code(204).send();
   });
@@ -116,6 +163,37 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
     apnsTokens.remove(deviceId);
     return reply.code(204).send();
   });
+}
+
+type Answer = (req: FastifyRequest, reply: FastifyReply) => unknown;
+
+/** Checks each team is in one of the device's leagues this season. Returns how to answer when one isn't. */
+async function checkTeams(deps: DeviceRoutesDeps, deviceId: string, teams: readonly Team[]): Promise<Answer | null> {
+  let leagues;
+  try {
+    leagues = await deps.leagues!.leagues(deviceId);
+  } catch (err) {
+    return (req, reply) => yahooFailure(req, reply, err);
+  }
+  for (const { leagueId, teamId } of teams) {
+    if (!leagues.some((league) => league.leagueId === leagueId)) {
+      return (_req, reply) =>
+        reply.code(400).send({ error: 'unknown_league', message: "This device's Yahoo account has no team in that league this season." });
+    }
+    if (leagueOfTeam(teamId) !== leagueId) {
+      return (_req, reply) => reply.code(400).send({ error: 'unknown_team', message: 'That team is in another league.' });
+    }
+  }
+  return null;
+}
+
+/** The followed teams as the API gives them: each with its `teamKey`. */
+function teamsOut(teams: readonly Team[]) {
+  return teams.map((t) => ({ teamKey: t.teamId, leagueId: t.leagueId, teamId: t.teamId }));
+}
+
+function tooManyTeams(reply: FastifyReply) {
+  return reply.code(400).send({ error: 'too_many_teams', message: `A device follows up to ${MAX_TEAMS} teams. Remove one first.` });
 }
 
 function leagueOfTeam(teamId: string): string {

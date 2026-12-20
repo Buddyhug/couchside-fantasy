@@ -193,3 +193,97 @@ describe('PUT /device/settings', () => {
     expect(mismatch.json()).toMatchObject({ error: 'unknown_team' });
   });
 });
+
+describe('followed teams (HANDOFF 4.10)', () => {
+  const MAIN = { leagueId: '470.l.10001', teamId: '470.l.10001.t.3' };
+  const WORK = { leagueId: '470.l.20002', teamId: '470.l.20002.t.7' };
+
+  function teams(auth: Record<string, string>) {
+    return app!.inject({ method: 'GET', url: '/device/teams', headers: auth });
+  }
+  function addTeam(auth: Record<string, string>, body: unknown) {
+    return app!.inject({ method: 'POST', url: '/device/teams', headers: auth, payload: body as Record<string, unknown> });
+  }
+  function removeTeam(auth: Record<string, string>, teamKey: string) {
+    return app!.inject({ method: 'DELETE', url: `/device/teams/${encodeURIComponent(teamKey)}`, headers: auth });
+  }
+
+  it('lists no teams before the device picks one', async () => {
+    const { auth } = await bridge();
+    const res = await teams(auth);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ active: null, max: 8, teams: [] });
+  });
+
+  it('keeps every team PUT /device/settings has picked, the latest active', async () => {
+    const { auth } = await bridge();
+    await putSettings(auth, MAIN);
+    await putSettings(auth, WORK);
+    expect((await teams(auth)).json()).toEqual({
+      active: WORK.teamId,
+      max: 8,
+      teams: [
+        { teamKey: MAIN.teamId, ...MAIN },
+        { teamKey: WORK.teamId, ...WORK },
+      ],
+    });
+  });
+
+  it('replaces the followed teams when PUT /device/settings lists them, and wants the active one among them', async () => {
+    const { auth } = await bridge();
+    await putSettings(auth, MAIN);
+    expect((await putSettings(auth, { ...WORK, teams: [WORK] })).statusCode).toBe(204);
+    expect((await teams(auth)).json().teams.map((t: { teamKey: string }) => t.teamKey)).toEqual([WORK.teamId]);
+
+    const res = await putSettings(auth, { ...MAIN, teams: [WORK] });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toMatch(/active team/);
+  });
+
+  it('adds a team with POST, the first one active, and leaves the active one alone after', async () => {
+    const { auth } = await bridge();
+    const first = await addTeam(auth, MAIN);
+    expect(first.statusCode).toBe(201);
+    expect(first.json()).toMatchObject({ active: MAIN.teamId });
+    const second = await addTeam(auth, WORK);
+    expect(second.statusCode).toBe(201);
+    expect(second.json()).toMatchObject({ active: MAIN.teamId, teams: [{ teamKey: MAIN.teamId }, { teamKey: WORK.teamId }] });
+    expect((await addTeam(auth, WORK)).statusCode).toBe(200);
+  });
+
+  it("refuses to add a team in a league the account isn't in, or one that isn't a team key", async () => {
+    const { auth } = await bridge();
+    expect((await addTeam(auth, { leagueId: '470.l.30003', teamId: '470.l.30003.t.1' })).json()).toMatchObject({ error: 'unknown_league' });
+    expect((await addTeam(auth, { leagueId: '470.l.10001', teamId: '470.l.20002.t.7' })).json()).toMatchObject({ error: 'unknown_team' });
+    expect((await addTeam(auth, { leagueId: '470.l.10001', teamId: 'nope' })).statusCode).toBe(400);
+  });
+
+  it('follows at most 8 teams', async () => {
+    const { db, auth, deviceId } = await bridge();
+    const settings = new DeviceSettingsStore({ db, key: TEST_KEY, now: Date.now });
+    settings.save(deviceId, { ...MAIN, teams: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ leagueId: MAIN.leagueId, teamId: `470.l.10001.t.${n}` })) });
+    const add = await addTeam(auth, WORK);
+    expect(add.statusCode).toBe(400);
+    expect(add.json()).toMatchObject({ error: 'too_many_teams' });
+    expect((await putSettings(auth, WORK)).json()).toMatchObject({ error: 'too_many_teams' });
+    // Switching to a team it already follows is fine.
+    expect((await putSettings(auth, { leagueId: MAIN.leagueId, teamId: '470.l.10001.t.5' })).statusCode).toBe(204);
+  });
+
+  it('removes a team, hands the active role to the first one left, and keeps the last one', async () => {
+    const { auth } = await bridge();
+    await addTeam(auth, MAIN);
+    await addTeam(auth, WORK);
+    expect((await removeTeam(auth, MAIN.teamId)).statusCode).toBe(204);
+    expect((await teams(auth)).json()).toMatchObject({ active: WORK.teamId, teams: [{ teamKey: WORK.teamId }] });
+    expect((await removeTeam(auth, WORK.teamId)).json()).toMatchObject({ error: 'last_team' });
+    expect((await removeTeam(auth, MAIN.teamId)).statusCode).toBe(404);
+  });
+
+  it('turns away a request without a device token', async () => {
+    await bridge();
+    expect((await teams({})).statusCode).toBe(401);
+    expect((await addTeam({}, MAIN)).statusCode).toBe(401);
+    expect((await removeTeam({}, MAIN.teamId)).statusCode).toBe(401);
+  });
+});

@@ -79,6 +79,12 @@ object BridgeHttp {
         put("teamId", teamId)
     }.toString()
 
+    /** `POST /device/teams`'s body: one more team to follow (HANDOFF 4.10). */
+    fun addTeam(leagueId: String, teamId: String): String = follow(leagueId, teamId)
+
+    /** `DELETE /device/teams/:teamKey`'s path. Team keys have no slashes; the URL builder escapes the rest. */
+    fun teamPath(teamKey: String): String = "device/teams/" + teamKey.replace("/", "")
+
     /** A failed answer as an exception, worded by the bridge when it said why. */
     fun failure(status: Int, body: String?): BridgeHttpException {
         val answer = try {

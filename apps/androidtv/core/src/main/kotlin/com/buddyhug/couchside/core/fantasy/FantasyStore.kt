@@ -56,8 +56,14 @@ data class PointsChange(
 /** Everything the overlay shows, from the bridge. */
 data class FantasyState(
     val link: BridgeLink = BridgeLink.Off,
+    /** The active team. */
     val following: Following? = null,
+    /** The active team's matchup. */
     val matchup: Matchup? = null,
+    /** Every followed team with its latest matchup, the active one among them, in the order they were added. */
+    val teams: List<FollowedTeam> = emptyList(),
+    /** Chat messages from the other followed leagues since they were last shown, by league id. */
+    val unreadByLeague: Map<String, Int> = emptyMap(),
     /** This week's games, by id. */
     val games: Map<String, Game> = emptyMap(),
     /** Each game's matched channels on the bridge's sources, best first. */
@@ -82,6 +88,12 @@ data class FantasyState(
 
     fun watchersOf(gameId: String): List<Presence> =
         presence.filter { it.gameId == gameId && it.userId != following?.teamId }
+
+    /** The active team's key, or null before the TV follows one. */
+    val activeTeamKey: String? get() = following?.teamId
+
+    /** The followed team with [teamKey]. */
+    fun team(teamKey: String?): FollowedTeam? = teamKey?.let { key -> teams.firstOrNull { it.teamKey == key } }
 }
 
 object Fantasy {
@@ -94,6 +106,11 @@ object Fantasy {
             link = BridgeLink.Live,
             following = message.following,
             matchup = message.matchup,
+            teams = message.teams.ifEmpty {
+                // An older bridge: the one team it follows.
+                listOfNotNull(message.following?.let { FollowedTeam(it.teamId, it.leagueId, it.teamId, message.matchup) })
+            },
+            unreadByLeague = state.unreadByLeague.filterKeys { league -> message.teams.any { it.leagueId == league } },
             games = message.games.associateBy { it.id },
             matches = message.matches,
             chat = message.chatRecent,
@@ -104,14 +121,32 @@ object Fantasy {
             // A reconnect brings the same matchup back: the feed carries on.
             changes = if (sameMatchup(state.matchup, message.matchup)) state.changes else emptyList(),
         )
-        is ServerMessage.MatchupChanged -> state.copy(
-            matchup = message.matchup,
-            problem = null,
-            changes = if (sameMatchup(state.matchup, message.matchup)) {
-                (changes(state.matchup!!, message.matchup!!, now) + state.changes).take(MAX_CHANGES)
+        is ServerMessage.MatchupChanged -> {
+            val key = message.teamKey ?: state.activeTeamKey
+            val teams = state.teams.map { if (it.teamKey == key) it.copy(matchup = message.matchup) else it }
+            if (key != null && key != state.activeTeamKey) {
+                // Another followed team's: kept for the switcher and a switch, the panel stays.
+                state.copy(teams = teams)
             } else {
-                emptyList()
-            },
+                state.copy(
+                    matchup = message.matchup,
+                    teams = teams,
+                    problem = null,
+                    changes = if (sameMatchup(state.matchup, message.matchup)) {
+                        (changes(state.matchup!!, message.matchup!!, now) + state.changes).take(MAX_CHANGES)
+                    } else {
+                        emptyList()
+                    },
+                )
+            }
+        }
+        is ServerMessage.TeamSelected -> state.copy(
+            following = message.following,
+            matchup = state.team(message.following.teamId)?.matchup ?: state.matchup,
+            chat = message.chatRecent,
+            presence = message.presence,
+            unreadChat = 0,
+            unreadByLeague = state.unreadByLeague - message.following.leagueId,
         )
         is ServerMessage.GameChanged -> state.copy(games = state.games + (message.game.id to message.game))
         is ServerMessage.FeedChanged -> state.copy(
@@ -119,7 +154,11 @@ object Fantasy {
         )
         is ServerMessage.MatchesChanged -> state.copy(matches = message.matches)
         is ServerMessage.PlayArrived -> state.copy(plays = (listOf(message.play) + state.plays).take(MAX_CHANGES))
-        is ServerMessage.ChatArrived -> {
+        is ServerMessage.ChatArrived -> if (isOtherFollowedLeague(state, message.message.leagueId)) {
+            // Another followed league's: counted on the switcher, shown once the TV switches to it.
+            val league = message.message.leagueId
+            state.copy(unreadByLeague = state.unreadByLeague + (league to (state.unreadByLeague[league] ?: 0) + 1))
+        } else {
             val updated = (state.chat.filterNot { it.id == message.message.id } + message.message).takeLast(50)
             state.copy(chat = updated, unreadChat = state.unreadChat + 1)
         }
@@ -127,7 +166,9 @@ object Fantasy {
             chat = state.chat.map { if (it.id == message.messageId) it.copy(reactions = message.reactions) else it },
         )
         is ServerMessage.PresenceChanged -> state.copy(presence = message.presence)
-        is ServerMessage.Error -> state.copy(problem = BridgeProblem(message.code, message.message))
+        is ServerMessage.Error ->
+            if (message.teamKey != null && message.teamKey != state.activeTeamKey) state
+            else state.copy(problem = BridgeProblem(message.code, message.message))
         is ServerMessage.Unsupported -> state.copy(
             problem = BridgeProblem(
                 "unsupported",
@@ -136,6 +177,30 @@ object Fantasy {
         )
         is ServerMessage.Paired, is ServerMessage.RemoteCommand, is ServerMessage.Ignored -> state
     }
+
+    /**
+     * Switches the active team at once, from the matchups the TV already has (HANDOFF 4.10):
+     * the bridge's `team` answer brings that league's chat and presence. [state] as it was
+     * when the TV doesn't follow [teamKey], or it's already active.
+     */
+    fun switchTeam(state: FantasyState, teamKey: String): FantasyState {
+        val team = state.team(teamKey) ?: return state
+        if (teamKey == state.activeTeamKey) return state
+        return state.copy(
+            following = Following(team.leagueId, team.teamId),
+            matchup = team.matchup,
+            changes = emptyList(),
+            problem = null,
+            chat = if (team.leagueId == state.following?.leagueId) state.chat else emptyList(),
+            presence = if (team.leagueId == state.following?.leagueId) state.presence else emptyList(),
+            unreadChat = 0,
+            unreadByLeague = state.unreadByLeague - team.leagueId,
+        )
+    }
+
+    /** Whether [leagueId] is one of the other followed teams' leagues, not the active one's. */
+    private fun isOtherFollowedLeague(state: FantasyState, leagueId: String): Boolean =
+        state.following != null && leagueId != state.following.leagueId && state.teams.any { it.leagueId == leagueId }
 
     /** The same week of the same two teams, so one can follow on from the other. */
     fun sameMatchup(a: Matchup?, b: Matchup?): Boolean =
@@ -166,6 +231,13 @@ class FantasyStore(private val clock: () -> Instant = Instant::now) {
     fun link(link: BridgeLink) = mutable.update { it.copy(link = link) }
 
     fun markChatRead() = mutable.update { if (it.unreadChat == 0) it else it.copy(unreadChat = 0) }
+
+    /** Switches the active team on screen at once. True when it changed. */
+    fun switchTeam(teamKey: String): Boolean {
+        var changed = false
+        mutable.update { before -> Fantasy.switchTeam(before, teamKey).also { changed = it !== before } }
+        return changed
+    }
 
     /** Unpaired or signed out: nothing of the old matchup stays. */
     fun clear(link: BridgeLink = BridgeLink.Off) {
