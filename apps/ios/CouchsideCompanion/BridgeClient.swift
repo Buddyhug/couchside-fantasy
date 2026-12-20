@@ -245,7 +245,10 @@ final class BridgeClient {
             currentActivity = nil
             liveActivityActive = false
             Task { await Self.endActivity(id: activityID, state: state, immediately: false) }
-        } else {
+        } else if state != activity.content.state {
+            // Many matchups change nothing the Live Activity shows (a player's state or
+            // projection, a snapshot after a reconnect), so those send no update. It's compared
+            // with what the activity shows now, which takes in the bridge's pushes too.
             Task { await Self.updateActivity(id: activityID, state: state) }
         }
     }
@@ -319,7 +322,9 @@ final class BridgeClient {
         while !Task.isCancelled {
             do {
                 let message = try await task.receive()
-                connectionState = .connected
+                // Set only when it changes: every set tells the views that read it to
+                // redraw, and messages come every few seconds during games.
+                if connectionState != .connected { connectionState = .connected }
                 switch message {
                 case .string(let text):
                     handle(text: text)
