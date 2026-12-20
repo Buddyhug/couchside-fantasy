@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { page, type SleeperForm } from './pages.js';
+import { page, type EspnForm, type EspnTeamChoice, type PairingSteps, type SleeperForm } from './pages.js';
 import { normalizeCode, PairingError, type Pairings } from './pairings.js';
 import { errorMessage, pairedMessage, type PairingSockets } from './sockets.js';
 
@@ -20,12 +20,28 @@ export type PairingRoutesDeps = {
     enabled: () => boolean;
     save: (deviceId: string, username: string, log: FastifyRequest['log']) => Promise<{ ok: true; username: string } | { ok: false; message: string }>;
   };
+  /**
+   * The optional ESPN step: whether this bridge reads ESPN, a public league's teams to pick
+   * from (`league` is ESPN's ID or a link), and how a league and team are kept for a device
+   * (espn/routes.ts, listEspnTeams and saveEspnLeague). `label` reads "team in league".
+   */
+  espn?: {
+    enabled: () => boolean;
+    teams: (league: string) => Promise<{ ok: true; league: string; name: string | null; teams: EspnTeamChoice[] } | { ok: false; message: string }>;
+    save: (deviceId: string, league: string, team: number) => Promise<{ ok: true; label: string } | { ok: false; message: string }>;
+  };
   now?: () => number;
 };
 
-/** How long the page after a sign-in can set the TV's Sleeper username. */
-const SLEEPER_TICKET_MS = 15 * 60_000;
-const MAX_SLEEPER_TICKETS = 50;
+/** How long the page after a sign-in can set the TV's Sleeper username and ESPN leagues. */
+const STEP_TICKET_MS = 15 * 60_000;
+const MAX_STEP_TICKETS = 50;
+
+/**
+ * What the page after a sign-in may still do for the TV just paired: its device, until when,
+ * and what its steps have done (the Sleeper username kept, the ESPN teams added).
+ */
+type Ticket = { deviceId: string; expiresAt: number; sleeper?: string; espn: string[] };
 
 const TRY_AGAIN_ON_TV = 'To try again, scan the code on the TV.';
 const FAILED_ON_PHONE = "Sign-in didn't finish on the phone. Scan the code to try again.";
@@ -42,19 +58,33 @@ const PAIRED_FOR_DEMO = [
  * Codes, states and tokens never reach a log or another site: the logs show route
  * patterns, and every page is sent without a referrer.
  */
-export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, sockets, onChatCallback, sleeper, now = Date.now }: PairingRoutesDeps): void {
-  // Tickets for the Sleeper step: each lets one page set one device's username, for a while.
-  // Kept in memory only; a restart just means setting it from the TV instead.
-  const tickets = new Map<string, { deviceId: string; expiresAt: number }>();
+export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, sockets, onChatCallback, sleeper, espn, now = Date.now }: PairingRoutesDeps): void {
+  // Tickets for the steps after a sign-in: each lets one page set one device's Sleeper username
+  // and add its ESPN leagues, for a while. Kept in memory only; a restart just means doing it
+  // from the TV instead.
+  const tickets = new Map<string, Ticket>();
   const ticketFor = (deviceId: string): string => {
     const at = now();
     for (const [key, t] of tickets) if (t.expiresAt <= at) tickets.delete(key);
-    while (tickets.size >= MAX_SLEEPER_TICKETS) tickets.delete(tickets.keys().next().value!);
+    while (tickets.size >= MAX_STEP_TICKETS) tickets.delete(tickets.keys().next().value!);
     const ticket = randomBytes(24).toString('base64url');
-    tickets.set(ticket, { deviceId, expiresAt: at + SLEEPER_TICKET_MS });
+    tickets.set(ticket, { deviceId, expiresAt: at + STEP_TICKET_MS, espn: [] });
     return ticket;
   };
-  if (sleeper) registerSleeperStep(app, { sleeper, tickets, now });
+  /**
+   * The page after a sign-in, with the steps this bridge offers. `base` is where /pair/ is
+   * from the page's own address: two levels up from /oauth/yahoo/callback, here from /pair/*.
+   */
+  const pairedPage = (ticket: string, held: Ticket, base: string, extra: { sleeper?: Partial<SleeperForm>; espn?: Partial<EspnForm> } = {}): string => {
+    const steps: PairingSteps = {};
+    if (sleeper?.enabled()) {
+      steps.sleeper = held.sleeper ? { ticket: '', action: '', saved: held.sleeper } : { ticket, action: `${base}sleeper`, ...extra.sleeper };
+    }
+    if (espn?.enabled()) steps.espn = { ticket, action: `${base}espn`, saved: held.espn, ...extra.espn };
+    const lines = base ? ['Your TV is signed in to Yahoo.', 'You can close this page.'] : ['Your TV is signed in to Yahoo.'];
+    return page('Paired', lines, undefined, steps);
+  };
+  if (sleeper || espn) registerSteps(app, { sleeper, espn, tickets, now, pairedPage });
 
   const notSetUp = `Pairing isn't set up on this bridge yet. It needs ${list(missing)} in the bridge's .env file.`;
   const notSetUpPage = page('Not set up yet', [notSetUp]);
@@ -124,8 +154,11 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
       sockets.finish(finished.pairingId, pairedMessage(finished.deviceToken), 'paired');
       req.log.info('pairing finished');
       // From /oauth/yahoo/callback, two levels up is where /pair lives, behind a proxy's path too.
-      const form: SleeperForm | undefined = sleeper?.enabled() ? { ticket: ticketFor(finished.deviceId), action: '../../pair/sleeper' } : undefined;
-      return html(reply, 200, page('Paired', ['Your TV is signed in to Yahoo.', 'You can close this page.'], undefined, form));
+      if (sleeper?.enabled() || espn?.enabled()) {
+        const ticket = ticketFor(finished.deviceId);
+        return html(reply, 200, pairedPage(ticket, tickets.get(ticket)!, '../../pair/'));
+      }
+      return html(reply, 200, page('Paired', ['Your TV is signed in to Yahoo.', 'You can close this page.']));
     } catch (err) {
       if (!(err instanceof PairingError)) throw err;
       req.log.warn({ reason: err.reason, problem: err.message }, 'pairing did not finish');
@@ -137,30 +170,76 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
 }
 
 /**
- * POST /pair/sleeper: the Sleeper step's form, sent from the page after a sign-in with its
- * ticket. Forms send `application/x-www-form-urlencoded`, read here only.
+ * POST /pair/sleeper and POST /pair/espn: the steps' forms, sent from the page after a sign-in
+ * with its ticket. Forms send `application/x-www-form-urlencoded`, read here only.
  */
-function registerSleeperStep(app: FastifyInstance, deps: Required<Pick<PairingRoutesDeps, 'sleeper'>> & { tickets: Map<string, { deviceId: string; expiresAt: number }>; now: () => number }) {
-  const { sleeper, tickets, now } = deps;
-  const expired = page('Page expired', ["This page can't set your Sleeper username any more.", "Set it in your TV's Teams menu instead."]);
+function registerSteps(
+  app: FastifyInstance,
+  deps: Pick<PairingRoutesDeps, 'sleeper' | 'espn'> & {
+    tickets: Map<string, Ticket>;
+    now: () => number;
+    pairedPage: (ticket: string, held: Ticket, base: string, extra?: { sleeper?: Partial<SleeperForm>; espn?: Partial<EspnForm> }) => string;
+  },
+) {
+  const { sleeper, espn, tickets, now, pairedPage } = deps;
+  const held = (body: Record<string, unknown>): { ticket: string; held: Ticket } | null => {
+    const ticket = text(body.ticket);
+    const found = ticket ? tickets.get(ticket) : undefined;
+    return ticket && found && found.expiresAt > now() ? { ticket, held: found } : null;
+  };
   void app.register(async (scope) => {
     scope.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 4 * 1024 }, (_req, body, done) => {
       done(null, Object.fromEntries(new URLSearchParams(String(body))));
     });
-    scope.post('/pair/sleeper', async (req, reply) => {
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const ticket = text(body.ticket);
-      const held = ticket ? tickets.get(ticket) : undefined;
-      if (!ticket || !held || held.expiresAt <= now() || !sleeper.enabled()) return html(reply, 410, expired);
-      const typed = (text(body.username) ?? '').trim();
-      const saved = await sleeper.save(held.deviceId, typed, req.log);
-      if (saved.ok) {
-        tickets.delete(ticket);
-        req.log.info('Sleeper username set from the pairing page');
-        return html(reply, 200, page('Paired', ['Your TV is signed in to Yahoo.'], undefined, { ticket: '', action: '', saved: saved.username }));
-      }
-      return html(reply, 400, page('Paired', ['Your TV is signed in to Yahoo.'], undefined, { ticket, action: 'sleeper', problem: saved.message, typed }));
-    });
+
+    if (sleeper) {
+      const expired = page('Page expired', ["This page can't set your Sleeper username any more.", "Set it in your TV's Teams menu instead."]);
+      scope.post('/pair/sleeper', async (req, reply) => {
+        const found = held((req.body ?? {}) as Record<string, unknown>);
+        // A ticket sets the username once.
+        if (!found || found.held.sleeper || !sleeper.enabled()) return html(reply, 410, expired);
+        const { ticket, held: step } = found;
+        const typed = (text((req.body as Record<string, unknown>).username) ?? '').trim();
+        const saved = await sleeper.save(step.deviceId, typed, req.log);
+        if (saved.ok) {
+          step.sleeper = saved.username;
+          req.log.info('Sleeper username set from the pairing page');
+          return html(reply, 200, pairedPage(ticket, step, ''));
+        }
+        return html(reply, 400, pairedPage(ticket, step, '', { sleeper: { problem: saved.message, typed } }));
+      });
+    }
+
+    if (espn) {
+      const expired = page('Page expired', ["This page can't add ESPN leagues any more.", "Add them from your TV's Teams menu instead."]);
+      // Without `team`, finds the league and shows its teams; with it, adds the league with that team.
+      scope.post('/pair/espn', async (req, reply) => {
+        const body = (req.body ?? {}) as Record<string, unknown>;
+        const found = held(body);
+        if (!found || !espn.enabled()) return html(reply, 410, expired);
+        const { ticket, held: step } = found;
+        const typed = (text(body.league) ?? '').trim().slice(0, 300);
+        const picked = text(body.team);
+        const pick = async (problem?: string) => {
+          const league = await espn.teams(typed);
+          if (!league.ok) return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: league.message, typed } }));
+          if (league.teams.length === 0) {
+            return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: 'ESPN shows no teams in that league yet.', typed } }));
+          }
+          const picking = { league: league.league, name: league.name, teams: league.teams };
+          return html(reply, problem ? 400 : 200, pairedPage(ticket, step, '', { espn: { picking, ...(problem ? { problem } : {}) } }));
+        };
+        if (!typed) return html(reply, 400, pairedPage(ticket, step, '', { espn: { problem: "Type the league's ID, or paste its link." } }));
+        if (picked === undefined) return pick();
+        const team = Number(picked);
+        if (!Number.isInteger(team) || team < 1) return pick('Pick your team.');
+        const saved = await espn.save(step.deviceId, typed, team);
+        if (!saved.ok) return pick(saved.message);
+        step.espn.push(saved.label);
+        req.log.info('ESPN league added from the pairing page');
+        return html(reply, 200, pairedPage(ticket, step, ''));
+      });
+    }
   });
 }
 

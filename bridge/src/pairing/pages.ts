@@ -11,6 +11,8 @@ const STYLE = [
   'button{font:inherit;font-weight:600;margin-top:1rem;width:100%;padding:.7rem;border:0;border-radius:.6rem;background:#3ddc97;color:#06281a}',
   'input.name{letter-spacing:normal;text-transform:none}.done{color:#3ddc97}',
   'section{margin-top:2rem;padding-top:1.5rem;border-top:1px solid #253042}h2{font-size:1.15rem;margin:0 0 .5rem}',
+  '.team{display:flex;gap:.75rem;align-items:center;margin:0 0 .6rem}.team input{width:auto;margin:0;transform:scale(1.3)}',
+  '.owner{color:#8794a8}',
 ].join('');
 
 /**
@@ -36,8 +38,62 @@ function sleeperSection(form: SleeperForm): string {
   );
 }
 
+/** One team to pick on the ESPN step: ESPN's team number, its name and its manager's. */
+export type EspnTeamChoice = { team: number; name: string; owner: string | null };
+
+/**
+ * The optional ESPN step after a sign-in (docs/bridge-api.md, Pairing): a public ESPN league
+ * by its ID or link, then the TV's team in it. [picking] is a league found, whose teams to
+ * pick from; [saved] are the teams added so far, as "team in league". Names are user-written,
+ * so every one is escaped.
+ */
+export type EspnForm = {
+  ticket: string;
+  action: string;
+  problem?: string;
+  typed?: string;
+  picking?: { league: string; name: string | null; teams: readonly EspnTeamChoice[] };
+  saved?: readonly string[];
+};
+
+function espnSection(form: EspnForm): string {
+  const saved = form.saved ?? [];
+  const done = saved.map((label) => `<p class="done">Your TV can follow ${escapeHtml(label)} too. Pick it from the TV's Teams menu with Follow another team.</p>`).join('');
+  const problem = form.problem ? `<p class="problem">${escapeHtml(form.problem)}</p>` : '';
+  const ticket = `<input type="hidden" name="ticket" value="${escapeHtml(form.ticket)}">`;
+  if (form.picking) {
+    const { league, name, teams } = form.picking;
+    const choices = teams
+      .map(
+        (t, i) =>
+          `<label class="team"><input type="radio" name="team" value="${t.team}"${i === 0 ? ' required' : ''}>` +
+          `<span>${escapeHtml(t.name)}${t.owner ? ` <span class="owner">${escapeHtml(t.owner)}</span>` : ''}</span></label>`,
+      )
+      .join('');
+    return (
+      `<section><h2>${escapeHtml(name ?? 'Your ESPN league')}</h2>${done}<p>Which team is yours?</p>${problem}` +
+      `<form method="post" action="${escapeHtml(form.action)}">${ticket}<input type="hidden" name="league" value="${escapeHtml(league)}">` +
+      `${choices}<button type="submit">Add this team</button></form></section>`
+    );
+  }
+  return (
+    `<section><h2>${saved.length ? 'ESPN' : 'On ESPN too?'}</h2>${done}` +
+    (saved.length
+      ? '<p>Add another ESPN league, or close this page.</p>'
+      : "<p>Paste your ESPN league's link, or type its ID, and pick your team. Couchside reads public ESPN leagues, so there's no sign-in. You can skip this, or add it later in the TV's Teams menu.</p>") +
+    problem +
+    `<form method="post" action="${escapeHtml(form.action)}">${ticket}` +
+    '<label for="league">ESPN league ID or link</label>' +
+    `<input class="name" id="league" name="league" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="300" inputmode="url" value="${escapeHtml(form.typed ?? '')}">` +
+    '<button type="submit">Find the league</button></form></section>'
+  );
+}
+
+/** The optional steps after a sign-in, each shown when this bridge reads that site. */
+export type PairingSteps = { sleeper?: SleeperForm; espn?: EspnForm };
+
 /** A page with a title and a few lines. With `codeForm`, it asks for the TV's code, after `problem` if there is one. */
-export function page(title: string, lines: readonly string[], codeForm?: { problem?: string }, sleeper?: SleeperForm): string {
+export function page(title: string, lines: readonly string[], codeForm?: { problem?: string }, steps: PairingSteps = {}): string {
   const paragraphs = lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('');
   const form = codeForm
     ? (codeForm.problem ? `<p class="problem">${escapeHtml(codeForm.problem)}</p>` : '') +
@@ -49,7 +105,7 @@ export function page(title: string, lines: readonly string[], codeForm?: { probl
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     `<title>${escapeHtml(title)} · Couchside</title><style>${STYLE}</style></head>` +
-    `<body><main><h1>${escapeHtml(title)}</h1>${paragraphs}${form}${sleeper ? sleeperSection(sleeper) : ''}</main></body></html>`
+    `<body><main><h1>${escapeHtml(title)}</h1>${paragraphs}${form}${steps.sleeper ? sleeperSection(steps.sleeper) : ''}${steps.espn ? espnSection(steps.espn) : ''}</main></body></html>`
   );
 }
 
