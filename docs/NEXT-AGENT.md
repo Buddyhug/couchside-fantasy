@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 06:10 UTC, by Claude (thread "Fix Couchside after Gemini's build"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 20, 2026, 06:15 UTC, by Claude (thread "Fix Couchside after Gemini's build"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -16,7 +16,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
-## State of main (after #72)
+## State of main (after #74)
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).
 - Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). The container can't build Android, because dl.google.com is blocked, so rely on CI.
@@ -27,17 +27,18 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #70: game feed backoff, `feed` stale message, "Scores ● Delayed" on the Shield.
   - #71: GroupMe webhook off without a secret.
   - #72: the bridge closes sockets that have gone quiet.
+  - #69: Sleeper projections scored by each league's own rules, and a Sleeper username per device (`/device/sleeper`, migration 10 `sleeper_accounts`).
+  - #74: `/health` reports the ESPN feed (`games.feed`), and `npm run check` flags a failing feed.
+  - #75: this file.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
 | #68 | HANDOFF ticks only boxes with evidence; iPhone app compiled on a GitHub Mac (`.github/workflows/ios.yml`) | "Make handoff notes honest and build iPhone app" | Draft; waits on the Mac build |
-| #69 | Sleeper projections scored by each league's own rules; Sleeper username per device (`/device/sleeper`) | "Score Sleeper by league rules, multiple users" | Ready |
 | #73 | Follow up to 8 teams and switch between them (HANDOFF 4.10), bridge and Shield | "Follow several fantasy teams at once" | Draft |
-| #74 | `/health` reports the ESPN feed; `npm run check` flags a failing feed | "Fix Couchside after Gemini's build" | Ready, CI running |
 
-**Known collision:** #69 and #73 both add **migration 10** (`sleeper_accounts` and `device_teams`). Whichever merges second must renumber its migration to 11 and update its tests. Migrations are append-only: never edit one that's already on main.
+**Known collision:** #69 took **migration 10** (`sleeper_accounts`). #73 also adds a migration 10 (`device_teams`), so it must renumber to 11 and rebase onto main before merging. Migrations are append-only: never edit one that's already on main.
 
 ## Rules (non-negotiable)
 
@@ -54,7 +55,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Land the open PRs** (#74, #69, #73, #68), each once green, sorting out the migration 10 collision.
+1. **Land the open PRs** (#73 after its migration is renumbered to 11, then #68), each once green.
 2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 provider interface** (`FantasyProvider`) and the player crosswalk (Sleeper's `/players/nfl` seeds it, then name + team + position matching). The backup of Claude's earlier Sleeper crosswalk work is in project files at `couchside/pc-backup-2026-12-20/`.
