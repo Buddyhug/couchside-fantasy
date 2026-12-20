@@ -13,6 +13,38 @@ export type SleeperRoutesDeps = {
   onChanged?: (deviceId: string) => void;
 };
 
+export type SleeperSaveDeps = Pick<SleeperRoutesDeps, 'accounts' | 'api' | 'onChanged'> & {
+  log?: { warn: (obj: object, msg: string) => void };
+};
+
+export type SleeperSaveResult =
+  | { ok: true; username: string }
+  | { ok: false; status: 400 | 503; error: 'bad_request' | 'unknown_user' | 'sleeper_unavailable'; message: string };
+
+/**
+ * Checks a Sleeper username with Sleeper and keeps it as a device's own: PUT /device/sleeper,
+ * and the phone's pairing page after a sign-in (pairing/routes.ts).
+ */
+export async function saveSleeperUsername(deps: SleeperSaveDeps, deviceId: string, typed: unknown): Promise<SleeperSaveResult> {
+  const parsed = sleeperAccountSchema.safeParse({ username: typed });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { ok: false, status: 400, error: 'bad_request', message: `username: ${issue?.message ?? 'not a Sleeper username'}` };
+  }
+  let user;
+  try {
+    user = await deps.api.user(parsed.data.username);
+  } catch (err) {
+    deps.log?.warn({ err: String(err) }, 'Sleeper gave no answer for a username');
+    return { ok: false, status: 503, error: 'sleeper_unavailable', message: "Sleeper can't be reached right now. Try again soon." };
+  }
+  if (!user) return { ok: false, status: 400, error: 'unknown_user', message: 'Sleeper has no user with that username.' };
+  const username = user.username || parsed.data.username;
+  deps.accounts.save(deviceId, username);
+  deps.onChanged?.(deviceId);
+  return { ok: true, username };
+}
+
 /**
  * GET, PUT and DELETE /device/sleeper: the Sleeper username a paired device follows leagues
  * for (docs/bridge-api.md, Sleeper accounts). Sleeper needs no sign-in, only a username.
@@ -36,23 +68,12 @@ export function registerSleeperRoutes(app: FastifyInstance, deps: SleeperRoutesD
     void reply.header('Cache-Control', 'no-store');
     const deviceId = deps.authenticate(req);
     if (!deviceId) return unauthorized(reply);
-    const parsed = sleeperAccountSchema.safeParse(req.body);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return reply.code(400).send({ error: 'bad_request', message: `username: ${issue?.message ?? 'not a Sleeper username'}` });
+    const body = req.body as { username?: unknown } | null | undefined;
+    const saved = await saveSleeperUsername({ ...deps, log: req.log }, deviceId, body && typeof body === 'object' ? body.username : undefined);
+    if (!saved.ok) {
+      if (saved.status === 503) void reply.header('Retry-After', '30');
+      return reply.code(saved.status).send({ error: saved.error, message: saved.message });
     }
-    let user;
-    try {
-      user = await deps.api.user(parsed.data.username);
-    } catch (err) {
-      req.log.warn({ err: String(err) }, 'Sleeper gave no answer for a username');
-      return reply.code(503).header('Retry-After', '30').send({ error: 'sleeper_unavailable', message: "Sleeper can't be reached right now. Try again soon." });
-    }
-    if (!user) {
-      return reply.code(400).send({ error: 'unknown_user', message: 'Sleeper has no user with that username.' });
-    }
-    deps.accounts.save(deviceId, user.username || parsed.data.username);
-    deps.onChanged?.(deviceId);
     return current(deviceId);
   });
 

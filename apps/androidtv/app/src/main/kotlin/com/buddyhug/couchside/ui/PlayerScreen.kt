@@ -263,6 +263,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     // The new team's name on the island after a switch, until this time.
     var teamFlash by remember { mutableStateOf<Pair<String, Instant>?>(null) }
     var removeTeamPicker by remember { mutableStateOf(false) }
+    // Typing this TV's Sleeper username, from the Teams menu.
+    var sleeperEntry by remember { mutableStateOf<TextEntry?>(null) }
     var toastSpotPicker by remember { mutableStateOf(false) }
     var exitConfirm by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -756,7 +758,7 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         if (!settings.cycleTeams || !overlay) return@LaunchedEffect
         while (true) {
             delay(TeamSwitcher.CYCLE_MS)
-            if (menus.isNotEmpty() || teamPicker || chatOpen || guideOpen || moving) continue
+            if (menus.isNotEmpty() || teamPicker || sleeperEntry != null || chatOpen || guideOpen || moving) continue
             val next = TeamSwitcher.nextLive(fantasy.store.state.value) ?: continue
             if (fantasy.selectTeam(next)) announceTeam(next)
         }
@@ -1148,11 +1150,32 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         removeTeamPicker = true
                     })
                 }
+                add(MenuAction("Sleeper username…") {
+                    teamPicker = false
+                    scope.launch {
+                        val account = try {
+                            fantasy.sleeperAccount()
+                        } catch (e: Exception) {
+                            activeAlert = teamsNotice("sleeper", "Couldn't ask the bridge", e.message ?: "Try again in a moment")
+                            return@launch
+                        }
+                        sleeperEntry = sleeperUsernameEntry(account) { typed ->
+                            fantasy.saveSleeperUsername(typed) { result ->
+                                activeAlert = result.fold(
+                                    { teamsNotice("sleeper", "Sleeper username saved", sleeperSaved(it)) },
+                                    { teamsNotice("sleeper", "Sleeper username not saved", it.message ?: "Try again in a moment") },
+                                )
+                            }
+                        }
+                    }
+                })
             },
             onDismiss = { teamPicker = false },
             focused = teams.indexOfFirst { it.teamKey == active }.coerceAtLeast(0),
         )
     }
+
+    sleeperEntry?.let { entry -> TextEntryDialog(entry, onClose = { sleeperEntry = null }) }
 
     if (removeTeamPicker) {
         ActionMenu(
@@ -1643,3 +1666,13 @@ private fun FailedPanel(channel: LiveChannel, message: String, modifier: Modifie
         )
     }
 }
+
+/** A short notice from the Teams menu, over the player. */
+private fun teamsNotice(kind: String, title: String, subtitle: String): OverlayAlert = OverlayAlert(
+    id = "$kind-${System.currentTimeMillis()}",
+    badge = "ℹ",
+    title = title,
+    subtitle = subtitle,
+    createdAt = Instant.now(),
+    durationMs = 5_000L,
+)

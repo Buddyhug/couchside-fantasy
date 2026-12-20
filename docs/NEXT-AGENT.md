@@ -41,6 +41,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #88: player crosswalk (HANDOFF 4.11, `bridge/src/match/crosswalk.ts`): Sleeper's `/players/nfl` read daily, Sleeper's ESPN/Yahoo IDs, then a unique name + team + position match. Every `FantasyPlayer` carries `pid` (Sleeper's player ID); the Shield's `Stakes.playerKey` uses it.
   - Sleeper failures are named and retried: `sleeper_unavailable` (retried in 30 to 60 seconds) and `sleeper_error`, instead of "couldn't read from Yahoo" and a 5-minute wait. The Shield's status line names the matchup's provider.
   - `FantasyProvider` interface and `Providers` registry (`bridge/src/providers/`), replacing `sleeper/combined.ts`. `GET /leagues` keeps listing Yahoo leagues while Sleeper is out, and the other way round.
+  - #91: Sleeper username from the TV (Teams menu → Sleeper username…, and Fantasy settings) and from the phone's page after the Yahoo sign-in (`POST /pair/sleeper`, one-time 15-minute ticket), both through `saveSleeperUsername` in `bridge/src/sleeper/routes.ts`.
 
 ## Open PRs and who owns them
 

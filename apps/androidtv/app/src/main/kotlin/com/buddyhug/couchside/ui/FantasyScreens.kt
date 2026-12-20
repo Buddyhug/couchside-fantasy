@@ -61,6 +61,7 @@ import java.util.Locale
 private const val BRIDGE_ADDRESS = "fantasy:address"
 private const val PAIR = "fantasy:pair"
 private const val LEAGUE = "fantasy:league"
+private const val SLEEPER = "fantasy:sleeper"
 private const val LAYOUT = "fantasy:layout"
 private const val LOOK = "fantasy:look"
 private const val FLOAT_OVER_APPS = "fantasy:float_over_apps"
@@ -84,11 +85,16 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
     val paired = fantasy.paired
     val context = LocalContext.current
     var overlayHint by remember { mutableStateOf<String?>(null) }
+    // This TV's Sleeper username (docs/bridge-api.md, /device/sleeper): asked once the TV is paired.
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(paired) {
+        if (paired && fantasy.sleeperStatus == null) fantasy.refreshSleeper()
+    }
     val keys = buildSet {
         addAll(listOf("tab:live", "tab:sources", tabKey))
         add(BRIDGE_ADDRESS)
         if (bridge != null) add(PAIR)
-        if (paired) addAll(listOf(LEAGUE, UNPAIR))
+        if (paired) addAll(listOf(LEAGUE, SLEEPER, UNPAIR))
         addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS, NFL_THEME, COMMISH, CLOUD_SAVE, CLOUD_RESTORE))
     }
     FocusFallback(focus, keys, tabKey)
@@ -144,6 +150,24 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                         else -> following.leagueId
                     },
                     modifier = Modifier.remembersFocus(focus, LEAGUE),
+                )
+            }
+            item(key = SLEEPER) {
+                FieldRow(
+                    "Sleeper username, for your Sleeper leagues",
+                    fantasy.sleeperStatus ?: "Asking the bridge…",
+                    onClick = {
+                        scope.launch {
+                            val account = try {
+                                fantasy.sleeperAccount()
+                            } catch (_: BridgeHttpException) {
+                                fantasy.refreshSleeper()
+                                return@launch
+                            }
+                            navigator.push(Screen.EnterText(sleeperUsernameEntry(account) { typed -> fantasy.saveSleeperUsername(typed) }))
+                        }
+                    },
+                    modifier = Modifier.remembersFocus(focus, SLEEPER),
                 )
             }
         }

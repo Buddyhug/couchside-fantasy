@@ -21,6 +21,7 @@ import com.buddyhug.couchside.core.fantasy.LeagueInfo
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.PairStart
 import com.buddyhug.couchside.core.fantasy.ServerMessage
+import com.buddyhug.couchside.core.fantasy.SleeperAccount
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
@@ -682,6 +683,57 @@ class FantasyModel(
     /** Stops following [teamKey]. The bridge keeps at least one team, and sends a new snapshot. */
     suspend fun removeTeam(teamKey: String) {
         call(BridgeHttp.teamPath(teamKey), method = "DELETE") { }
+    }
+
+    /**
+     * This TV's Sleeper username as last read or saved (its [SleeperAccount.label]), or why it
+     * couldn't be: Fantasy settings shows it. Null until asked.
+     */
+    var sleeperStatus by mutableStateOf<String?>(null)
+        private set
+
+    /** Asks the bridge for this TV's Sleeper username, for [sleeperStatus]. */
+    fun refreshSleeper() {
+        scope.launch {
+            sleeperStatus = try {
+                sleeperAccount().label
+            } catch (e: BridgeHttpException) {
+                e.message
+            }
+        }
+    }
+
+    /**
+     * Saves [typed] as this TV's Sleeper username (empty: back to the bridge's), on the app's
+     * own scope so leaving the screen doesn't drop it, then tells [onResult].
+     */
+    fun saveSleeperUsername(typed: String, onResult: (Result<SleeperAccount>) -> Unit = {}) {
+        sleeperStatus = "Checking with Sleeper…"
+        scope.launch {
+            val result = try {
+                Result.success(setSleeperUsername(typed))
+            } catch (e: BridgeHttpException) {
+                Result.failure(e)
+            }
+            sleeperStatus = result.fold({ it.label }, { it.message })
+            onResult(result)
+        }
+    }
+
+    /** The Sleeper username this TV's Sleeper leagues come from (`GET /device/sleeper`). */
+    suspend fun sleeperAccount(): SleeperAccount = call(BridgeHttp.SLEEPER_PATH) { BridgeHttp.sleeperAccount(it) }
+
+    /**
+     * Sets this TV's own Sleeper username, or with an empty one goes back to the bridge's.
+     * The bridge checks the name with Sleeper, and the TV's live data follows its leagues.
+     */
+    suspend fun setSleeperUsername(typed: String): SleeperAccount {
+        val name = typed.trim()
+        if (name.isEmpty()) {
+            call(BridgeHttp.SLEEPER_PATH, method = "DELETE") { }
+            return sleeperAccount()
+        }
+        return call(BridgeHttp.SLEEPER_PATH, method = "PUT", body = BridgeHttp.sleeperUsername(name)) { BridgeHttp.sleeperAccount(it) }
     }
 
     private suspend fun <T> call(
