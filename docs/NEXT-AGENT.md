@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 19:16 UTC, by Claude (thread "Improve Live TV and guide screens"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 20, 2026, 20:15 UTC, by Claude (thread "Speed up the Shield app and bridge"). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -51,7 +51,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| (none) | | | |
+| #97 | Bridge: a returning TV gets its snapshot at once (stale-first, deltas follow); Sleeper projections share one download per week and are served stale while refreshing | Claude ("Speed up the Shield app and bridge") | Draft, waiting on CI and David's OK |
+| #98 | Shield: R8-optimized release build signed with the debug key (install `app-release.apk`; CI keeps it as an artifact); `SpoilerBuffer.displayed` keeps object identity so the overlay doesn't recompose every second; blinking dots/spinner read animation in draw | Claude ("Speed up the Shield app and bridge") | Draft. Needs a run on the Shield (playback, AC-3, VOD, overlay, pairing) before merge, since R8 is new |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
@@ -70,7 +71,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Land any open PRs** once green (none open as of this update).
+1. **Land any open PRs** once green (#97, #98; #98 also needs a Shield run first).
 2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
 3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
 4. **4.11 providers:** done. `bridge/src/providers/` has the `FantasyProvider` interface, Yahoo and Sleeper adapters, and the `Providers` registry, which routes by ID and lists the other sites' leagues when one site is out. The player crosswalk is done too (#88). ESPN's adapter is `espnProvider` in `providers/adapters.ts`. The backup of Claude's earlier provider sketch (a fuller interface with `link`/`fetchMatchups`) is in project files at `couchside/pc-backup-2026-12-20/`.

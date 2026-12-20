@@ -183,6 +183,37 @@ describe('the deltas', () => {
     expect(apiPaths(yahoo.calls.slice(before)).sort()).toEqual([SCOREBOARD, ROSTER_3, ROSTER_8].sort());
   });
 
+  it('answers a TV that comes back at once with what it holds, and sends what the fresh read changed after', async () => {
+    const { live, deviceId, yahoo, clock } = setup({
+      routes: { [SCOREBOARD]: [{ body: yahooFixture('api-scoreboard') }, STONE_TD.scoreboard], [ROSTER_3]: [{ body: yahooFixture('api-roster-3') }, STONE_TD.roster3] },
+      cadence: { yahooLiveMs: 60_000, yahooQuietMs: 60_000 },
+    });
+    const first = await connected(live, deviceId);
+    first.close();
+    // Away long enough that the matchup is due a fresh read.
+    clock.advance(60_000);
+    const before = yahoo.calls.length;
+
+    const peer = new FakePeer();
+    const connecting = live.connect(peer, deviceId);
+    // Sent before Yahoo answered: the TV doesn't wait on the read.
+    expect(peer.sent.map((m) => m.t)).toEqual(['snapshot']);
+    expect(peer.last('snapshot').matchup.me.points).toBe(85.9);
+
+    await connecting;
+    expect(apiPaths(yahoo.calls.slice(before))).toContain(SCOREBOARD);
+    expect(peer.last('matchup').matchup.me.points).toBe(92.4);
+  });
+
+  it('still waits for the first read when it holds nothing yet', async () => {
+    const { live, deviceId } = setup();
+    const peer = new FakePeer();
+    const connecting = live.connect(peer, deviceId);
+    expect(peer.sent).toHaveLength(0);
+    await connecting;
+    expect(peer.last('snapshot').matchup.me.points).toBe(85.9);
+  });
+
   it('starts every device over when the feed moves on to another week', async () => {
     const { live, deviceId } = setup();
     const peer = await connected(live, deviceId);
