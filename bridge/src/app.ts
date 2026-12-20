@@ -31,6 +31,7 @@ import { registerPairingRoutes } from './pairing/routes.js';
 import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
 import { SleeperProjectionSource } from './projections/sleeper.js';
 import type { ProjectionSource } from './projections/types.js';
+import { ApnsPusher, ApnsTokenStore, apnsReady } from './push/apns.js';
 import { VERSION } from './version.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
@@ -44,7 +45,16 @@ export type AppDeps = {
     Partial<
       Pick<
         Config,
-        'publicUrl' | 'tokenEncryptionKey' | 'sessionSecret' | 'yahoo' | 'sleeperUsername' | 'lights' | 'groupme' | 'commissionerPin' | 'adminToken'
+        | 'publicUrl'
+        | 'tokenEncryptionKey'
+        | 'sessionSecret'
+        | 'yahoo'
+        | 'apns'
+        | 'sleeperUsername'
+        | 'lights'
+        | 'groupme'
+        | 'commissionerPin'
+        | 'adminToken'
       >
     >;
   db: Db;
@@ -293,6 +303,10 @@ export async function buildBridge({
   const lights = config.lights?.webhookUrl
     ? new LightsNotifier({ url: config.lights.webhookUrl, minPoints: config.lights.minPoints, fetch, log: app.log })
     : null;
+  const apnsConfig = apnsReady(config.apns);
+  const apnsPusher = apnsConfig
+    ? new ApnsPusher({ config: apnsConfig, tokens: new ApnsTokenStore(db, now), now, log: app.log })
+    : null;
   const groupme =
     config.groupme && (config.groupme.botId || config.groupme.groupId || config.groupme.accessToken)
       ? new GroupMeBridge({ config: config.groupme, fetch, log: app.log })
@@ -308,6 +322,13 @@ export async function buildBridge({
     overrides: overrides ?? new DbOverrides(db, now),
     chat,
     ...(lights ? { onPlay: (play, delaySec) => void lights.notify(play, (delaySec ?? 0) * 1000) } : {}),
+    ...(apnsPusher
+      ? {
+          onMatchup: (deviceIds, matchup, lastPlay, delaySec) => {
+            for (const id of deviceIds) void apnsPusher.notifyMatchup(id, matchup, lastPlay, delaySec ?? 0);
+          },
+        }
+      : {}),
     ...(groupme?.canPost ? { onChat: (msg) => void groupme.postFromCouchside(msg) } : {}),
     now: liveNow ?? now,
     log: app.log,
@@ -338,6 +359,7 @@ export async function buildBridge({
       sleeper: Boolean(config.sleeperUsername),
       groupme: Boolean(groupme),
       lights: Boolean(lights),
+      apns: Boolean(apnsPusher),
       commissionerPin: Boolean(config.commissionerPin),
     },
     onDeviceRevoked: (deviceId) => live.disconnectDevice(deviceId),
@@ -400,6 +422,7 @@ export async function buildBridge({
   app.addHook('onClose', async () => {
     groupme?.stopPolling();
     lights?.close();
+    apnsPusher?.close();
     live.close();
   });
 

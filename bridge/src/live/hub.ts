@@ -95,6 +95,8 @@ export type LiveHubDeps = {
   chat?: ChatStore;
   /** Called for each emitted play (e.g. smart-light TD webhook), with the TV's reported Spoiler Shield delay. */
   onPlay?: (play: Play, delaySec?: number) => void;
+  /** Called when a watched matchup changes, for iPhone Live Activity APNs pushes. */
+  onMatchup?: (deviceIds: readonly string[], matchup: Matchup, lastPlay?: Play, delaySec?: number) => void;
   /** Called for each chat message sent by a Couchside client (e.g. GroupMe bridge). */
   onChat?: (message: ChatMessage) => void;
   /** Times on the win-chance line and kickoff windows. A replay's clock while replaying. */
@@ -855,13 +857,19 @@ export class LiveHub {
     watch.sent = message;
     const followers = this.followers(watch);
     for (const conn of followers) if (conn.ready) send(conn, message);
+    let lastScoringPlay: Play | undefined;
+    const delaySec = this.tvDelaySec(watch.following.leagueId);
     if (this.deps.chat && before && matchup && before.week === matchup.week && before.me.teamId === matchup.me.teamId) {
-      const delaySec = this.tvDelaySec(watch.following.leagueId);
       for (const play of detectPlays(before, matchup, new Date(this.now()).toISOString())) {
+        if (play.kind === 'score') lastScoringPlay = play;
         const encoded = playMessage(play);
         for (const conn of followers) if (conn.ready) send(conn, encoded);
         this.deps.onPlay?.(play, delaySec);
       }
+    }
+    if (matchup && this.deps.onMatchup) {
+      const deviceIds = [...watch.devices].filter((id) => !watch.signedOut.has(id));
+      if (deviceIds.length > 0) this.deps.onMatchup(deviceIds, matchup, lastScoringPlay, delaySec);
     }
   }
 

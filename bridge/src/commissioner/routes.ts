@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { COMMISSIONER_CATEGORIES, type CommissionerCategory, type CommissionerStore } from './store.js';
+import { COMMISSIONER_CATEGORIES, SIDE_BET_STATUSES, type CommissionerCategory, type CommissionerStore, type SideBetStatus } from './store.js';
 import { commissionerWebPage } from './page.js';
 
 export type CommissionerRouteDeps = {
@@ -107,6 +107,67 @@ export function registerCommissionerRoutes(app: FastifyInstance, { store, pin, o
     const { id } = req.params as { id: string };
     const removed = store.removePoll(id);
     if (!removed) return reply.code(404).send({ error: 'Poll not found' });
+    return reply.send({ ok: true });
+  });
+
+  app.get('/api/commissioner/bets', async (req, reply) => {
+    const q = req.query as Record<string, unknown> | undefined;
+    const leagueId = typeof q?.leagueId === 'string' && q.leagueId.trim() ? q.leagueId.trim() : undefined;
+    return reply.send({ bets: store.listBets(leagueId) });
+  });
+
+  app.post('/api/commissioner/bets', async (req, reply) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const title = typeof b.title === 'string' ? b.title.trim() : '';
+    const stakes = typeof b.stakes === 'string' ? b.stakes.trim() : 'Bragging rights';
+    const proposer = typeof b.proposer === 'string' ? b.proposer.trim() : 'Commissioner';
+    const opponent = typeof b.opponent === 'string' ? b.opponent.trim() : '';
+    if (!title) return reply.code(400).send({ error: 'Bet title is required' });
+    const bet = store.createBet({
+      leagueId: typeof b.leagueId === 'string' ? b.leagueId : 'all',
+      title,
+      stakes,
+      proposer,
+      opponent,
+    });
+    if (b.broadcast && onBroadcast) {
+      onBroadcast({
+        leagueId: bet.leagueId,
+        title: `Side Bet (${bet.stakes})`,
+        body: `${bet.proposer}: ${bet.title}`,
+        author: bet.proposer,
+      });
+    }
+    return reply.code(201).send({ bet });
+  });
+
+  app.patch('/api/commissioner/bets/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const rawStatus = typeof b.status === 'string' ? b.status : undefined;
+    const status = rawStatus && SIDE_BET_STATUSES.includes(rawStatus as SideBetStatus) ? (rawStatus as SideBetStatus) : undefined;
+    const updated = store.updateBet(id, {
+      ...(status ? { status } : {}),
+      ...(typeof b.opponent === 'string' ? { opponent: b.opponent } : {}),
+      ...(typeof b.winner === 'string' ? { winner: b.winner } : {}),
+    });
+    if (!updated) return reply.code(404).send({ error: 'Side bet not found' });
+    if (status === 'settled' && updated.winner && onBroadcast) {
+      onBroadcast({
+        leagueId: updated.leagueId,
+        title: 'Side Bet Settled',
+        body: `${updated.winner} wins "${updated.title}" (${updated.stakes})!`,
+        author: updated.winner,
+      });
+    }
+    return reply.send({ bet: updated });
+  });
+
+  app.delete('/api/commissioner/bets/:id', async (req, reply) => {
+    if (!checkPin(req)) return reply.code(403).send({ error: 'Invalid Commissioner PIN' });
+    const { id } = req.params as { id: string };
+    const removed = store.removeBet(id);
+    if (!removed) return reply.code(404).send({ error: 'Side bet not found' });
     return reply.send({ ok: true });
   });
 }

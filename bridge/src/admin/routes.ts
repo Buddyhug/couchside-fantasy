@@ -14,6 +14,7 @@ export type AdminRouteDeps = {
     sleeper: boolean;
     groupme: boolean;
     lights: boolean;
+    apns?: boolean;
     commissionerPin: boolean;
   };
   onDeviceRevoked?: (deviceId: string) => void;

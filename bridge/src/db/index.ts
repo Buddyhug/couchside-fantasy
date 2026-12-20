@@ -157,6 +157,37 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 8,
+    name: 'apns live activity tokens',
+    sql: `
+      -- iPhone companion ActivityKit push-to-update hex tokens (HANDOFF §4.8).
+      CREATE TABLE apns_tokens (
+        device_id  TEXT PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+        push_token TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
+  {
+    id: 9,
+    name: 'commissioner side bets',
+    sql: `
+      -- Friendly league side bets (wings, coffee, bragging rights; HANDOFF §7 Phase 5).
+      CREATE TABLE side_bets (
+        id         TEXT PRIMARY KEY,
+        league_id  TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        stakes     TEXT NOT NULL,
+        proposer   TEXT NOT NULL,
+        opponent   TEXT NOT NULL DEFAULT '',
+        status     TEXT NOT NULL DEFAULT 'open',
+        winner     TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX idx_side_bets_league_time ON side_bets (league_id, created_at DESC);
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

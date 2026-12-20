@@ -98,6 +98,7 @@ async function loadAll() {
     ['Sleeper', s.integrations.sleeper ? 'Configured' : 'Off', s.integrations.sleeper ? 'ok' : 'off'],
     ['GroupMe', s.integrations.groupme ? 'Active' : 'Off', s.integrations.groupme ? 'ok' : 'off'],
     ['Smart Lights', s.integrations.lights ? 'Active' : 'Off', s.integrations.lights ? 'ok' : 'off'],
+    ['APNs Live Activity', s.integrations.apns ? 'Active' : 'Off', s.integrations.apns ? 'ok' : 'off'],
     ['Commish Posts', String(s.counts.commissionerPosts), 'ok'],
   ].map(([k, v, cls]) => \`<div class="stat"><div class="k">\${esc(k)}</div><div class="v \${cls}">\${esc(v)}</div></div>\`).join('');
 
