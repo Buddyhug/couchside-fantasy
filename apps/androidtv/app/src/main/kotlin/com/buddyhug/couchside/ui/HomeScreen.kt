@@ -79,14 +79,15 @@ import okhttp3.OkHttpClient
 private const val LIVE_TV = 0
 private const val MOVIES = 1
 private const val SHOWS = 2
-private const val SOURCES = 3
-private const val FANTASY = 4
+private const val FANTASY = 3
+private const val SOURCES = 4
 private const val TAB_LIVE = "tab:live"
+private const val TAB_GUIDE = "tab:guide"
 private const val TAB_MOVIES = "tab:movies"
 private const val TAB_SHOWS = "tab:shows"
-private const val TAB_SOURCES = "tab:sources"
 private const val TAB_FANTASY = "tab:fantasy"
 private const val TAB_SEARCH = "tab:search"
+private const val TAB_SOURCES = "tab:sources"
 private const val ADD_XTREAM = "add:xtream"
 private const val ADD_M3U = "add:m3u"
 
@@ -99,12 +100,29 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     var tab by rememberSaveable { mutableIntStateOf(LIVE_TV) }
     val focus = rememberFocusMemory(TAB_LIVE)
     val liveTab = remember { FocusRequester() }
+    val guideTab = remember { FocusRequester() }
     val moviesTab = remember { FocusRequester() }
     val showsTab = remember { FocusRequester() }
-    val sourcesTab = remember { FocusRequester() }
     val fantasyTab = remember { FocusRequester() }
+    val sourcesTab = remember { FocusRequester() }
     val fantasyState by fantasy.store.state.collectAsState()
     val liveMatchup = if (fantasy.paired) fantasyState.matchup else null
+
+    fun openTopGuide() {
+        val src = model.sources.firstOrNull { it.kind != SourceKind.APP } ?: model.sources.firstOrNull()
+        if (src == null) {
+            tab = SOURCES
+            return
+        }
+        val firstFolder = model.cachedFolders(src)
+            ?.let { EditedChannelList(ChannelList(it), model.edits(src)).shownFolders.firstOrNull() }
+        val screen = when {
+            model.edits(src).favorites.isNotEmpty() -> Screen.Guide(src.id, ChannelListContent.Favorites)
+            firstFolder != null -> Screen.Guide(src.id, ChannelListContent.Folder(SourceFolder(firstFolder.id, firstFolder.sourceName)))
+            else -> Screen.Guide(src.id, ChannelListContent.Favorites, startAll = true)
+        }
+        navigator.push(screen)
+    }
 
     val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY
 
@@ -134,7 +152,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         navigator,
                         http,
                         focus,
-                        tabKeys = setOf(TAB_LIVE, TAB_MOVIES, TAB_SHOWS, TAB_SOURCES, TAB_FANTASY, TAB_SEARCH),
+                        tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
                         fallbackKey = TAB_LIVE,
                         onSearch = { openSearch(navigator, model) },
                     )
@@ -195,6 +213,13 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     Modifier.focusRequester(liveTab).remembersFocus(focus, TAB_LIVE),
                 )
                 TabChip(
+                    "TV Guide",
+                    selected = false,
+                    onSelect = { openTopGuide() },
+                    Modifier.focusRequester(guideTab).remembersFocus(focus, TAB_GUIDE),
+                    selectOnFocus = false,
+                )
+                TabChip(
                     "Movies",
                     selected = tab == MOVIES,
                     onSelect = { tab = MOVIES },
@@ -207,12 +232,6 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     Modifier.focusRequester(showsTab).remembersFocus(focus, TAB_SHOWS),
                 )
                 TabChip(
-                    "Sources",
-                    selected = tab == SOURCES,
-                    onSelect = { tab = SOURCES },
-                    Modifier.focusRequester(sourcesTab).remembersFocus(focus, TAB_SOURCES),
-                )
-                TabChip(
                     "Fantasy",
                     selected = tab == FANTASY,
                     onSelect = { tab = FANTASY },
@@ -223,7 +242,11 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     modifier = Modifier.remembersFocus(focus, TAB_SEARCH),
                 )
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Row(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (liveMatchup != null) {
                     Row(
                         Modifier
@@ -243,6 +266,11 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         )
                     }
                 }
+                NavSettingsButton(
+                    selected = tab == SOURCES,
+                    onClick = { tab = SOURCES },
+                    modifier = Modifier.focusRequester(sourcesTab).remembersFocus(focus, TAB_SOURCES),
+                )
             }
         }
     }
@@ -279,7 +307,13 @@ private fun TopBrandMark() {
 
 /** A tab inside the frosted glass navbar: crisp white pill when active, clear glass when inactive. */
 @Composable
-private fun TabChip(label: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
+private fun TabChip(
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectOnFocus: Boolean = true,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(999.dp)
     val container = when {
@@ -297,7 +331,7 @@ private fun TabChip(label: String, selected: Boolean, onSelect: () -> Unit, modi
         onClick = onSelect,
         modifier = modifier.onFocusChanged {
             focused = it.isFocused
-            if (it.isFocused) onSelect()
+            if (it.isFocused && selectOnFocus) onSelect()
         },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
@@ -363,6 +397,45 @@ private fun NavSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
                 val handleEnd = Offset(size.width * 0.90f, size.height * 0.90f)
                 drawLine(color = iconColor, start = handleStart, end = handleEnd, strokeWidth = stroke, cap = StrokeCap.Round)
             }
+        }
+    }
+}
+
+/** Chillio-style top-right circular settings/sources button. */
+@Composable
+private fun NavSettingsButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = CircleShape
+    val container = when {
+        selected || focused -> Color.White
+        else -> Color(0x661A202C)
+    }
+    val fg = if (selected || focused) Color(0xFF0A0D14) else Color(0xEBFFFFFF)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = container,
+            contentColor = fg,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF0A0D14),
+            pressedContainerColor = Color.White,
+            pressedContentColor = Color(0xFF0A0D14),
+        ),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.08f, pressedScale = 0.98f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0x38FFFFFF)), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Color(0x993CF0A0)), shape = shape),
+        ),
+    ) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "⚙",
+                color = fg,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
