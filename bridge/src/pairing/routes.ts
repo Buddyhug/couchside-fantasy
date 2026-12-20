@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { page } from './pages.js';
+import { page, type SleeperForm } from './pages.js';
 import { normalizeCode, PairingError, type Pairings } from './pairings.js';
 import { errorMessage, pairedMessage, type PairingSockets } from './sockets.js';
 
@@ -11,7 +12,20 @@ export type PairingRoutesDeps = {
   sockets: PairingSockets;
   /** Optional handler for `/chat` Yahoo OAuth callbacks sharing `/oauth/yahoo/callback`. */
   onChatCallback?: (req: FastifyRequest, reply: FastifyReply, state: string, code: string | undefined) => Promise<boolean>;
+  /**
+   * The optional Sleeper step after a sign-in: whether this bridge reads Sleeper, and how a
+   * username is checked and kept for a device (sleeper/routes.ts, saveSleeperUsername).
+   */
+  sleeper?: {
+    enabled: () => boolean;
+    save: (deviceId: string, username: string, log: FastifyRequest['log']) => Promise<{ ok: true; username: string } | { ok: false; message: string }>;
+  };
+  now?: () => number;
 };
+
+/** How long the page after a sign-in can set the TV's Sleeper username. */
+const SLEEPER_TICKET_MS = 15 * 60_000;
+const MAX_SLEEPER_TICKETS = 50;
 
 const TRY_AGAIN_ON_TV = 'To try again, scan the code on the TV.';
 const FAILED_ON_PHONE = "Sign-in didn't finish on the phone. Scan the code to try again.";
@@ -28,7 +42,20 @@ const PAIRED_FOR_DEMO = [
  * Codes, states and tokens never reach a log or another site: the logs show route
  * patterns, and every page is sent without a referrer.
  */
-export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, sockets, onChatCallback }: PairingRoutesDeps): void {
+export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, sockets, onChatCallback, sleeper, now = Date.now }: PairingRoutesDeps): void {
+  // Tickets for the Sleeper step: each lets one page set one device's username, for a while.
+  // Kept in memory only; a restart just means setting it from the TV instead.
+  const tickets = new Map<string, { deviceId: string; expiresAt: number }>();
+  const ticketFor = (deviceId: string): string => {
+    const at = now();
+    for (const [key, t] of tickets) if (t.expiresAt <= at) tickets.delete(key);
+    while (tickets.size >= MAX_SLEEPER_TICKETS) tickets.delete(tickets.keys().next().value!);
+    const ticket = randomBytes(24).toString('base64url');
+    tickets.set(ticket, { deviceId, expiresAt: at + SLEEPER_TICKET_MS });
+    return ticket;
+  };
+  if (sleeper) registerSleeperStep(app, { sleeper, tickets, now });
+
   const notSetUp = `Pairing isn't set up on this bridge yet. It needs ${list(missing)} in the bridge's .env file.`;
   const notSetUpPage = page('Not set up yet', [notSetUp]);
   const expiredPage = page('Link expired', ['This sign-in link has expired or was already used.', 'Start again on the TV.']);
@@ -96,7 +123,9 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
       const finished = await pairings.complete(state, code);
       sockets.finish(finished.pairingId, pairedMessage(finished.deviceToken), 'paired');
       req.log.info('pairing finished');
-      return html(reply, 200, page('Paired', ['Your TV is signed in to Yahoo.', 'You can close this page.']));
+      // From /oauth/yahoo/callback, two levels up is where /pair lives, behind a proxy's path too.
+      const form: SleeperForm | undefined = sleeper?.enabled() ? { ticket: ticketFor(finished.deviceId), action: '../../pair/sleeper' } : undefined;
+      return html(reply, 200, page('Paired', ['Your TV is signed in to Yahoo.', 'You can close this page.'], undefined, form));
     } catch (err) {
       if (!(err instanceof PairingError)) throw err;
       req.log.warn({ reason: err.reason, problem: err.message }, 'pairing did not finish');
@@ -104,6 +133,34 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
       sockets.send(pairingId, errorMessage('pairing_failed', FAILED_ON_PHONE));
       return html(reply, 502, page('Not signed in', [whyYahooSaidNo(err.reason), TRY_AGAIN_ON_TV]));
     }
+  });
+}
+
+/**
+ * POST /pair/sleeper: the Sleeper step's form, sent from the page after a sign-in with its
+ * ticket. Forms send `application/x-www-form-urlencoded`, read here only.
+ */
+function registerSleeperStep(app: FastifyInstance, deps: Required<Pick<PairingRoutesDeps, 'sleeper'>> & { tickets: Map<string, { deviceId: string; expiresAt: number }>; now: () => number }) {
+  const { sleeper, tickets, now } = deps;
+  const expired = page('Page expired', ["This page can't set your Sleeper username any more.", "Set it in your TV's Teams menu instead."]);
+  void app.register(async (scope) => {
+    scope.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 4 * 1024 }, (_req, body, done) => {
+      done(null, Object.fromEntries(new URLSearchParams(String(body))));
+    });
+    scope.post('/pair/sleeper', async (req, reply) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const ticket = text(body.ticket);
+      const held = ticket ? tickets.get(ticket) : undefined;
+      if (!ticket || !held || held.expiresAt <= now() || !sleeper.enabled()) return html(reply, 410, expired);
+      const typed = (text(body.username) ?? '').trim();
+      const saved = await sleeper.save(held.deviceId, typed, req.log);
+      if (saved.ok) {
+        tickets.delete(ticket);
+        req.log.info('Sleeper username set from the pairing page');
+        return html(reply, 200, page('Paired', ['Your TV is signed in to Yahoo.'], undefined, { ticket: '', action: '', saved: saved.username }));
+      }
+      return html(reply, 400, page('Paired', ['Your TV is signed in to Yahoo.'], undefined, { ticket, action: 'sleeper', problem: saved.message, typed }));
+    });
   });
 }
 

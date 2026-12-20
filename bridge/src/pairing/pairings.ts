@@ -153,7 +153,7 @@ export class Pairings {
    * Yahoo sent the phone back with a sign-in code: trades it for tokens, adds the device
    * with them, and keeps the device's token, sealed, for the TV. Throws PairingError.
    */
-  async complete(state: string, code: string): Promise<{ pairingId: string; deviceToken: string }> {
+  async complete(state: string, code: string): Promise<{ pairingId: string; deviceId: string; deviceToken: string }> {
     const { db, key, yahoo, devices, now } = this.deps;
     if (!yahoo || !this.pairingForState(state)) throw expired();
 
@@ -176,7 +176,7 @@ export class Pairings {
         seal(key, deviceToken, pairingContext(pairingId)),
         pairingId,
       );
-      return { pairingId, deviceToken };
+      return { pairingId, deviceId, deviceToken };
     })();
   }
 
