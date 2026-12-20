@@ -110,6 +110,14 @@ sealed interface Screen {
     /** Chillio-style Series detail screen (seasons & episodes). */
     class SeriesDetail(val sourceId: String, val series: XtreamSeries) : Screen
 
+    /** An upcoming episode queued for Up-Next autoplay in [VodPlayer]. */
+    data class VodEpisode(
+        val id: String,
+        val title: String,
+        val url: String,
+        val extension: String? = null,
+    )
+
     /** VOD Movie / Episode player with seek, pause, and Continue Watching. */
     class VodPlayer(
         val sourceId: String,
@@ -126,6 +134,7 @@ sealed interface Screen {
         val nextEpisodeUrl: String? = null,
         val nextEpisodeId: String? = null,
         val nextEpisodeExt: String? = null,
+        val upNextQueue: List<VodEpisode> = emptyList(),
     ) : Screen
 }
 

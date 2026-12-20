@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { addWinPoint, firstReason, scoringReason } from '../calc/history.js';
 import { buildMatchup } from '../calc/matchup.js';
 import type { Matchup, WinPoint } from '../calc/types.js';
+import type { ChatSession } from '../chat/session.js';
 import type { ChatStore } from '../chat/store.js';
 import type { ChatKind, ChatMessage, Play, Presence, PresenceDevice } from '../chat/types.js';
 import type { Game, GameFeed } from '../feed/types.js';
@@ -39,6 +40,7 @@ export interface Peer {
   readonly readyState: number;
   send(data: string): void;
   once(event: 'close', listener: () => void): unknown;
+  close?(code?: number, reason?: string): void;
 }
 
 const OPEN = 1;
@@ -131,6 +133,8 @@ type Watch = {
 type Connection = {
   peer: Peer;
   deviceId: string;
+  /** Set for leaguemate `/chat` cookie sessions: strictly limited to league chat & presence (never TV Remote or overrides). */
+  chatSession?: ChatSession;
   ready: boolean;
   pending?: object;
   /** Set once the client sends `hello` or `watching`, for league presence. */
@@ -183,9 +187,125 @@ export class LiveHub {
     await this.sendSnapshot(conn);
   }
 
+  /**
+   * A leaguemate connected to `/chat` via a signed session cookie.
+   * Receives only league chat, presence, and live games — never TV Remote controls,
+   * channel overrides, or another owner's private matchup data.
+   */
+  connectChat(peer: Peer, session: ChatSession): void {
+    const conn: Connection = {
+      peer,
+      deviceId: `chat:${session.userId}`,
+      chatSession: session,
+      ready: true,
+      presence: { device: 'web' },
+    };
+    this.connections.add(conn);
+    peer.once('close', () => this.disconnect(conn));
+    const recent = this.deps.chat ? this.deps.chat.recent(session.leagueId) : [];
+    const presence = this.presenceFor(session.leagueId);
+    send(
+      conn,
+      snapshotMessage({
+        following: { leagueId: session.leagueId, teamId: session.teamId },
+        matchup: null,
+        games: this.games,
+        matches: [],
+        chat: { recent },
+        presence,
+      }),
+    );
+    this.broadcastPresence(session.leagueId);
+  }
+
+  /** Handles messages from a leaguemate chat-only socket, enforcing strict privilege boundaries. */
+  receiveChat(peer: Peer, session: ChatSession, data: string): void {
+    let message: unknown;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return reply(peer, errorMessage('bad_request', "That message wasn't JSON."));
+    }
+    if (!isObject(message) || typeof message.t !== 'string') return;
+    const conn = this.connectionOf(peer);
+    switch (message.t) {
+      case 'hello':
+        if (conn) {
+          const device = message.device === 'phone' || message.device === 'web' ? message.device : 'web';
+          conn.presence = { ...conn.presence, device };
+          this.broadcastPresence(session.leagueId);
+        }
+        return;
+      case 'watching':
+        if (conn) {
+          const gameId = isId(message.gameId) ? message.gameId : undefined;
+          const channelLabel =
+            typeof message.channelLabel === 'string' && message.channelLabel.trim()
+              ? message.channelLabel.trim().slice(0, 80)
+              : undefined;
+          conn.presence = {
+            device: conn.presence?.device ?? 'web',
+            ...(gameId ? { gameId } : {}),
+            ...(channelLabel ? { channelLabel } : {}),
+          };
+          this.broadcastPresence(session.leagueId);
+        }
+        return;
+      case 'chat.send': {
+        if (!this.deps.chat) return;
+        if (typeof message.text !== 'string') return reply(peer, errorMessage('bad_request', 'chat.send needs text.'));
+        const kind = message.kind === undefined ? undefined : (message.kind as ChatKind);
+        const refPlayId = isId(message.refPlayId) ? message.refPlayId : undefined;
+        const result = this.deps.chat.send({
+          leagueId: session.leagueId,
+          userId: session.userId,
+          userName: session.teamName,
+          teamName: session.teamName,
+          text: message.text,
+          ...(kind !== undefined ? { kind } : {}),
+          ...(refPlayId ? { refPlayId } : {}),
+        });
+        if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
+        const encoded = chatMessage(result.message);
+        for (const c of this.leagueConnections(session.leagueId)) send(c, encoded);
+        this.deps.onChat?.(result.message);
+        return;
+      }
+      case 'chat.react': {
+        if (!this.deps.chat) return;
+        if (!isId(message.messageId)) return reply(peer, errorMessage('bad_request', 'chat.react needs a messageId.'));
+        if (typeof message.emoji !== 'string') return reply(peer, errorMessage('bad_request', 'chat.react needs an emoji.'));
+        const result = this.deps.chat.react(session.leagueId, message.messageId, session.userId, message.emoji);
+        if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
+        const encoded = reactMessage(result.messageId, result.reactions);
+        for (const c of this.leagueConnections(session.leagueId)) send(c, encoded);
+        return;
+      }
+      case 'remote.command':
+      case 'match.override':
+        return reply(peer, errorMessage('forbidden', 'Only the paired TV owner can control TV playback or channels.'));
+      default:
+        return;
+    }
+  }
+
   /** The device picked another league or team: it starts over with a new snapshot. */
   settingsChanged(deviceId: string): void {
     for (const conn of this.connections) if (conn.deviceId === deviceId) void this.sendSnapshot(conn);
+  }
+
+  /** A device was revoked: close every open socket for it and stop polling on its behalf. */
+  disconnectDevice(deviceId: string): number {
+    const matching = [...this.connections].filter((c) => c.deviceId === deviceId);
+    for (const conn of matching) {
+      this.disconnect(conn);
+      try {
+        conn.peer.close?.(4001, 'revoked');
+      } catch {
+        // Socket may already be closing.
+      }
+    }
+    return matching.length;
   }
 
   /** The games as the feed or a replay has them now. Sends what changed. */
@@ -210,7 +330,7 @@ export class LiveHub {
     }
     if (newWeek) {
       this.rematch(false);
-      for (const conn of this.connections) if (conn.ready) void this.sendSnapshot(conn);
+      for (const conn of this.connections) if (conn.ready && !conn.chatSession) void this.sendSnapshot(conn);
     } else {
       this.rematch(true);
     }
@@ -325,33 +445,39 @@ export class LiveHub {
   }
 
   /**
-   * Injects a chat message from an external bridge (such as GroupMe) into [leagueId]
-   * (or the first active league if omitted) and broadcasts it to all connected devices.
+   * Injects a chat message from an external bridge (such as GroupMe or Commissioner's Room)
+   * into [leagueId] — or into every active league when omitted — and broadcasts it to all
+   * connected devices in those leagues.
    */
   injectExternalChat(input: { leagueId?: string; userId: string; userName: string; teamName: string; text: string }): ChatMessage | null {
     if (!this.deps.chat) return null;
-    const targetLeague = input.leagueId ?? this.firstActiveLeagueId();
-    if (!targetLeague) return null;
-    const result = this.deps.chat.send({
-      leagueId: targetLeague,
-      userId: input.userId,
-      userName: input.userName,
-      teamName: input.teamName,
-      text: input.text,
-      kind: 'text',
-    });
-    if (!result.ok) return null;
-    const encoded = chatMessage(result.message);
-    for (const conn of this.leagueConnections(targetLeague)) send(conn, encoded);
-    return result.message;
+    const targets = input.leagueId ? [input.leagueId] : this.activeLeagueIds();
+    if (targets.length === 0) return null;
+    let first: ChatMessage | null = null;
+    for (const targetLeague of targets) {
+      const result = this.deps.chat.send({
+        leagueId: targetLeague,
+        userId: input.userId,
+        userName: input.userName,
+        teamName: input.teamName,
+        text: input.text,
+        kind: 'text',
+      });
+      if (!result.ok) continue;
+      if (!first) first = result.message;
+      const encoded = chatMessage(result.message);
+      for (const conn of this.leagueConnections(targetLeague)) send(conn, encoded);
+    }
+    return first;
   }
 
-  private firstActiveLeagueId(): string | undefined {
+  private activeLeagueIds(): string[] {
+    const ids = new Set<string>();
     for (const conn of this.connections) {
       const f = this.deps.following(conn.deviceId);
-      if (f) return f.leagueId;
+      if (f) ids.add(f.leagueId);
     }
-    return undefined;
+    return [...ids];
   }
 
   private handleChatReact(peer: Peer, deviceId: string, message: Record<string, unknown>): void {
@@ -396,13 +522,29 @@ export class LiveHub {
   }
 
   private leagueConnections(leagueId: string): Connection[] {
-    return [...this.connections].filter((c) => c.ready && this.deps.following(c.deviceId)?.leagueId === leagueId);
+    return [...this.connections].filter((c) => {
+      if (!c.ready) return false;
+      const lid = c.chatSession ? c.chatSession.leagueId : this.deps.following(c.deviceId)?.leagueId;
+      return lid === leagueId;
+    });
   }
 
   private presenceFor(leagueId: string): Presence[] {
     const list: Presence[] = [];
     for (const conn of this.connections) {
       if (!conn.presence) continue;
+      if (conn.chatSession) {
+        if (conn.chatSession.leagueId !== leagueId) continue;
+        list.push({
+          userId: conn.chatSession.userId,
+          name: conn.chatSession.teamName,
+          teamName: conn.chatSession.teamName,
+          device: conn.presence.device,
+          ...(conn.presence.gameId ? { gameId: conn.presence.gameId } : {}),
+          ...(conn.presence.channelLabel ? { channelLabel: conn.presence.channelLabel } : {}),
+        });
+        continue;
+      }
       const info = this.leagueOf(conn.deviceId);
       if (!info || info.leagueId !== leagueId) continue;
       list.push({
@@ -510,12 +652,17 @@ export class LiveHub {
   }
 
   private disconnect(conn: Connection): void {
-    const leagueId = conn.presence ? this.deps.following(conn.deviceId)?.leagueId : undefined;
+    const leagueId = conn.presence
+      ? conn.chatSession
+        ? conn.chatSession.leagueId
+        : this.deps.following(conn.deviceId)?.leagueId
+      : undefined;
     this.connections.delete(conn);
     if (leagueId) this.broadcastPresence(leagueId);
-    if ([...this.connections].some((c) => c.deviceId === conn.deviceId)) return;
+    if (conn.chatSession) return;
+    if ([...this.connections].some((c) => !c.chatSession && c.deviceId === conn.deviceId)) return;
     for (const watch of this.watches.values()) this.leave(watch, conn.deviceId);
-    if (this.connections.size === 0) {
+    if (![...this.connections].some((c) => !c.chatSession)) {
       clearTimeout(this.feedTimer);
       this.feedTimer = undefined;
       this.deps.guides?.idle?.();

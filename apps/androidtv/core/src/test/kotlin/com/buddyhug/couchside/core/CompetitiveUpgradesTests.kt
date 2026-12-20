@@ -50,8 +50,9 @@ class CompetitiveUpgradesTest {
 
         // At t0 + 10s, a TD jumps points +6.0 and a GroupMe user posts "TD!!" without refPlayId.
         val t10 = t0.plusSeconds(10)
-        val starter = initial.matchup!!.me.starters.first()
-        val bumpedMatchup = initial.matchup!!.withPoints(starter.name to starter.points + 6.0)
+        val initialMatchup = initial.matchup!!
+        val starter = initialMatchup.me.starters.first()
+        val bumpedMatchup = initialMatchup.withPoints(starter.name to starter.points + 6.0)
         val groupMeMsg = ChatMessage(
             id = "gm1",
             leagueId = "L1",
@@ -69,7 +70,7 @@ class CompetitiveUpgradesTest {
 
         // At t0 + 25s (only 15s since TD, delay is 35s): score and GroupMe message stay shielded.
         val shielded = buffer.displayed(updated, delaySec = 35, now = t0.plusSeconds(25))
-        assertEquals(initial.matchup!!.me.points, shielded.matchup!!.me.points, 0.01)
+        assertEquals(initialMatchup.me.points, shielded.matchup!!.me.points, 0.01)
         assertTrue(shielded.chat.none { it.id == "gm1" })
         assertEquals(0, shielded.unreadChat)
 
@@ -118,8 +119,9 @@ class CompetitiveUpgradesTest {
         )
         val decision = AlertCenter.evaluate(before, bothRz, gameOnScreen = "other", autoFollow = true, now = t0)
         assertEquals("gGoal", decision.autoTuneGameId)
-        assertTrue(decision.alert!!.title.contains("Travis Kelce"))
-        assertTrue(decision.alert!!.subtitle.contains("4th & Goal"))
+        val alert = decision.alert!!
+        assertTrue(alert.title.contains("Travis Kelce"))
+        assertTrue(alert.subtitle.contains("4th & Goal"))
 
         // Within 45s cooldown, auto-follow does NOT ping-pong; it shows a Watch prompt instead.
         val cooled = AlertCenter.evaluate(before, bothRz, gameOnScreen = "other", autoFollow = true, now = t0.plusSeconds(15), lastAutoTuneAt = t0)
@@ -132,9 +134,10 @@ class CompetitiveUpgradesTest {
         )
         assertNull(AlertCenter.evaluate(before, oppRz, gameOnScreen = "other", autoFollow = false, now = t0, includeOpponents = false).alert)
         val oppDecision = AlertCenter.evaluate(before, oppRz, gameOnScreen = "other", autoFollow = false, now = t0, includeOpponents = true)
-        assertNotNull(oppDecision.alert)
-        assertTrue(oppDecision.alert!!.isOpponent)
-        assertTrue(oppDecision.alert!!.title.contains("Patrick Mahomes"))
+        val oppAlert = oppDecision.alert
+        assertNotNull(oppAlert)
+        assertTrue(oppAlert!!.isOpponent)
+        assertTrue(oppAlert.title.contains("Patrick Mahomes"))
     }
 
     @Test

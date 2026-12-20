@@ -22,6 +22,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
 import com.buddyhug.couchside.CouchsideApplication
 import com.buddyhug.couchside.MainActivity
 import com.buddyhug.couchside.core.fantasy.FantasyState
@@ -30,6 +31,7 @@ import com.buddyhug.couchside.core.fantasy.IslandSpot
 import com.buddyhug.couchside.core.fantasy.PlayerState
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
+import com.buddyhug.couchside.ui.NflTeamThemes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,19 +53,24 @@ class FloatingIslandService : Service() {
     private val spoilerBuffer = SpoilerBuffer()
     private var windowManager: WindowManager? = null
     private var rootView: LinearLayout? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
+    private var backgroundDrawable: GradientDrawable? = null
     private var scoreView: TextView? = null
     private var metaView: TextView? = null
     private var alertView: TextView? = null
+    private var appliedSpot: IslandSpot? = null
+    private var appliedThemeKey: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        // Always satisfy startForeground() on Android 8+ before stopping if overlay permission was revoked.
+        startForegroundNotification()
         if (!canDrawOverlays(this)) {
             stopSelf()
             return
         }
-        startForegroundNotification()
         val app = application as CouchsideApplication
         app.fantasy.setFloatingOverlayActive(true)
         attachOverlay(app)
@@ -191,9 +198,60 @@ class FloatingIslandService : Service() {
 
         wm.addView(container, params)
         rootView = container
+        layoutParams = params
+        backgroundDrawable = bg
         scoreView = score
         metaView = meta
         alertView = alert
+        applyAppearance(settings.leagueTheme, settings.nflTeamTheme, settings.islandSpot)
+    }
+
+    private fun applyAppearance(leagueTheme: Boolean, nflTeamCode: String?, spot: IslandSpot) {
+        val themeKey = "$leagueTheme:${nflTeamCode.orEmpty()}"
+        if (themeKey != appliedThemeKey) {
+            appliedThemeKey = themeKey
+            val team = if (leagueTheme) null else NflTeamThemes.byCode(nflTeamCode)
+            backgroundDrawable?.apply {
+                setColor(
+                    when {
+                        leagueTheme -> Color.argb(230, 24, 15, 9)
+                        team != null -> (team.surfaceTint.toArgb() and 0x00FFFFFF) or (230 shl 24)
+                        else -> Color.argb(224, 6, 8, 12)
+                    },
+                )
+                setStroke(
+                    dp(1f),
+                    when {
+                        leagueTheme -> Color.argb(72, 255, 226, 186)
+                        team != null -> (team.primary.toArgb() and 0x00FFFFFF) or (110 shl 24)
+                        else -> Color.argb(48, 255, 255, 255)
+                    },
+                )
+            }
+            scoreView?.setTextColor(
+                when {
+                    leagueTheme -> Color.rgb(255, 201, 60)
+                    team != null -> team.primary.toArgb()
+                    else -> Color.rgb(60, 240, 160)
+                },
+            )
+            metaView?.setTextColor(
+                if (leagueTheme) Color.rgb(201, 174, 146) else Color.rgb(138, 149, 168),
+            )
+        }
+        if (spot != appliedSpot) {
+            appliedSpot = spot
+            val view = rootView
+            val params = layoutParams
+            if (view != null && params != null) {
+                params.gravity = gravityFor(spot)
+                try {
+                    windowManager?.updateViewLayout(view, params)
+                } catch (_: Exception) {
+                    // View not attached.
+                }
+            }
+        }
     }
 
     private fun observeFantasy(app: CouchsideApplication) {
@@ -214,6 +272,7 @@ class FloatingIslandService : Service() {
     private fun render(app: CouchsideApplication, raw: FantasyState) {
         val container = rootView ?: return
         val settings = app.fantasy.settings
+        applyAppearance(settings.leagueTheme, settings.nflTeamTheme, settings.islandSpot)
         val delaySec = if (settings.spoilerShield) {
             if (settings.delayOverrideSec > 0) settings.delayOverrideSec else SpoilerShield.DEFAULT_IPTV_DELAY_SEC
         } else {

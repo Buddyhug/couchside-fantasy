@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,13 +14,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
@@ -92,34 +97,41 @@ fun MultiviewView(
             )
         }
         val padded = List(4) { tiles.getOrNull(it) }
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(u.dp(8f))) {
-            for (row in 0..1) {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(u.dp(8f))) {
-                    for (col in 0..1) {
-                        val idx = row * 2 + col
-                        val tile = padded[idx]
-                        if (tile != null) {
-                            MultiviewTileBox(
-                                tile = tile,
-                                hasAudio = tile.game.id == activeAudioGameId && tile.usesStream,
-                                focused = idx == focusedIndex,
-                                model = model,
-                                http = http,
-                                now = now,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        } else {
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(u.dp(8f)))
-                                    .background(c.panel.copy(alpha = 0.4f))
-                                    .border(1.dp, c.line, RoundedCornerShape(u.dp(8f))),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("No additional game", color = c.dim, fontSize = u.sp(13f))
-                            }
+        val gap = u.dp(8f)
+        // Flat Box keyed by game.id so re-ranking tiles across rows/columns never tears down
+        // or re-buffers an already-playing ExoPlayer instance.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val tileW = (maxWidth - gap) / 2f
+            val tileH = (maxHeight - gap) / 2f
+            for (idx in 0 until 4) {
+                val tile = padded[idx]
+                val row = idx / 2
+                val col = idx % 2
+                val xOff = if (col == 0) 0.dp else tileW + gap
+                val yOff = if (row == 0) 0.dp else tileH + gap
+                val slotModifier = Modifier.offset(x = xOff, y = yOff).size(width = tileW, height = tileH)
+                if (tile != null) {
+                    key(tile.game.id) {
+                        MultiviewTileBox(
+                            tile = tile,
+                            hasAudio = tile.game.id == activeAudioGameId && tile.usesStream,
+                            focused = idx == focusedIndex,
+                            model = model,
+                            http = http,
+                            now = now,
+                            modifier = slotModifier,
+                        )
+                    }
+                } else {
+                    key("empty-$idx") {
+                        Box(
+                            slotModifier
+                                .clip(RoundedCornerShape(u.dp(8f)))
+                                .background(c.panel.copy(alpha = 0.4f))
+                                .border(1.dp, c.line, RoundedCornerShape(u.dp(8f))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("No additional game", color = c.dim, fontSize = u.sp(13f))
                         }
                     }
                 }
@@ -296,8 +308,11 @@ private fun TileVideo(
         )
     }
     DisposableEffect(playback) {
-        playback.start()
         onDispose { playback.release() }
+    }
+    LifecycleStartEffect(playback) {
+        playback.start()
+        onStopOrDispose { playback.stop() }
     }
     LaunchedEffect(playback, source.id, channel.id, preferHls) {
         val primaryUrl: String?

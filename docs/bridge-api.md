@@ -11,10 +11,31 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 | `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
 | `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. In the [demo league](#replays-demo-league), pairs the TV itself, with no sign-in, and a page says so. |
 | `GET /oauth/yahoo/callback` | Yahoo | Stores tokens, completes pairing, notifies the TV over the WebSocket. |
-| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account has a team. IDs are Yahoo's keys, such as `470.l.10001` and `470.l.10001.t.3`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. In the [demo league](#replays-demo-league), that league alone, `0.l.1`, with `myTeamId` `0.l.1.t.1`. |
-| `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. The league must be one from `GET /leagues`, and the team one of its teams. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. In the [demo league](#replays-demo-league), 204 for the demo league, but nothing is kept. |
-| `GET /chat` | browser | Mobile chat web page (Yahoo sign-in → league check). |
-| `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>`, the pairing token while a TV pairs, or the chat session cookie. Anything else gets a plain 401. |
+| `GET /leagues` | paired device | `[{leagueId, name, season, scoring, myTeamId}]`: this season's leagues in which the device's Yahoo account (and optional `SLEEPER_USERNAME`) has a team. Yahoo keys look like `470.l.10001` / `470.l.10001.t.3`; Sleeper keys look like `sleeper:<leagueId>` / `sleeper:<leagueId>.r.<rosterId>`; `scoring` reads like `"½-PPR Superflex"`. Read from Yahoo at most every 10 minutes. In the [demo league](#replays-demo-league), that league alone, `0.l.1`, with `myTeamId` `0.l.1.t.1`. |
+| `PUT /device/settings` | paired device | `{leagueId, teamId, sources?:[Source]}` → 204. Accepts Yahoo (`470.l.10001` / `470.l.10001.t.3`) and Sleeper (`sleeper:<id>` / `sleeper:<id>.r.<rosterId>`) keys from `GET /leagues`. Leave `sources` out to keep the ones stored. The bridge keeps sources sealed, since their links can hold a login. In the [demo league](#replays-demo-league), 204 for the demo league, but nothing is kept. |
+| `GET /device/preferences` | paired device | `?profileId=shield-tv` → `{profileId, preferences, updatedAt}` (or 404). Reads non-secret TV UI preferences synced by a paired device, independent of `ADMIN_TOKEN`. |
+| `PUT /device/preferences` | paired device | `?profileId=shield-tv` with non-secret TV UI preferences (`nflTeamTheme`, `layout`, `leagueTheme`, `islandSpot`, `toastSpot`, `swearFilter`, `autoFollow`, `spoilerShield`) → `{profileId, preferences, updatedAt}`. |
+| `GET /api/league/standings` | TV / Commissioner UI | `?leagueId=...` → `{leagueId, leagueName, week, playoffTeams, isDemo, standings, matchups}`. Reads live Yahoo or Sleeper standings when available, falling back to demo standings (`isDemo: true`). |
+| `GET /commissioner` | browser | Commissioner's Room web UI for publishing bulletins, pinning, auto-drafting Power Rankings, and creating/voting on polls. |
+| `GET /api/commissioner/posts` | anyone | `?leagueId=...&limit=30` → `{posts, pinRequired}`. |
+| `POST /api/commissioner/posts` | Commissioner (`x-commissioner-pin` when `COMMISSIONER_PIN` set) | Creates a bulletin (`{title, body, category?, pinned?, author?, leagueId?, broadcast?}`). |
+| `PATCH /api/commissioner/posts/:id` | Commissioner | `{pinned}` → `{ok: true}`. |
+| `DELETE /api/commissioner/posts/:id` | Commissioner | Deletes a bulletin → `{ok: true}`. |
+| `GET /api/commissioner/polls` | anyone | `?leagueId=...` → `{polls}`. |
+| `POST /api/commissioner/polls` | Commissioner | `{question, options, leagueId?}` → 201 `{poll}`. |
+| `POST /api/commissioner/polls/:id/vote` | TV / browser | `{optionIdx, voterId?}` → `{poll}` (upserts voter's selection). |
+| `DELETE /api/commissioner/polls/:id` | Commissioner | Deletes a poll → `{ok: true}`. |
+| `GET /admin` | browser | Cloud Management Admin Console UI. |
+| `GET /api/admin/overview` | Admin (`x-admin-token` or `Authorization: Bearer <ADMIN_TOKEN>` when `ADMIN_TOKEN` set) | Bridge health, uptime, integration status, exact table counts, paired devices, and saved backup profiles. |
+| `DELETE /api/admin/devices/:id` | Admin | Revokes a paired device and immediately disconnects any open WebSocket for it → `{ok: true}`. |
+| `GET /api/admin/backups/:profileId` | Admin | Reads a saved UI preference backup profile by ID. |
+| `PUT /api/admin/backups/:profileId` | Admin | Writes a saved UI preference backup profile by ID. |
+| `POST /webhooks/groupme` | GroupMe | Optional incoming GroupMe webhook (checked against `GROUPME_WEBHOOK_SECRET` via `?secret=` or `x-groupme-secret` when configured). |
+| `GET /chat` | browser | Mobile companion web page. Leaguemates sign in via Yahoo (`GET /chat/login`) and get Trash Talk only (no TV Remote). Paired TV owners can connect with a device token to access both Trash Talk and TV Remote. |
+| `GET /chat/login` | browser | Redirects a leaguemate to Yahoo OAuth (sharing `/oauth/yahoo/callback`) to verify league membership and issue a signed `HttpOnly` `couchside_chat` session cookie (signed with `SESSION_SECRET`). |
+| `GET /chat/session` | browser | Returns `{authenticated: true, role: 'member', leagueId, teamId, teamName}` when a valid `couchside_chat` cookie is present, or `{authenticated: false}`. |
+| `POST /chat/logout` | browser | Clears the `couchside_chat` session cookie → 204. |
+| `GET /ws` | TV, iPhone, chat page | WebSocket upgrade. Auth: `Authorization: Bearer <deviceToken>` (or pairing token while pairing), a signed `couchside_chat` cookie (chat & presence only — `remote.command` and `match.override` return `forbidden`), or `?token=<deviceToken>` for the owner TV Remote web tab. Anything else gets a plain 401. |
 
 ## Pairing
 

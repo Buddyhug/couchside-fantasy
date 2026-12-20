@@ -68,8 +68,9 @@ import okhttp3.OkHttpClient
 @Composable
 fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClient, onClose: () -> Unit) {
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context, http, model.trackPreferences) }
+    val playback = remember { LivePlayback(context, http, model.trackPreferences, isVod = true) }
     val player = playback.player
+    val sourceUserAgent = remember(screen.sourceId, model.sources) { model.source(screen.sourceId)?.player?.userAgent }
     var controlsVisible by remember { mutableStateOf(true) }
     var controlsTick by remember { mutableStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }
@@ -81,13 +82,32 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var sleepRemainingSec by remember { mutableStateOf<Int?>(null) }
     var upNextDismissed by remember { mutableStateOf(false) }
 
+    val queue = remember(screen) {
+        if (screen.upNextQueue.isNotEmpty()) {
+            screen.upNextQueue
+        } else if (screen.nextEpisodeUrl != null && screen.nextEpisodeId != null) {
+            listOf(
+                Screen.VodEpisode(
+                    id = screen.nextEpisodeId,
+                    title = screen.nextEpisodeTitle ?: "Next Episode",
+                    url = screen.nextEpisodeUrl,
+                    extension = screen.nextEpisodeExt,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+    }
+    var queueIndex by remember { mutableStateOf(0) }
+    val nextEpisode = queue.getOrNull(queueIndex)
+
     var currentUrl by remember { mutableStateOf(screen.streamUrl) }
     var currentTitle by remember { mutableStateOf(screen.title) }
     var currentSubtitle by remember { mutableStateOf(screen.subtitle) }
     var currentKey by remember { mutableStateOf(screen.progressKey) }
     var currentItemId by remember { mutableStateOf(screen.itemId) }
     var currentExt by remember { mutableStateOf(screen.extension) }
-    var hasNext by remember { mutableStateOf(screen.nextEpisodeUrl != null) }
+    val hasNext = nextEpisode != null
 
     fun persistProgress() {
         val pos = player.currentPosition.coerceAtLeast(0L)
@@ -109,16 +129,16 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     }
 
     fun playNextEpisode() {
-        val nextUrl = screen.nextEpisodeUrl ?: return
-        val nextId = screen.nextEpisodeId ?: return
-        if (!hasNext) return
+        val next = queue.getOrNull(queueIndex) ?: return
         persistProgress()
-        currentUrl = nextUrl
-        currentSubtitle = screen.nextEpisodeTitle
-        currentItemId = nextId
-        currentKey = "ep:${screen.sourceId}:$nextId"
-        currentExt = screen.nextEpisodeExt
-        hasNext = false
+        queueIndex += 1
+        currentUrl = next.url
+        currentSubtitle = next.title
+        currentItemId = next.id
+        currentKey = "ep:${screen.sourceId}:${next.id}"
+        currentExt = next.extension
+        durationMs = 0L
+        positionMs = 0L
         upNextDismissed = false
     }
 
@@ -129,7 +149,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED && hasNext && !upNextDismissed) {
+                if (state == Player.STATE_ENDED && queue.getOrNull(queueIndex) != null && !upNextDismissed) {
                     playNextEpisode()
                 }
             }
@@ -149,12 +169,9 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         }
     }
     LaunchedEffect(currentUrl) {
-        player.setMediaItem(MediaItem.fromUri(currentUrl))
-        if (screen.startPositionMs > 0L && currentUrl == screen.streamUrl) {
-            player.seekTo(screen.startPositionMs)
-        }
-        player.prepare()
-        player.playWhenReady = true
+        val startAt = if (currentUrl == screen.streamUrl) screen.startPositionMs else 0L
+        playback.playVod(currentUrl, userAgent = sourceUserAgent, startPositionMs = startAt)
+        player.setPlaybackSpeed(playbackSpeed)
     }
     LaunchedEffect(Unit) {
         var ticks = 0
@@ -215,7 +232,13 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                 controlsTick += 1
                 when (ev.nativeKeyEvent.keyCode) {
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                        if (player.isPlaying) player.pause() else player.play()
+                        if (playback.state is LivePlayback.State.Failed) {
+                            playback.retry()
+                        } else if (player.isPlaying) {
+                            player.pause()
+                        } else {
+                            player.play()
+                        }
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
@@ -257,8 +280,25 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             modifier = Modifier.fillMaxSize(),
         )
 
-        if (playback.state is LivePlayback.State.Loading) {
-            Spinner(Modifier.align(Alignment.Center).size(48.dp))
+        when (val st = playback.state) {
+            LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
+            is LivePlayback.State.Failed -> {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xE60E121A))
+                        .border(1.dp, Color(0x44FF4D6D), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 28.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Playback Error", color = Color(0xFFFF6B81), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(st.message, color = Color.White, fontSize = 14.sp)
+                    Text("Press OK to retry  ·  Back to exit", color = Color(0xFFB8C2D4), fontSize = 12.sp)
+                }
+            }
+            LivePlayback.State.Playing -> Unit
         }
 
         if (sleepRemainingSec != null || playbackSpeed != 1.0f) {
@@ -295,7 +335,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                 val secsLeft = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
                 Text("⏭ UP NEXT IN ${secsLeft}s", color = Palette.accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    screen.nextEpisodeTitle ?: "Next Episode",
+                    nextEpisode?.title ?: "Next Episode",
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
@@ -361,9 +401,9 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                     },
                 )
             }
-            if (hasNext && screen.nextEpisodeUrl != null && screen.nextEpisodeId != null) {
+            if (nextEpisode != null) {
                 add(
-                    MenuAction("⏭ Next Episode: ${screen.nextEpisodeTitle ?: "Up Next"}") {
+                    MenuAction("⏭ Next Episode: ${nextEpisode.title}") {
                         playNextEpisode()
                         trackMenuOpen = false
                     },

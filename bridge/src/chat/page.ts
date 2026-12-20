@@ -5,10 +5,16 @@
  * Spoiler Shield delay). All league, team, owner and message strings are rendered via
  * textContent (never innerHTML) so user-written text is always escaped.
  */
-export function chatWebPage(options: { demoLeague: boolean }): string {
+export function chatWebPage(options: { demoLeague: boolean; yahooAuth?: boolean }): string {
+  const yahooBlock = options.yahooAuth
+    ? '<a href="/chat/login" class="btn accent" style="text-align:center;text-decoration:none;display:block">Sign in with Yahoo (Leaguemates)</a><p class="hint">Verified leaguemates join Trash Talk only — no TV Remote access.</p>'
+    : '';
   const demoHint = options.demoLeague
     ? '<p class="hint">Demo league is active — tap <b>Join demo league</b> to chat right away.</p><button id="demoJoin" class="btn accent">Join demo league</button>'
-    : '<p class="hint">Paste a paired device token or open from your Couchside pairing link to join Trash Talk and TV Remote.</p>';
+    : '';
+  const ownerHint = options.yahooAuth
+    ? '<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">TV owner? Connect with device token for TV Remote</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><input id="token" type="password" placeholder="Device token" autocomplete="off" /><button id="connect" class="btn">Connect TV Owner</button></div></details>'
+    : '<p class="hint">Paste a paired device token or open from your Couchside pairing link to join Trash Talk and TV Remote.</p><input id="token" type="password" placeholder="Device token" autocomplete="off" /><button id="connect" class="btn accent">Connect</button>';
 
   return `<!doctype html>
 <html lang="en">
@@ -48,16 +54,16 @@ export function chatWebPage(options: { demoLeague: boolean }): string {
 </style>
 </head>
 <body>
-<header><span style="width:10px;height:10px;border-radius:50%;background:var(--accent)"></span><h1 id="title">Couchside Trash Talk</h1><a href="/commissioner" style="color:var(--mute);text-decoration:none;font-size:12px;margin-right:10px">🏛️ Commish</a><a href="/admin" style="color:var(--mute);text-decoration:none;font-size:12px;margin-right:10px">☁️ Admin</a><span class="meta" id="status">Offline</span></header>
+<header><span style="width:10px;height:10px;border-radius:50%;background:var(--accent)"></span><h1 id="title">Couchside Trash Talk</h1><a href="/commissioner" style="color:var(--mute);text-decoration:none;font-size:12px;margin-right:10px">🏛️ Commish</a><a href="/admin" style="color:var(--mute);text-decoration:none;font-size:12px;margin-right:10px">☁️ Admin</a><button id="signOut" type="button" style="display:none;padding:4px 10px;font-size:11px;margin-right:8px;cursor:pointer">Sign out</button><span class="meta" id="status">Offline</span></header>
 <nav class="tabs" id="tabs">
   <button type="button" id="tabChat" class="on">Trash Talk</button>
   <button type="button" id="tabRemote">TV Remote</button>
 </nav>
 <div class="presence" id="presence" style="display:none"></div>
 <section id="auth">
+  ${yahooBlock}
   ${demoHint}
-  <input id="token" type="password" placeholder="Device token" autocomplete="off" />
-  <button id="connect" class="btn accent">Connect</button>
+  ${ownerHint}
   <p class="hint" id="err" style="color:var(--hot)"></p>
 </section>
 <section id="chat">
@@ -202,16 +208,25 @@ function renderPresence(list) {
     p.appendChild(s);
   }
 }
-function connectWith(token) {
+function connectWith(token, chatOnly) {
   $('err').textContent = '';
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  // Browser WebSockets cannot set custom Authorization headers; pass token via query.
-  ws = new WebSocket(proto + '//' + location.host + '/ws?token=' + encodeURIComponent(token));
+  // Cookie-authenticated leaguemates connect to /ws with no token in the URL and no TV Remote tab.
+  const url = token
+    ? proto + '//' + location.host + '/ws?token=' + encodeURIComponent(token)
+    : proto + '//' + location.host + '/ws';
+  ws = new WebSocket(url);
   ws.onopen = () => {
     $('status').textContent = 'Live';
     $('auth').style.display = 'none';
-    $('tabs').style.display = 'flex';
-    setTab(activeTab);
+    if (chatOnly) {
+      $('tabs').style.display = 'none';
+      $('signOut').style.display = 'inline-block';
+      setTab('chat');
+    } else {
+      $('tabs').style.display = 'flex';
+      setTab(activeTab);
+    }
     ws.send(JSON.stringify({ t: 'hello', v: 1, device: 'web', appVersion: 'web' }));
   };
   ws.onmessage = (ev) => {
@@ -240,7 +255,25 @@ function connectWith(token) {
   };
   ws.onclose = () => { $('status').textContent = 'Disconnected'; };
 }
-$('connect').onclick = () => { const t = $('token').value.trim(); if (t) connectWith(t); };
+if ($('connect')) {
+  $('connect').onclick = () => { const t = $('token').value.trim(); if (t) connectWith(t, false); };
+}
+$('signOut').onclick = async () => {
+  await fetch('/chat/logout', { method: 'POST' });
+  if (ws) ws.close();
+  location.reload();
+};
+(async () => {
+  try {
+    const r = await fetch('/chat/session');
+    if (!r.ok) return;
+    const s = await r.json();
+    if (s && s.authenticated) {
+      if (s.teamName) $('title').textContent = s.teamName + ' · Trash Talk';
+      connectWith(null, true);
+    }
+  } catch {}
+})();
 $('composer').onsubmit = (e) => {
   e.preventDefault();
   const text = $('text').value.trim();
@@ -266,7 +299,7 @@ if ($('demoJoin')) {
     const p = await r.json();
     await fetch(p.url);
     const sock = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws?token=' + encodeURIComponent(p.pairingToken));
-    sock.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.t === 'paired') { sock.close(); connectWith(m.deviceToken); } };
+    sock.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.t === 'paired') { sock.close(); connectWith(m.deviceToken, false); } };
   };
 }
 </script>

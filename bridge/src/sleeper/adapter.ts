@@ -11,7 +11,13 @@ export type SleeperLeaguesDeps = {
   username: string;
   /** Resolves Sleeper player IDs to name/position/team/injury status. */
   players: PlayerDirectory;
+  /** Optional warmup hook so player names/positions/teams are ready before the first roster poll. */
+  warmPlayers?: (season: string, week: number) => Promise<void>;
+  now?: () => number;
+  cacheTtlMs?: number;
 };
+
+const DEFAULT_LEAGUES_CACHE_MS = 15 * 60_000;
 
 /**
  * Adapts Sleeper's public read-only API into the bridge's `MatchupReader` interface
@@ -22,7 +28,7 @@ export class SleeperLeagues implements MatchupReader {
   #userId: string | undefined;
   #season: string | undefined;
   #week = 1;
-  #leaguesCache: { list: LeagueInfo[]; raw: Map<string, SleeperLeague> } | undefined;
+  #leaguesCache: { fetchedAt: number; list: LeagueInfo[]; raw: Map<string, SleeperLeague> } | undefined;
 
   constructor(private readonly deps: SleeperLeaguesDeps) {}
 
@@ -87,6 +93,9 @@ export class SleeperLeagues implements MatchupReader {
     const oppRid = Number(board.opp.teamId.split('.r.')[1]);
     const { raw } = await this.#loadLeagues();
     const positions = raw.get(leagueId)?.roster_positions ?? [];
+    if (this.#season && this.deps.warmPlayers) {
+      await this.deps.warmPlayers(this.#season, board.week);
+    }
 
     const [rosters, entries] = await Promise.all([
       this.deps.api.rosters(rawId),
@@ -107,7 +116,9 @@ export class SleeperLeagues implements MatchupReader {
   }
 
   async #loadLeagues(): Promise<{ list: LeagueInfo[]; raw: Map<string, SleeperLeague> }> {
-    if (this.#leaguesCache) return this.#leaguesCache;
+    const nowMs = (this.deps.now ?? Date.now)();
+    const ttlMs = this.deps.cacheTtlMs ?? DEFAULT_LEAGUES_CACHE_MS;
+    if (this.#leaguesCache && nowMs - this.#leaguesCache.fetchedAt < ttlMs) return this.#leaguesCache;
     const [user, state] = await Promise.all([this.deps.api.user(this.deps.username), this.deps.api.nflState()]);
     if (!user) return { list: [], raw: new Map() };
     this.#userId = user.user_id;
@@ -137,7 +148,7 @@ export class SleeperLeagues implements MatchupReader {
       });
     }
 
-    this.#leaguesCache = { list, raw };
+    this.#leaguesCache = { fetchedAt: nowMs, list, raw };
     return this.#leaguesCache;
   }
 }

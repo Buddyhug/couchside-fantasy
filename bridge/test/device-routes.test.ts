@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type { Db } from '../src/db/index.js';
 import { DeviceSettingsStore, type Source } from '../src/device-settings.js';
+import { Devices } from '../src/devices.js';
 import { fakeYahooApi, leagueRoutes, memoryDb, PAIRING_CONFIG, pairedDevice, TEST_KEY, testClock, type YahooAnswer } from './helpers/bridge.js';
 
 let app: FastifyInstance | undefined;
@@ -156,5 +157,39 @@ describe('PUT /device/settings', () => {
     await bridge();
     const res = await putSettings({}, { leagueId: '470.l.10001', teamId: '470.l.10001.t.3' });
     expect(res.statusCode).toBe(401);
+  });
+
+  it('accepts Sleeper league and team keys and rejects mismatched Sleeper teams', async () => {
+    const db = memoryDb();
+    const clock = testClock();
+    const sleeperFetch: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/user/david')) return new Response(JSON.stringify({ user_id: 'u1', username: 'david' }));
+      if (url.endsWith('/state/nfl')) return new Response(JSON.stringify({ season: '2026', week: 14 }));
+      if (url.includes('/user/u1/leagues/nfl/2026')) {
+        return new Response(
+          JSON.stringify([{ league_id: '987654', name: 'Sleeper Dynasty', season: '2026', scoring_settings: { rec: 0.5 }, roster_positions: ['QB', 'RB'] }]),
+        );
+      }
+      if (url.includes('/league/987654/rosters')) {
+        return new Response(JSON.stringify([{ roster_id: 4, owner_id: 'u1', players: [], starters: [] }]));
+      }
+      return new Response('not found', { status: 404 });
+    };
+    const device = new Devices(db, clock.now).add();
+    app = await buildApp({
+      config: { logLevel: 'silent', sleeperUsername: 'david', tokenEncryptionKey: TEST_KEY },
+      db,
+      fetch: sleeperFetch,
+      now: clock.now,
+    });
+    const auth = { authorization: `Bearer ${device.deviceToken}` };
+
+    const ok = await putSettings(auth, { leagueId: 'sleeper:987654', teamId: 'sleeper:987654.r.4' });
+    expect(ok.statusCode).toBe(204);
+
+    const mismatch = await putSettings(auth, { leagueId: 'sleeper:987654', teamId: 'sleeper:other.r.4' });
+    expect(mismatch.statusCode).toBe(400);
+    expect(mismatch.json()).toMatchObject({ error: 'unknown_team' });
   });
 });

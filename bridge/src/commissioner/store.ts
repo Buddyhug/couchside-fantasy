@@ -127,24 +127,35 @@ export class CommissionerStore {
     const countStmt = this.db.prepare(
       'SELECT option_idx, COUNT(*) AS c FROM commissioner_votes WHERE poll_id = ? GROUP BY option_idx',
     );
-    return rows.map((row) => {
-      const options = JSON.parse(row.options_json) as string[];
-      const counts = options.map(() => 0);
-      const tally = countStmt.all(row.id) as Array<{ option_idx: number; c: number }>;
-      for (const t of tally) {
-        if (t.option_idx >= 0 && t.option_idx < counts.length) counts[t.option_idx] = t.c;
-      }
-      return {
-        id: row.id,
-        leagueId: row.league_id,
-        question: row.question,
-        options,
-        counts,
-        totalVotes: counts.reduce((a, b) => a + b, 0),
-        closed: row.closed !== 0,
-        createdAt: row.created_at,
-      };
-    });
+    return rows.map((row) => this.#hydratePoll(row, countStmt));
+  }
+
+  #hydratePoll(
+    row: PollRow,
+    countStmt = this.db.prepare('SELECT option_idx, COUNT(*) AS c FROM commissioner_votes WHERE poll_id = ? GROUP BY option_idx'),
+  ): CommissionerPoll {
+    let options: string[] = [];
+    try {
+      const parsed: unknown = JSON.parse(row.options_json);
+      if (Array.isArray(parsed)) options = parsed.filter((x): x is string => typeof x === 'string');
+    } catch {
+      options = [];
+    }
+    const counts = options.map(() => 0);
+    const tally = countStmt.all(row.id) as Array<{ option_idx: number; c: number }>;
+    for (const t of tally) {
+      if (t.option_idx >= 0 && t.option_idx < counts.length) counts[t.option_idx] = t.c;
+    }
+    return {
+      id: row.id,
+      leagueId: row.league_id,
+      question: row.question,
+      options,
+      counts,
+      totalVotes: counts.reduce((a, b) => a + b, 0),
+      closed: row.closed !== 0,
+      createdAt: row.created_at,
+    };
   }
 
   createPoll(input: { leagueId?: string; question: string; options: string[] }): CommissionerPoll {
@@ -187,7 +198,7 @@ export class CommissionerStore {
          ON CONFLICT(poll_id, voter_id) DO UPDATE SET option_idx = excluded.option_idx, voted_at = excluded.voted_at`,
       )
       .run(pollId, cleanVoter, optionIdx, new Date(this.now()).toISOString());
-    return this.listPolls().find((p) => p.id === pollId) ?? null;
+    return this.#hydratePoll(row);
   }
 
   removePoll(pollId: string): boolean {

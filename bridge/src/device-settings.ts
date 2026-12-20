@@ -33,10 +33,20 @@ export const sourceSchema = z.object({
 
 export type Source = z.infer<typeof sourceSchema>;
 
+/** A Sleeper league id prefixed by SleeperLeagues, such as `sleeper:123456789`. */
+export const SLEEPER_LEAGUE_KEY = /^sleeper:[A-Za-z0-9_-]+$/;
+
+/** A Sleeper team id prefixed by SleeperLeagues, such as `sleeper:123456789.r.3`. */
+export const SLEEPER_TEAM_KEY = /^sleeper:[A-Za-z0-9_-]+\.r\.\d+$/;
+
 /** The body of PUT /device/settings. Without `sources`, the ones kept before stay. */
 export const deviceSettingsSchema = z.object({
-  leagueId: z.string().regex(LEAGUE_KEY, 'must be a Yahoo league key, such as 470.l.10001'),
-  teamId: z.string().regex(TEAM_KEY, 'must be a Yahoo team key, such as 470.l.10001.t.3'),
+  leagueId: z
+    .string()
+    .refine((v) => LEAGUE_KEY.test(v) || SLEEPER_LEAGUE_KEY.test(v), 'must be a Yahoo league key, such as 470.l.10001'),
+  teamId: z
+    .string()
+    .refine((v) => TEAM_KEY.test(v) || SLEEPER_TEAM_KEY.test(v), 'must be a Yahoo team key, such as 470.l.10001.t.3'),
   sources: z.array(sourceSchema).max(20).optional(),
 });
 

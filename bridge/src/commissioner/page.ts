@@ -107,6 +107,7 @@ export function commissionerWebPage(opts: { pinRequired: boolean }): string {
 const feed = document.getElementById('feed');
 const statusEl = document.getElementById('status');
 const pinEl = document.getElementById('pin');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function headers() {
   const h = { 'Content-Type': 'application/json' };
@@ -123,7 +124,6 @@ async function load() {
   }
   feed.innerHTML = data.posts.map((p) => {
     const when = new Date(p.createdAt).toLocaleString();
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     return \`<article class="card post \${p.pinned ? 'pinned' : ''}">
       <div class="meta">
         \${p.pinned ? '<span class="badge pin">📌 Pinned</span>' : ''}
@@ -133,30 +133,37 @@ async function load() {
       <h3>\${esc(p.title)}</h3>
       <p>\${esc(p.body)}</p>
       <div class="actions">
-        <button class="ghost" onclick="togglePin('\${p.id}', \${!p.pinned})">\${p.pinned ? 'Unpin' : 'Pin'}</button>
-        <button class="ghost" onclick="delPost('\${p.id}')">Delete</button>
+        <button class="ghost" data-pin-id="\${esc(p.id)}" data-pin-next="\${!p.pinned}">\${p.pinned ? 'Unpin' : 'Pin'}</button>
+        <button class="ghost" data-del-post="\${esc(p.id)}">Delete</button>
       </div>
     </article>\`;
   }).join('');
 }
 
-window.togglePin = async (id, pinned) => {
-  const res = await fetch('/api/commissioner/posts/' + encodeURIComponent(id), {
-    method: 'PATCH', headers: headers(), body: JSON.stringify({ pinned })
-  });
-  if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
-  statusEl.textContent = pinned ? 'Pinned update.' : 'Unpinned update.';
-  load();
-};
-
-window.delPost = async (id) => {
-  const res = await fetch('/api/commissioner/posts/' + encodeURIComponent(id), {
-    method: 'DELETE', headers: headers()
-  });
-  if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
-  statusEl.textContent = 'Deleted update.';
-  load();
-};
+feed.addEventListener('click', async (ev) => {
+  const pinBtn = ev.target.closest('[data-pin-id]');
+  if (pinBtn) {
+    const id = pinBtn.dataset.pinId;
+    const pinned = pinBtn.dataset.pinNext === 'true';
+    const res = await fetch('/api/commissioner/posts/' + encodeURIComponent(id), {
+      method: 'PATCH', headers: headers(), body: JSON.stringify({ pinned })
+    });
+    if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
+    statusEl.textContent = pinned ? 'Pinned update.' : 'Unpinned update.';
+    load();
+    return;
+  }
+  const delBtn = ev.target.closest('[data-del-post]');
+  if (delBtn) {
+    const id = delBtn.dataset.delPost;
+    const res = await fetch('/api/commissioner/posts/' + encodeURIComponent(id), {
+      method: 'DELETE', headers: headers()
+    });
+    if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
+    statusEl.textContent = 'Deleted update.';
+    load();
+  }
+});
 
 document.getElementById('postForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -186,21 +193,25 @@ document.getElementById('postForm').addEventListener('submit', async (e) => {
 
 window.draftRankings = async () => {
   statusEl.textContent = 'Drafting Power Rankings from standings...';
-  const res = await fetch('/api/league/standings');
+  const params = new URLSearchParams(location.search);
+  const lid = params.get('leagueId');
+  const url = lid ? '/api/league/standings?leagueId=' + encodeURIComponent(lid) : '/api/league/standings';
+  const res = await fetch(url);
   if (!res.ok) { statusEl.textContent = 'Could not load standings.'; return; }
   const d = await res.json();
   document.getElementById('title').value = 'Week ' + d.week + ' Power Rankings — ' + d.leagueName;
   document.getElementById('category').value = 'rankings';
   const lines = d.standings.map((r) => '#' + r.rank + ' ' + r.teamName + ' (' + r.wins + '-' + r.losses + ', ' + r.pointsFor + ' PF' + (r.streak ? ', ' + r.streak : '') + ')');
   document.getElementById('body').value = lines.join('\\n') + '\\n\\nTop ' + d.playoffTeams + ' make the playoffs!';
-  statusEl.textContent = 'Draft ready — edit and click Publish Update.';
+  statusEl.textContent = d.isDemo
+    ? 'Draft ready (demo standings — connect a live league to pull real data).'
+    : 'Draft ready — edit and click Publish Update.';
 };
 
 const pollsEl = document.getElementById('polls');
 async function loadPolls() {
   const res = await fetch('/api/commissioner/polls');
   const data = await res.json();
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   if (!data.polls.length) {
     pollsEl.innerHTML = '<div class="sub">No active polls yet.</div>';
     return;
@@ -209,23 +220,31 @@ async function loadPolls() {
     const opts = p.options.map((o, i) => {
       const c = p.counts[i] || 0;
       const pct = p.totalVotes ? Math.round((c / p.totalVotes) * 100) : 0;
-      return \`<div style="margin:6px 0"><button class="ghost" style="width:100%;text-align:left" onclick="votePoll('\${p.id}', \${i})">\${esc(o)} — <strong>\${c}</strong> (\${pct}%)</button></div>\`;
+      return \`<div style="margin:6px 0"><button class="ghost" style="width:100%;text-align:left" data-vote-poll="\${esc(p.id)}" data-vote-idx="\${i}">\${esc(o)} — <strong>\${c}</strong> (\${pct}%)</button></div>\`;
     }).join('');
-    return \`<div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><strong>\${esc(p.question)}</strong><button class="ghost" onclick="delPoll('\${p.id}')">Delete</button></div>\${opts}</div>\`;
+    return \`<div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><strong>\${esc(p.question)}</strong><button class="ghost" data-del-poll="\${esc(p.id)}">Delete</button></div>\${opts}</div>\`;
   }).join('');
 }
 
-window.votePoll = async (id, optionIdx) => {
-  await fetch('/api/commissioner/polls/' + encodeURIComponent(id) + '/vote', {
-    method: 'POST', headers: headers(), body: JSON.stringify({ optionIdx })
-  });
-  loadPolls();
-};
-
-window.delPoll = async (id) => {
-  await fetch('/api/commissioner/polls/' + encodeURIComponent(id), { method: 'DELETE', headers: headers() });
-  loadPolls();
-};
+pollsEl.addEventListener('click', async (ev) => {
+  const voteBtn = ev.target.closest('[data-vote-poll]');
+  if (voteBtn) {
+    const id = voteBtn.dataset.votePoll;
+    const optionIdx = Number(voteBtn.dataset.voteIdx);
+    await fetch('/api/commissioner/polls/' + encodeURIComponent(id) + '/vote', {
+      method: 'POST', headers: headers(), body: JSON.stringify({ optionIdx })
+    });
+    loadPolls();
+    return;
+  }
+  const delBtn = ev.target.closest('[data-del-poll]');
+  if (delBtn) {
+    const id = delBtn.dataset.delPoll;
+    const res = await fetch('/api/commissioner/polls/' + encodeURIComponent(id), { method: 'DELETE', headers: headers() });
+    if (!res.ok) { statusEl.textContent = 'Check Commissioner PIN.'; return; }
+    loadPolls();
+  }
+});
 
 document.getElementById('pollForm').addEventListener('submit', async (e) => {
   e.preventDefault();

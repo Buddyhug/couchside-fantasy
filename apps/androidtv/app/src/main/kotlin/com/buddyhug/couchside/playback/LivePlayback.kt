@@ -112,6 +112,7 @@ class LivePlayback(
     maxVideoHeight: Int? = null,
     preferSoftwareDecoders: Boolean = false,
     disableTextTracks: Boolean = false,
+    private val isVod: Boolean = false,
 ) {
     sealed interface State {
         data object Loading : State
@@ -253,6 +254,7 @@ class LivePlayback(
     private var hasPlayedCurrentStream = false
     private var started = false
     private var released = false
+    private var pendingVodSeekMs = 0L
 
     /** When the stream was opened again after it dropped, to give up when it keeps dropping. */
     private val reconnects = ArrayDeque<Long>()
@@ -274,8 +276,10 @@ class LivePlayback(
                     if (state !is State.Failed) state = State.Loading
                 }
                 Player.STATE_ENDED -> {
-                    Log.w(TAG, "ENDED hasPlayed=$hasPlayedCurrentStream")
-                    if (!reconnect()) state = State.Failed("The channel stopped sending. Press OK to try again.")
+                    Log.w(TAG, "ENDED hasPlayed=$hasPlayedCurrentStream isVod=$isVod")
+                    if (!isVod && !reconnect()) {
+                        state = State.Failed("The channel stopped sending. Press OK to try again.")
+                    }
                 }
                 else -> Unit
             }
@@ -464,9 +468,54 @@ class LivePlayback(
         load(url, forceHls = false)
     }
 
-    /** Opens the channel again, such as after a problem. */
+    /**
+     * Plays a VOD movie or episode at [url], preserving [userAgent] and seeking
+     * to [startPositionMs] when non-zero. Unlike [play], does not lock live speed
+     * or treat [Player.STATE_ENDED] as a dropped live channel.
+     */
+    fun playVod(url: String, userAgent: String?, startPositionMs: Long = 0L) {
+        if (released) return
+        this.url = url
+        this.fallbackUrl = null
+        this.userAgent = userAgent
+        usedFallbackUrl = false
+        triedForceHls = false
+        hasPlayedCurrentStream = false
+        pendingVodSeekMs = startPositionMs.coerceAtLeast(0L)
+        reconnects.clear()
+        state = State.Loading
+        measuredDelaySec = null
+        val uri = url.toUri()
+        val isHls = inferIsHls(uri)
+        diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "VOD")
+        val item = MediaItem.Builder()
+            .setUri(uri)
+            .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .build()
+        val source = if (isHls) {
+            hlsSourceFactory.createMediaSource(item)
+        } else {
+            progressiveSourceFactory.createMediaSource(item)
+        }
+        player.setMediaSource(source)
+        if (pendingVodSeekMs > 0L) {
+            player.seekTo(pendingVodSeekMs)
+        }
+        if (started) {
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
+    /** Opens the channel or VOD stream again, such as after a problem. */
     fun retry() {
-        url?.let { play(it, userAgent, fallbackUrl) }
+        val current = url ?: return
+        if (isVod) {
+            val resumeAt = player.currentPosition.takeIf { it > 0L } ?: pendingVodSeekMs
+            playVod(current, userAgent, resumeAt)
+        } else {
+            play(current, userAgent, fallbackUrl)
+        }
     }
 
     /** Shows [message] in place of a channel that can't play at all. */
@@ -486,7 +535,11 @@ class LivePlayback(
         started = true
         if (url != null && player.playbackState == Player.STATE_IDLE) {
             state = State.Loading
-            player.seekToDefaultPosition()
+            if (isVod) {
+                if (pendingVodSeekMs > 0L) player.seekTo(pendingVodSeekMs)
+            } else {
+                player.seekToDefaultPosition()
+            }
             player.prepare()
         }
         player.playWhenReady = true
@@ -496,6 +549,10 @@ class LivePlayback(
     fun stop() {
         if (released) return
         started = false
+        if (isVod) {
+            val pos = player.currentPosition
+            if (pos > 0L) pendingVodSeekMs = pos
+        }
         player.stop()
     }
 

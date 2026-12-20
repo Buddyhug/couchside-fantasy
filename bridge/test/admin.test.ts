@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
+import { buildApp, buildBridge } from '../src/app.js';
 import { openDb } from '../src/db/index.js';
 import { Devices } from '../src/devices.js';
 
@@ -70,6 +70,60 @@ describe('Cloud Management Admin Dashboard', () => {
       headers: { 'x-admin-token': 'secret-admin' },
     });
     expect(del.statusCode).toBe(200);
+
+    await app.close();
+    db.close();
+  });
+
+  it('allows device-token preference sync when ADMIN_TOKEN is set and closes live sockets on revoke', async () => {
+    const db = tempDb();
+    const devices = new Devices(db, Date.now);
+    const created = devices.add();
+    const { app, live } = await buildBridge({ config: { logLevel: 'silent', adminToken: 'secret-admin' }, db });
+
+    // Device token works on /device/preferences even when ADMIN_TOKEN protects /api/admin/*
+    const deniedAdmin = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/backups/shield-tv',
+      headers: { authorization: `Bearer ${created.deviceToken}` },
+      payload: { nflTeamTheme: 'BUF' },
+    });
+    expect(deniedAdmin.statusCode).toBe(403);
+
+    const saved = await app.inject({
+      method: 'PUT',
+      url: '/device/preferences?profileId=shield-tv',
+      headers: { authorization: `Bearer ${created.deviceToken}` },
+      payload: { nflTeamTheme: 'BUF', swearFilter: true },
+    });
+    expect(saved.statusCode).toBe(200);
+
+    const loaded = await app.inject({
+      method: 'GET',
+      url: '/device/preferences?profileId=shield-tv',
+      headers: { authorization: `Bearer ${created.deviceToken}` },
+    });
+    expect(loaded.statusCode).toBe(200);
+    expect((loaded.json() as { preferences: { nflTeamTheme: string } }).preferences.nflTeamTheme).toBe('BUF');
+
+    // Revoking the device immediately closes its connected WebSocket.
+    let closedCode: number | undefined;
+    const fakePeer = {
+      readyState: 1,
+      send: () => undefined,
+      once: () => undefined,
+      close: (code?: number) => {
+        closedCode = code;
+      },
+    };
+    await live.connect(fakePeer, created.deviceId);
+    const del = await app.inject({
+      method: 'DELETE',
+      url: `/api/admin/devices/${created.deviceId}`,
+      headers: { 'x-admin-token': 'secret-admin' },
+    });
+    expect(del.statusCode).toBe(200);
+    expect(closedCode).toBe(4001);
 
     await app.close();
     db.close();

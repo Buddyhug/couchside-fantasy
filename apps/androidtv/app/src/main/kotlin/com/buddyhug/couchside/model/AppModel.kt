@@ -89,12 +89,17 @@ class AppModel(
     /** The audio and captions picked last in the player, for the channels after. */
     val trackPreferences = TrackPreferences()
 
+    /** Persists watch-progress and watchlist updates in order, off the main thread. */
+    private val vodSaving = Dispatchers.IO.limitedParallelism(1)
+
     var watchProgress: List<WatchProgress> by mutableStateOf(watchProgressStore?.load().orEmpty())
         private set
 
     fun saveWatchProgress(item: WatchProgress) {
         val store = watchProgressStore ?: return
-        watchProgress = store.save(item)
+        val updated = store.applySave(watchProgress, item)
+        watchProgress = updated
+        scope.launch(vodSaving) { store.write(updated) }
     }
 
     fun progressFor(key: String): WatchProgress? = watchProgress.firstOrNull { it.key == key }
@@ -106,7 +111,9 @@ class AppModel(
 
     fun toggleWatchlist(item: WatchlistItem) {
         val store = watchlistStore ?: return
-        watchlist = store.toggle(item)
+        val updated = store.applyToggle(watchlist, item)
+        watchlist = updated
+        scope.launch(vodSaving) { store.write(updated) }
     }
 
     /** The channels played lately, the latest first, for Recent in Live TV. */
@@ -202,6 +209,26 @@ class AppModel(
         xtreamLists.forget { it == source.id }
         playlists.forget { it == source.id }
         xmltvGuides.remove(source.id)
+        vodCatCache.remove(source.id)
+        vodListCache.keys.removeAll { it.first == source.id }
+        vodInfoCache.keys.removeAll { it.first == source.id }
+        seriesCatCache.remove(source.id)
+        seriesListCache.keys.removeAll { it.first == source.id }
+        seriesInfoCache.keys.removeAll { it.first == source.id }
+        watchProgressStore?.let { store ->
+            val cleaned = watchProgress.filterNot { it.sourceId == source.id }
+            if (cleaned.size != watchProgress.size) {
+                watchProgress = cleaned
+                scope.launch(vodSaving) { store.write(cleaned) }
+            }
+        }
+        watchlistStore?.let { store ->
+            val cleaned = watchlist.filterNot { it.sourceId == source.id }
+            if (cleaned.size != watchlist.size) {
+                watchlist = cleaned
+                scope.launch(vodSaving) { store.write(cleaned) }
+            }
+        }
         if (channelEdits.containsKey(source.id)) {
             channelEdits = channelEdits - source.id
             editStore.save(source.id, null)

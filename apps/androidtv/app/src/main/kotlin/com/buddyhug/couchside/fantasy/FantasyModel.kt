@@ -33,6 +33,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -141,7 +147,7 @@ class FantasyModel(
                 }.build()
                 http.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) return@withContext null
-                    CommissionerFeed.fromJson(res.body?.string().orEmpty()).posts
+                    CommissionerFeed.fromJson(res.body.string()).posts
                 }
             } catch (_: Exception) {
                 null
@@ -177,14 +183,21 @@ class FantasyModel(
     /** Casts or updates this TV's vote on a Commissioner's Room poll. */
     suspend fun voteCommissionerPoll(pollId: String, optionIdx: Int) {
         val base = bridge ?: return
-        val url = base.newBuilder().addPathSegments("api/commissioner/polls/$pollId/vote").build()
+        val url = base.newBuilder()
+            .addPathSegments("api/commissioner/polls")
+            .addPathSegment(pollId)
+            .addPathSegment("vote")
+            .build()
         val voterId = store.state.value.following?.teamId ?: "shield-tv"
-        val body = """{"voterId":"$voterId","optionIdx":$optionIdx}"""
+        val body = buildJsonObject {
+            put("voterId", voterId)
+            put("optionIdx", optionIdx)
+        }.toString()
         withContext(Dispatchers.IO) {
             try {
                 val req = Request.Builder()
                     .url(url)
-                    .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .post(body.toRequestBody(JSON))
                     .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
                     .build()
                 http.newCall(req).execute().close()
@@ -217,18 +230,31 @@ class FantasyModel(
         if (fetched != null) leagueStandings = fetched
     }
 
-    /** Saves non-secret TV UI preferences to the bridge's Cloud Management store. */
+    /** Saves non-secret TV UI preferences to the bridge's device-authenticated preference store. */
     suspend fun savePreferencesToCloud(profileId: String = "shield-tv"): Boolean {
         val base = bridge ?: return false
-        val url = base.newBuilder().addPathSegments("api/admin/backups/$profileId").build()
+        val token = settings.deviceToken ?: return false
+        val url = base.newBuilder()
+            .addPathSegments("device/preferences")
+            .addQueryParameter("profileId", profileId)
+            .build()
         val s = settings
-        val payload = """{"nflTeamTheme":${s.nflTeamTheme?.let { "\"$it\"" } ?: "null"},"layout":"${s.layout.name}","leagueTheme":${s.leagueTheme},"islandSpot":"${s.islandSpot.name}","toastSpot":"${s.toastSpot.name}","swearFilter":${s.swearFilter},"autoFollow":${s.autoFollow},"spoilerShield":${s.spoilerShield}}"""
+        val payload = buildJsonObject {
+            if (s.nflTeamTheme != null) put("nflTeamTheme", s.nflTeamTheme) else put("nflTeamTheme", JsonNull)
+            put("layout", s.layout.name)
+            put("leagueTheme", s.leagueTheme)
+            put("islandSpot", s.islandSpot.name)
+            put("toastSpot", s.toastSpot.name)
+            put("swearFilter", s.swearFilter)
+            put("autoFollow", s.autoFollow)
+            put("spoilerShield", s.spoilerShield)
+        }.toString()
         return withContext(Dispatchers.IO) {
             try {
                 val req = Request.Builder()
                     .url(url)
-                    .put(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .put(payload.toRequestBody(JSON))
+                    .header("Authorization", "Bearer $token")
                     .build()
                 http.newCall(req).execute().use { it.isSuccessful }
             } catch (_: Exception) {
@@ -237,15 +263,19 @@ class FantasyModel(
         }
     }
 
-    /** Restores non-secret TV UI preferences from the bridge's Cloud Management store. */
+    /** Restores non-secret TV UI preferences from the bridge's device-authenticated preference store. */
     suspend fun restorePreferencesFromCloud(profileId: String = "shield-tv"): Boolean {
         val base = bridge ?: return false
-        val url = base.newBuilder().addPathSegments("api/admin/backups/$profileId").build()
+        val token = settings.deviceToken ?: return false
+        val url = base.newBuilder()
+            .addPathSegments("device/preferences")
+            .addQueryParameter("profileId", profileId)
+            .build()
         val raw = withContext(Dispatchers.IO) {
             try {
                 val req = Request.Builder()
                     .url(url)
-                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .header("Authorization", "Bearer $token")
                     .build()
                 http.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) null else res.body.string()
@@ -255,13 +285,14 @@ class FantasyModel(
             }
         } ?: return false
         return try {
-            val root = kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject ?: return false
-            val prefs = root["preferences"] as? kotlinx.serialization.json.JsonObject ?: return false
-            fun str(k: String): String? = (prefs[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
-            fun bool(k: String): Boolean? = (prefs[k] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()
+            val root = Json.parseToJsonElement(raw) as? JsonObject ?: return false
+            val prefs = root["preferences"] as? JsonObject ?: return false
+            fun str(k: String): String? = (prefs[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            fun bool(k: String): Boolean? = (prefs[k] as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+            val hasTeamKey = "nflTeamTheme" in prefs
             update { cur ->
                 cur.copy(
-                    nflTeamTheme = str("nflTeamTheme") ?: cur.nflTeamTheme,
+                    nflTeamTheme = if (hasTeamKey) str("nflTeamTheme")?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } else cur.nflTeamTheme,
                     layout = str("layout")?.let { runCatching { OverlayLayout.valueOf(it) }.getOrNull() } ?: cur.layout,
                     leagueTheme = bool("leagueTheme") ?: cur.leagueTheme,
                     islandSpot = str("islandSpot")?.let { runCatching { IslandSpot.valueOf(it) }.getOrNull() } ?: cur.islandSpot,

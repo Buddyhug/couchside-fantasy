@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { deviceSettingsSchema, type DeviceSettingsStore } from './device-settings.js';
+import { readBackupProfile, writeBackupProfile } from './admin/routes.js';
+import type { Db } from './db/index.js';
+import { deviceSettingsSchema, SLEEPER_TEAM_KEY, type DeviceSettingsStore } from './device-settings.js';
 import { YahooApiError } from './yahoo/api.js';
 import { leagueKeyOf } from './yahoo/leagues.js';
 import type { YahooLeagues } from './yahoo/reader.js';
@@ -10,6 +12,8 @@ export type LeagueLister = Pick<YahooLeagues, 'leagues'>;
 export type DeviceRoutesDeps = {
   /** The device whose token is in the request's Authorization header, or null. */
   authenticate: (req: FastifyRequest) => string | null;
+  /** Database for device-authenticated UI preference backups. */
+  db: Db;
   /** Null until .env has the Yahoo settings, unless a replay stands in for Yahoo. */
   leagues: LeagueLister | null;
   /** Where a device's pick is kept. Replay's demo league keeps none. */
@@ -18,6 +22,7 @@ export type DeviceRoutesDeps = {
   missing: readonly string[];
   /** Called after a device's settings are saved, so its live data follows the new league or team. */
   onSettingsSaved?: (deviceId: string) => void;
+  now?: () => number;
 };
 
 /** GET /leagues and PUT /device/settings, for paired devices (docs/bridge-api.md). */
@@ -58,13 +63,40 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DeviceRoutesDep
     if (!leagues.some((league) => league.leagueId === leagueId)) {
       return reply.code(400).send({ error: 'unknown_league', message: "This device's Yahoo account has no team in that league this season." });
     }
-    if (leagueKeyOf(teamId) !== leagueId) {
+    if (leagueOfTeam(teamId) !== leagueId) {
       return reply.code(400).send({ error: 'unknown_team', message: 'That team is in another league.' });
     }
     deps.settings.save(deviceId, parsed.data);
     deps.onSettingsSaved?.(deviceId);
     return reply.code(204).send();
   });
+
+  /** Device-authenticated UI preference sync (independent of ADMIN_TOKEN). */
+  app.get('/device/preferences', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    const q = req.query as Record<string, unknown> | undefined;
+    const profileId = typeof q?.profileId === 'string' && q.profileId.trim() ? q.profileId.trim().slice(0, 64) : 'shield-tv';
+    const found = readBackupProfile(deps.db, profileId);
+    if (!found) return reply.code(404).send({ error: 'not_found', message: 'No saved preferences for that profile.' });
+    return reply.send(found);
+  });
+
+  app.put('/device/preferences', { bodyLimit: 16 * 1024 }, async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const deviceId = deps.authenticate(req);
+    if (!deviceId) return unauthorized(reply);
+    const q = req.query as Record<string, unknown> | undefined;
+    const profileId = typeof q?.profileId === 'string' && q.profileId.trim() ? q.profileId.trim().slice(0, 64) : 'shield-tv';
+    const saved = writeBackupProfile(deps.db, profileId, (req.body ?? {}) as Record<string, unknown>, deps.now ?? Date.now);
+    if (!saved) return reply.code(400).send({ error: 'bad_request', message: 'Invalid profileId.' });
+    return reply.send(saved);
+  });
+}
+
+function leagueOfTeam(teamId: string): string {
+  return SLEEPER_TEAM_KEY.test(teamId) ? teamId.replace(/\.r\.\d+$/, '') : leagueKeyOf(teamId);
 }
 
 function unauthorized(reply: FastifyReply) {
