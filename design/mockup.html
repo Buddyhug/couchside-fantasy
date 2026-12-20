@@ -311,6 +311,26 @@
   .docked .floaters{left:36px;right:auto;width:380px}
   .instant,.instant *{transition:none!important}
 
+  /* ---------- TEAM SWITCHER (4.10): a mini scoreboard of your followed teams across leagues and providers ---------- */
+  .teams{display:flex;gap:6px;margin:0 0 10px}
+  .tmc{flex:1;min-width:0;padding:6px 8px 7px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line);cursor:pointer;position:relative;transition:background .2s,border-color .2s}
+  .tmc:hover{background:rgba(255,255,255,.08)}
+  .tmc.on{border-color:rgba(var(--accent-rgb),.55);background:rgba(var(--accent-rgb),.08)}
+  .tmc .pv{font-size:9.5px;font-weight:800;letter-spacing:.8px;color:var(--dim);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .docked .tmc .ls{display:none} /* narrow column: provider only */
+  .tmc .pv .st{width:6px;height:6px;margin-right:5px;vertical-align:1px}
+  .tmc .tn{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .tmc .ts{font-size:12px;color:var(--mute);margin-top:1px}
+  .tmc .ts b{color:var(--txt)}
+  .tmc .ts b.up{color:var(--accent)}
+  .tmc .ur{position:absolute;top:-7px;right:-5px;box-shadow:0 0 0 2px rgba(14,18,26,.9);font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;background:var(--accent2);color:#04101f}
+  /* the island says the new team's name for a moment after a switch */
+  .isl-pill .itn{font-size:13px;font-weight:700;color:var(--txt);max-width:0;overflow:hidden;white-space:nowrap;margin-right:-12px;transition:max-width .4s ease,margin .4s}
+  .isl-pill .itn.show{max-width:260px;margin-right:0;text-overflow:ellipsis}
+  .docked .isl-pill .itn.show{max-width:96px}
+  .docked .isl-pill .itn.show ~ .wpm{display:none} /* the column is narrow: the name takes the win chip's place */
+  .ch .mine i sup{font-size:8.5px;font-weight:800;margin-left:3px;opacity:.75;vertical-align:1px}
+
   /* ---------- THEME (T): Doo Doo & Chuckles, David's Yahoo league. Off by default ---------- */
   /* Gold for you and your chuckles, brown for your opponent's doo doo, on dark chocolate glass.
      The red zone stays red and stream health stays green, so they read the same as always. */
@@ -396,11 +416,12 @@
   <!-- fantasy panel -->
   <aside class="panel" id="panel">
     <div class="ph">
-      <div class="lg"><span>Week 15 · ½-PPR Superflex</span><span>Yahoo ● Synced</span></div>
+      <div class="teams" id="teams"></div>
+      <div class="lg"><span id="lgTxt">Week 15 · ½-PPR Superflex</span><span id="provTxt">Yahoo ● Synced</span></div>
       <div class="matchup num">
-        <div class="side me"><span class="nm"><span class="tm">😂 </span>Saquon Dis</span><span class="sc" id="myScore">0</span><span class="pr" id="myProj">Proj 0</span></div>
+        <div class="side me"><span class="nm"><span class="tm">😂 </span><span id="myName">Saquon Dis</span></span><span class="sc" id="myScore">0</span><span class="pr" id="myProj">Proj 0</span></div>
         <span class="vs">VS</span>
-        <div class="side r"><span class="nm"><span class="tm">💩 </span>Mahomes Alone</span><span class="sc" id="opScore">0</span><span class="pr" id="opProj">Proj 0</span></div>
+        <div class="side r"><span class="nm"><span class="tm">💩 </span><span id="opName">Mahomes Alone</span></span><span class="sc" id="opScore">0</span><span class="pr" id="opProj">Proj 0</span></div>
       </div>
       <div class="wp">
         <div class="bar"><i id="wpBar" style="width:58%"></i></div>
@@ -424,7 +445,7 @@
   <!-- watch party / trash talk -->
   <aside class="chat" id="chat">
     <div class="chd">
-      <div class="ttl"><span>🔥 Trash Talk</span><small>Week 15 · league chat</small></div>
+      <div class="ttl"><span>🔥 Trash Talk</span><small id="chatLg">Doo Doo &amp; Chuckles · Week 15</small></div>
       <div class="presence" id="presence"></div>
       <div class="shield">🛡️ Spoiler shield: plays wait until <b>your</b> stream shows them</div>
     </div>
@@ -450,10 +471,10 @@
       <div class="di num" id="di"><span class="l">🏈 <span id="diMe">0</span></span><span class="r" id="diOp">0</span></div>
       <div class="lock"><div class="d">Sunday, December 13</div><div class="t num" id="phTime">1:27</div></div>
       <div class="la num">
-        <div class="h"><span><span id="laBrand">COUCHSIDE</span> · WEEK 15</span><span id="laLeft">LIVE</span></div>
+        <div class="h"><span><span id="laBrand">DOO DOO &amp; CHUCKLES</span> · WK 15</span><span id="laLeft">LIVE</span></div>
         <div class="s">
-          <div class="m"><small>Saquon Dis</small><b id="laMe">0</b></div>
-          <div class="o"><small>Mahomes Alone</small><b id="laOp">0</b></div>
+          <div class="m"><small id="laMeN">Saquon Dis</small><b id="laMe">0</b></div>
+          <div class="o"><small id="laOpN">Mahomes Alone</small><b id="laOp">0</b></div>
         </div>
         <div class="bar"><i id="laBar"></i></div>
         <div class="f"><span>Win chance <b id="laWp">0%</b></span><span id="laNeed"></span></div>
@@ -468,6 +489,7 @@
   <div id="island">
     <div class="isl-pill num">
       <span class="lv"></span>
+      <span class="itn" id="iTn"></span>
       <span class="tm">😂</span><span class="me" id="iMe">0</span><span class="dash">–</span><span class="op" id="iOp">0</span><span class="tm">💩</span>
       <span class="wpm" id="iWp">58% WIN</span>
       <span class="cb" id="iCb">💬 0</span>
@@ -564,7 +586,7 @@ const games = {
   MIANYJ:{id:'MIANYJ',a:'MIA',b:'NYJ',as:31,bs:13,q:'Final',    ch:219,net:'Coastal Sports',hue:160,src:'iptv',done:true},
 };
 const chLabel=g=>g.ch?('Ch '+g.ch):'app';
-const me = [
+const ddcMe = [
   {pos:'QB', n:'Joe Burrow',        tm:'CIN',g:'CINBAL',p:16.4,pj:21.2,ln:'214 yd · 2 TD'},
   {pos:'SF', n:'Jalen Hurts',       tm:'PHI',g:'PHIDAL',p:12.8,pj:22.6,ln:'131 yd · 1 rush TD'},
   {pos:'RB', n:'Saquon Barkley',    tm:'PHI',g:'PHIDAL',p:11.6,pj:17.9,ln:'68 rush · 3 rec'},
@@ -576,11 +598,11 @@ const me = [
   {pos:'K',  n:'Jason Sanders',     tm:'MIA',g:'MIANYJ',p:11,  pj:8.0, ln:'Final · 3 FG · 2 XP'},
   {pos:'DEF',n:'Bills D/ST',        tm:'BUF',g:'KCBUF', p:0,   pj:7.2, ln:'8:20 PM · streaming app'},
 ];
-const bench = [
+const ddcBench = [
   {pos:'BN',n:'Zay Flowers',tm:'BAL',g:'CINBAL',p:8.7,ln:'4 rec · 67 yd'},
   {pos:'BN',n:'Rhamondre Stevenson',tm:'NE',g:null,p:0,ln:'BYE'},
 ];
-const opp = [
+const ddcOpp = [
   {pos:'QB', n:'Lamar Jackson', tm:'BAL',g:'CINBAL',p:22.1,pj:24.0,ln:'188 yd · 1 TD · 61 rush'},
   {pos:'SF', n:'Jared Goff',    tm:'DET',g:'DETGB', p:6.3, pj:18.1,ln:'102 yd'},
   {pos:'RB', n:'Derrick Henry', tm:'BAL',g:'CINBAL',p:13.4,pj:15.6,ln:'74 rush · 1 TD'},
@@ -593,12 +615,71 @@ const opp = [
   {pos:'DEF',n:'Ravens D/ST',   tm:'BAL',g:'CINBAL',p:2,   pj:6.6, ln:'1 sack'},
 ];
 let current='CINBAL', tab='me', autoFollow=false, mvOn=false;
-const feed=[];
-const wpHist=[ // earlier today (mock); new points are added on every scoring play
-  {t:'1:00',wp:50,why:'Kickoff'},{t:'1:06',wp:47,why:'Henry TD'},{t:'1:12',wp:55,why:'Chase 41-yd catch'},
-  {t:'1:31',wp:61,why:'Burrow TD pass'},{t:'1:44',wp:56,why:'Jackson TD run'},{t:'1:58',wp:52,why:'Jacobs TD'},
-  {t:'2:10',wp:58,why:'Hurts rush TD'},
+// Followed teams (HANDOFF 4.10): one Yahoo, one ESPN and one Sleeper league. One team is active; the panel, island,
+// "What you need", chat and phone show it. Alerts and the Guide count every team. The same player can be yours in one
+// league and your opponent's in another (Chase, Hurts, Lamar and Jacobs here), and each league scores by its own rules.
+const TEAMS=[
+  {key:'ddc', provider:'Yahoo', league:'Doo Doo & Chuckles', short:'DDC', scoring:'½-PPR Superflex', myName:'Saquon Dis', opName:'Mahomes Alone', rival:'mike',
+   me:ddcMe, opp:ddcOpp, bench:ddcBench, feed:[], unread:0,
+   wpHist:[ // earlier today (mock); new points are added on every scoring play
+    {t:'1:00',wp:50,why:'Kickoff'},{t:'1:06',wp:47,why:'Henry TD'},{t:'1:12',wp:55,why:'Chase 41-yd catch'},
+    {t:'1:31',wp:61,why:'Burrow TD pass'},{t:'1:44',wp:56,why:'Jackson TD run'},{t:'1:58',wp:52,why:'Jacobs TD'},
+    {t:'2:10',wp:58,why:'Hurts rush TD'}]},
+  {key:'office', provider:'ESPN', league:'Office League', short:'OFFICE', scoring:'PPR', myName:'Lamar of the Jungle', opName:"Ja'Marr Me Up", rival:'kev',
+   feed:[], unread:0,
+   me:[
+    {pos:'QB', n:'Lamar Jackson',     tm:'BAL',g:'CINBAL',p:22.1,pj:24.0,ln:'188 yd · 1 TD · 61 rush'},
+    {pos:'RB', n:'Josh Jacobs',       tm:'GB', g:'DETGB', p:9.8, pj:14.3,ln:'52 rush · 1 TD'},
+    {pos:'RB', n:'Kyren Williams',    tm:'LAR',g:'SFLAR', p:0,   pj:15.2,ln:'4:25 PM · Ch 2'},
+    {pos:'WR', n:'Amon-Ra St. Brown', tm:'DET',g:'DETGB', p:8.4, pj:18.0,ln:'5 rec · 64 yd'},
+    {pos:'WR', n:'Garrett Wilson',    tm:'NYJ',g:'MIANYJ',p:9.1, pj:13.5,ln:'Final · 6 rec · 61 yd'},
+    {pos:'TE', n:'Mark Andrews',      tm:'BAL',g:'CINBAL',p:4.6, pj:8.9, ln:'2 rec · 26 yd'},
+    {pos:'FX', n:'Jaylen Waddle',     tm:'MIA',g:'MIANYJ',p:12.3,pj:12.0,ln:'Final · 5 rec · 73 yd'},
+    {pos:'K',  n:'Brandon Aubrey',    tm:'DAL',g:'PHIDAL',p:5,   pj:8.4, ln:'1 FG · 2 XP'},
+    {pos:'DEF',n:'Eagles D/ST',       tm:'PHI',g:'PHIDAL',p:4,   pj:7.0, ln:'2 sacks'},
+   ],
+   bench:[{pos:'BN',n:'Breece Hall',tm:'NYJ',g:'MIANYJ',p:6.2,ln:'Final · 41 rush'}],
+   opp:[
+    {pos:'QB', n:'Jalen Hurts',       tm:'PHI',g:'PHIDAL',p:12.8,pj:22.6,ln:'131 yd · 1 rush TD'},
+    {pos:'RB', n:'Derrick Henry',     tm:'BAL',g:'CINBAL',p:13.4,pj:15.6,ln:'74 rush · 1 TD'},
+    {pos:'RB', n:"De'Von Achane",     tm:'MIA',g:'MIANYJ',p:14.6,pj:15.5,ln:'Final · 66 rush · 4 rec'},
+    {pos:'WR', n:"Ja'Marr Chase",     tm:'CIN',g:'CINBAL',p:19.5,pj:17.4,ln:'7 rec · 112 yd · 1 TD'},
+    {pos:'WR', n:'A.J. Brown',        tm:'PHI',g:'PHIDAL',p:6.1, pj:14.8,ln:'3 rec · 31 yd'},
+    {pos:'TE', n:'George Kittle',     tm:'SF', g:'SFLAR', p:0,   pj:11.6,ln:'4:25 PM · Ch 2'},
+    {pos:'FX', n:'Tee Higgins',       tm:'CIN',g:'CINBAL',p:7.3, pj:12.9,ln:'4 rec · 53 yd'},
+    {pos:'K',  n:'Jake Elliott',      tm:'PHI',g:'PHIDAL',p:4,   pj:8.0, ln:'1 FG · 1 XP'},
+    {pos:'DEF',n:'Chiefs D/ST',       tm:'KC', g:'KCBUF', p:0,   pj:6.8, ln:'8:20 PM · streaming app'},
+   ],
+   wpHist:[{t:'1:00',wp:50,why:'Kickoff'},{t:'1:12',wp:44,why:'Chase 41-yd catch'},{t:'1:44',wp:53,why:'Jackson TD run'},{t:'1:58',wp:57,why:'Jacobs TD'},{t:'2:10',wp:51,why:'Hurts rush TD'}]},
+  {key:'dyn', provider:'Sleeper', league:'Dynasty Degens', short:'DYN', scoring:'½-PPR', myName:'Gibbs Me More', opName:'Purdy Good Team', rival:'sam',
+   feed:[], unread:0,
+   me:[
+    {pos:'QB', n:'Jared Goff',        tm:'DET',g:'DETGB', p:6.3, pj:18.1,ln:'102 yd'},
+    {pos:'RB', n:'Jahmyr Gibbs',      tm:'DET',g:'DETGB', p:5.2, pj:16.8,ln:'34 rush · 2 rec'},
+    {pos:'RB', n:'James Cook',        tm:'BUF',g:'KCBUF', p:0,   pj:14.0,ln:'8:20 PM · streaming app'},
+    {pos:'WR', n:'Puka Nacua',        tm:'LAR',g:'SFLAR', p:0,   pj:15.1,ln:'4:25 PM · Ch 2'},
+    {pos:'WR', n:'Tyreek Hill',       tm:'MIA',g:'MIANYJ',p:18.2,pj:15.0,ln:'Final · 8 rec · 132 yd'},
+    {pos:'TE', n:'Dalton Kincaid',    tm:'BUF',g:'KCBUF', p:0,   pj:8.2, ln:'8:20 PM · streaming app'},
+    {pos:'FX', n:'Zay Flowers',       tm:'BAL',g:'CINBAL',p:8.7, pj:11.4,ln:'4 rec · 67 yd'},
+    {pos:'K',  n:'Jason Sanders',     tm:'MIA',g:'MIANYJ',p:11,  pj:8.0, ln:'Final · 3 FG · 2 XP'},
+    {pos:'DEF',n:'Lions D/ST',        tm:'DET',g:'DETGB', p:3,   pj:6.0, ln:'1 INT'},
+   ],
+   bench:[{pos:'BN',n:'Rhamondre Stevenson',tm:'NE',g:null,p:0,ln:'BYE'}],
+   opp:[
+    {pos:'QB', n:'Brock Purdy',       tm:'SF', g:'SFLAR', p:0,   pj:19.4,ln:'4:25 PM · Ch 2'},
+    {pos:'RB', n:'Derrick Henry',     tm:'BAL',g:'CINBAL',p:13.4,pj:15.6,ln:'74 rush · 1 TD'},
+    {pos:'RB', n:'David Montgomery',  tm:'DET',g:'DETGB', p:4.4, pj:11.0,ln:'29 rush'},
+    {pos:'WR', n:'CeeDee Lamb',       tm:'DAL',g:'PHIDAL',p:7.6, pj:16.9,ln:'4 rec · 51 yd'},
+    {pos:'WR', n:'DeVonta Smith',     tm:'PHI',g:'PHIDAL',p:5.5, pj:12.3,ln:'3 rec · 40 yd'},
+    {pos:'TE', n:'Dallas Goedert',    tm:'PHI',g:'PHIDAL',p:3.1, pj:8.0, ln:'2 rec · 21 yd'},
+    {pos:'FX', n:'Deebo Samuel',      tm:'SF', g:'SFLAR', p:0,   pj:11.2,ln:'4:25 PM · Ch 2'},
+    {pos:'K',  n:'Harrison Butker',   tm:'KC', g:'KCBUF', p:0,   pj:8.5, ln:'8:20 PM · streaming app'},
+    {pos:'DEF',n:'Ravens D/ST',       tm:'BAL',g:'CINBAL',p:2,   pj:6.6, ln:'1 sack'},
+   ],
+   wpHist:[{t:'1:00',wp:50,why:'Kickoff'},{t:'1:06',wp:46,why:'Henry TD'},{t:'1:44',wp:41,why:'Lamb 22-yd catch'},{t:'2:10',wp:44,why:'Gibbs 9-yd catch'}]},
 ];
+let AT=TEAMS[0]; // the active team
+let me=AT.me, opp=AT.opp, bench=AT.bench, feed=AT.feed, wpHist=AT.wpHist;
 
 const status=pl=>{
   if(!pl.g) return 'done';
@@ -609,9 +690,9 @@ const sum=a=>a.reduce((s,x)=>s+x.p,0);
 const last=n=>n.split(' ').slice(-1)[0];
 // points a player is still expected to add: full projection if not started, about half of what's left if in progress
 const rem=p=>{const s=status(p); return s==='pre'?p.pj : s==='done'?0 : Math.max(0,(p.pj-p.p))*0.5+1.2;};
-function calc(){
-  const m=sum(me), o=sum(opp);
-  const rm=me.reduce((s,p)=>s+rem(p),0), ro=opp.reduce((s,p)=>s+rem(p),0);
+function calc(t=AT){ // the active team unless told otherwise
+  const m=sum(t.me), o=sum(t.opp);
+  const rm=t.me.reduce((s,p)=>s+rem(p),0), ro=t.opp.reduce((s,p)=>s+rem(p),0);
   const myF=m+rm, opF=o+ro;
   const wp=Math.round(100/(1+Math.exp(-(myF-opF)/9)));
   return {m,o,rm,ro,myF,opF,wp,need:Math.max(0,opF-m)};
@@ -659,7 +740,7 @@ function renderNeed(c){
   const mine=me.filter(p=>status(p)!=='done'&&rem(p)>0.5).sort((a,b)=>rem(b)-rem(a)).slice(0,4);
   const against=opp.filter(p=>status(p)!=='done'&&rem(p)>0.5).sort((a,b)=>rem(b)-rem(a)).slice(0,4);
   document.getElementById('need').innerHTML=`
-    <div class="big">You need <b>${c.need.toFixed(1)}</b> more to pass Mahomes Alone's projected ${c.opF.toFixed(1)}</div>
+    <div class="big">You need <b>${c.need.toFixed(1)}</b> more to pass ${esc(AT.opName)}'s projected ${c.opF.toFixed(1)}</div>
     <div class="pace">Your remaining players project <b>${c.rm.toFixed(1)}</b> → ${margin>=0?`on pace to win by <b>${margin.toFixed(1)}</b>`:`<b style="color:var(--opp)">${(-margin).toFixed(1)} short</b>`}</div>
     <div class="row"><em>Counting on</em>${mine.map(p=>`<i>${last(p.n)} ${rem(p).toFixed(1)}</i>`).join('')}</div>
     <div class="row"><em>Root against</em>${against.map(p=>`<i class="o">${last(p.n)} ${rem(p).toFixed(1)}</i>`).join('')}</div>`;
@@ -698,15 +779,21 @@ function renderScores(){
     live.map(p=>`<div class="isl-row"><span class="ps">${p.pos}</span>
     <span class="st ${status(p)}"></span><span class="nm">${p.n}</span><span style="color:var(--dim);font-size:11px">${chLabel(games[p.g])}</span>
     <span class="pt ${p._up?'up':''}">${p.p.toFixed(1)}</span></div>`).join('') +
-    `<div class="isl-foot"><span>${yet} yet to play</span><span>Drag me · snaps to edges</span></div>`;
+    `<div class="isl-foot"><span>${yet} yet to play</span><span>↑/↓ switches team · drag to move</span></div>`;
   // iPhone Live Activity
   set('diMe',c.m.toFixed(1)); set('diOp',c.o.toFixed(1)); set('laMe',c.m.toFixed(1)); set('laOp',c.o.toFixed(1));
   set('laWp',c.wp+'%'); set('laNeed',`Need ${c.need.toFixed(1)} · ${yet} left`);
   document.getElementById('laBar').style.width=c.wp+'%';
 }
 function renderChips(){
+  // Every followed team counts: a game ranks by the distinct players in it, yours above opponents'.
+  // A player from a team that isn't active carries that league's tag.
+  const tagged=(side,gid)=>{const out=new Map();
+    TEAMS.forEach(t=>t[side].filter(p=>p.g===gid).forEach(p=>{const e=out.get(p.n)||{p,tags:[]}; if(t!==AT) e.tags.push(t.short); else e.active=true; out.set(p.n,e);}));
+    return [...out.values()].sort((a,b)=>(b.active?1:0)-(a.active?1:0));};
+  const chip=(e,o)=>`<i${o?' class="o"':''}>${last(e.p.n)}${!e.active&&e.tags.length?`<sup>${esc(e.tags.join(' · '))}</sup>`:''}</i>`;
   const order=Object.values(games).map(g=>{
-    const mine=me.filter(p=>p.g===g.id), op=opp.filter(p=>p.g===g.id);
+    const mine=tagged('me',g.id), op=tagged('opp',g.id);
     return {g,mine,op,score:(g.pre||g.done?-10:0)+mine.length*3+op.length};
   }).sort((a,b)=>b.score-a.score);
   document.getElementById('chips').innerHTML=order.map(({g,mine,op})=>{
@@ -715,10 +802,47 @@ function renderChips(){
       <div class="top"><span class="src ${g.src==='app'?'app':''}">${SRC[g.src]}${g.ch?' · CH '+g.ch:''}</span><span>${g.done?'FINAL':g.pre?'LATER':'<span style="color:var(--hot)">● LIVE</span>'}</span></div>
       <div class="gm num">${g.a} ${g.pre?'':g.as} <span style="color:var(--dim)">vs</span> ${g.b} ${g.pre?'':g.bs}</div>
       <div class="meta"><span>${g.q} · ${g.net}</span><span class="rel">${mine.length?mine.length+' yours':''}</span></div>
-      <div class="mine">${mine.map(p=>`<i>${last(p.n)}</i>`).join('')}${op.map(p=>`<i class="o">${last(p.n)}</i>`).join('')}</div>
+      <div class="mine">${mine.map(e=>chip(e,false)).join('')}${op.map(e=>chip(e,true)).join('')}</div>
       ${w.length?`<div class="eyes">👀 ${w.join(', ')} watching</div>`:''}
     </div>`;}).join('');
   document.querySelectorAll('.ch').forEach(c=>c.onclick=()=>tune(c.dataset.g));
+}
+/* ================= TEAM SWITCHER (4.10) ================= */
+// The panel header lists every followed team with its live score. Click one, or press ↑/↓ (on the Siri Remote: swipe
+// up or down on the focused island). The TV already holds every matchup, so the switch is instant and the stream keeps playing.
+function renderTeams(){
+  document.getElementById('teams').innerHTML=TEAMS.map(t=>{
+    const c=calc(t), live=t.me.some(p=>['live','rz'].includes(status(p)));
+    return `<div class="tmc ${t===AT?'on':''}" data-k="${t.key}" title="${esc(t.league)}">
+      <div class="pv"><span class="st ${live?'live':'pre'}"></span>${t.provider}<span class="ls"> · ${esc(t.short)}</span></div>
+      <div class="tn">${esc(t.myName)}</div>
+      <div class="ts num"><b class="${c.m>=c.o?'up':''}">${c.m.toFixed(1)}</b> – ${c.o.toFixed(1)}</div>
+      ${t.unread&&t!==AT?`<span class="ur">💬 ${t.unread}</span>`:''}</div>`;}).join('');
+  document.querySelectorAll('.tmc').forEach(el=>el.onclick=()=>selectTeam(el.dataset.k));
+}
+let tnT;
+function selectTeam(k){
+  const t=TEAMS.find(x=>x.key===k); if(!t||t===AT) return;
+  boxes[AT.key].style.display='none';
+  AT=t; ({me,opp,bench,feed,wpHist}=t); league=LEAGUES[k]; t.unread=0;
+  boxes[k].style.display=''; boxes[k].scrollTop=boxes[k].scrollHeight;
+  set('myName',t.myName); set('opName',t.opName); set('laMeN',t.myName); set('laOpN',t.opName);
+  set('lgTxt','Week 15 · '+t.scoring); set('provTxt',t.provider+' ● Synced');
+  set('chatLg',t.league+' · Week 15'); set('laBrand',t.league.toUpperCase());
+  set('laLast',t.last||'Waiting for scoring plays…');
+  applyTheme();
+  // the island says the new team's name for a moment, so it's clear what changed
+  const n=document.getElementById('iTn'); n.textContent=t.myName; n.classList.add('show');
+  const settle=()=>docked()?applyLayout():place(anchor);
+  setTimeout(settle,420); clearTimeout(tnT);
+  tnT=setTimeout(()=>{n.classList.remove('show'); setTimeout(settle,420);},2600);
+  renderAll();
+}
+function stepTeam(d){ const i=TEAMS.indexOf(AT); selectTeam(TEAMS[(i+d+TEAMS.length)%TEAMS.length].key); }
+let cycleT=null; // optional island setting, off by default: rotate through your teams every 10 seconds
+function toggleCycle(){
+  if(cycleT){clearInterval(cycleT);cycleT=null;} else cycleT=setInterval(()=>stepTeam(1),10000);
+  toast(cycleT?'ON':'OFF','Cycle teams',cycleT?'The island rotates through your teams every 10 seconds':'The island stays on the team you pick');
 }
 function renderBug(){
   const g=games[current];
@@ -732,7 +856,7 @@ function renderBug(){
   else {set('chNum',g.ch?'CH '+g.ch:'APP'); set('chName',g.net);}
 }
 const set=(id,v)=>document.getElementById(id).textContent=v;
-function renderAll(f){renderScores();renderRoster(f);renderChips();renderBug();renderPresence();renderMV();renderSpark();relayout();}
+function renderAll(f){renderScores();renderTeams();renderRoster(f);renderChips();renderBug();renderPresence();renderMV();renderSpark();relayout();}
 
 /* ================= CHANNEL SWITCH ================= */
 function tune(id){
@@ -1024,53 +1148,82 @@ setInterval(()=>{
 
 /* ================= LIVE SCORING SIM ================= */
 const plays=[
-  {mine:true, n:"Ja'Marr Chase", v:6.5,d:'34-yd TD reception'},
-  {mine:true, n:'Saquon Barkley',v:2.4,d:'18-yd run'},
-  {mine:false,n:'Lamar Jackson', v:6.4,d:'26-yd rushing TD'},
-  {mine:true, n:'Joe Burrow',    v:4.8,d:'TD pass to Chase'},
-  {mine:true, n:'Jahmyr Gibbs',  v:7.2,d:'41-yd TD run', rz:true},
-  {mine:false,n:'Josh Jacobs',   v:1.6,d:'12-yd run'},
-  {mine:true, n:'Sam LaPorta',   v:1.9,d:'14-yd catch'},
-  {mine:true, n:'Jalen Hurts',   v:6.0,d:'QB sneak TD', rz:true},
-  {mine:false,n:'CeeDee Lamb',   v:3.3,d:'28-yd catch'},
+  {n:"Ja'Marr Chase", v:6.5,d:'34-yd TD reception'},
+  {n:'Saquon Barkley',v:2.4,d:'18-yd run'},
+  {n:'Lamar Jackson', v:6.4,d:'26-yd rushing TD'},
+  {n:'Joe Burrow',    v:4.8,d:'TD pass to Chase'},
+  {n:'Jahmyr Gibbs',  v:7.2,d:'41-yd TD run', rz:true},
+  {n:'Josh Jacobs',   v:1.6,d:'12-yd run'},
+  {n:'Sam LaPorta',   v:1.9,d:'14-yd catch'},
+  {n:'Jalen Hurts',   v:6.0,d:'QB sneak TD', rz:true},
+  {n:'CeeDee Lamb',   v:3.3,d:'28-yd catch'},
+  {n:'Amon-Ra St. Brown',v:2.6,d:'16-yd catch'},
 ];
 let pi=0;
+// Every followed matchup a player counts in, on either side (Play.effects in bridge-api.md)
+function effectsOf(name){
+  const out=[];
+  TEAMS.forEach(t=>{const a=t.me.find(x=>x.n===name), b=t.opp.find(x=>x.n===name);
+    if(a) out.push({t,side:'me',p:a}); if(b) out.push({t,side:'opp',p:b});});
+  return out.sort((x,y)=>(y.t===AT)-(x.t===AT));
+}
+const teamsOf=fx=>[...new Set(fx.map(e=>e.t.myName))].map(esc).join(' · ');
 function scoringTick(){
   const pl=plays[pi++%plays.length];
-  const list=pl.mine?me:opp; const p=list.find(x=>x.n===pl.n); if(!p) return;
+  const fx=effectsOf(pl.n); if(!fx.length) return;
+  const p=fx[0].p, mineSomewhere=fx.some(e=>e.side==='me');
   if(pl.rz){
-    p.rz=true; const g=games[p.g];
+    fx.forEach(e=>e.p.rz=true); const g=games[p.g];
+    if(!mineSomewhere){ renderAll(); setTimeout(()=>applyPlay(fx,pl),3500); return; }
+    const who=fx.some(e=>e.t===AT)?'':` · ${teamsOf(fx.filter(e=>e.side==='me'))}`;
     if(mvOn && mvGames.includes(p.g)){
       current=p.g; renderAll();
-      toast('🔊',`Audio → ${g.a} vs ${g.b}`,`${p.n} is in the red zone`,true);
+      toast('🔊',`Audio → ${g.a} vs ${g.b}`,`${p.n} is in the red zone${who}`,true);
     } else if(autoFollow && p.g!==current){
-      renderAll(); tune(p.g); toast('🔴',`Auto-followed: ${p.n} in the red zone`,`Switched to ${chLabel(g)}`,true);
-    } else { renderAll(); toast('🔴',`${p.n} is in the red zone`,`${g.a} vs ${g.b} · ${chLabel(g)}`,true, p.g!==current?p.g:null); }
-    setTimeout(()=>applyPlay(p,pl),3500);
-  } else applyPlay(p,pl);
+      renderAll(); tune(p.g); toast('🔴',`Auto-followed: ${p.n} in the red zone`,`Switched to ${chLabel(g)}${who}`,true);
+    } else { renderAll(); toast('🔴',`${p.n} is in the red zone`,`${g.a} vs ${g.b} · ${chLabel(g)}${who}`,true, p.g!==current?p.g:null); }
+    setTimeout(()=>applyPlay(fx,pl),3500);
+  } else applyPlay(fx,pl);
 }
-function applyPlay(p,pl){
-  p.rz=false; p.p+=pl.v; p._up=pl.mine;
-  const g=games[p.g]; if(pl.v>=6){ if(g.a===p.tm) g.as+=7; else g.bs+=7; }
+function applyPlay(fx,pl){
+  const p=fx[0].p, g=games[p.g];
+  if(pl.v>=6){ if(g.a===p.tm) g.as+=7; else g.bs+=7; }
   const t=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-  feed.unshift({...pl,t});
-  wpHist.push({t:t.replace(/\s?[AP]M$/i,''),wp:calc().wp,why:`${last(p.n)} ${pl.d.replace(/^\d+-yd /,'')}`});
-  if(wpHist.length>24) wpHist.shift();
+  fx.forEach(e=>{ // each league scores its own copy of the play
+    const mine=e.side==='me';
+    e.p.rz=false; e.p.p+=pl.v; e.p._up=mine;
+    e.t.feed.unshift({...pl,mine,t});
+    e.t.wpHist.push({t:t.replace(/\s?[AP]M$/i,''),wp:calc(e.t).wp,why:`${last(p.n)} ${pl.d.replace(/^\d+-yd /,'')}`});
+    if(e.t.wpHist.length>24) e.t.wpHist.shift();
+    e.t.last=`${mine?'🟢':'🔴'} ${last(p.n)} · ${pl.d} · +${pl.v.toFixed(1)}`;
+    addEvt(e.p,pl,mine,e.t);
+  });
   renderAll(p.n);
-  addEvt(p,pl);
-  set('laLast',`${pl.mine?'🟢':'🔴'} ${last(p.n)} · ${pl.d} · +${pl.v.toFixed(1)}`);
-  const di=document.getElementById('di'); di.classList.add('pop'); setTimeout(()=>di.classList.remove('pop'),600);
-  if(pl.mine){
-    toast('+'+pl.v.toFixed(1),`${p.n} · ${pl.d}`,`${g.a} vs ${g.b} · ${chLabel(g)}${p.g===current?' · on screen now':''}`,false,null,
+  const a=fx.find(e=>e.t===AT);
+  // One play can be + in one league and − in another: the alert shows both
+  const split=fx.length>1?fx.map(e=>`${e.side==='me'?'+':'−'}${pl.v.toFixed(1)} ${esc(e.t.myName)}`).join(' · '):null;
+  const where=`${g.a} vs ${g.b} · ${chLabel(g)}${p.g===current?' · on screen now':''}`;
+  if(a){
+    set('laLast',AT.last);
+    const di=document.getElementById('di'); di.classList.add('pop'); setTimeout(()=>di.classList.remove('pop'),600);
+  }
+  const rival=AT.rival, k=AT.key;
+  if(a && a.side==='me'){
+    toast('+'+pl.v.toFixed(1),`${p.n} · ${pl.d}`,split||where,false,null,
       {label:themed()?'Chuckle 😂':'Gloat 😤',fn:()=>gloat(p,pl)});
     const isl=document.getElementById('island');isl.classList.remove('bump');void isl.offsetWidth;isl.classList.add('bump');
     if(pl.v>=6) burst(themed()?['😂','🤣','😂','🤣']:['🔥','🔥','💪','🔥']);
-    setTimeout(()=>say('mike',pick(mikeSalty)),4200);
-  } else {
+    setTimeout(()=>say(rival,pick(RIVAL[k].salty),null,k),4200);
+  } else if(a){
+    if(split && fx.some(e=>e.side==='me')) toast('±'+pl.v.toFixed(1),`${p.n} · ${pl.d}`,split);
     if(themed() && pl.v>=6) burst(['💩']); // their touchdown: one doo doo floats up
-    setTimeout(()=>say('mike',pick(mikeGloat).replace('{p}',last(p.n))),1800);
+    setTimeout(()=>say(rival,pick(RIVAL[k].gloat).replace('{p}',last(p.n)),null,k),1800);
+  } else if(fx.some(e=>e.side==='me')){ // only your other teams: still an alert, named for the team
+    const mineIn=fx.filter(e=>e.side==='me');
+    toast('+'+pl.v.toFixed(1),`${p.n} · ${pl.d}`,split||`${teamsOf(mineIn)} · ${esc(mineIn[0].t.league)} · ${where}`,false,null,
+      {label:'Switch',fn:()=>selectTeam(mineIn[0].t.key)});
   }
-  setTimeout(()=>{p._up=false;renderScores()},4000);
+  setTimeout(()=>{fx.forEach(e=>e.p._up=false);renderScores()},4000);
 }
 setInterval(scoringTick,7000);
 setTimeout(scoringTick,2500);
@@ -1127,24 +1280,57 @@ document.getElementById('iEx').onclick=toggleIsland;
 
 /* ================= WATCH PARTY / TRASH TALK ================= */
 // In the real build these arrive over a WebSocket from the fantasy bridge; league members are verified through Yahoo.
-const league={
-  me:  {id:'me',  n:'You',  team:'Saquon Dis',    c:'var(--accent)', watch:'CINBAL'},
-  mike:{id:'mike',n:'Mike', team:'Mahomes Alone', c:'var(--opp)', watch:'CINBAL'},
-  tony:{id:'tony',n:'Tony', team:'Tua Legit',     c:'#ffd54a', watch:'PHIDAL'},
-  jess:{id:'jess',n:'Jess', team:'Waddle Waddle', c:'#b69cff', watch:'CINBAL'},
-  ray: {id:'ray', n:'Ray',  team:'Bijan Mustard', c:'#4aa8ff', watch:'DETGB'},
+// One room per league. Messages from every followed league arrive; the panel shows the active league's and the
+// switcher counts the rest as unread. Presence is for the active league.
+const LEAGUES={
+  ddc:{
+    me:  {id:'me',  n:'You',  team:'Saquon Dis',    c:'var(--accent)', watch:'CINBAL'},
+    mike:{id:'mike',n:'Mike', team:'Mahomes Alone', c:'var(--opp)', watch:'CINBAL'},
+    tony:{id:'tony',n:'Tony', team:'Tua Legit',     c:'#ffd54a', watch:'PHIDAL'},
+    jess:{id:'jess',n:'Jess', team:'Waddle Waddle', c:'#b69cff', watch:'CINBAL'},
+    ray: {id:'ray', n:'Ray',  team:'Bijan Mustard', c:'#4aa8ff', watch:'DETGB'},
+  },
+  office:{
+    me:   {id:'me',   n:'You',   team:'Lamar of the Jungle', c:'var(--accent)', watch:'CINBAL'},
+    kev:  {id:'kev',  n:'Kev',   team:"Ja'Marr Me Up",       c:'var(--opp)', watch:'CINBAL'},
+    priya:{id:'priya',n:'Priya', team:'Waddle It Be',        c:'#b69cff', watch:'PHIDAL'},
+    dan:  {id:'dan',  n:'Dan',   team:'Bye Week Warriors',   c:'#ffd54a', watch:'DETGB'},
+  },
+  dyn:{
+    me: {id:'me', n:'You', team:'Gibbs Me More',   c:'var(--accent)', watch:'CINBAL'},
+    sam:{id:'sam',n:'Sam', team:'Purdy Good Team', c:'var(--opp)', watch:'DETGB'},
+    jo: {id:'jo', n:'Jo',  team:'Taxi Squad Gang', c:'#4aa8ff', watch:'PHIDAL'},
+  },
 };
+let league=LEAGUES[AT.key];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const mikeSalty=['Garbage time stats, relax','Enjoy it while it lasts 🙄','Lamar is about to end your whole week','Lucky. Pure luck.'];
-const mikeGloat=['👋 {p} says hi','That is what a real lineup looks like','Projections don\'t play. Scoreboard does 📊','Feel that? That was {p}.'];
+const RIVAL={ // what each league's opponent says after a score, and when he's behind
+  ddc:{salty:['Garbage time stats, relax','Enjoy it while it lasts 🙄','Lamar is about to end your whole week','Lucky. Pure luck.'],
+       gloat:['👋 {p} says hi','That is what a real lineup looks like','Projections don\'t play. Scoreboard does 📊','Feel that? That was {p}.'],
+       late:['Kelce and Butker haven\'t even played yet. Relax.','Night game is mine, enjoy the afternoon']},
+  office:{salty:['Did you just gloat on the work Slack? Bold.','Chase is still mine, remember','HR will hear about this'],
+       gloat:['{p}! Put that in the quarterly report 📈','Meeting moved: you\'re losing','{p} with the synergy'],
+       late:['Kittle plays at 4:25, take notes','Hurts isn\'t done with you']},
+  dyn:{salty:['That\'s fine, I\'m building for 2029','Enjoy it, my rookies are coming','Lucky bounce'],
+       gloat:['{p} 🫡 dynasty asset','Window is open, baby','{p} says your rebuild is going great'],
+       late:['Purdy hasn\'t even kicked off','Kelce? Never heard of him. I have Butker.']},
+};
 const chatter={
   tony:['Hurts sneak is unstoppable and I hate it','Whoever started CeeDee… why','I\'m 2-11 and still having the most fun here'],
   jess:['Mike you\'re talking a lot for a guy with Kelce in a night game 💀','Popcorn ready 🍿','This matchup is better than the actual games'],
   ray: ['My team is cooked, I\'m just here for the drama','Gibbs please do something, I\'m begging','Who\'s watching DET? Nobody? Cool cool'],
+  priya:['Waddle already finished, I am at peace','Who has the Eagles D? Asking for me','Lunch bet still on?'],
+  dan:  ['On bye in real life too','St. Brown is my favorite player and he\'s not even on my team'],
+  jo:   ['Taxi squad rookie just got a carry 👀','Trade offer incoming, be nice','Who needs a QB? Not me, I have four'],
 };
 const quick=['📊 Check the scoreboard','🪑 Bench him next week','🧂 Stay salty','📞 Waiver wire is calling','🔥','😂','😤','🫡'];
 let unread=0, chatOpen=true;
 const ini=u=>u.n==='You'?'D':u.n[0];
+// one message list per league; only the active league's is shown
+const boxes={};
+{ const first=document.getElementById('msgs');
+  TEAMS.forEach(t=>{ const b=t===AT?first:first.cloneNode(false); b.id='msgs-'+t.key;
+    if(b!==first){ b.style.display='none'; first.after(b); } boxes[t.key]=b; }); }
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function renderPresence(){
@@ -1156,34 +1342,36 @@ function renderPresence(){
   }).join('');
   document.querySelectorAll('.who').forEach(w=>w.onclick=()=>tune(w.dataset.g));
 }
-function pushEl(el){
-  const box=document.getElementById('msgs'); box.appendChild(el);
+function pushEl(el,k=AT.key){
+  const box=boxes[k]; box.appendChild(el);
   while(box.children.length>40) box.firstChild.remove();
   box.scrollTop=box.scrollHeight;
+  if(k!==AT.key){ TEAMS.find(t=>t.key===k).unread++; renderTeams(); return; }
   if(!chatOpen){unread++; const b=document.getElementById('iCb'); b.textContent='💬 '+unread; b.classList.add('on');}
 }
-function say(uid,text,rx){
-  const u=league[uid], el=document.createElement('div');
+function say(uid,text,rx,k=AT.key){
+  const u=LEAGUES[k][uid], el=document.createElement('div');
   el.className='msg'+(uid==='me'?' mine':'');
   el.innerHTML=`<span class="av" style="background:${u.c}">${ini(u)}</span><div class="bd">
     <div class="nm">${u.n} <span>${u.team}</span></div><div class="tx">${esc(text)}</div>
     ${rx?`<div class="rx">${rx.map(r=>`<i>${r}</i>`).join('')}</div>`:''}</div>`;
-  pushEl(el);
+  pushEl(el,k);
+  if(k!==AT.key) return;
   const em=[...text].filter(ch=>/\p{Extended_Pictographic}/u.test(ch));
   if(em.length && [...text].length<=3) burst([em[0],em[0],em[0]]);
 }
-function addEvt(p,pl){
+function addEvt(p,pl,mine,t=AT){
   const el=document.createElement('div'); const g=games[p.g];
-  el.className='evt'+(pl.mine?'':' op');
-  el.innerHTML=`<span class="ep">+${pl.v.toFixed(1)}</span><b>${p.n}</b> · ${pl.d}<br><span style="color:var(--mute)">${pl.mine?'Saquon Dis':'Mahomes Alone'} · ${g.a} vs ${g.b}</span>
-    ${p.g===current?`<span class="held">⏱ held ${(2+Math.random()*1.5).toFixed(1)}s so it lands with your stream</span>`:''}`;
-  pushEl(el);
+  el.className='evt'+(mine?'':' op');
+  el.innerHTML=`<span class="ep">+${pl.v.toFixed(1)}</span><b>${p.n}</b> · ${pl.d}<br><span style="color:var(--mute)">${esc(mine?t.myName:t.opName)} · ${g.a} vs ${g.b}</span>
+    ${p.g===current&&t===AT?`<span class="held">⏱ held ${(2+Math.random()*1.5).toFixed(1)}s so it lands with your stream</span>`:''}`;
+  pushEl(el,t.key);
 }
 function gloat(p,pl){
-  const l=last(p.n);
+  const l=last(p.n), Mike=league[AT.rival].n;
   say('me',pick(themed()
-    ?[`${l} just dropped ${pl.v.toFixed(1)} on you 😂`,`That's ${pl.v.toFixed(1)} more chuckles for me`,`Mike, your lineup is doo doo 💩`]
-    :[`${l} just cooked you for ${pl.v.toFixed(1)} 🍳`,`Mike, ${l} sends his regards`,`That's ${pl.v.toFixed(1)} more reasons you're losing`]));
+    ?[`${l} just dropped ${pl.v.toFixed(1)} on you 😂`,`That's ${pl.v.toFixed(1)} more chuckles for me`,`${Mike}, your lineup is doo doo 💩`]
+    :[`${l} just cooked you for ${pl.v.toFixed(1)} 🍳`,`${Mike}, ${l} sends his regards`,`That's ${pl.v.toFixed(1)} more reasons you're losing`]));
   burst(themed()?['😂','💩','😂']:['😤','🔥','😤']);
 }
 function burst(arr){
@@ -1225,13 +1413,20 @@ document.getElementById('kL').onclick=toggleLayout;
    league's own from Yahoo, so it's escaped like all league text; set() uses textContent. */
 const LEAGUE='Doo Doo & Chuckles';
 function themed(){return document.body.classList.contains('ddc')}
-function toggleTheme(quiet){
-  const on=document.body.classList.toggle('ddc');
-  document.getElementById('kT').classList.toggle('on',on);
+let themePref=false; // the Settings choice; the look only shows while the active team is in that league
+function applyTheme(){
+  const on=themePref && AT.key==='ddc';
+  document.body.classList.toggle('ddc',on);
   set('brandName',on?LEAGUE.toUpperCase():'COUCHSIDE');
-  set('laBrand',on?LEAGUE.toUpperCase():'COUCHSIDE');
+  return on;
+}
+function toggleTheme(quiet){
+  themePref=!themePref;
+  document.getElementById('kT').classList.toggle('on',themePref);
+  const on=applyTheme();
   if(quiet===true) return;
   if(on) toast('💩😂',esc(LEAGUE),'Gold for your chuckles, brown for their doo doo · T switches back');
+  else if(themePref) toast('💩😂','Theme on for '+esc(LEAGUE),'It shows while your team in that league is active · ↑/↓ switches team');
   else toast('▣','Couchside','The standard look · T brings the league back');
 }
 document.getElementById('kT').onclick=()=>toggleTheme();
@@ -1240,7 +1435,8 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k==='c')toggleChat(); if(k==='f')togglePanel(); if(k==='i')toggleIslVis(); if(k==='e')toggleIsland();
   if(k==='a')toggleAuto(); if(k==='m')toggleMV(); if(k==='p')togglePhone(); if(k==='g')toggleGuide(); if(k==='l')toggleLayout();
-  if(k==='t')toggleTheme();
+  if(k==='t')toggleTheme(); if(k==='y')toggleCycle();
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'){ e.preventDefault(); stepTeam(e.key==='ArrowDown'?1:-1); } // swipe up/down on the focused island
   const order=['tl','tc','tr','br','bc','bl']; // left/right arrows move the island between snap spots, like the Siri Remote would
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
     if(docked()) place(e.key==='ArrowRight'?'r':'l'); // side by side: between the two columns
@@ -1251,25 +1447,31 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');tab=t.dataset.t;renderRoster();
 });
 
-// seed chat + background chatter
+// seed chat + background chatter, in every followed league
 say('mike','Saquon Dis is about to get dismissed 😤',['😂 3','🧂 1']);
 say('jess','Bold words from a guy with Kelce in a night game',['💀 4']);
 say('tony','Popcorn ready 🍿');
+say('kev','Chase is on MY team in this league, so cheer quietly',null,'office');
+say('priya','Lunch bet: loser buys tacos 🌮',null,'office');
+say('jo','Who wants my 2027 1st?',null,'dyn');
 setInterval(()=>{
-  const uid=pick(['tony','jess','ray','mike']);
-  if(uid==='mike'){
-    const diff=sum(opp)-sum(me);
-    say('mike', diff>0?`Up ${diff.toFixed(1)} and cruising 🛳️`:pick(['Kelce and Butker haven\'t even played yet. Relax.','Night game is mine, enjoy the afternoon']));
-  } else say(uid,pick(chatter[uid]));
-  if(Math.random()<.25){ const u=pick(['tony','ray']); league[u].watch=pick(['CINBAL','PHIDAL','DETGB']); renderPresence(); renderChips(); }
+  const t=Math.random()<.7?AT:pick(TEAMS.filter(x=>x!==AT)), L=LEAGUES[t.key];
+  const uid=pick(Object.keys(L).filter(u=>u!=='me'));
+  if(uid===t.rival){
+    const diff=sum(t.opp)-sum(t.me);
+    say(uid, diff>0?`Up ${diff.toFixed(1)} and cruising 🛳️`:pick(RIVAL[t.key].late),null,t.key);
+  } else say(uid,pick(chatter[uid]),null,t.key);
+  if(Math.random()<.25){ const others=Object.keys(league).filter(u=>u!=='me'&&u!==AT.rival); const u=pick(others);
+    league[u].watch=pick(['CINBAL','PHIDAL','DETGB']); renderPresence(); renderChips(); }
 },11000);
 
 renderAll();
 requestAnimationFrame(()=>place('tc'));
 // mockup.html#side opens straight into side by side, without the switching animation, and
-// #ddc opens with the Doo Doo & Chuckles theme on. #side,ddc does both.
+// #ddc opens with the Doo Doo & Chuckles theme on. #side,ddc does both. Add office or dyn to open on that team.
 const opts=location.hash.slice(1).split(',');
 if(opts.includes('ddc')) toggleTheme(true);
+for(const k of ['office','dyn']) if(opts.includes(k)) selectTeam(k);
 if(opts.includes('side')){
   document.body.classList.add('instant'); layout='side';
   requestAnimationFrame(()=>{ applyLayout(); vr={...vt}; requestAnimationFrame(()=>document.body.classList.remove('instant')); });
