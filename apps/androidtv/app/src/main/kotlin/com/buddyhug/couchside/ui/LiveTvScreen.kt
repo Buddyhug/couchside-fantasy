@@ -262,6 +262,7 @@ internal fun LiveTvHub(
         preview = null
     }
     val channelsCategory = allCategories.firstOrNull { it.key == shownCategory }
+    val guideCategory = channelsCategory ?: allCategories.firstOrNull()
     val load = channelsCategory?.let { rememberCategoryChannels(model, it.source, it.content, attempt) }
     val guideOn = view == VIEW_GUIDE && channelsCategory != null
 
@@ -275,7 +276,7 @@ internal fun LiveTvHub(
         }
         if (shownCategory != null) {
             add(CHIP_CHANNELS)
-            if (channelsCategory != null) add(CHIP_GUIDE)
+            if (guideCategory != null) add(CHIP_GUIDE)
         }
         when (shownCategory) {
             RAIL_RECENT -> recent.rows.forEach { add(rowKey(RAIL_RECENT, it.key)) }
@@ -292,8 +293,8 @@ internal fun LiveTvHub(
             .padding(bottom = 18.dp)
             .onPreviewKeyEvent { event ->
                 // The remote's Guide or Menu key opens the full-screen TV guide.
-                if (event.type == KeyEventType.KeyUp && (event.key == Key.Guide || event.key == Key.Menu) && channelsCategory != null) {
-                    openFullGuide(channelsCategory)
+                if (event.type == KeyEventType.KeyUp && (event.key == Key.Guide || event.key == Key.Menu) && guideCategory != null) {
+                    openFullGuide(guideCategory)
                     true
                 } else {
                     false
@@ -404,8 +405,8 @@ internal fun LiveTvHub(
                     ViewChip(
                         "Full Guide",
                         selected = false,
-                        enabled = channelsCategory != null,
-                        onClick = { channelsCategory?.let(::openFullGuide) },
+                        enabled = guideCategory != null,
+                        onClick = { guideCategory?.let(::openFullGuide) },
                         modifier = Modifier.remembersFocus(focus, CHIP_GUIDE),
                     )
                     Spacer(Modifier.width(8.dp))
