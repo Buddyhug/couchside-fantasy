@@ -104,6 +104,7 @@ import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.StreamGuardian
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.SwearFilter
+import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.guide.NowNext
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -253,6 +254,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     val streamGuardian = remember { StreamGuardian() }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
+    var teamPicker by remember { mutableStateOf(false) }
+    var removeTeamPicker by remember { mutableStateOf(false) }
     var toastSpotPicker by remember { mutableStateOf(false) }
     var exitConfirm by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -342,6 +345,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             overlay && multiviewOpen -> multiviewOpen = false
             overlay && toastSpotPicker -> toastSpotPicker = false
             overlay && leaguePicker != null -> leaguePicker = null
+            overlay && teamPicker -> teamPicker = false
+            overlay && removeTeamPicker -> removeTeamPicker = false
             overlay && overrideCard != null -> overrideCard = null
             overlay && guideOpen -> guideOpen = false
             overlay && chatOpen -> chatOpen = false
@@ -534,27 +539,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                 fantasy.setLeagueTheme(!settings.leagueTheme)
                 menus = emptyList()
             },
-            MenuAction("Switch league") {
+            MenuAction(if (fantasyState.teams.size > 1) "Teams (${fantasyState.teams.size})" else "Teams") {
                 menus = emptyList()
-                scope.launch {
-                    val found = try {
-                        fantasy.leagues()
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                    if (found.isNotEmpty()) {
-                        leaguePicker = found
-                    } else {
-                        activeAlert = OverlayAlert(
-                            id = "no-leagues-${System.currentTimeMillis()}",
-                            badge = "ℹ",
-                            title = "No other leagues found",
-                            subtitle = "Check your Yahoo or Sleeper setup on the bridge",
-                            createdAt = Instant.now(),
-                            durationMs = 4_000L,
-                        )
-                    }
-                }
+                teamPicker = true
             },
         )
     }
@@ -727,8 +714,9 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             includeOpponents = settings.autoFollowOpponents,
             lastAutoTuneAt = lastAutoTuneAt,
         )
+        val otherTeam = if (decision.alert == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant) else null
         previousFantasy = fantasyState
-        decision.alert?.let { activeAlert = it }
+        (decision.alert ?: otherTeam)?.let { activeAlert = it }
         decision.autoTuneGameId?.let { target ->
             lastAutoTuneAt = nowInstant
             tuneGameById(target)
@@ -738,6 +726,20 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
             lastInactivesAlertId = inactive.id
             if (activeAlert == null) activeAlert = inactive
         }
+    }
+
+    /** Says which team is now active, as the mockup's island does after a switch. */
+    fun announceTeam(teamKey: String) {
+        // The spoiler-shielded view, so the score here is no further on than the stream.
+        val team = fantasyState.team(teamKey) ?: return
+        activeAlert = OverlayAlert(
+            id = "team-$teamKey-${System.currentTimeMillis()}",
+            badge = "⇅",
+            title = TeamSwitcher.name(team),
+            subtitle = "${TeamSwitcher.score(team)} · ${TeamSwitcher.header(team)}",
+            createdAt = Instant.now(),
+            durationMs = 2_600L,
+        )
     }
 
     fun moveIsland(move: Move) {
@@ -896,6 +898,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay) panelOpen = true else bannerShows += 1
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay) fantasy.setIsland(open = !settings.islandOpen) else bannerShows += 1
                     KeyEvent.KEYCODE_INFO -> bannerShows += 1
+                    // The mockup's Y: the next followed team (HANDOFF 4.10). Never touches the stream.
+                    KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_Y -> {
+                        val next = if (overlay) fantasy.stepTeam(1) else null
+                        if (next != null) announceTeam(next) else bannerShows += 1
+                    }
                     else -> return@onKeyEvent false
                 }
                 true
@@ -1048,24 +1055,101 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         )
     }
 
-    leaguePicker?.let { leagues ->
-        val currentLeagueId = fantasyState.following?.leagueId
+    if (teamPicker) {
+        val teams = fantasyState.teams
+        val active = fantasyState.activeTeamKey
         ActionMenu(
-            title = "Switch league",
+            title = "Your teams",
+            actions = buildList {
+                for (team in teams) {
+                    val unread = TeamSwitcher.unread(fantasyState, team)
+                    val label = TeamSwitcher.menuLabel(team) + if (unread > 0) "  💬 $unread" else ""
+                    add(MenuAction(picked(label, team.teamKey == active)) {
+                        teamPicker = false
+                        if (fantasy.selectTeam(team.teamKey)) announceTeam(team.teamKey)
+                    })
+                }
+                if (teams.size < TeamSwitcher.MAX_TEAMS) {
+                    add(MenuAction("+ Follow another team") {
+                        teamPicker = false
+                        scope.launch {
+                            val found = (
+                                try {
+                                    fantasy.leagues()
+                                } catch (_: Exception) {
+                                    emptyList<LeagueInfo>()
+                                }
+                                ).filter { lg -> teams.none { it.teamKey == lg.myTeamId } }
+                            if (found.isNotEmpty()) {
+                                leaguePicker = found
+                            } else {
+                                activeAlert = OverlayAlert(
+                                    id = "no-leagues-${System.currentTimeMillis()}",
+                                    badge = "ℹ",
+                                    title = "No other teams found",
+                                    subtitle = "You follow every team your Yahoo or Sleeper account has",
+                                    createdAt = Instant.now(),
+                                    durationMs = 4_000L,
+                                )
+                            }
+                        }
+                    })
+                }
+                if (teams.size > 1) {
+                    add(MenuAction("− Stop following a team") {
+                        teamPicker = false
+                        removeTeamPicker = true
+                    })
+                }
+            },
+            onDismiss = { teamPicker = false },
+            focused = teams.indexOfFirst { it.teamKey == active }.coerceAtLeast(0),
+        )
+    }
+
+    if (removeTeamPicker) {
+        ActionMenu(
+            title = "Stop following",
+            actions = fantasyState.teams.map { team ->
+                MenuAction(TeamSwitcher.menuLabel(team)) {
+                    removeTeamPicker = false
+                    scope.launch {
+                        try {
+                            fantasy.removeTeam(team.teamKey)
+                        } catch (_: Exception) {
+                            // The bridge keeps the team; the menu shows it again next time.
+                        }
+                    }
+                }
+            },
+            onDismiss = { removeTeamPicker = false },
+        )
+    }
+
+    leaguePicker?.let { leagues ->
+        ActionMenu(
+            title = "Follow another team",
             actions = leagues.map { lg ->
-                MenuAction(picked(HomeChannelText.leagueLabel(lg), lg.leagueId == currentLeagueId)) {
+                MenuAction(HomeChannelText.leagueLabel(lg)) {
                     leaguePicker = null
                     scope.launch {
                         try {
-                            fantasy.follow(lg)
-                        } catch (_: Exception) {
-                            // Keep current league on error.
+                            // The first team becomes the active one; after that the active team stays.
+                            fantasy.addTeam(lg)
+                        } catch (e: Exception) {
+                            activeAlert = OverlayAlert(
+                                id = "add-team-${System.currentTimeMillis()}",
+                                badge = "ℹ",
+                                title = "Couldn't follow that team",
+                                subtitle = e.message ?: "Try again in a moment",
+                                createdAt = Instant.now(),
+                                durationMs = 4_000L,
+                            )
                         }
                     }
                 }
             },
             onDismiss = { leaguePicker = null },
-            focused = leagues.indexOfFirst { it.leagueId == currentLeagueId }.coerceAtLeast(0),
         )
     }
 

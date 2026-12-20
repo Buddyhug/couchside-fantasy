@@ -84,6 +84,7 @@ import com.buddyhug.couchside.core.fantasy.RootingRadar
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.Standing
 import com.buddyhug.couchside.core.fantasy.Tag
+import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -225,6 +226,7 @@ fun FantasyPanel(
     val shape = RoundedCornerShape(u.dp(18f))
     Column(modifier.clip(shape).background(c.panel).border(1.dp, c.line, shape)) {
         Column(Modifier.padding(start = u.dp(20f), end = u.dp(20f), top = u.dp(16f), bottom = u.dp(12f))) {
+            if (state.teams.size > 1) TeamStrip(state)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     FantasyText.header(matchup).uppercase(Locale.US),
@@ -305,6 +307,98 @@ fun FantasyPanel(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** How many team cards fit across the panel; the rest are one "+N" card. */
+private const val TEAM_CARDS = 4
+
+/**
+ * The team switcher (HANDOFF 4.10, mockup's TEAM SWITCHER): a mini scoreboard of every
+ * followed team, the active one outlined, other leagues' unread chat on a badge. Switch with
+ * the remote's Y (yellow) button or the Teams menu. Names are plain text.
+ */
+@Composable
+private fun TeamStrip(state: FantasyState) {
+    val c = LocalFantasyColors.current
+    val u = LocalOverlayUnits.current
+    val shape = RoundedCornerShape(u.dp(10f))
+    val active = state.activeTeamKey
+    // The active team always shows, even when it's past the first few.
+    val shown = state.teams.take(TEAM_CARDS).let { first ->
+        if (first.any { it.teamKey == active } || state.team(active) == null) first else first.dropLast(1) + state.team(active)!!
+    }
+    val more = state.teams.size - shown.size
+    Row(Modifier.fillMaxWidth().padding(bottom = u.dp(10f)), horizontalArrangement = Arrangement.spacedBy(u.dp(6f))) {
+        for (team in shown) {
+            val on = team.teamKey == active
+            val unread = TeamSwitcher.unread(state, team)
+            Box(Modifier.weight(1f)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(if (on) c.accent.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, if (on) c.accent.copy(alpha = 0.55f) else c.line, shape)
+                        .padding(horizontal = u.dp(8f), vertical = u.dp(6f)),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(u.dp(6f))
+                                .clip(CircleShape)
+                                .background(if (TeamSwitcher.isLive(team)) c.accent else c.dim),
+                        )
+                        Text(
+                            TeamSwitcher.provider(team).uppercase(Locale.US),
+                            color = c.dim,
+                            fontSize = u.sp(9.5f),
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = u.sp(0.8f),
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = u.dp(5f)),
+                        )
+                    }
+                    Text(
+                        TeamSwitcher.name(team),
+                        color = c.text,
+                        fontSize = u.sp(12.5f),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        TeamSwitcher.score(team),
+                        color = if (TeamSwitcher.leading(team)) c.accent else c.mute,
+                        fontSize = u.sp(12f),
+                        maxLines = 1,
+                    )
+                }
+                if (unread > 0) {
+                    Text(
+                        "💬 $unread",
+                        color = Color(0xFF04101F),
+                        fontSize = u.sp(10f),
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .clip(RoundedCornerShape(u.dp(10f)))
+                            .background(c.accent2)
+                            .padding(horizontal = u.dp(6f), vertical = u.dp(1f)),
+                    )
+                }
+            }
+        }
+        if (more > 0) {
+            Box(
+                Modifier
+                    .clip(shape)
+                    .border(1.dp, c.line, shape)
+                    .padding(horizontal = u.dp(10f), vertical = u.dp(14f)),
+            ) {
+                Text("+$more", color = c.mute, fontSize = u.sp(12f), fontWeight = FontWeight.Bold)
             }
         }
     }

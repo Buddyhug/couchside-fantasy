@@ -99,6 +99,8 @@ class SpoilerBuffer(private val maxHistoryPerStream: Int = 120) {
     private var matchupKey: String? = null
     private val matchupHistory = ArrayDeque<Stamped<Matchup>>()
     private val gameHistory = HashMap<String, ArrayDeque<Stamped<Game>>>()
+    /** Each followed team's matchups (HANDOFF 4.10), so the switcher and its alerts are shielded too. */
+    private val teamHistory = HashMap<String, Pair<String, ArrayDeque<Stamped<Matchup>>>>()
 
     /** Records the latest raw state arrived at [arrivedAt]. Safe to call repeatedly with identical state. */
     fun record(state: FantasyState, arrivedAt: Instant) {
@@ -116,6 +118,23 @@ class SpoilerBuffer(private val maxHistoryPerStream: Int = 120) {
             } else if (matchupHistory.lastOrNull()?.value != matchup) {
                 matchupHistory.addLast(Stamped(arrivedAt, matchup))
                 while (matchupHistory.size > maxHistoryPerStream) matchupHistory.removeFirst()
+            }
+        }
+
+        teamHistory.keys.retainAll(state.teams.map { it.teamKey }.toSet())
+        for (team in state.teams) {
+            val m = team.matchup
+            if (m == null) {
+                teamHistory.remove(team.teamKey)
+                continue
+            }
+            val key = "${m.week}|${m.me.teamId}|${m.opp.teamId}"
+            val held = teamHistory[team.teamKey]
+            if (held == null || held.first != key) {
+                teamHistory[team.teamKey] = key to ArrayDeque<Stamped<Matchup>>().also { it.addLast(Stamped(Instant.EPOCH, m)) }
+            } else if (held.second.lastOrNull()?.value != m) {
+                held.second.addLast(Stamped(arrivedAt, m))
+                while (held.second.size > maxHistoryPerStream) held.second.removeFirst()
             }
         }
 
@@ -158,6 +177,11 @@ class SpoilerBuffer(private val maxHistoryPerStream: Int = 120) {
             }
         }
 
+        val shownTeams = raw.teams.map { team ->
+            val queue = teamHistory[team.teamKey]?.second ?: return@map team
+            team.copy(matchup = queue.lastOrNull { !it.arrivedAt.isAfter(cutoff) }?.value ?: queue.firstOrNull()?.value ?: team.matchup)
+        }
+
         val shownPlays = SpoilerShield.visiblePlays(raw.plays, totalDelay, now)
         val shownChanges = SpoilerShield.visibleChanges(raw.changes, totalDelay, now)
         val shownChat = SpoilerShield.visibleMessages(
@@ -172,6 +196,7 @@ class SpoilerBuffer(private val maxHistoryPerStream: Int = 120) {
 
         return raw.copy(
             matchup = shownMatchup,
+            teams = shownTeams,
             games = shownGames,
             plays = shownPlays,
             changes = shownChanges,
@@ -184,5 +209,6 @@ class SpoilerBuffer(private val maxHistoryPerStream: Int = 120) {
         matchupKey = null
         matchupHistory.clear()
         gameHistory.clear()
+        teamHistory.clear()
     }
 }

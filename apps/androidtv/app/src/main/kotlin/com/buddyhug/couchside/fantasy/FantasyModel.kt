@@ -22,6 +22,7 @@ import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.PairStart
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
+import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.data.BridgeStore
@@ -459,6 +460,23 @@ class FantasyModel(
     fun sendReaction(messageId: String, emoji: String): Boolean =
         socket?.send(BridgeProtocol.chatReact(messageId, emoji)) == true
 
+    /**
+     * Makes [teamKey] the active team (HANDOFF 4.10): the panel and island switch at once from
+     * the matchups the TV already holds, and the bridge remembers it and sends that league's
+     * chat. Never touches the stream. False when the TV doesn't follow that team, or it's active.
+     */
+    fun selectTeam(teamKey: String): Boolean {
+        if (!store.switchTeam(teamKey)) return false
+        socket?.send(BridgeProtocol.teamSelect(teamKey))
+        return true
+    }
+
+    /** Steps to the next (1) or previous (-1) followed team. The team's key, or null with one team. */
+    fun stepTeam(delta: Int): String? {
+        val key = TeamSwitcher.step(store.state.value, delta) ?: return null
+        return key.takeIf { selectTeam(it) }
+    }
+
     private fun update(change: (BridgeSettings) -> BridgeSettings) {
         val next = change(settings)
         if (next == settings) return
@@ -649,9 +667,19 @@ class FantasyModel(
     /** This season's leagues the paired Yahoo account has a team in. */
     suspend fun leagues(): List<LeagueInfo> = call("leagues") { BridgeHttp.leagues(it) }
 
-    /** Follows [league]'s team of yours. The bridge sends a new snapshot for it. */
+    /** Follows [league]'s team of yours, as the active team. The bridge sends a new snapshot for it. */
     suspend fun follow(league: LeagueInfo) {
         call("device/settings", method = "PUT", body = BridgeHttp.follow(league.leagueId, league.myTeamId)) { }
+    }
+
+    /** Follows one more team, [league]'s of yours, keeping the active one (HANDOFF 4.10). The bridge sends a new snapshot. */
+    suspend fun addTeam(league: LeagueInfo) {
+        call("device/teams", method = "POST", body = BridgeHttp.addTeam(league.leagueId, league.myTeamId)) { }
+    }
+
+    /** Stops following [teamKey]. The bridge keeps at least one team, and sends a new snapshot. */
+    suspend fun removeTeam(teamKey: String) {
+        call(BridgeHttp.teamPath(teamKey), method = "DELETE") { }
     }
 
     private suspend fun <T> call(
@@ -670,6 +698,7 @@ class FantasyModel(
                 // With no body, send no content type too: the bridge refuses an empty JSON body.
                 "POST" -> post(body?.toRequestBody(JSON) ?: ByteArray(0).toRequestBody(null))
                 "PUT" -> put((body ?: "").toRequestBody(JSON))
+                "DELETE" -> delete()
                 else -> get()
             }
         }.build()

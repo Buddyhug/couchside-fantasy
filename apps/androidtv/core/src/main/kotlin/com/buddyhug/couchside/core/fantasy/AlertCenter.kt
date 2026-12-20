@@ -220,6 +220,50 @@ object AlertCenter {
         return AlertDecision()
     }
 
+    /**
+     * A red-zone or scoring alert for one of your other followed teams (HANDOFF 4.10): their
+     * matchups aren't on the panel, so alerts are the only sign of them. Labeled with the team,
+     * and never auto-follows; the active team's [evaluate] does that. Your starters only.
+     */
+    fun otherTeams(before: FantasyState?, after: FantasyState, now: Instant): OverlayAlert? {
+        if (before == null || before.activeTeamKey != after.activeTeamKey) return null
+        for (team in after.teams) {
+            if (team.teamKey == after.activeTeamKey) continue
+            val was = before.team(team.teamKey)?.matchup ?: continue
+            val isNow = team.matchup ?: continue
+            if (!Fantasy.sameMatchup(was, isNow)) continue
+            val label = TeamSwitcher.name(team)
+            val wasById = was.me.roster.associateBy { it.id }
+            for (p in isNow.me.starters) {
+                val prior = wasById[p.id] ?: continue
+                if (p.state == PlayerState.RedZone && prior.state != PlayerState.RedZone) {
+                    val game = after.game(p.gameId)
+                    return OverlayAlert(
+                        id = "rz-${team.teamKey}-${p.id}-${now.toEpochMilli()}",
+                        badge = "🔴",
+                        title = "$label: ${p.name} is in the red zone",
+                        subtitle = listOfNotNull(game?.let { "${it.away.abbr} vs ${it.home.abbr}" }, TeamSwitcher.header(team)).joinToString(" · "),
+                        isRedZone = true,
+                        watchGameId = p.gameId?.takeIf { after.matchesFor(it).isNotEmpty() },
+                        createdAt = now,
+                    )
+                }
+                val delta = p.points - prior.points
+                if (delta >= MIN_SCORE_DELTA) {
+                    return OverlayAlert(
+                        id = "score-${team.teamKey}-${p.id}-${now.toEpochMilli()}",
+                        badge = FantasyText.delta(delta),
+                        title = "$label: ${p.name} (${p.pos} · ${p.nflTeam})",
+                        subtitle = "${TeamSwitcher.score(team)} · ${TeamSwitcher.header(team)}",
+                        createdAt = now,
+                        durationMs = 6_000L,
+                    )
+                }
+            }
+        }
+        return null
+    }
+
     fun autoFollowToggle(on: Boolean, now: Instant): OverlayAlert = OverlayAlert(
         id = "autofollow-$on-${now.toEpochMilli()}",
         badge = if (on) "ON" else "OFF",

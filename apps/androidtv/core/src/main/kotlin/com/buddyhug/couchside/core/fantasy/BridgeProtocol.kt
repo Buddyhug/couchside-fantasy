@@ -21,10 +21,22 @@ sealed interface ServerMessage {
         val matches: List<ChannelMatch> = emptyList(),
         val chatRecent: List<ChatMessage> = emptyList(),
         val presence: List<Presence> = emptyList(),
+        /** Every followed team with its matchup, the active one among them. Empty from an older bridge. */
+        val teams: List<FollowedTeam> = emptyList(),
     ) : ServerMessage
 
-    /** The whole matchup, whenever anything in it changes. Null once the team has no matchup. */
-    data class MatchupChanged(val matchup: Matchup?) : ServerMessage
+    /**
+     * One followed team's whole matchup, whenever anything in it changes. Null once the team
+     * has no matchup. [teamKey] null (an older bridge): the active team's.
+     */
+    data class MatchupChanged(val matchup: Matchup?, val teamKey: String? = null) : ServerMessage
+
+    /** The bridge switched the active team (`team.select`): its league's recent chat and presence. */
+    data class TeamSelected(
+        val following: Following,
+        val chatRecent: List<ChatMessage> = emptyList(),
+        val presence: List<Presence> = emptyList(),
+    ) : ServerMessage
 
     /** One game that changed: it replaces the game with its id, or joins the week's games. */
     data class GameChanged(val game: Game) : ServerMessage
@@ -61,8 +73,8 @@ sealed interface ServerMessage {
     /** Pairing finished. Only on a pairing socket, which then closes. */
     data class Paired(val deviceToken: String) : ServerMessage
 
-    /** Such as `yahoo_unavailable`, or `pairing_expired` while pairing. Each is sent once. */
-    data class Error(val code: String, val message: String) : ServerMessage
+    /** Such as `yahoo_unavailable`, or `pairing_expired` while pairing. Each is sent once. [teamKey]: the followed team it's about. */
+    data class Error(val code: String, val message: String, val teamKey: String? = null) : ServerMessage
 
     /** From a bridge that speaks another version of the protocol, which this app can't read. */
     data class Unsupported(val type: String, val version: Int?) : ServerMessage
@@ -96,6 +108,14 @@ object BridgeProtocol {
         val matches: List<ChannelMatch> = emptyList(),
         val chat: ChatPayload = ChatPayload(),
         val presence: List<Presence> = emptyList(),
+        val teams: List<FollowedTeam> = emptyList(),
+    )
+
+    @Serializable
+    private class TeamPayload(
+        val following: Following,
+        val chat: ChatPayload = ChatPayload(),
+        val presence: List<Presence> = emptyList(),
     )
 
     fun decode(text: String): ServerMessage {
@@ -111,11 +131,16 @@ object BridgeProtocol {
         return try {
             when (type) {
                 "snapshot" -> json.decodeFromJsonElement<SnapshotPayload>(message)
-                    .let { ServerMessage.Snapshot(it.following, it.matchup, it.games, it.matches, it.chat.recent, it.presence) }
+                    .let { ServerMessage.Snapshot(it.following, it.matchup, it.games, it.matches, it.chat.recent, it.presence, it.teams) }
                 "matchup" -> {
                     val matchup = message["matchup"] ?: return ServerMessage.Ignored(type, "no matchup")
-                    ServerMessage.MatchupChanged(if (matchup is JsonNull) null else json.decodeFromJsonElement<Matchup>(matchup))
+                    ServerMessage.MatchupChanged(
+                        if (matchup is JsonNull) null else json.decodeFromJsonElement<Matchup>(matchup),
+                        message.string("teamKey"),
+                    )
                 }
+                "team" -> json.decodeFromJsonElement<TeamPayload>(message)
+                    .let { ServerMessage.TeamSelected(it.following, it.chat.recent, it.presence) }
                 "game" -> {
                     val game = message["game"] ?: return ServerMessage.Ignored(type, "no game")
                     ServerMessage.GameChanged(json.decodeFromJsonElement<Game>(game))
@@ -156,7 +181,7 @@ object BridgeProtocol {
                 }
                 "paired" -> message.string("deviceToken")?.let { ServerMessage.Paired(it) }
                     ?: ServerMessage.Ignored(type, "no device token")
-                "error" -> ServerMessage.Error(message.string("code") ?: "unknown", message.string("message") ?: "")
+                "error" -> ServerMessage.Error(message.string("code") ?: "unknown", message.string("message") ?: "", message.string("teamKey"))
                 else -> ServerMessage.Ignored(type, "not read by this app yet")
             }
         } catch (e: IllegalArgumentException) {
@@ -165,13 +190,24 @@ object BridgeProtocol {
         }
     }
 
-    /** The first message on a device's socket. The bridge starts acting on it in Phase 4, with presence. */
+    /**
+     * The first message on a device's socket. `teams: true` says this app reads `teamKey`, so
+     * the bridge sends every followed team's matchups, plays and chat (HANDOFF 4.10).
+     */
     fun hello(appVersion: String, delaySec: Int? = null): String = buildJsonObject {
         put("t", "hello")
         put("v", VERSION)
         put("device", "tv")
         put("appVersion", appVersion)
         if (delaySec != null) put("delaySec", delaySec)
+        put("teams", true)
+    }.toString()
+
+    /** Makes one of the device's followed teams the active one, kept on the bridge. */
+    fun teamSelect(teamKey: String): String = buildJsonObject {
+        put("t", "team.select")
+        put("v", VERSION)
+        put("teamKey", teamKey)
     }.toString()
 
     /** Picks a game's channel by hand on the bridge, or with null [channelId] goes back to the matched channels. */

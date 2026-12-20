@@ -12,9 +12,21 @@ import java.time.format.DateTimeParseException
 // A value a newer bridge sends that this app doesn't know reads as Unknown
 // (or null), rather than losing the whole message.
 
-/** The league and team a device follows, from `PUT /device/settings`. */
+/** The league and team a device follows, from `PUT /device/settings`. With several, the active one. `teamId` is its teamKey. */
 @Serializable
 data class Following(val leagueId: String, val teamId: String)
+
+/**
+ * One of the teams a device follows (HANDOFF 4.10), with its latest matchup. `teamKey` is
+ * the team's id, which names its league and provider too.
+ */
+@Serializable
+data class FollowedTeam(
+    val teamKey: String,
+    val leagueId: String,
+    val teamId: String = teamKey,
+    val matchup: Matchup? = null,
+)
 
 @Serializable
 data class TeamRef(val abbr: String, val name: String)
@@ -214,6 +226,8 @@ data class Play(
     val kind: PlayKind = PlayKind.Unknown,
     val playerId: String? = null,
     val side: PlaySide? = null,
+    /** The followed team whose matchup the play moved (HANDOFF 4.10). Null from an older bridge: the active team. */
+    val teamKey: String? = null,
     val text: String = "",
     val fantasyPoints: Double? = null,
 )
