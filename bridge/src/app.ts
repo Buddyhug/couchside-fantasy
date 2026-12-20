@@ -18,6 +18,8 @@ import { registerStandingsRoutes } from './league/standings.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
+import { CrosswalkSource } from './match/crosswalk.js';
+import type { YahooPlayer } from './yahoo/matchup.js';
 import type { GuideBook } from './match/guides.js';
 import { DbOverrides, type OverrideStore } from './match/overrides.js';
 import type { DemoLeague } from './replay/demo-league.js';
@@ -309,6 +311,9 @@ export async function buildBridge({
         })
       : null;
   const combined = !replayed && (leagues || sleeper) ? new CombinedLeagues(leagues, sleeper) : null;
+  // One ID per player across leagues (HANDOFF 4.11), from Sleeper's public player list, read
+  // in the background on the first matchup and daily after. Not while replaying: no network.
+  const crosswalk = combined ? new CrosswalkSource({ load: () => sleeperApi.players(), log: app.log }) : null;
   const lights = config.lights?.webhookUrl
     ? new LightsNotifier({ url: config.lights.webhookUrl, minPoints: config.lights.minPoints, fetch, log: app.log })
     : null;
@@ -329,6 +334,7 @@ export async function buildBridge({
       ? (deviceId) => (settings?.teams(deviceId) ?? []).filter((t) => replayed.matchups.some((m) => m.teamId === t.teamId))
       : (deviceId) => settings?.teams(deviceId) ?? [],
     ...(settings && !demoLeague ? { selectTeam: (deviceId: string, teamKey: string) => settings!.select(deviceId, teamKey) } : {}),
+    ...(crosswalk ? { playerId: (player: YahooPlayer) => crosswalk.playerId(player) } : {}),
     projections,
     feed,
     guides,

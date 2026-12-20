@@ -285,7 +285,7 @@ David may manage teams in more than one league. Couchside follows several and sw
 
 ### 4.11 Fantasy providers: Yahoo, ESPN, Sleeper
 
-*Status on main, Dec 20, 2026: designed on Dec 15 and carried over from David's PC. Built so far: Yahoo, and a Sleeper adapter (`bridge/src/sleeper/`) that reads one bridge-wide `SLEEPER_USERNAME` rather than an account linked per device. Not built: the shared `FantasyProvider` interface, linking Sleeper and ESPN from the phone page, ESPN itself, and the player crosswalk. Sleeper projections (`bridge/src/projections/sleeper.ts`) use Sleeper's PPR, half-PPR or standard totals, not each league's own scoring settings.*
+*Status on main, Dec 20, 2026: designed on Dec 15 and carried over from David's PC. Built so far: Yahoo, and a Sleeper adapter (`bridge/src/sleeper/`) that reads one bridge-wide `SLEEPER_USERNAME` rather than an account linked per device. The player crosswalk is built (`bridge/src/match/crosswalk.ts`): Sleeper's `/players/nfl`, read daily, then Sleeper's ESPN/Yahoo IDs, then name + NFL team + position when exactly one player fits; every player the bridge sends carries it as `pid`, which the Shield's alerts and Guide match by. Not built: the shared `FantasyProvider` interface, linking Sleeper and ESPN from the phone page, and ESPN itself. Sleeper projections (`bridge/src/projections/sleeper.ts`) use Sleeper's PPR, half-PPR or standard totals, not each league's own scoring settings.*
 
 *Decided Dec 15, 2026:* ESPN and Sleeper are built alongside Yahoo instead of waiting in the backlog. Neither is much work once the provider interface exists, because everything above it (calc, alerts, chat, the TV) already works on `teamKey`.
 

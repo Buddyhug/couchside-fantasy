@@ -115,6 +115,7 @@ type FantasyPlayer = {
   remaining: number | null;          // HANDOFF 4.6; null likewise
   line?: string;                     // "7 rec · 112 yd · 1 TD"; not filled in yet
   injuryStatus?: string;             // "O", "D", "Q", "IR", etc. for pregame inactives alerts
+  pid?: string;                      // HANDOFF 4.11: the same player's ID in every league (Sleeper's player ID, from the bridge's crosswalk); match a player on two followed teams by it. Missing until the bridge has read Sleeper's player list, while replaying, or when no player fits: match by name and NFL team then
   state: 'pre' | 'live' | 'redzone' | 'final' | 'bye'; // redzone: the player's team driving inside the 20, never a DEF
 };
 

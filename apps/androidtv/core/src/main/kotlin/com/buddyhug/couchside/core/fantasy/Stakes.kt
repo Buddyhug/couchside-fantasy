@@ -84,10 +84,12 @@ class Stakes(private val windowSec: Long = WINDOW_SEC) {
         private const val MIN_DELTA = 0.05
 
         /**
-         * One player across followed teams. Until the player crosswalk (HANDOFF 4.11) maps
-         * Yahoo, Sleeper and ESPN ids to one another: by name and NFL team.
+         * One player across followed teams: the bridge's crosswalk ID (HANDOFF 4.11), which
+         * maps Yahoo, Sleeper and ESPN ids to one another, or by name and NFL team when a
+         * player has none.
          */
         fun playerKey(p: FantasyPlayer): String =
-            "${p.name.trim().lowercase(Locale.US)}|${p.nflTeam.uppercase(Locale.US)}"
+            p.pid?.takeIf { it.isNotBlank() }?.let { "pid:$it" }
+                ?: "${p.name.trim().lowercase(Locale.US)}|${p.nflTeam.uppercase(Locale.US)}"
     }
 }

@@ -104,6 +104,14 @@ export class SleeperApi {
     return (await this.get<SleeperMatchupEntry[] | null>(`/league/${encodeURIComponent(leagueId)}/matchups/${week}`)) ?? [];
   }
 
+  /**
+   * Every NFL player Sleeper knows (about 15 MB), keyed by player ID, with ESPN and Yahoo IDs
+   * for some. Seeds the player crosswalk; Sleeper asks for it at most once a day.
+   */
+  async players(): Promise<unknown> {
+    return this.get<unknown>('/players/nfl');
+  }
+
   private async get<T>(path: string): Promise<T> {
     const res = await this.fetch(`${this.baseUrl}${path}`, { headers: { Accept: 'application/json' } });
     if (res.status === 404) return null as T;

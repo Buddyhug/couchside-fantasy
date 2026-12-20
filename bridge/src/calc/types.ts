@@ -9,6 +9,12 @@ export type PlayerState = 'pre' | 'live' | 'redzone' | 'final' | 'bye';
 export type FantasyPlayer = {
   /** Yahoo's player key. */
   id: string;
+  /**
+   * The same player's ID in every league (HANDOFF 4.11): Sleeper's player ID, from the
+   * player crosswalk. Missing until the bridge has read Sleeper's player list, or when no
+   * player fits; match by name and NFL team then.
+   */
+  pid?: string;
   name: string;
   /** QB, RB, WR, TE, K, DEF. */
   pos: string;

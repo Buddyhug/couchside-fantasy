@@ -132,6 +132,11 @@ data class FantasyPlayer(
     /** Injury/availability designation (O, OUT, D, Q, IR, INACTIVE) for pregame inactives alerts. */
     val injuryStatus: String? = null,
     val state: PlayerState = PlayerState.Unknown,
+    /**
+     * The same player's ID in every league (HANDOFF 4.11, the bridge's player crosswalk).
+     * Null from an older bridge, before it has read Sleeper's player list, or when no player fit.
+     */
+    val pid: String? = null,
 ) {
     /** In the lineup: everyone but the bench and IR, whose points don't count. */
     val isStarter: Boolean get() = slot != "BN" && slot != "IR"
