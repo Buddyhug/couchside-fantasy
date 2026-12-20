@@ -255,6 +255,10 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
     var teamPicker by remember { mutableStateOf(false) }
+    // The island focused for ↑/↓ team switching (HANDOFF 4.10), until this time.
+    var islandFocusUntil by remember { mutableStateOf<Instant?>(null) }
+    // The new team's name on the island after a switch, until this time.
+    var teamFlash by remember { mutableStateOf<Pair<String, Instant>?>(null) }
     var removeTeamPicker by remember { mutableStateOf(false) }
     var toastSpotPicker by remember { mutableStateOf(false) }
     var exitConfirm by remember { mutableStateOf(false) }
@@ -728,18 +732,11 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
         }
     }
 
-    /** Says which team is now active, as the mockup's island does after a switch. */
+    /** Says which team is now active: the island shows its name for a moment, as the mockup's does. */
     fun announceTeam(teamKey: String) {
-        // The spoiler-shielded view, so the score here is no further on than the stream.
+        // The spoiler-shielded view, so nothing here is further on than the stream.
         val team = fantasyState.team(teamKey) ?: return
-        activeAlert = OverlayAlert(
-            id = "team-$teamKey-${System.currentTimeMillis()}",
-            badge = "⇅",
-            title = TeamSwitcher.name(team),
-            subtitle = "${TeamSwitcher.score(team)} · ${TeamSwitcher.header(team)}",
-            createdAt = Instant.now(),
-            durationMs = 2_600L,
-        )
+        teamFlash = TeamSwitcher.name(team) to Instant.now().plusMillis(TeamSwitcher.NAME_FLASH_MS)
     }
 
     fun moveIsland(move: Move) {
@@ -883,6 +880,16 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                     }
                     if (code in PANEL_KEYS) return@onKeyEvent true
                 }
+                if (overlay && islandFocusUntil?.isAfter(Instant.now()) == true) {
+                    val delta = TeamSwitcher.islandStep(code == KeyEvent.KEYCODE_DPAD_UP, code == KeyEvent.KEYCODE_DPAD_DOWN)
+                    if (delta != null) {
+                        fantasy.stepTeam(delta)?.let { announceTeam(it) }
+                        islandFocusUntil = Instant.now().plusMillis(TeamSwitcher.ISLAND_FOCUS_MS)
+                        return@onKeyEvent true
+                    }
+                    // Any other key ends the focus and does what it always does (← is handled below).
+                    if (code != KeyEvent.KEYCODE_DPAD_LEFT) islandFocusUntil = null
+                }
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_UP -> step(-1)
                     KeyEvent.KEYCODE_DPAD_DOWN -> step(1)
@@ -896,7 +903,22 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         if (playback.audioTracks.size > 1) menus = listOf(PlayerMenu.AUDIO) else bannerShows += 1
                     KeyEvent.KEYCODE_GUIDE -> if (overlay) guideOpen = !guideOpen else bannerShows += 1
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay) panelOpen = true else bannerShows += 1
-                    KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay) fantasy.setIsland(open = !settings.islandOpen) else bannerShows += 1
+                    KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay) {
+                        val focused = islandFocusUntil?.isAfter(Instant.now()) == true
+                        when (TeamSwitcher.islandLeft(settings.islandOpen, focused, fantasyState.teams.size)) {
+                            TeamSwitcher.IslandLeft.Open -> {
+                                fantasy.setIsland(open = true)
+                                if (fantasyState.teams.size >= 2) islandFocusUntil = Instant.now().plusMillis(TeamSwitcher.ISLAND_FOCUS_MS)
+                            }
+                            TeamSwitcher.IslandLeft.Focus -> islandFocusUntil = Instant.now().plusMillis(TeamSwitcher.ISLAND_FOCUS_MS)
+                            TeamSwitcher.IslandLeft.Close -> {
+                                islandFocusUntil = null
+                                fantasy.setIsland(open = false)
+                            }
+                        }
+                    } else {
+                        bannerShows += 1
+                    }
                     KeyEvent.KEYCODE_INFO -> bannerShows += 1
                     // The mockup's Y: the next followed team (HANDOFF 4.10). Never touches the stream.
                     KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_Y -> {
@@ -1000,6 +1022,8 @@ fun PlayerScreen(screen: Screen.Player, model: AppModel, fantasy: FantasyModel, 
                         channel = channel,
                         now = now,
                         island = settings,
+                        islandFocused = islandFocusUntil?.isAfter(now) == true,
+                        teamFlash = teamFlash?.takeIf { it.second.isAfter(now) }?.first,
                     )
                 }
             }
@@ -1241,6 +1265,8 @@ private fun FantasyLayer(
     channel: LiveChannel,
     now: Instant,
     island: BridgeSettings,
+    islandFocused: Boolean = false,
+    teamFlash: String? = null,
 ) {
     val units = LocalOverlayUnits.current
     val density = LocalDensity.current.density
@@ -1314,6 +1340,8 @@ private fun FantasyLayer(
         moving = moving,
         side = side,
         now = now,
+        focused = islandFocused,
+        teamName = teamFlash,
         modifier = Modifier
             .offset { IntOffset(units.dp(ix).roundToPx(), units.dp(iy).roundToPx()) }
             .onSizeChanged { islandSize = it }

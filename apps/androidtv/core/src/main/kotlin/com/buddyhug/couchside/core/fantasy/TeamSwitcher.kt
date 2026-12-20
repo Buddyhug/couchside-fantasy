@@ -9,6 +9,42 @@ object TeamSwitcher {
     /** The most teams a device follows; the bridge enforces it too. */
     const val MAX_TEAMS = 8
 
+    /** How long the island stays focused for ↑/↓ team switching after the last key (HANDOFF 4.10). */
+    const val ISLAND_FOCUS_MS = 5_000L
+
+    /** How long the island shows the new team's name after a switch, as the mockup does. */
+    const val NAME_FLASH_MS = 2_600L
+
+    /** What ← does to the island. */
+    enum class IslandLeft {
+        /** Open it; with two or more teams it's focused too, so ↑/↓ switch teams. */
+        Open,
+
+        /** It's open: focus it for ↑/↓ team switching rather than closing it. */
+        Focus,
+
+        /** Close it (and drop any focus). */
+        Close,
+    }
+
+    /**
+     * ← on the island (the Siri Remote's swipe on the focused island, on the Shield's D-pad):
+     * with one team it opens and closes the island as before. With two or more, an open
+     * island is focused first, and ← again closes it.
+     */
+    fun islandLeft(open: Boolean, focused: Boolean, teamCount: Int): IslandLeft = when {
+        !open -> IslandLeft.Open
+        teamCount >= 2 && !focused -> IslandLeft.Focus
+        else -> IslandLeft.Close
+    }
+
+    /** ↑ (-1) or ↓ (1) on the focused island, or null for any other key, which ends the focus. */
+    fun islandStep(up: Boolean, down: Boolean): Int? = when {
+        up -> -1
+        down -> 1
+        else -> null
+    }
+
     /** The provider a team's key names, for the card's first line. */
     fun provider(team: FollowedTeam): String = when {
         team.teamKey.startsWith("sleeper:") -> "Sleeper"
