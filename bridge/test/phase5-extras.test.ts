@@ -3,7 +3,8 @@ import type { Play } from '../src/chat/types.js';
 import { LightsNotifier } from '../src/lights/webhook.js';
 import { SleeperLeagues } from '../src/sleeper/adapter.js';
 import { SleeperApi } from '../src/sleeper/api.js';
-import { CombinedLeagues, type LeaguesListReader } from '../src/sleeper/combined.js';
+import { sleeperProvider, yahooProvider } from '../src/providers/adapters.js';
+import { Providers } from '../src/providers/registry.js';
 import type { Fetch } from '../src/yahoo/oauth.js';
 
 describe('LightsNotifier', () => {
@@ -51,9 +52,9 @@ describe('LightsNotifier', () => {
   });
 });
 
-describe('CombinedLeagues', () => {
+describe('Providers', () => {
   it('merges Yahoo and Sleeper leagues and routes reads by prefix', async () => {
-    const yahooStub: LeaguesListReader = {
+    const yahooStub = {
       leagues: async () => [{ leagueId: '470.l.1', name: 'Yahoo Main', season: '2026', scoring: '½-PPR', myTeamId: '470.l.1.t.1' }],
       league: async () => ({ leagueId: '470.l.1', name: 'Yahoo Main', season: '2026', scoring: '½-PPR', myTeamId: '470.l.1.t.1', settings: { receptionPoints: 0.5, superflex: false } }),
       scoreboard: async () => null,
@@ -72,11 +73,47 @@ describe('CombinedLeagues', () => {
       return new Response(JSON.stringify(map[p] ?? null), { status: 200 });
     };
     const sleeper = new SleeperLeagues({ api: new SleeperApi(sleeperFetch), username: 'david', players: () => undefined });
-    const combined = new CombinedLeagues(yahooStub, sleeper);
+    const combined = new Providers([yahooProvider(yahooStub), sleeperProvider(sleeper)]);
 
     const list = await combined.leagues('dev1');
     expect(list.map((l) => l.leagueId)).toEqual(['470.l.1', 'sleeper:99']);
     expect((await combined.league('dev1', '470.l.1'))?.name).toBe('Yahoo Main');
     expect((await combined.league('dev1', 'sleeper:99'))?.name).toBe('Sleeper Side');
+  });
+
+  it("lists the other sites' leagues when one site fails, and throws only when all of them do", async () => {
+    const league = (id: string) => ({ leagueId: id, name: id, season: '2026', scoring: 'PPR', myTeamId: `${id}.t.1` });
+    const site = (id: 'yahoo' | 'sleeper', prefix: string, answer: () => Promise<ReturnType<typeof league>[]>) => ({
+      id,
+      label: id,
+      owns: (x: string) => (prefix ? x.startsWith(prefix) : !x.startsWith('sleeper:')),
+      leagues: answer,
+      league: async () => undefined,
+      scoreboard: async () => null,
+      rosters: async () => {
+        throw new Error('unused');
+      },
+    });
+    const down = new Error('Sleeper answered HTTP 503');
+    const warnings: object[] = [];
+    const some = new Providers(
+      [site('yahoo', '', async () => [league('470.l.1')]), site('sleeper', 'sleeper:', async () => Promise.reject(down))],
+      { warn: (details) => warnings.push(details) },
+    );
+    expect((await some.leagues('dev1')).map((l) => l.leagueId)).toEqual(['470.l.1']);
+    expect(warnings).toEqual([{ provider: 'sleeper', err: 'Error' }]);
+    expect(some.owner('sleeper:99')?.id).toBe('sleeper');
+    expect(some.owner('470.l.1')?.id).toBe('yahoo');
+
+    const none = new Providers([site('yahoo', '', async () => Promise.reject(down)), site('sleeper', 'sleeper:', async () => [])]);
+    await expect(none.leagues('dev1')).rejects.toBe(down);
+
+    // A failure the site says the device must hear wins over other sites' leagues.
+    const signedOut = new Error('Yahoo signed this device out');
+    const urgent = new Providers([
+      { ...site('yahoo', '', async () => Promise.reject(signedOut)), mustReport: (err: unknown) => err === signedOut },
+      site('sleeper', 'sleeper:', async () => [league('sleeper:9')]),
+    ]);
+    await expect(urgent.leagues('dev1')).rejects.toBe(signedOut);
   });
 });
