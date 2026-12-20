@@ -1,0 +1,581 @@
+{
+ "gameId": 1,
+ "id": 368876,
+ "seasonId": 2018,
+ "scoringPeriodId": 18,
+ "segmentId": 0,
+ "status": {
+  "currentMatchupPeriod": 16,
+  "finalScoringPeriod": 16,
+  "firstScoringPeriod": 1,
+  "isActive": true,
+  "latestScoringPeriod": 18
+ },
+ "members": [
+  {
+   "displayName": "manager1",
+   "firstName": "First1",
+   "id": "{1234-5678-9101}",
+   "lastName": "Last1"
+  },
+  {
+   "displayName": "manager2",
+   "firstName": "First2",
+   "id": "{3456-789-1112}",
+   "lastName": "Last2"
+  },
+  {
+   "displayName": "manager3",
+   "firstName": "First3",
+   "id": "{79345-777-333}",
+   "lastName": "Last3"
+  },
+  {
+   "displayName": "manager4",
+   "firstName": "First4",
+   "id": "{0009-3468-72}",
+   "lastName": "Last4"
+  },
+  {
+   "displayName": "manager5",
+   "firstName": "First5",
+   "id": "{45668099-ABCHJJGH-6668}",
+   "lastName": "Last5"
+  },
+  {
+   "displayName": "manager6",
+   "firstName": "First6",
+   "id": "{rehertjhrhj-32415346}",
+   "lastName": "Last6"
+  },
+  {
+   "displayName": "manager7",
+   "firstName": "First7",
+   "id": "{rewylkjgherhgjkwerhjgferjklhg}",
+   "lastName": "Last7"
+  },
+  {
+   "displayName": "manager8",
+   "firstName": "First8",
+   "id": "{55791-3368-10456}",
+   "lastName": "Last8"
+  },
+  {
+   "displayName": "manager9",
+   "firstName": "First9",
+   "id": "{6863-6934-3455}",
+   "lastName": "Last9"
+  },
+  {
+   "displayName": "manager10",
+   "firstName": "First10",
+   "id": "{4899-74322-677}",
+   "lastName": "Last10"
+  }
+ ],
+ "teams": [
+  {
+   "abbrev": "GRGA",
+   "id": 1,
+   "location": "Gridiron",
+   "nickname": "Gang",
+   "owners": [
+    "{6863-6934-3455}"
+   ],
+   "primaryOwner": "{6863-6934-3455}",
+   "divisionId": 0,
+   "playoffSeed": 2,
+   "points": 2239.14
+  },
+  {
+   "abbrev": "SOKI",
+   "id": 2,
+   "location": "Sofa",
+   "nickname": "Kings",
+   "owners": [
+    "{55791-3368-10456}"
+   ],
+   "primaryOwner": "{55791-3368-10456}",
+   "divisionId": 0,
+   "playoffSeed": 6,
+   "points": 2330.78
+  },
+  {
+   "abbrev": "TUWA",
+   "id": 3,
+   "location": "Tuesday",
+   "nickname": "Waivers",
+   "owners": [
+    "{79345-777-333}"
+   ],
+   "primaryOwner": "{79345-777-333}",
+   "divisionId": 0,
+   "playoffSeed": 9,
+   "points": 2102.14
+  },
+  {
+   "abbrev": "BEWA",
+   "id": 4,
+   "location": "Bench",
+   "nickname": "Warmers",
+   "owners": [
+    "{4899-74322-677}"
+   ],
+   "primaryOwner": "{4899-74322-677}",
+   "divisionId": 0,
+   "playoffSeed": 4,
+   "points": 2111.5
+  },
+  {
+   "abbrev": "RERE",
+   "id": 5,
+   "location": "Red Zone",
+   "nickname": "Regulars",
+   "owners": [
+    "{1234-5678-9101}"
+   ],
+   "primaryOwner": "{1234-5678-9101}",
+   "divisionId": 0,
+   "playoffSeed": 5,
+   "points": 2375.04
+  },
+  {
+   "abbrev": "FOLO",
+   "id": 7,
+   "location": "Fourth &",
+   "nickname": "Long",
+   "owners": [
+    "{3456-789-1112}"
+   ],
+   "primaryOwner": "{3456-789-1112}",
+   "divisionId": 0,
+   "playoffSeed": 7,
+   "points": 2337.12
+  },
+  {
+   "abbrev": "TWTR",
+   "id": 8,
+   "location": "Two-Point",
+   "nickname": "Tries",
+   "owners": [
+    "{0009-3468-72}"
+   ],
+   "primaryOwner": "{0009-3468-72}",
+   "divisionId": 0,
+   "playoffSeed": 8,
+   "points": 2331.2
+  },
+  {
+   "abbrev": "HAMA",
+   "id": 9,
+   "location": "Hail",
+   "nickname": "Marys",
+   "owners": [
+    "{4C6935DA-0CBA-4AF9-BB08-06E583265D96}"
+   ],
+   "primaryOwner": "{4C6935DA-0CBA-4AF9-BB08-06E583265D96}",
+   "divisionId": 0,
+   "playoffSeed": 3,
+   "points": 2299.6
+  },
+  {
+   "abbrev": "DDO",
+   "id": 10,
+   "location": "<Draft>",
+   "nickname": "Dodgers",
+   "owners": [
+    "{3FAC78F0-4AA2-4982-AC78-F04AA2798222}"
+   ],
+   "primaryOwner": "{3FAC78F0-4AA2-4982-AC78-F04AA2798222}",
+   "divisionId": 0,
+   "playoffSeed": 10,
+   "points": 2081.02
+  },
+  {
+   "abbrev": "COBE",
+   "id": 11,
+   "location": "Couch's",
+   "nickname": "Best",
+   "owners": [
+    "{61E5E7DB-8FF9-413B-BC45-10AB6DDA15D6}"
+   ],
+   "primaryOwner": "{61E5E7DB-8FF9-413B-BC45-10AB6DDA15D6}",
+   "divisionId": 0,
+   "playoffSeed": 1,
+   "points": 2097.92
+  }
+ ],
+ "settings": {
+  "name": "Couch & Co. League",
+  "isPublic": false,
+  "size": 10,
+  "rosterSettings": {
+   "lineupSlotCounts": {
+    "0": 1,
+    "1": 0,
+    "2": 2,
+    "3": 0,
+    "4": 2,
+    "5": 0,
+    "6": 1,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 1,
+    "17": 1,
+    "18": 0,
+    "19": 0,
+    "20": 6,
+    "21": 0,
+    "22": 0,
+    "23": 1,
+    "24": 0
+   }
+  },
+  "scheduleSettings": {
+   "matchupPeriodCount": 13,
+   "matchupPeriodLength": 1,
+   "matchupPeriods": {
+    "1": [
+     1
+    ],
+    "2": [
+     2
+    ],
+    "3": [
+     3
+    ],
+    "4": [
+     4
+    ],
+    "5": [
+     5
+    ],
+    "6": [
+     6
+    ],
+    "7": [
+     7
+    ],
+    "8": [
+     8
+    ],
+    "9": [
+     9
+    ],
+    "10": [
+     10
+    ],
+    "11": [
+     11
+    ],
+    "12": [
+     12
+    ],
+    "13": [
+     13
+    ],
+    "14": [
+     14
+    ],
+    "15": [
+     15
+    ],
+    "16": [
+     16
+    ]
+   },
+   "playoffTeamCount": 6
+  },
+  "scoringSettings": {
+   "scoringType": "H2H_POINTS",
+   "scoringItems": [
+    {
+     "statId": 93,
+     "points": 6.0,
+     "pointsOverrides": {
+      "16": 6.0
+     }
+    },
+    {
+     "statId": 121,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 4.0
+     }
+    },
+    {
+     "statId": 122,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 2.0
+     }
+    },
+    {
+     "statId": 123,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 1.0
+     }
+    },
+    {
+     "statId": 125,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": -2.0
+     }
+    },
+    {
+     "statId": 128,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 5.0
+     }
+    },
+    {
+     "statId": 25,
+     "points": 6.0
+    },
+    {
+     "statId": 209,
+     "points": 1.0,
+     "pointsOverrides": {
+      "16": 1.0
+     }
+    },
+    {
+     "statId": 129,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 4.0
+     }
+    },
+    {
+     "statId": 130,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 3.0
+     }
+    },
+    {
+     "statId": 131,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 2.0
+     }
+    },
+    {
+     "statId": 132,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 1.0
+     }
+    },
+    {
+     "statId": 53,
+     "points": 1.0
+    },
+    {
+     "statId": 133,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": -2.0
+     }
+    },
+    {
+     "statId": 134,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": -4.0
+     }
+    },
+    {
+     "statId": 135,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": -6.0
+     }
+    },
+    {
+     "statId": 72,
+     "points": -2.0
+    },
+    {
+     "statId": 136,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": -8.0
+     }
+    },
+    {
+     "statId": 101,
+     "points": 6.0,
+     "pointsOverrides": {
+      "16": 6.0
+     }
+    },
+    {
+     "statId": 102,
+     "points": 6.0,
+     "pointsOverrides": {
+      "16": 6.0
+     }
+    },
+    {
+     "statId": 206,
+     "points": 2.0,
+     "pointsOverrides": {
+      "16": 2.0
+     }
+    },
+    {
+     "statId": 103,
+     "points": 6.0,
+     "pointsOverrides": {
+      "16": 6.0
+     }
+    },
+    {
+     "statId": 104,
+     "points": 6.0,
+     "pointsOverrides": {
+      "16": 6.0
+     }
+    },
+    {
+     "statId": 19,
+     "points": 2.0
+    },
+    {
+     "statId": 43,
+     "points": 6.0
+    },
+    {
+     "statId": 20,
+     "points": -2.0
+    },
+    {
+     "statId": 24,
+     "points": 0.1
+    },
+    {
+     "statId": 63,
+     "points": 6.0
+    },
+    {
+     "statId": 80,
+     "points": 3.0
+    },
+    {
+     "statId": 89,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 10.0
+     }
+    },
+    {
+     "statId": 26,
+     "points": 2.0
+    },
+    {
+     "statId": 90,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 9.0
+     }
+    },
+    {
+     "statId": 91,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 8.0
+     }
+    },
+    {
+     "statId": 92,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 6.0
+     }
+    },
+    {
+     "statId": 77,
+     "points": 4.0
+    },
+    {
+     "statId": 95,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 2.0
+     }
+    },
+    {
+     "statId": 96,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 2.0
+     }
+    },
+    {
+     "statId": 97,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 2.0
+     }
+    },
+    {
+     "statId": 98,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 2.0
+     }
+    },
+    {
+     "statId": 99,
+     "points": 0.0,
+     "pointsOverrides": {
+      "16": 1.0
+     }
+    },
+    {
+     "statId": 3,
+     "points": 0.04
+    },
+    {
+     "statId": 85,
+     "points": -1.0
+    },
+    {
+     "statId": 86,
+     "points": 1.0
+    },
+    {
+     "statId": 42,
+     "points": 0.1
+    },
+    {
+     "statId": 88,
+     "points": -1.0
+    },
+    {
+     "statId": 4,
+     "points": 6.0
+    },
+    {
+     "statId": 44,
+     "points": 2.0
+    },
+    {
+     "statId": 74,
+     "points": 5.0
+    }
+   ]
+  }
+ }
+}

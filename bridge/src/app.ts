@@ -26,7 +26,11 @@ import type { DemoLeague } from './replay/demo-league.js';
 import type { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SleeperLeagues } from './sleeper/adapter.js';
 import { SleeperApi } from './sleeper/api.js';
-import { sleeperProvider, yahooProvider } from './providers/adapters.js';
+import { espnProvider, sleeperProvider, yahooProvider } from './providers/adapters.js';
+import { EspnLeagues } from './espn/adapter.js';
+import { EspnFantasyApi } from './espn/api.js';
+import { EspnLeagueStore } from './espn/accounts.js';
+import { registerEspnRoutes } from './espn/routes.js';
 import { Providers } from './providers/registry.js';
 import { SleeperAccountStore } from './sleeper/accounts.js';
 import { registerSleeperRoutes } from './sleeper/routes.js';
@@ -311,8 +315,15 @@ export async function buildBridge({
           now,
         })
       : null;
-  // Every fantasy site this bridge reads, behind one interface (HANDOFF 4.11). ESPN joins here.
-  const combined = !replayed && (leagues || sleeper) ? new Providers([leagues && yahooProvider(leagues), sleeper && sleeperProvider(sleeper)], app.log) : null;
+  // Public ESPN leagues: each device adds a league by its ID and picks its team (PUT /device/espn).
+  // Devices pair through Yahoo, so this needs Yahoo set up, like per-device Sleeper usernames.
+  const espnLeagues = new EspnLeagueStore({ db, now });
+  const espn = !replayed && yahoo.ready ? new EspnLeagues({ api: new EspnFantasyApi(fetch), follows: (deviceId) => espnLeagues.list(deviceId), now, log: app.log }) : null;
+  // Every fantasy site this bridge reads, behind one interface (HANDOFF 4.11).
+  const combined =
+    !replayed && (leagues || sleeper || espn)
+      ? new Providers([leagues && yahooProvider(leagues), sleeper && sleeperProvider(sleeper), espn && espnProvider(espn)], app.log)
+      : null;
   // One ID per player across leagues (HANDOFF 4.11), from Sleeper's public player list, read
   // in the background on the first matchup and daily after. Not while replaying: no network.
   const crosswalk = combined ? new CrosswalkSource({ load: () => sleeperApi.players(), log: app.log }) : null;
@@ -467,6 +478,15 @@ export async function buildBridge({
       accounts: sleeperAccounts,
       api: sleeperApi,
       bridgeUsername: config.sleeperUsername,
+      onChanged: (deviceId) => live.settingsChanged(deviceId),
+    });
+  }
+
+  if (espn) {
+    registerEspnRoutes(app, {
+      authenticate: authenticateDevice,
+      store: espnLeagues,
+      read: (leagueId) => espn.read(leagueId),
       onChanged: (deviceId) => live.settingsChanged(deviceId),
     });
   }
