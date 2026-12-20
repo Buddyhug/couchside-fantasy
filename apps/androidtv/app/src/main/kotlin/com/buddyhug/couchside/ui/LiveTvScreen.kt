@@ -244,8 +244,14 @@ internal fun LiveTvHub(
     // The guide takes the focus when it's switched on, or on the way back from a channel played from it,
     // but not as the categories are moved through beside it.
     var guideWantsFocus by rememberSaveable { mutableStateOf(false) }
+    fun openFullGuide(category: ChannelsCategory) {
+        navigator.push(
+            Screen.Guide(category.source.id, category.content).also {
+                it.focusKey.value = preview?.takeIf { t -> t.source.id == category.source.id }?.channel?.id ?: guideFocus.value
+            },
+        )
+    }
     fun switchView(to: String) {
-        if (to == VIEW_GUIDE && view != VIEW_GUIDE) guideWantsFocus = true
         view = to
     }
 
@@ -285,9 +291,9 @@ internal fun LiveTvHub(
             .fillMaxSize()
             .padding(bottom = 18.dp)
             .onPreviewKeyEvent { event ->
-                // The remote's Guide or Menu key switches between channels and the guide.
+                // The remote's Guide or Menu key opens the full-screen TV guide.
                 if (event.type == KeyEventType.KeyUp && (event.key == Key.Guide || event.key == Key.Menu) && channelsCategory != null) {
-                    switchView(if (view == VIEW_GUIDE) VIEW_CHANNELS else VIEW_GUIDE)
+                    openFullGuide(channelsCategory)
                     true
                 } else {
                     false
@@ -396,10 +402,10 @@ internal fun LiveTvHub(
                         modifier = Modifier.remembersFocus(focus, CHIP_CHANNELS),
                     )
                     ViewChip(
-                        "Guide",
-                        selected = guideOn,
+                        "Full Guide",
+                        selected = false,
                         enabled = channelsCategory != null,
-                        onClick = { if (channelsCategory != null) switchView(VIEW_GUIDE) },
+                        onClick = { channelsCategory?.let(::openFullGuide) },
                         modifier = Modifier.remembersFocus(focus, CHIP_GUIDE),
                     )
                     Spacer(Modifier.width(8.dp))

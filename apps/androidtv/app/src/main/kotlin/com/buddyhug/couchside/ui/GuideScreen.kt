@@ -87,8 +87,9 @@ private val ROW_HEIGHT = 58.dp
 private val ROW_GAP = 8.dp
 private val CELL_GAP = 5.dp
 
-/** How much of the timeline shows at once. */
-private val SPAN: Duration = Duration.ofHours(2)
+/** How much of the timeline shows at once: 3 hours full-screen, 2 hours embedded. */
+private val FULLSCREEN_SPAN: Duration = Duration.ofHours(3)
+private val EMBEDDED_SPAN: Duration = Duration.ofHours(2)
 
 /** How far Rewind and Fast-forward move along the timeline. */
 private val JUMP: Duration = Duration.ofHours(1)
@@ -169,7 +170,7 @@ fun GuideScreen(
                 ),
             ),
     ) {
-        Column(Modifier.fillMaxSize().padding(start = 44.dp, end = 44.dp, top = 20.dp, bottom = 18.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -247,6 +248,7 @@ fun GuideScreen(
                             onPlay(list, index)
                         }
                     },
+                    onClose = onClose,
                 )
             }
         }
@@ -271,7 +273,9 @@ internal fun GuideGridView(
     embedded: Boolean = false,
     takeFocus: Boolean = true,
     onFocusTaken: () -> Unit = {},
+    onClose: (() -> Unit)? = null,
 ) {
+    val span = if (embedded) EMBEDDED_SPAN else FULLSCREEN_SPAN
     val focusManager = LocalFocusManager.current
     val zone = remember { ZoneId.systemDefault() }
     val times = rememberTimeFormatter()
@@ -299,7 +303,7 @@ internal fun GuideGridView(
         if (sideways) {
             val cells = cellsOf(next.row)
             cells.getOrNull(GuideGrid.cellAt(cells, next.time))?.let { cell ->
-                screen.viewStart.value = GuideGrid.view(viewStart(), SPAN, cell, from, zone)
+                screen.viewStart.value = GuideGrid.view(viewStart(), span, cell, from, zone)
             }
         }
         screen.focusKey.value = channels[next.row].id
@@ -334,6 +338,7 @@ internal fun GuideGridView(
             Key.DirectionDown -> if (down) move(GuideGrid.vertical(focus(), 1, channels.size), sideways = false)
             // On release, as a click is, so the player doesn't see the press end.
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (event.type == KeyEventType.KeyUp) onPlay(focus().row)
+            Key.Guide -> if (event.type == KeyEventType.KeyUp && onClose != null) onClose() else return false
             else -> return false
         }
         return true
@@ -400,9 +405,9 @@ internal fun GuideGridView(
         )
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val timeline = maxWidth - CHANNEL_WIDTH - CHANNEL_GAP
-            val minute = timeline / SPAN.toMinutes().toFloat()
+            val minute = timeline / span.toMinutes().toFloat()
             Column {
-                Ruler(viewStart, minute, now, times)
+                Ruler(viewStart, span, minute, now, times)
                 LazyColumn(
                     state = listState,
                     userScrollEnabled = false,
@@ -419,6 +424,7 @@ internal fun GuideGridView(
                             zone = zone,
                             focusedTime = if (index == focus.row) focus.time else null,
                             viewStart = viewStart,
+                            span = span,
                             minute = minute,
                             now = now,
                             numbered = numbered,
@@ -431,7 +437,7 @@ internal fun GuideGridView(
                 }
             }
             // NOW, as a line down the whole grid, under the ruler's mark.
-            if (now >= viewStart && now < viewStart.plus(SPAN)) {
+            if (now >= viewStart && now < viewStart.plus(span)) {
                 Box(
                     Modifier
                         .padding(top = 30.dp)
@@ -466,8 +472,8 @@ private fun ProgramDetails(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 10.dp)
-            .height(126.dp)
+            .padding(top = 8.dp, bottom = 8.dp)
+            .height(106.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.horizontalGradient(
@@ -574,7 +580,7 @@ private fun ProgramDetails(
  * The half hours across the top of the timeline, and a glowing mark at NOW.
  */
 @Composable
-private fun Ruler(viewStart: Instant, minute: Dp, now: Instant, times: DateTimeFormatter) {
+private fun Ruler(viewStart: Instant, span: Duration, minute: Dp, now: Instant, times: DateTimeFormatter) {
     Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
@@ -592,7 +598,7 @@ private fun Ruler(viewStart: Instant, minute: Dp, now: Instant, times: DateTimeF
         Spacer(Modifier.width(CHANNEL_GAP))
         Box(Modifier.fillMaxSize().clipToBounds()) {
             var mark = viewStart
-            val end = viewStart.plus(SPAN)
+            val end = viewStart.plus(span)
             while (mark < end) {
                 Text(
                     times.format(mark),
@@ -633,6 +639,7 @@ private fun GuideRow(
     zone: ZoneId,
     focusedTime: Instant?,
     viewStart: Instant,
+    span: Duration,
     minute: Dp,
     now: Instant,
     numbered: Boolean,
@@ -717,7 +724,7 @@ private fun GuideRow(
         }
         Spacer(Modifier.width(CHANNEL_GAP))
         Box(Modifier.fillMaxSize().clipToBounds()) {
-            val viewEnd = viewStart.plus(SPAN)
+            val viewEnd = viewStart.plus(span)
             rowCells.forEachIndexed { index, cell ->
                 if (cell.end <= viewStart || cell.start >= viewEnd) return@forEachIndexed
                 val x = minute * minutes(viewStart, cell.start)
