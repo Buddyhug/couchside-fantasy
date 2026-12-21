@@ -334,8 +334,12 @@ fun PlayerScreen(
     // The spoiler-shielded view. SpoilerBuffer.displayed hands back the same object while nothing
     // new is released, so with the referential policy the screen recomposes when a held play or
     // score comes through, not on each tick.
-    val fantasyState = remember(rawFantasyState, effectiveDelaySec) {
-        derivedStateOf(referentialEqualityPolicy()) { spoilerBuffer.displayed(rawFantasyState, effectiveDelaySec, clock.value) }
+    val fantasyState = remember(rawFantasyState, effectiveDelaySec, settings.spoilerShield) {
+        derivedStateOf(referentialEqualityPolicy()) {
+            // Paused or skipped back, the picture is behind live by that much more: scores wait for it too.
+            val behindSec = if (settings.spoilerShield) playback.timeShift.behindSec(SystemClock.elapsedRealtime()) else 0
+            spoilerBuffer.displayed(rawFantasyState, effectiveDelaySec, clock.value, pauseExtraSec = behindSec)
+        }
     }.value
     val matchup = fantasyState.matchup
     val guide = rememberGuide(model, source, channel)
@@ -499,6 +503,31 @@ fun PlayerScreen(
         }
     }
     val streamActions = buildList {
+        add(
+            MenuAction(if (playback.timeShift.isPaused) "▶ Resume live TV" else "⏸ Pause live TV") {
+                menus = emptyList()
+                playback.togglePause()
+            },
+        )
+        add(
+            MenuAction("⏪ Back 15s") {
+                menus = emptyList()
+                if (!playback.instantReplay(TimeShift.SKIP_MS)) {
+                    activeAlert = OverlayAlert(
+                        id = "rewind-${System.currentTimeMillis()}",
+                        badge = "⏪",
+                        title = "Can't go back on this stream",
+                        subtitle = "Only streams with a live window (HLS) can rewind",
+                        createdAt = Instant.now(),
+                        durationMs = 3_500L,
+                    )
+                }
+            },
+        )
+        if (playback.timeShift.behindMs(SystemClock.elapsedRealtime()) > 0L) {
+            add(MenuAction("⏩ Forward 15s") { menus = emptyList(); playback.skipForward() })
+            add(MenuAction("⏭ Back to live") { menus = emptyList(); playback.goLive() })
+        }
         val insightTitle = program?.title?.takeIf { it.isNotBlank() }
         if (insightTitle != null) {
             add(
@@ -1270,6 +1299,16 @@ fun PlayerScreen(
                     // A remote's own CC or audio-track button goes straight to its list.
                     KeyEvent.KEYCODE_CAPTIONS ->
                         if (playback.captionTracks.isNotEmpty()) menus = listOf(PlayerMenu.CAPTIONS) else bannerShows += 1
+                    // A remote's transport keys: pause and resume, skip back or forward 15 seconds.
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY ->
+                        if (event.nativeKeyEvent.repeatCount == 0) {
+                            val paused = playback.timeShift.isPaused
+                            if (code != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && paused == (code == KeyEvent.KEYCODE_MEDIA_PAUSE)) Unit else playback.togglePause()
+                        }
+                    KeyEvent.KEYCODE_MEDIA_REWIND -> if (event.nativeKeyEvent.repeatCount == 0) playback.instantReplay(TimeShift.SKIP_MS)
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (event.nativeKeyEvent.repeatCount == 0) {
+                        if (!playback.skipForward(TimeShift.SKIP_MS)) playback.goLive()
+                    }
                     KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK ->
                         if (playback.audioTracks.size > 1) menus = listOf(PlayerMenu.AUDIO) else bannerShows += 1
                     // Guide: press is the Fantasy Guide strip, double press the full TV guide.
@@ -1687,6 +1726,32 @@ fun PlayerScreen(
             onDismiss = { toastSpotPicker = false },
             focused = ToastSpot.entries.indexOf(settings.toastSpot).coerceAtLeast(0),
         )
+    }
+
+    // "Paused · 25s behind live": shown only while the picture is behind. The clock is read here, in the derived state, so nothing else redraws.
+    val shiftClock = rememberSecondClock(true)
+    val shiftLabel by remember(playback) {
+        derivedStateOf {
+            shiftClock.value
+            val ts = playback.timeShift
+            val now = SystemClock.elapsedRealtime()
+            when {
+                ts.isPaused -> "⏸ Paused · ${ts.behindSec(now)}s behind live"
+                ts.isBehind(now) -> "⏪ ${ts.behindSec(now)}s behind live"
+                else -> null
+            }
+        }
+    }
+    shiftLabel?.let { label ->
+        Box(Modifier.fillMaxSize().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
+            Text(
+                label + "  ·  Menu → Back to live",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xCC000000)).padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
     }
 
     if (gameSheetOpen) {

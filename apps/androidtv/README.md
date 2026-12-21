@@ -178,6 +178,7 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 | Guide | Fantasy Guide strip | Full TV guide | |
 | Y (yellow) | Next team | Previous team | Cycle teams on or off |
 | Back | Close the top layer | Leave the player to Live TV | |
+| Play/Pause, Rewind, Fast-forward (remotes that have them) | Pause or resume live TV; back 15 s; forward 15 s (or to live) | | |
 
 In every channel list (Live TV channels and Recent, a folder's channels, Search), a double press on OK adds or removes the channel from Favorites (the first press then waits for the window before it plays).
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
