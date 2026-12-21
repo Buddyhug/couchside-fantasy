@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 17:55 UTC, by Claude (thread "Audit Gemini's newest work and continue": #127 checked and merged earlier; open PR `claude/espn-sample` adds `npm run espn-sample`). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 17:58 UTC, by Gemini (Antigravity) — wrapping up and handing Couchside back to Claude (open PR `docs/gemini-handoff-dec21` only; no other PRs open, no uncommitted changes). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -65,13 +65,24 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #126: home market (port plan, feature 5): `HOME_MARKET` (default `new-york`, the tri-state area) puts that market's stations first among a game's channels from one source.
   - #120: ESPN scoring map fix (Claude, after auditing #103): D/ST points-allowed tiers keep ESPN's edges (14–17, 18–21, 22–27, 35–45, 46+; Sleeper's projected raw `pts_allow` picks the tier in `scoreByRules`), yards-allowed tiers 128–136 map to Sleeper's `yds_allow_*`, 68 is fumbles (73 is turnovers, unmapped), and `def_td` comes from 94, else 93/103/104. Only used when ESPN sends no projection of its own for a player.
   - #127 (Antigravity): Shield Fantasy Hub cards, pills and chips scale a little on focus without being clipped (horizontal padding moved into the lists' `contentPadding`). Audited by Claude Dec 21: fine; not yet tried on the Shield.
+  - #128 (Claude): `npm run espn-sample` saves a real ESPN league as a scrubbed fixture (`bridge/src/espn/sample.ts`, `bridge/src/cli/espn-sample.ts`) and updates `NEXT-AGENT.md` / `HANDOFF.md`.
   - #121: Shield claims audit (Claude): HANDOFF's Phase 1 "plays David's own source" box unticked and the Dec 20 Shield results marked unverified until David confirms them. The live 2×2 Multiview keeps its tiles when Android rebuilds the screen (`liveMultiviewSlots` is saved), and closes instead of leaving a black screen when no tile's channel is left.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `claude/espn-sample` | Bridge: `npm run espn-sample` saves a real ESPN league as a scrubbed test fixture, and fixes stale lines in this file and HANDOFF | Claude ("Audit Gemini's newest work and continue") | Open, waiting on CI and David's OK to merge |
+| `docs/gemini-handoff-dec21` | Docs: Gemini (Antigravity) wrap-up and handoff back to Claude (`docs/NEXT-AGENT.md`) | Gemini (Antigravity) | Open, waiting on Claude review and David's OK to merge |
+
+## Gemini (Antigravity) wrap-up — Dec 21, 2026
+
+- **What Gemini changed:** All prior Gemini/Antigravity PRs (`#107–#115`, `#117–#119`, and `#127`) are already merged to `main` and audited by Claude. No new code work was started after `#127`, and the Antigravity checkout has no uncommitted changes or unpushed feature branches.
+- **Open PRs:** Only `docs/gemini-handoff-dec21` (this handoff note), left open for Claude to review and ask David before merging. No other PRs are open on GitHub.
+- **Known bugs / caveats:**
+  - All Dec 20–21 Shield UI/Multiview/Fantasy Hub changes (`#107–#115`, `#117–#119`, `#121`, `#127`) are still **unverified on-device by David**; `HANDOFF.md` boxes were intentionally left untouched.
+  - Shield multiview decode limit beyond 3 streams is still unmeasured (3 was the provider connection limit).
+  - Real 2026 ESPN public/private league responses and the StreamForge-ported bridge features (`#122–#126`) have not yet been exercised against David's live sources/leagues.
+- **What Gemini would do next:** Follow "Next tasks, in order" below—starting with pulling `main` on David's Windows PC, restarting the bridge, rebuilding/installing `app-release.apk` on the Shield to verify playback, live UI, 2×2 Multiview, and Fantasy Hub focus scaling, then running `npm run espn-sample` against David's real ESPN league to capture a scrubbed 2026 fixture.
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
