@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 02:45 UTC, by Claude (thread "Audit Gemini's latest changes": handoff for Gemini; #120–#126 merged tonight, no open PRs, Dec 20 Shield claims marked unverified). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 03:18 UTC, by Antigravity (open PR `fix/fantasy-hub-focus-clip` for Fantasy page focus clipping). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -70,7 +70,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| *(none)* | Every PR through #121 is merged to `main` (Dec 21, 02:45 UTC). | — | — |
+| `fix/fantasy-hub-focus-clip` | Shield: fix focus scale clipping on Fantasy Hub cards & pills (`FantasyHubScreen.kt`) | Antigravity | Open, waiting on CI and David's OK to merge |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
