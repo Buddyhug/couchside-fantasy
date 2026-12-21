@@ -248,6 +248,14 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 14,
+    name: 'chat game threads',
+    sql: `
+      -- A chat message can belong to one NFL game's thread inside the league's chat (still league-only).
+      ALTER TABLE chat_messages ADD COLUMN game_id TEXT;
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

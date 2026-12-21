@@ -300,6 +300,7 @@ export class LiveHub {
         if (typeof message.text !== 'string') return reply(peer, errorMessage('bad_request', 'chat.send needs text.'));
         const kind = message.kind === undefined ? undefined : (message.kind as ChatKind);
         const refPlayId = isId(message.refPlayId) ? message.refPlayId : undefined;
+        const gameId = isId(message.gameId) ? message.gameId : undefined;
         const result = this.deps.chat.send({
           leagueId: session.leagueId,
           userId: session.userId,
@@ -308,6 +309,7 @@ export class LiveHub {
           text: message.text,
           ...(kind !== undefined ? { kind } : {}),
           ...(refPlayId ? { refPlayId } : {}),
+          ...(gameId ? { gameId } : {}),
         });
         if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
         const encoded = chatMessage(result.message);
@@ -543,6 +545,7 @@ export class LiveHub {
     if (typeof message.text !== 'string') return reply(peer, errorMessage('bad_request', 'chat.send needs text.'));
     const kind = message.kind === undefined ? undefined : (message.kind as ChatKind);
     const refPlayId = isId(message.refPlayId) ? message.refPlayId : undefined;
+    const gameId = isId(message.gameId) ? message.gameId : undefined;
     const result = this.deps.chat.send({
       leagueId: info.leagueId,
       userId: info.teamId,
@@ -551,6 +554,7 @@ export class LiveHub {
       text: message.text,
       ...(kind !== undefined ? { kind } : {}),
       ...(refPlayId ? { refPlayId } : {}),
+      ...(gameId ? { gameId } : {}),
     });
     if (!result.ok) return reply(peer, errorMessage(result.code, result.message));
     const encoded = chatMessage(result.message);

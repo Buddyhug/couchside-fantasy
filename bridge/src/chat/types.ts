@@ -28,6 +28,8 @@ export type ChatMessage = {
   wallTime: string;
   kind: ChatKind;
   refPlayId?: string;
+  /** The NFL game this message is about: the league's chat, filtered to one game's thread. */
+  gameId?: string;
   reactions: Record<string, number>;
 };
 

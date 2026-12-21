@@ -75,6 +75,22 @@ describe('ChatStore', () => {
     expect(store.recent('L1')).toEqual([]);
   });
 
+  it('keeps a game id on a message, in the league only, and drops one that is too long', () => {
+    const db = memoryDb();
+    const store = new ChatStore(db);
+    const threaded = store.send({ leagueId: 'L1', userId: 'u1', userName: 'Me', teamName: 'Team A', text: 'What a catch', gameId: '401873109' });
+    if (!threaded.ok) throw new Error('expected ok');
+    expect(threaded.message.gameId).toBe('401873109');
+    const plain = store.send({ leagueId: 'L1', userId: 'u1', userName: 'Me', teamName: 'Team A', text: 'Good luck all' });
+    if (!plain.ok) throw new Error('expected ok');
+    expect(plain.message).not.toHaveProperty('gameId');
+    const long = store.send({ leagueId: 'L1', userId: 'u1', userName: 'Me', teamName: 'Team A', text: 'x', gameId: 'g'.repeat(65) });
+    if (!long.ok) throw new Error('expected ok');
+    expect(long.message).not.toHaveProperty('gameId');
+    expect(store.recent('L1').map((m) => m.gameId)).toEqual(['401873109', undefined, undefined]);
+    expect(store.recent('L2')).toEqual([]);
+  });
+
   it('toggles reactions per user and isolates leagues', () => {
     const db = memoryDb();
     const store = new ChatStore(db);

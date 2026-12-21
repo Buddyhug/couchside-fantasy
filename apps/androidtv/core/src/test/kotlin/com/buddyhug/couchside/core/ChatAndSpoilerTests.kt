@@ -118,3 +118,26 @@ class ChatAndSpoilerTest {
         assertTrue(underIsland.width == FantasyLayout.COLUMN)
     }
 }
+
+class ChatThreadsTest {
+    private fun msg(id: String, gameId: String?) = com.buddyhug.couchside.core.fantasy.ChatMessage(
+        id = id, leagueId = "L1", userId = "u", userName = "U", text = id, wallTime = "2026-12-21T18:00:00Z", gameId = gameId,
+    )
+
+    @Test
+    fun `the thread view keeps only the game's messages`() {
+        val all = listOf(msg("a", "g1"), msg("b", null), msg("c", "g2"), msg("d", "g1"))
+        assertEquals(listOf("a", "d"), com.buddyhug.couchside.core.fantasy.ChatThreads.view(all, "g1", true).map { it.id })
+        assertEquals(all, com.buddyhug.couchside.core.fantasy.ChatThreads.view(all, "g1", false))
+        assertEquals(all, com.buddyhug.couchside.core.fantasy.ChatThreads.view(all, null, true))
+    }
+
+    @Test
+    fun `chat send carries the game id and decodes it back`() {
+        val text = BridgeProtocol.chatSend("What a catch", gameId = "401873109")
+        assertTrue(text.contains("\"gameId\":\"401873109\""))
+        val chatJson = """{"t":"chat","v":1,"message":{"id":"m1","leagueId":"L1","userId":"u2","userName":"Mike","text":"x","wallTime":"2026-12-21T18:00:00Z","kind":"text","gameId":"g1","reactions":{}}}"""
+        val state = Fantasy.reduce(FantasyState(), BridgeProtocol.decode(chatJson), Instant.parse("2026-12-21T18:00:00Z"))
+        assertEquals("g1", state.chat.single().gameId)
+    }
+}

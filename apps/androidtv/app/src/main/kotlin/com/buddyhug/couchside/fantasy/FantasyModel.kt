@@ -568,6 +568,8 @@ class FantasyModel(
         update { it.copy(remindTeams = if (code in it.remindTeams) it.remindTeams - code else it.remindTeams + code) }
     }
 
+    fun setChatThreadOnly(on: Boolean) = update { it.copy(chatThreadOnly = on) }
+
     fun setShowLines(on: Boolean) = update { it.copy(showLines = on) }
 
     fun setCatchUp(on: Boolean) = update { it.copy(catchUp = on) }
@@ -598,8 +600,8 @@ class FantasyModel(
     fun sendWatching(gameId: String?, channelLabel: String?, delaySec: Int?): Boolean =
         socket?.send(BridgeProtocol.watching(gameId, channelLabel, delaySec)) == true
 
-    fun sendChat(text: String, kind: String = "text", refPlayId: String? = null): Boolean =
-        socket?.send(BridgeProtocol.chatSend(text, kind, refPlayId)) == true
+    fun sendChat(text: String, kind: String = "text", refPlayId: String? = null, gameId: String? = null): Boolean =
+        socket?.send(BridgeProtocol.chatSend(text, kind, refPlayId, gameId)) == true
 
     fun sendReaction(messageId: String, emoji: String): Boolean =
         socket?.send(BridgeProtocol.chatReact(messageId, emoji)) == true

@@ -269,6 +269,8 @@ data class ChatMessage(
     val wallTime: String,
     val kind: ChatKind = ChatKind.Text,
     val refPlayId: String? = null,
+    /** The NFL game this message was sent about: a thread inside the league's chat. Null for the league at large. */
+    val gameId: String? = null,
     val reactions: Map<String, Int> = emptyMap(),
 )
 

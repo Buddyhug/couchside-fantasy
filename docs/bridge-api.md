@@ -169,6 +169,7 @@ type ChatMessage = {
   id: string; leagueId: string; userId: string; userName: string; teamName: string;
   text: string; wallTime: string;
   kind: 'text' | 'taunt' | 'gloat' | 'event'; refPlayId?: string;
+  gameId?: string; // the NFL game it's about: a thread inside the league's chat, still league-only
   reactions: Record<string, number>;
 };
 
@@ -266,7 +267,7 @@ The bridge acts on `match.override`, `hello`, `watching`, `chat.send`, `chat.rea
 | `hello` | `{device:'tv'|'phone'|'web', appVersion, delaySec?, teams?, sports?}` | First message. `teams: true`: the client reads `teamKey` and wants every followed team's messages ([Multiple teams](#multiple-teams)). `sports: true`: it shows the Sports tab and wants `sports` messages; the bridge reads the other leagues' scoreboards only while such a client is connected. |
 | `team.select` | `{teamKey}` | Makes one of the device's followed teams the active one, kept on the bridge. Answered by `team` (or a `snapshot` on a socket that didn't send `teams: true`), and presence moves to the new league. `error` `unknown_team` for a team it doesn't follow. Never touches the stream. |
 | `watching` | `{gameId?, channelLabel?, delaySec}` | On every channel change and multiview audio change. Also delays smart-light TD webhooks to match the TV's Spoiler Shield. |
-| `chat.send` | `{text, kind?, refPlayId?}` | Server checks length, rate limit and membership. |
+| `chat.send` | `{text, kind?, refPlayId?, gameId?}` | Server checks length, rate limit and membership. |
 | `chat.react` | `{messageId, emoji}` | |
 | `remote.command` | `{action, gameId?, delayDeltaSec?, delaySec?}` | Phone/web companion remote control (`tune_game`, `tune_redzone`, `toggle_panel`, `toggle_chat`, `toggle_guide`, `toggle_multiview`, `toggle_layout`, `toggle_island`, `adjust_delay`, `set_delay`). Relayed only to `tv` sockets sharing the same paired device. |
 | `match.override` | `{gameId, sourceId, channelId}` | Picks a game's channel by hand: kept in the bridge's database, shared by every device, and always first. `channelId: null` goes back to the matched channels. The game must be one of the week's, and the channel one in that source's channel list; otherwise `error` `bad_request`. Answered by `matches` when it changes them. A replay keeps picks for that run only. |

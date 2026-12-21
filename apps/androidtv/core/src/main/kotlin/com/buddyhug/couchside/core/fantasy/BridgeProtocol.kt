@@ -244,12 +244,13 @@ object BridgeProtocol {
     }.toString()
 
     /** Sends a league chat message, quick taunt, or gloat. */
-    fun chatSend(text: String, kind: String = "text", refPlayId: String? = null): String = buildJsonObject {
+    fun chatSend(text: String, kind: String = "text", refPlayId: String? = null, gameId: String? = null): String = buildJsonObject {
         put("t", "chat.send")
         put("v", VERSION)
         put("text", text)
         put("kind", kind)
         if (refPlayId != null) put("refPlayId", refPlayId)
+        if (gameId != null) put("gameId", gameId)
     }.toString()
 
     /** Toggles an emoji reaction on a chat message. */
