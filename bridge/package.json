@@ -17,6 +17,7 @@
     "follow": "tsx src/cli/follow.ts",
     "check": "tsx src/cli/check.ts",
     "matches": "tsx src/cli/matches.ts",
+    "espn-sample": "tsx src/cli/espn-sample.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json"

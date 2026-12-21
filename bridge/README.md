@@ -145,6 +145,15 @@ It lists each game the guides covered with its channels, best first (HANDOFF 4.3
 
 Channels the playlist gives no usable `tvg-id` are tied to the guide by their names first, live and in `npm run matches` alike (`src/epg/automap.ts`); `--why` says "tied to the guide by its name" for those, and `npm run check` counts them.
 
+### Save an ESPN league as a test fixture
+
+```
+npm run espn-sample -- 123456            # or the league's link from ESPN's site
+npm run espn-sample -- 123456 --week 15  # another week; --season 2025 for another season
+```
+
+It reads one ESPN fantasy league the way the bridge does and saves the league and one week's boxscore in `data/espn-samples/`, which git ignores. Only the fields the bridge reads are kept, and every league, team and manager name and manager ID is made up; player names and points stay, as public NFL data. It then reads the saved files like the bridge would and prints the week, the matchups, whether each side's starters add up to ESPN's total, and the field names ESPN sent that the bridge leaves out (names only), so a change in ESPN's answers shows up. Public leagues need nothing; for a private one it sends `ESPN_S2` and `ESPN_SWID` from `.env` after ESPN turns the read down without them. Look the files over before copying them to `test/fixtures/espn/` (test/fixtures/README.md).
+
 ## Watch it live
 
 A paired device that connects to `/ws` gets a `snapshot`: the matchup it follows and this week's games. After that it gets a `game` for every game that changes and the whole `matchup` whenever anything in it does (docs/bridge-api.md). The bridge reads ESPN's scoreboard and Yahoo only while a device is connected, at the pace HANDOFF 4.1 sets.
