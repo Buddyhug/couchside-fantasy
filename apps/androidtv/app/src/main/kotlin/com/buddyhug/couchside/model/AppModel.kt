@@ -118,18 +118,25 @@ class AppModel(
         viewingPrefs?.bufferProfile = profile
     }
 
-    /** Each loaded list with the [channelFilter] applied, kept while the loaded list is. */
-    private val filteredLists = java.util.WeakHashMap<LoadedChannels, Pair<ChannelFilter, LoadedChannels>>()
+    /**
+     * Each loaded list with the [channelFilter] applied, kept while the loaded list is. Null when
+     * the filter leaves nothing out: holding the list itself here would keep it in memory for good.
+     */
+    private val filteredLists = java.util.WeakHashMap<LoadedChannels, Pair<ChannelFilter, LoadedChannels?>>()
+
+    /** [filtered] off the main thread, for a list just loaded: it reads every channel's name. */
+    private suspend fun filteredInBackground(loaded: LoadedChannels): LoadedChannels =
+        withContext(Dispatchers.Default) { filtered(loaded) }
 
     /** A loaded list as Live TV shows it, with the [channelFilter] applied. */
     private fun filtered(loaded: LoadedChannels): LoadedChannels {
         val filter = channelFilter
         if (filter.isOff || loaded === LoadedChannels.EMPTY) return loaded
         synchronized(filteredLists) {
-            filteredLists[loaded]?.takeIf { it.first == filter }?.let { return it.second }
+            filteredLists[loaded]?.takeIf { it.first == filter }?.let { return it.second ?: loaded }
         }
         val result = loaded.filtered(filter)
-        synchronized(filteredLists) { filteredLists[loaded] = filter to result }
+        synchronized(filteredLists) { filteredLists[loaded] = filter to result.takeIf { it !== loaded } }
         return result
     }
 
@@ -301,7 +308,7 @@ class AppModel(
      * whole list when it's loaded, or else the folder the source lists the
      * channel in, so a big provider doesn't send every channel for it.
      */
-    suspend fun recentList(source: SourceConfig, entry: RecentChannel): LoadedChannels = filtered(
+    suspend fun recentList(source: SourceConfig, entry: RecentChannel): LoadedChannels = filteredInBackground(
         cachedSourceWholeList(source)?.takeIf { it.channel(entry.channelId) != null } ?: when (source.kind) {
             SourceKind.XTREAM -> xtreamFolder(source, entry.folderId)
             SourceKind.M3U -> playlist(source)
@@ -381,7 +388,7 @@ class AppModel(
      * edits to apply to: a folder's own, or every channel the source has
      * when the list [needsWholeList].
      */
-    suspend fun channels(source: SourceConfig, content: ChannelListContent): LoadedChannels = filtered(
+    suspend fun channels(source: SourceConfig, content: ChannelListContent): LoadedChannels = filteredInBackground(
         if (source.kind == SourceKind.XTREAM && content is ChannelListContent.Folder && !needsWholeList(source, content)) {
             xtreamFolder(source, content.folder.id)
         } else {
@@ -401,7 +408,7 @@ class AppModel(
      * Every channel a source has. An Xtream source gives them as one big
      * answer, so lists of one folder ask for that folder alone.
      */
-    suspend fun wholeList(source: SourceConfig): LoadedChannels = filtered(sourceWholeList(source))
+    suspend fun wholeList(source: SourceConfig): LoadedChannels = filteredInBackground(sourceWholeList(source))
 
     private suspend fun sourceWholeList(source: SourceConfig): LoadedChannels = when (source.kind) {
         SourceKind.XTREAM -> xtreamLists.get(source.id) {
@@ -475,6 +482,9 @@ class AppModel(
         }
     }
 
+    /** Whether there's a source besides [current] that could carry its channels. */
+    fun hasOtherSource(current: SourceConfig): Boolean = sources.any { it.id != current.id && it.kind != SourceKind.APP }
+
     /**
      * The same channel as [channel] on another of this TV's sources, in
      * priority order, skipping sources whose own streams are all in use: for
@@ -493,16 +503,19 @@ class AppModel(
             } catch (_: Exception) {
                 continue
             }
-            val found = ProviderCapacity.sameChannel(
-                channel.sourceName,
-                guideId,
-                loaded.list.channels.asSequence().mapNotNull { loaded.channel(it.id) },
-                candidateName = { it.sourceName },
-                candidateGuideId = {
-                    (it.origin as? LiveChannel.Origin.M3U)?.channel?.guideId
-                        ?: (it.origin as? LiveChannel.Origin.Xtream)?.stream?.epgChannelId
-                },
-            ) ?: continue
+            // Tidies the name of every channel the source has, so not on the main thread.
+            val found = withContext(Dispatchers.Default) {
+                ProviderCapacity.sameChannel(
+                    channel.sourceName,
+                    guideId,
+                    loaded.list.channels.asSequence().mapNotNull { loaded.channel(it.id) },
+                    candidateName = { it.sourceName },
+                    candidateGuideId = {
+                        (it.origin as? LiveChannel.Origin.M3U)?.channel?.guideId
+                            ?: (it.origin as? LiveChannel.Origin.Xtream)?.stream?.epgChannelId
+                    },
+                )
+            } ?: continue
             val account = liveAccount(source)
             if (account != null && ProviderCapacity.isFull(account)) continue
             val edited = EditedChannelList(loaded.list, edits(source)).channel(found.id)

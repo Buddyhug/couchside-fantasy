@@ -103,15 +103,19 @@ export function automapGuideIds(channels: readonly GuideChannel[], guide: readon
     byLowerId.set(key, byLowerId.has(key) ? null : id);
   }
 
-  type Known = { id: string; tidy: string; compact: string; marks: string };
-  const known: Known[] = [];
+  // Grouped by marks: a close name is only looked for among the ones that agree on them.
+  const known = new Map<string, Known[]>();
   const byCompact = new Map<string, Set<string>>();
   for (const g of guide) {
     for (const name of g.names) {
       const tidy = tidyChannelName(name);
       const compact = tidy.replace(/\s+/g, '');
       if (!compact) continue;
-      known.push({ id: g.id, tidy, compact, marks: marks(tidy) });
+      const key = marks(tidy);
+      const group = known.get(key);
+      const entry = { id: g.id, compact };
+      if (group) group.push(entry);
+      else known.set(key, [entry]);
       const set = byCompact.get(compact) ?? new Set<string>();
       set.add(g.id);
       byCompact.set(compact, set);
@@ -129,11 +133,23 @@ export function automapGuideIds(channels: readonly GuideChannel[], guide: readon
   return { channels: out, tied };
 }
 
+/** A guide channel's name as close names are compared: tidied, without spaces. */
+type Known = { id: string; compact: string };
+
+/** The most nameSimilarity could give two names (without spaces) of these lengths. */
+function mostSimilar(a: string, b: string): number {
+  const pa = a.length - 1;
+  const pb = b.length - 1;
+  // Too short to have letter pairs: nameSimilarity compares those whole.
+  if (pa <= 0 || pb <= 0) return 1;
+  return (2 * Math.min(pa, pb)) / (pa + pb);
+}
+
 function findGuideId(
   channel: GuideChannel,
   byLowerId: Map<string, string | null>,
   byCompact: Map<string, Set<string>>,
-  known: readonly { id: string; tidy: string; compact: string; marks: string }[],
+  known: ReadonlyMap<string, readonly Known[]>,
 ): { guideId: string; by: GuideIdBy } | undefined {
   if (channel.guideId) {
     const id = byLowerId.get(channel.guideId.toLowerCase());
@@ -146,11 +162,11 @@ function findGuideId(
   const exact = byCompact.get(compact);
   if (exact) return exact.size === 1 ? { guideId: [...exact][0]!, by: 'name' } : undefined;
 
-  const mine = marks(tidy);
   // The best score per guide channel, among names whose numbers and feed agree.
   const best = new Map<string, number>();
-  for (const k of known) {
-    if (k.marks !== mine) continue;
+  for (const k of known.get(marks(tidy)) ?? []) {
+    // Names of very different lengths can't be close enough to win, or to make the winner unclear.
+    if (mostSimilar(compact, k.compact) < SIMILAR_AT - CLEAR_LEAD) continue;
     const score = nameSimilarity(compact, k.compact);
     if (score > (best.get(k.id) ?? 0)) best.set(k.id, score);
   }

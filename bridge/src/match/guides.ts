@@ -121,7 +121,8 @@ export class LiveGuides implements GuideBook {
     const at = this.#now();
     const from = at - KEEP_BEFORE_MS;
     const to = at + KEEP_AHEAD_MS;
-    const keep = (p: GuideProgram) => (aboutTheNfl(p) || aboutSports(p)) && onBetween(p, from, to);
+    // The dates first: they rule out most of a guide's week for less than reading every description.
+    const keep = (p: GuideProgram) => onBetween(p, from, to) && (aboutTheNfl(p) || aboutSports(p));
     const reading = { fetch: this.#options.fetch, signal };
     let changed = false;
     let ok = true;

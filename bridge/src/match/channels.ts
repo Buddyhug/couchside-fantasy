@@ -15,7 +15,7 @@
  * A team named only by its place or abbreviation ("Los Angeles at Dallas") could be
  * another sport's, so then the program also has to say football or NFL somewhere.
  */
-import { onBetween } from '../epg/nfl.js';
+import { airtime } from '../epg/nfl.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import type { Game, TeamRef } from '../feed/types.js';
 import { EVENT_SHAPE, eventTiming } from './events.js';
@@ -157,29 +157,53 @@ export function qualityOf(name: string): ChannelMatch['quality'] {
   return undefined;
 }
 
+/** A source's guide made ready once for all the week's games, so each game doesn't go through every channel again. */
+type Prepared = {
+  guide: SourceGuide;
+  /** Programs on a channel the source has, with their times read. */
+  programs: { program: GuideProgram; channels: GuideChannel[]; start: number; stop: number }[];
+  /** Channels whose names could be a game's (EVENT_SHAPE). */
+  events: GuideChannel[];
+};
+
+function prepare(guides: readonly SourceGuide[]): Prepared[] {
+  return guides.map((guide) => {
+    const carriers = new Map<string, GuideChannel[]>();
+    for (const channel of guide.channels) {
+      if (!channel.guideId) continue;
+      const list = carriers.get(channel.guideId);
+      if (list) list.push(channel);
+      else carriers.set(channel.guideId, [channel]);
+    }
+    const programs: Prepared['programs'] = [];
+    for (const program of guide.programs) {
+      const channels = carriers.get(program.channel);
+      if (channels) programs.push({ program, channels, ...airtime(program) });
+    }
+    return { guide, programs, events: guide.channels.filter((c) => EVENT_SHAPE.test(c.name)) };
+  });
+}
+
 /**
  * Every program that names both teams and is on around the game's kickoff, scored, on
  * each channel that carries it, and every event channel named for the game: one
  * candidate per channel, its best. Accepted ones first.
  */
 export function candidatesFor(game: Game, guides: readonly SourceGuide[], market?: HomeMarket): Candidate[] {
+  return candidatesIn(game, prepare(guides), market);
+}
+
+function candidatesIn(game: Game, prepared: readonly Prepared[], market?: HomeMarket): Candidate[] {
   const kickoff = Date.parse(game.kickoff);
   const home = teamWords(game.home);
   const away = teamWords(game.away);
   const found: Candidate[] = [];
 
-  for (const guide of guides) {
-    const carriers = new Map<string, GuideChannel[]>();
-    for (const channel of guide.channels) {
-      if (!channel.guideId) continue;
-      const list = carriers.get(channel.guideId) ?? [];
-      list.push(channel);
-      carriers.set(channel.guideId, list);
-    }
+  for (const { guide, programs, events } of prepared) {
     const best = new Map<string, Candidate>();
-    for (const program of guide.programs) {
-      const channels = carriers.get(program.channel);
-      if (!channels || !onBetween(program, kickoff - BEFORE_KICKOFF_MS, kickoff + AFTER_KICKOFF_MS)) continue;
+    for (const { program, channels, start, stop } of programs) {
+      const on = start < kickoff + AFTER_KICKOFF_MS && stop > kickoff - BEFORE_KICKOFF_MS;
+      if (!on) continue;
       const scored = programScore(program, home, away);
       if (!scored) continue;
       for (const channel of channels) {
@@ -200,7 +224,7 @@ export function candidatesFor(game: Game, guides: readonly SourceGuide[], market
         }
       }
     }
-    for (const channel of guide.channels) {
+    for (const channel of events) {
       const event = eventCandidate(channel, game, kickoff, home, away);
       if (!event) continue;
       const before = best.get(channel.id);
@@ -225,7 +249,7 @@ export function candidatesFor(game: Game, guides: readonly SourceGuide[], market
  * or abbreviation needs the name or group to say NFL or football.
  */
 function eventCandidate(channel: GuideChannel, game: Game, kickoff: number, home: TeamWords, away: TeamWords): Pick<Candidate, 'program' | 'score' | 'reasons'> | undefined {
-  if (!EVENT_SHAPE.test(channel.name) || NOT_THE_GAME.test(channel.name) || OTHER_SPORT.test(channel.name)) return undefined;
+  if (NOT_THE_GAME.test(channel.name) || OTHER_SPORT.test(channel.name)) return undefined;
   const homeNamed = named(channel.name, home);
   const awayNamed = named(channel.name, away);
   if (!homeNamed || !awayNamed) return undefined;
@@ -263,12 +287,13 @@ function eventCandidate(channel: GuideChannel, game: Game, kickoff: number, home
  */
 export function matchChannels(games: readonly Game[], guides: readonly SourceGuide[], overrides: readonly ChannelOverride[] = [], home?: HomeMarket): ChannelMatch[] {
   const matches: ChannelMatch[] = [];
+  const prepared = prepare(guides);
   for (const game of games) {
     const picked = overrides.find((o) => o.gameId === game.id);
     const pickedChannel = picked ? guides.find((g) => g.sourceId === picked.sourceId)?.channels.find((c) => c.id === picked.channelId) : undefined;
     const forGame: ChannelMatch[] = [];
     if (picked && pickedChannel) forGame.push(toMatch(game.id, picked.sourceId, pickedChannel, 1, true));
-    for (const candidate of candidatesFor(game, guides, home)) {
+    for (const candidate of candidatesIn(game, prepared, home)) {
       if (!candidate.accepted || forGame.length >= MAX_PER_GAME) continue;
       if (picked && candidate.sourceId === picked.sourceId && candidate.channel.id === picked.channelId) continue;
       forGame.push(toMatch(game.id, candidate.sourceId, candidate.channel, Math.min(1, candidate.score / TOP_SCORE), false));

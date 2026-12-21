@@ -25,9 +25,14 @@ export function aboutTheNfl(program: GuideProgram): boolean {
   );
 }
 
-/** Whether a program is on at any time between `from` and `to` (ms). Without a stop time, it counts as on for 4 hours. */
-export function onBetween(program: GuideProgram, from: number, to: number): boolean {
+/** When a program is on, in ms. Without a stop time, it counts as on for 4 hours. */
+export function airtime(program: GuideProgram): { start: number; stop: number } {
   const start = Date.parse(program.start);
-  const stop = program.stop ? Date.parse(program.stop) : start + 4 * 3_600_000;
+  return { start, stop: program.stop ? Date.parse(program.stop) : start + 4 * 3_600_000 };
+}
+
+/** Whether a program is on at any time between `from` and `to` (ms). */
+export function onBetween(program: GuideProgram, from: number, to: number): boolean {
+  const { start, stop } = airtime(program);
   return start < to && stop > from;
 }
