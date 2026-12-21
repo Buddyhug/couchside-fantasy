@@ -61,8 +61,10 @@ import java.time.ZoneId
 private val OPP = Color(0xFFFF8FA3)
 private val SECTION = Color(0xFF9AA8BE)
 
+/** How often a TV that isn't paired reads the scores, here and in the player. */
+internal const val UNPAIRED_REFRESH_MS = 30_000L
+
 /** The 2×2 Live Multiview's tiles. A source's own stream limit can lower it when it opens. */
-private const val UNPAIRED_REFRESH_MS = 30_000L
 private const val MULTIVIEW_MAX = 4
 
 private fun com.buddyhug.couchside.core.sports.SportsView.rowByKey(key: String): SportsRow? =

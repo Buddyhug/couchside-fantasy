@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.core.fantasy
 
+import com.buddyhug.couchside.core.sports.ScoreBar
+import com.buddyhug.couchside.core.sports.ScoreBarMode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -42,6 +44,8 @@ data class BridgeSettings(
     val followedTeams: Set<String> = emptySet(),
     /** Teams outside the NFL whose scores are hidden, as "nba:NYK". The NFL's are [hiddenTeams]. */
     val hiddenSportsTeams: Set<String> = emptySet(),
+    /** When the player shows the score of the game on screen, in any league ([ScoreBar]). */
+    val scoreBar: ScoreBarMode = ScoreBarMode.Changes,
     /** Show the betting line and over/under on games that haven't started. Off: this is a family TV. */
     val showLines: Boolean = false,
     /** A "Catch up" toast with the game's key plays when you tune to a game that's already on ([CatchUp]). */
