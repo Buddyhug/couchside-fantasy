@@ -18,6 +18,7 @@
 import { onBetween } from '../epg/nfl.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import type { Game, TeamRef } from '../feed/types.js';
+import { EVENT_SHAPE, eventTiming } from './events.js';
 import { NFL_TEAMS } from './teams.js';
 
 /** docs/bridge-api.md's ChannelMatch. */
@@ -145,7 +146,8 @@ export function qualityOf(name: string): ChannelMatch['quality'] {
 
 /**
  * Every program that names both teams and is on around the game's kickoff, scored, on
- * each channel that carries it: one candidate per channel, its best. Accepted ones first.
+ * each channel that carries it, and every event channel named for the game: one
+ * candidate per channel, its best. Accepted ones first.
  */
 export function candidatesFor(game: Game, guides: readonly SourceGuide[]): Candidate[] {
   const kickoff = Date.parse(game.kickoff);
@@ -185,9 +187,58 @@ export function candidatesFor(game: Game, guides: readonly SourceGuide[]): Candi
         }
       }
     }
+    for (const channel of guide.channels) {
+      const event = eventCandidate(channel, game, kickoff, home, away);
+      if (!event) continue;
+      const before = best.get(channel.id);
+      if (!before || event.score > before.score) best.set(channel.id, { sourceId: guide.sourceId, priority: guide.priority, channel, ...event, accepted: event.score >= ACCEPT_AT });
+    }
     found.push(...best.values());
   }
   return found.sort((a, b) => Number(b.accepted) - Number(a.accepted) || order(a, b));
+}
+
+/**
+ * A channel named for the game, such as "NFL 03: Rams @ Cowboys 1:00 PM ET" (match/events.ts),
+ * scored as if its guide listed the game at kickoff: these usually have no listings.
+ *   +3  both teams in the name, around "vs", "@" or "at"
+ *   +1  the name gives a date or time, and it agrees with the kickoff
+ *   +1  the channel's group is a sports or NFL group; +1 UHD, as for listings
+ * A date or time that disagrees means another day's game: no candidate. So do pregame,
+ * replay, college and the rest of the "not the game" words. A team named only by its place
+ * or abbreviation needs the name or group to say NFL or football.
+ */
+function eventCandidate(channel: GuideChannel, game: Game, kickoff: number, home: TeamWords, away: TeamWords): Pick<Candidate, 'program' | 'score' | 'reasons'> | undefined {
+  if (!EVENT_SHAPE.test(channel.name) || NOT_THE_GAME.test(channel.name)) return undefined;
+  const homeNamed = named(channel.name, home);
+  const awayNamed = named(channel.name, away);
+  if (!homeNamed || !awayNamed) return undefined;
+  if ((homeNamed === 'unsure' || awayNamed === 'unsure') && !FOOTBALL.test(channel.name) && !(channel.group && FOOTBALL.test(channel.group))) return undefined;
+  const timing = eventTiming(channel.name, kickoff);
+  if (!timing.agrees) return undefined;
+
+  let score = 3;
+  const reasons = ["an event channel named for the game"];
+  if (timing.hasDate || timing.hasTime) {
+    score += 1;
+    reasons.push(`its ${timing.hasDate && timing.hasTime ? 'date and time agree' : timing.hasDate ? 'date agrees' : 'time agrees'} with the kickoff`);
+  }
+  if (channel.group && SPORTS_GROUP.test(channel.group)) {
+    score += 1;
+    reasons.push('a sports group');
+  }
+  if (UHD.test(channel.name)) {
+    score += 1;
+    reasons.push('a UHD channel');
+  }
+  const program: GuideProgram = {
+    channel: channel.guideId ?? `event:${channel.id}`,
+    start: new Date(kickoff).toISOString(),
+    stop: new Date(kickoff + AFTER_KICKOFF_MS).toISOString(),
+    title: channel.name,
+    categories: ['NFL'],
+  };
+  return { program, score, reasons };
 }
 
 /**

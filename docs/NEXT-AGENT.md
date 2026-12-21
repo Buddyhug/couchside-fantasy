@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 02:10 UTC, by Claude (StreamForge port plan started: guide auto-mapper PR). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 02:15 UTC, by Claude (StreamForge port plan: #122 merged, #123 event channels open). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -58,12 +58,13 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #107–#115 (Antigravity): Shield full-screen TV guide with a 3-hour timeline, a categories drawer (Recent, Favorites, All, Folders), a reordered top bar with the TV Guide and a Sources gear, 4-category Settings with Fantasy Stats and a Commissioner hub, TV Insights overlay with cast shelves and search by actor, and top-bar pill fixes. Verified on the Shield Dec 20, 2026 (except bridge pairing/overlay and Multiview).
   - #117: unified Search into one screen (`openSearch()` opens `Screen.Search` directly; removed duplicate inline Movies/Shows search bars).
   - #118: standalone 2×2 Live TV Multiview (`📺 2×2 Live Multiview` in the player OK menu, Arrows move, OK switches audio, CH± swaps tile channel, Menu full-screen, Back exit); respects `source.maxStreams`. Verified Dec 20, 2026 on Shield: 3 simultaneous streams smooth (provider max = 3).
+  - #122: guide auto-mapper (StreamForge port plan, feature 1). Channels without a usable `tvg-id` get one from the guide's channel names (`bridge/src/epg/automap.ts`): id in other letter case, tidied name, then a close name (0.85 Dice, same numbers and feed). Used live, in replays and `npm run matches`; `npm run check` counts them.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #122 | Guide auto-mapper (StreamForge port plan, feature 1): channels without a usable `tvg-id` get one from the guide's channel names (`bridge/src/epg/automap.ts`). | Claude ("Decide whether to fold in the EPG builder") | Draft, CI pending |
+| #123 | Event channels (port plan, feature 2): channels named for a game match it without listings (`bridge/src/match/events.ts`). | Claude ("Decide whether to fold in the EPG builder") | Draft |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
