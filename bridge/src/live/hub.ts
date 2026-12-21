@@ -11,10 +11,13 @@ import type { GuideBook } from '../match/guides.js';
 import type { HomeMarket } from '../match/market.js';
 import { MemoryOverrides, type OverrideStore } from '../match/overrides.js';
 import { NO_PLAYER_PROJECTIONS, type ProjectionSource } from '../projections/types.js';
+import type { SportsBoard } from '../sports/board.js';
+import { nflSportsGames } from '../sports/nfl.js';
 import {
   chatMessage,
   errorMessage,
   feedMessage,
+  sportsMessage,
   gameMessage,
   matchesMessage,
   matchupMessage,
@@ -112,6 +115,8 @@ export type LiveHubDeps = {
   homeMarket?: HomeMarket;
   /** Channels picked by hand (match.override). Kept in memory for this run by default. */
   overrides?: OverrideStore;
+  /** Every league's games for the Sports tab, sent to clients whose `hello` has `sports: true`. None: they get no `sports`. */
+  sports?: SportsBoard;
   /** League chat and reactions (Phase 4). When omitted, chat.send / chat.react are ignored. */
   chat?: ChatStore;
   /** Called for each emitted play (e.g. smart-light TD webhook), with the TV's reported Spoiler Shield delay. */
@@ -165,6 +170,8 @@ type Connection = {
    * followed team's matchups, plays and chat, not just the active team's.
    */
   teams?: boolean;
+  /** The client said in `hello` that it shows the Sports tab: it gets every league's `sports` message. */
+  sports?: boolean;
   /** Set once the client sends `hello` or `watching`, for league presence. */
   presence?: {
     device: PresenceDevice;
@@ -210,6 +217,10 @@ export class LiveHub {
     this.cadence = { ...CADENCE, ...deps.cadence };
     this.now = deps.now ?? Date.now;
     this.overrides = deps.overrides ?? new MemoryOverrides();
+    deps.sports?.onChange((state) => {
+      const message = sportsMessage(state);
+      for (const conn of this.connections) if (conn.ready && conn.sports) send(conn, message);
+    });
   }
 
   /** A paired device connected: its snapshot goes out once the first reads are in, then its deltas. */
@@ -345,6 +356,7 @@ export class LiveHub {
   setGames(games: readonly Game[]): void {
     const before = new Map(this.games.map((g) => [g.id, g]));
     this.games = [...games];
+    this.deps.sports?.push('nfl', nflSportsGames(games));
     const ids = new Set(games.map((g) => g.id));
     // The feed moved on to another week: start every device over.
     const newWeek = [...before.keys()].some((id) => !ids.has(id));
@@ -487,6 +499,12 @@ export class LiveHub {
       device,
       ...(delaySec !== undefined ? { delaySec } : {}),
     };
+    if (message.sports === true && !conn.sports && this.deps.sports) {
+      conn.sports = true;
+      this.sportsDemand();
+      // Before its snapshot, they follow it (sendSnapshot).
+      if (conn.ready) for (const state of this.deps.sports.state()) send(conn, sportsMessage(state));
+    }
     if (message.teams === true && !conn.teams) {
       conn.teams = true;
       // What changed between the snapshot and this hello, for the teams it wasn't sent yet.
@@ -736,9 +754,17 @@ export class LiveHub {
   /** Stops polling. The sockets are closed by the WebSocket server. */
   close(): void {
     this.closed = true;
+    this.deps.sports?.close();
     clearTimeout(this.feedTimer);
     for (const watch of this.watches.values()) clearTimeout(watch.timer);
     this.deps.guides?.idle?.();
+  }
+
+  /** Tells the Sports board how many TVs show the Sports tab, so it polls only while one does. */
+  private sportsDemand(): void {
+    let count = 0;
+    for (const conn of this.connections) if (conn.sports) count++;
+    this.deps.sports?.setDemand(count);
   }
 
   private async sendSnapshot(conn: Connection): Promise<void> {
@@ -785,6 +811,7 @@ export class LiveHub {
     const problem = signedOut ? SIGNED_OUT : following && !this.deps.yahoo ? NOT_SET_UP : watch?.problem;
     if (problem) send(conn, errorMessage(problem.code, problem.message));
     if (this.feedStaleSince) send(conn, feedMessage(this.feedStaleSince));
+    if (conn.sports && this.deps.sports) for (const state of this.deps.sports.state()) send(conn, sportsMessage(state));
     // Callers still get a promise that settles once the matchups are current.
     if (warm) await reads;
   }
@@ -796,6 +823,7 @@ export class LiveHub {
         : this.deps.following(conn.deviceId)?.leagueId
       : undefined;
     this.connections.delete(conn);
+    if (conn.sports) this.sportsDemand();
     if (leagueId) this.broadcastPresence(leagueId);
     if (conn.chatSession) return;
     if ([...this.connections].some((c) => !c.chatSession && c.deviceId === conn.deviceId)) return;
@@ -1224,6 +1252,7 @@ export class LiveHub {
     if (staleSince === this.feedStaleSince) return;
     if (staleSince === null) this.deps.log.warn({}, 'the game feed is answering again');
     this.feedStaleSince = staleSince;
+    this.deps.sports?.stale('nfl', staleSince);
     const message = feedMessage(staleSince);
     for (const conn of this.connections) if (conn.ready) send(conn, message);
   }

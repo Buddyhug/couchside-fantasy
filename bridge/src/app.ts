@@ -45,6 +45,7 @@ import { SleeperProjectionSource } from './projections/sleeper.js';
 import type { ProjectionSource } from './projections/types.js';
 import { ApnsPusher, ApnsTokenStore, apnsReady } from './push/apns.js';
 import { VERSION } from './version.js';
+import type { SportsBoard } from './sports/board.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
 import type { Fetch } from './yahoo/oauth.js';
@@ -104,6 +105,8 @@ export type AppDeps = {
   guides?: GuideBook;
   /** Your market's channels first among a game's channels (HOME_MARKET, match/market.ts). None: no preference. */
   homeMarket?: HomeMarket;
+  /** Every league's games for the Sports tab (src/sports/). None: no `sports` messages, and GET /sports answers 404. */
+  sports?: SportsBoard;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -134,6 +137,7 @@ export async function buildBridge({
   guides,
   homeMarket,
   overrides,
+  sports,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -154,7 +158,7 @@ export async function buildBridge({
   app.get('/health', async (_req, reply) => {
     const ok = isDbHealthy(db);
     // The game feed is reported, not judged: ESPN being down doesn't make the bridge unhealthy.
-    return reply.code(ok ? 200 : 503).send({ ok, version: VERSION, games: live.feedStatus() });
+    return reply.code(ok ? 200 : 503).send({ ok, version: VERSION, games: live.feedStatus(), ...(sports ? { sports: sports.status() } : {}) });
   });
 
   const devices = new Devices(db, now);
@@ -411,6 +415,7 @@ export async function buildBridge({
     projections,
     feed,
     guides,
+    ...(sports ? { sports } : {}),
     ...(homeMarket ? { homeMarket } : {}),
     overrides: overrides ?? new DbOverrides(db, now),
     chat,
@@ -483,6 +488,13 @@ export async function buildBridge({
     if (device) claim(device.deviceId);
     return device?.deviceId ?? null;
   };
+
+  // The Sports tab's games, every league, for a paired device (docs/bridge-api.md). The WebSocket's `sports` messages carry the same.
+  app.get('/sports', async (req, reply) => {
+    if (!authenticateDevice(req)) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device with the bridge first.' });
+    if (!sports) return reply.code(404).send({ error: 'not_found', message: "This bridge doesn't serve the Sports tab." });
+    return reply.send({ leagues: await sports.current() });
+  });
 
   registerStandingsRoutes(app, {
     demoLeague: Boolean(demoLeague),

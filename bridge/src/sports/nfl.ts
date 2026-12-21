@@ -1,0 +1,49 @@
+import type { Game } from '../feed/types.js';
+import type { SportsGame, SportsStatus } from './types.js';
+
+/**
+ * The game feed's NFL games (src/feed/, or a replay) as Sports tab games, so the tab's NFL
+ * is the same as the rest of the bridge's, recorded day included. The NFL's channels come
+ * in `matches`, as they always have.
+ */
+export function nflSportsGames(games: readonly Game[]): SportsGame[] {
+  return games.map((g) => {
+    const status: SportsStatus = g.status;
+    const out: SportsGame = {
+      id: g.id,
+      league: 'nfl',
+      start: g.kickoff,
+      status,
+      detail: detailOf(g),
+      home: { id: g.home.abbr, abbr: g.home.abbr, name: g.home.name, displayName: g.home.name, score: g.homeScore },
+      away: { id: g.away.abbr, abbr: g.away.abbr, name: g.away.name, displayName: g.away.name, score: g.awayScore },
+      broadcasts: [],
+    };
+    if (g.quarter !== undefined) out.period = g.quarter;
+    if (g.status === 'live' && g.clock) out.clock = g.clock;
+    if (g.status === 'live') {
+      if (g.offense) out.possession = g.offense;
+      out.redZone = g.redZone;
+      if (g.down !== undefined) {
+        const nth = ['1st', '2nd', '3rd', '4th'][g.down - 1];
+        const spot = g.yardLine ? ` at ${g.yardLine}` : '';
+        out.downDistance = g.distance !== undefined ? `${nth} & ${g.distance}${spot}` : `${nth} down${spot}`;
+      }
+    }
+    return out;
+  });
+}
+
+function detailOf(g: Game): string {
+  const q = g.quarter === undefined ? '' : g.quarter > 4 ? 'OT' : `Q${g.quarter}`;
+  switch (g.status) {
+    case 'pre':
+      return '';
+    case 'half':
+      return 'Halftime';
+    case 'final':
+      return g.quarter !== undefined && g.quarter > 4 ? 'Final/OT' : 'Final';
+    case 'live':
+      return [q, g.clock].filter(Boolean).join(' ');
+  }
+}

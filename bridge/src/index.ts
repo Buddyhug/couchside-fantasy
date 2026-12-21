@@ -14,6 +14,8 @@ import { DemoLeague } from './replay/demo-league.js';
 import { Replay } from './replay/player.js';
 import { openRecording, RecordingFormatError } from './replay/recording.js';
 import { RecordedLeagues } from './replay/yahoo-answers.js';
+import { SportsBoard } from './sports/board.js';
+import { EspnSportsFeed } from './sports/espn.js';
 
 const HELP = `Runs the bridge.
 
@@ -105,6 +107,14 @@ function guideBook(): GuideBook | undefined {
   return new LiveGuides({ sources, fetch: globalThis.fetch, log: { warn: (details, message) => console.warn(message, details) }, onChange: () => live?.guidesChanged() });
 }
 
+/**
+ * The Sports tab's leagues: ESPN's scoreboards for SPORTS_LEAGUES, read while a TV shows
+ * the tab, or a replay's recorded ones. The NFL is the game feed's either way.
+ */
+const sports = replay
+  ? new SportsBoard({ leagues: replay.sportsLeagues, now: () => replay.now() })
+  : new SportsBoard({ leagues: config.sportsLeagues, feed: new EspnSportsFeed({ log: { warn: (details, message) => console.warn(message, details) } }) });
+
 const bridge = await buildBridge({
   config,
   db,
@@ -116,6 +126,7 @@ const bridge = await buildBridge({
   guides: guideBook(),
   ...(market ? { homeMarket: market } : {}),
   overrides: replay ? new MemoryOverrides() : undefined,
+  sports,
 });
 const { app } = bridge;
 live = bridge.live;
@@ -143,6 +154,7 @@ if (replay) {
       },
       () => void live!.refresh(),
       () => live!.guidesChanged(),
+      (league, games) => sports.push(league, games),
     )
     .then(
       ({ entries, stopped }) => app.log.info({ entries, stopped }, stopped ? 'replay stopped' : 'replay finished; the last games stay'),

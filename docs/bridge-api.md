@@ -6,7 +6,8 @@ All times are ISO-8601 UTC. All points are numbers with one decimal place. IDs a
 
 | Method & path | Who | Purpose |
 |---|---|---|
-| `GET /health` | anyone | `{ok, version, games:{feed, updatedAt}}`. `ok` is the database only; 503 when it fails. `games.feed` is `off` (a replay pushes games), `idle` (not polled yet: it polls only while a device is connected), `ok`, `failing` (the last poll failed) or `stale` (TVs were told scores may be behind, see `feed`). `updatedAt` is when ESPN last answered, or null. `npm run check` reports a failing feed. |
+| `GET /health` | anyone | `{ok, version, games:{feed, updatedAt}}`. `ok` is the database only; 503 when it fails. `games.feed` is `off` (a replay pushes games), `idle` (not polled yet: it polls only while a device is connected), `ok`, `failing` (the last poll failed) or `stale` (TVs were told scores may be behind, see `feed`). `updatedAt` is when ESPN last answered, or null. `npm run check` reports a failing feed. `sports`, on a bridge serving the [Sports tab](#sports-tab), is each league's scoreboard: `pushed` (the NFL, from the game feed, or a replay's), `idle` (not read yet), `ok`, `failing` or `stale`. |
+| `GET /sports` | paired device | `{leagues: SportsLeague[]}`: every league of the [Sports tab](#sports-tab), the NFL first, as the `sports` messages carry them. Reads the leagues not read lately first (a few seconds at most). 404 `not_found` on a bridge without the Sports tab. |
 | `POST /pair` | TV | Start pairing → `{code, url, expiresAt, pairingToken}`. Show `url` as a QR code, with `code`. Then open `/ws` with the pairing token to hear how it goes ([Pairing](#pairing)). `url` is under PUBLIC_URL, or without it (only in the [demo league](#replays-demo-league)) under the address the TV asked at. 503 `pairing_unavailable` until the bridge's .env has the Yahoo settings, unless it's replaying with the demo league; 429 `rate_limited` while 20 pairings are open. |
 | `GET /pair` | phone | A page to type the code instead of scanning it. Goes on to `GET /pair/:code`. |
 | `GET /pair/:code` | phone | Redirects to Yahoo OAuth. Takes the code in any case, with or without a dash. A page says so when the code is unknown, expired or used. In the [demo league](#replays-demo-league), pairs the TV itself, with no sign-in, and a page says so. |
@@ -172,6 +173,42 @@ type ChatMessage = {
 type Presence = { userId: string; name: string; teamName: string; gameId?: string; channelLabel?: string; delaySec?: number; device: 'tv' | 'phone' | 'web' };
 ```
 
+## Sports tab
+
+The Shield's Sports tab shows every game today in the leagues the bridge serves: the NFL, from the same game feed as everything else (or a replay), and `SPORTS_LEAGUES` from `.env` (default `nba,nhl,ncaaf`; any of `nba`, `nhl`, `mlb`, `ncaaf`, `ncaab`, `epl`, `mls`, `ucl`, or `none`), from ESPN's public scoreboards. Not ESPN fantasy: no sign-in, nothing about anyone's league.
+
+A league is read only while a TV that sent `hello` `{sports:true}` is connected (or for `GET /sports`): every 30 seconds while it has a game on or starting within 15 minutes, every 10 minutes otherwise. While ESPN fails, each wait doubles up to 5 minutes; after 90 seconds of failures with games on, the league's `staleSince` is set and its last games stay. An answer with no games while games are on counts as a failure.
+
+```ts
+type SportsLeague = {
+  league: 'nfl' | 'nba' | 'nhl' | 'mlb' | 'ncaaf' | 'ncaab' | 'epl' | 'mls' | 'ucl';
+  label: string;            // "NBA", "College Football"
+  games: SportsGame[];      // ESPN's today, in ESPN's order
+  updatedAt: string | null; // when last read or pushed
+  staleSince: string | null; // scores may be behind since then: say so
+};
+
+type SportsGame = {
+  id: string;               // ESPN's event id: unique within a league only
+  league: SportsLeague['league'];
+  start: string;            // ISO-8601 UTC
+  status: 'pre' | 'live' | 'half' | 'final' | 'postponed'; // half: halftime or a soccer break; postponed also covers suspended and canceled
+  detail: string;           // ESPN's short status: "4:12 - 3rd", "Halftime", "FT", "3/31 - 10:00 PM EDT"
+  period?: number;          // once started
+  clock?: string;           // while live
+  home: SportsTeam; away: SportsTeam;
+  broadcasts: { name: string; market: 'national' | 'home' | 'away' }[]; // as ESPN names the networks ("NBA TV", "FanDuel SN FL")
+  neutralSite?: true;
+  possession?: 'home' | 'away'; redZone?: boolean; downDistance?: string; // football, while live ("3rd & 7 at KC 18")
+};
+
+type SportsTeam = { id: string; abbr: string; name: string; displayName: string; location?: string; score: number; rank?: number; record?: string; color?: string };
+```
+
+NFL games carry the game feed's ids (the `Game` ids), no broadcasts and no ranks; their channels are in `matches`, as always. Channels for other leagues aren't matched yet.
+
+`npm run record-sports` records these scoreboards for replay (`npm run dev -- --replay FILE` serves them, on the recording's clock), and `--once` saves each league's answer as a fixture.
+
 ## Multiple teams
 
 A device follows up to 8 teams, from any mix of leagues (HANDOFF 4.10). One is **active**: the panel, island, chat and presence show it, and `following`, `matchup` and the Live Activity are about it. Each device has its own active team, kept on the bridge.
@@ -203,6 +240,7 @@ The bridge pings every socket each 30 seconds and closes one that has sent nothi
 | `react` | `{messageId, reactions}` | |
 | `presence` | `{presence: Presence[]}` | Whole list; it's small. |
 | `remote` | `{action, gameId?, delayDeltaSec?, delaySec?}` | Relayed from a paired phone/web companion (`remote.command`) to connected `tv` peers authenticated as the same device. |
+| `sports` | `SportsLeague` (`{league, label, games, updatedAt, staleSince}`) | Only to a client that sent `hello` `{sports:true}`: each league once after the hello (or after the snapshot, if it comes first), then a league whole whenever any of its games or its `staleSince` changes ([Sports tab](#sports-tab)). |
 | `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
 | `error` | `{code, message, teamKey?}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. For a Sleeper league: `sleeper_unavailable` when Sleeper can't be reached or asked the bridge to slow down (retried within a minute), and `sleeper_error` when the bridge couldn't read Sleeper's answer. Sleeper has no sign-in, so it never sends a reauth code. For an ESPN league: `espn_unavailable` when ESPN can't be reached or asked the bridge to slow down (retried within a minute), `espn_private` when the league is private and the device has no ESPN cookies, `espn_denied` when ESPN turned the cookies down (expired, or that account isn't in the league), and `espn_error` otherwise. New cookies read again at once. Each is sent once, not on every failed read. `bad_request`: a message from the device the bridge turned down, such as a `match.override` for a channel it doesn't have; the message names the field, never its value. `unknown_team`: a `team.select` for a team the device doesn't follow. `teamKey`, for a client that reads it, says which followed team a Yahoo problem is about. While pairing: `pairing_failed`, `pairing_expired`. |
 
@@ -214,7 +252,7 @@ The bridge acts on `match.override`, `hello`, `watching`, `chat.send`, `chat.rea
 
 | `t` | Payload | Notes |
 |---|---|---|
-| `hello` | `{device:'tv'|'phone'|'web', appVersion, delaySec?, teams?}` | First message. `teams: true`: the client reads `teamKey` and wants every followed team's messages ([Multiple teams](#multiple-teams)). |
+| `hello` | `{device:'tv'|'phone'|'web', appVersion, delaySec?, teams?, sports?}` | First message. `teams: true`: the client reads `teamKey` and wants every followed team's messages ([Multiple teams](#multiple-teams)). `sports: true`: it shows the Sports tab and wants `sports` messages; the bridge reads the other leagues' scoreboards only while such a client is connected. |
 | `team.select` | `{teamKey}` | Makes one of the device's followed teams the active one, kept on the bridge. Answered by `team` (or a `snapshot` on a socket that didn't send `teams: true`), and presence moves to the new league. `error` `unknown_team` for a team it doesn't follow. Never touches the stream. |
 | `watching` | `{gameId?, channelLabel?, delaySec}` | On every channel change and multiview audio change. Also delays smart-light TD webhooks to match the TV's Spoiler Shield. |
 | `chat.send` | `{text, kind?, refPlayId?}` | Server checks length, rate limit and membership. |

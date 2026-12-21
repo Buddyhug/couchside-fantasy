@@ -2,6 +2,7 @@ import type { Matchup } from '../calc/types.js';
 import type { ChatMessage, Play, Presence } from '../chat/types.js';
 import type { Game } from '../feed/types.js';
 import type { ChannelMatch } from '../match/channels.js';
+import type { SportsLeagueState } from '../sports/board.js';
 
 /** The league and team a device follows, as PUT /device/settings set them. `teamId` is the team's `teamKey`. */
 export type Following = { leagueId: string; teamId: string };
@@ -82,6 +83,14 @@ export function feedMessage(staleSince: string | null): string {
       ? { t: 'feed', v: 1, staleSince, message: "ESPN's scoreboard isn't answering. Game clocks and scores may be behind." }
       : { t: 'feed', v: 1, staleSince: null },
   );
+}
+
+/**
+ * One league's games for the Sports tab, whole, whenever any of them change (and once per
+ * league after a `hello` with `sports: true`). Only to clients that asked for it.
+ */
+export function sportsMessage(state: SportsLeagueState): string {
+  return JSON.stringify({ t: 'sports', v: 1, ...state });
 }
 
 export type RemoteAction =

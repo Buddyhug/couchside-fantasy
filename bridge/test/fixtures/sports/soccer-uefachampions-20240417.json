@@ -1,0 +1,59 @@
+{
+  "events": [
+    {
+      "id": "700722",
+      "date": "2024-04-17T19:00Z",
+      "name": "Real Madrid at Manchester City",
+      "shortName": "RMA @ MNC",
+      "competitions": [
+        {
+          "status": {
+            "clock": 7200.0,
+            "displayClock": "120'",
+            "period": 5,
+            "type": {
+              "id": "47",
+              "name": "STATUS_FINAL_PEN",
+              "state": "post",
+              "completed": true,
+              "description": "Final Score - After Penalties",
+              "detail": "FT-Pens",
+              "shortDetail": "FT-Pens"
+            }
+          },
+          "broadcasts": [],
+          "competitors": [
+            {
+              "id": "382",
+              "homeAway": "home",
+              "score": "1",
+              "team": {
+                "id": "382",
+                "location": "Manchester City",
+                "name": "Manchester City",
+                "abbreviation": "MNC",
+                "displayName": "Manchester City",
+                "shortDisplayName": "Man City",
+                "color": "99c5ea"
+              }
+            },
+            {
+              "id": "86",
+              "homeAway": "away",
+              "score": "1",
+              "team": {
+                "id": "86",
+                "location": "Real Madrid",
+                "name": "Real Madrid",
+                "abbreviation": "RMA",
+                "displayName": "Real Madrid",
+                "shortDisplayName": "Real Madrid",
+                "color": "ffffff"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
