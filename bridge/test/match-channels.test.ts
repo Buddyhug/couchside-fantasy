@@ -255,3 +255,19 @@ describe('qualityOf', () => {
     ]);
   });
 });
+
+describe('matching a whole week at once', () => {
+  it("gives each game what it gets on its own", () => {
+    const week = [BUF_NYJ, CIN_PIT, KC_DEN, GB_CHI, PHI_WSH, LAR_SEA];
+    const together = matchChannels(week, [dvr]);
+    expect(together.length).toBeGreaterThan(0);
+    expect(together).toEqual(week.flatMap((g) => matchChannels([g], [dvr])));
+  });
+
+  it('skips a program whose times cannot be read', () => {
+    const broken: GuideProgram = { channel: 'x', start: 'soon', title: 'NFL Football: Bills at Jets', categories: ['Football'] };
+    const guide: SourceGuide = { sourceId: 's', priority: 1, channels: [{ id: '1', name: 'Channel One', guideId: 'x' }], programs: [broken] };
+    expect(matchChannels([BUF_NYJ], [guide])).toEqual([]);
+    expect(matchChannels([BUF_NYJ], [{ ...guide, programs: [{ ...broken, start: BUF_NYJ.kickoff }] }])).toHaveLength(1);
+  });
+});

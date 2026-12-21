@@ -263,8 +263,9 @@ fun PlayerScreen(
         lastLoadedChannel = currentKey
         // A provider with every stream in use turns the next one away. Ask it first when
         // the player opens or moves to this source: on the same source, this TV's own
-        // stream stops as the next starts, so flipping channels never waits on it.
-        if (source.kind == SourceKind.XTREAM && previous?.first != source.id) {
+        // stream stops as the next starts, so flipping channels never waits on it. With no
+        // other source to move to there's nothing to decide, so the channel opens at once.
+        if (source.kind == SourceKind.XTREAM && previous?.first != source.id && model.hasOtherSource(source)) {
             val account = model.liveAccount(source)
             if (account != null && ProviderCapacity.isFull(account)) {
                 val usage = ProviderCapacity.usage(account).orEmpty()
@@ -526,6 +527,8 @@ fun PlayerScreen(
             else -> onClose()
         }
     }
+    // Found once per list: it reads every channel's name, and this screen is redrawn with each score.
+    val redZoneIdx = remember(channels) { channels.indexOfFirst { FantasyGuide.isRedZoneChannel(it.name) } }
     val streamActions = buildList {
         add(
             MenuAction(if (playback.timeShift.isPaused) "▶ Resume live TV" else "⏸ Pause live TV") {
@@ -591,7 +594,6 @@ fun PlayerScreen(
             )
         }
         // RedZone as one more tile: found in this source's channel list, the way the "Tune NFL RedZone" action finds it.
-        val redZoneIdx = channels.indexOfFirst { FantasyGuide.isRedZoneChannel(it.name) }
         if (redZoneIdx >= 0 && redZoneIdx != index) {
             add(
                 MenuAction(if (liveMultiviewOpen && redZoneIdx in liveMultiviewSlots) "RedZone is in the Multiview" else "🔴 Add NFL RedZone to Multiview") {

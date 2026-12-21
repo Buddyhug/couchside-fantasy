@@ -98,6 +98,16 @@ describe('automapGuideIds', () => {
     expect(tied).toEqual([]);
   });
 
+  it('ties a close name of another length, and leaves one too short to be close', () => {
+    const guide = [
+      { id: 'main', names: ['Hometown Sports Networks'] },
+      { id: 'short', names: ['Hometown'] },
+      { id: 'other-number', names: ['Hometown Sports Network 2'] },
+    ];
+    const { tied } = automapGuideIds([channel('a', 'US: Hometown Sports Network HD'), channel('b', 'Home')], guide);
+    expect(tied).toEqual([{ channelId: 'a', guideId: 'main', by: 'similar-name' }]);
+  });
+
   it('does nothing without a guide', () => {
     const channels = [channel('1', 'KBBB Sports 4')];
     expect(automapGuideIds(channels, [])).toEqual({ channels, tied: [] });
