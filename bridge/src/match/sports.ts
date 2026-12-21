@@ -23,7 +23,7 @@
  *
  * A match needs 3 or more, as for the NFL. Each game keeps its best 10 channels.
  */
-import { onBetween } from '../epg/nfl.js';
+import { airtime, onBetween } from '../epg/nfl.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import type { SportsLeagueId } from '../sports/leagues.js';
 import type { Broadcast, SportsGame, SportsTeam } from '../sports/types.js';
@@ -131,7 +131,7 @@ function programScore(program: GuideProgram, sport: Sport, home: TeamWords, away
 }
 
 function eventScore(channel: GuideChannel, sport: Sport, start: number, home: TeamWords, away: TeamWords): { score: number; reasons: string[] } | undefined {
-  if (!EVENT_SHAPE.test(channel.name) || NOT_THE_GAME.test(channel.name) || sport.other.test(channel.name)) return undefined;
+  if (NOT_THE_GAME.test(channel.name) || sport.other.test(channel.name)) return undefined;
   if (!sport.says.test(channel.name) && !(channel.group && sport.says.test(channel.group))) return undefined;
   if (!named(channel.name, home) || !named(channel.name, away)) return undefined;
   const timing = eventTiming(channel.name, start);
@@ -212,33 +212,59 @@ function networkAliases(broadcast: Broadcast): { aliases: string[]; overTheAir: 
   return { aliases: NETWORKS[key] ?? [key], overTheAir: OVER_THE_AIR.has(key) };
 }
 
-/** Whether a channel carries one of the game's networks, and which. */
-function networkOf(channel: GuideChannel, broadcasts: readonly Broadcast[], market: HomeMarket | undefined): Broadcast | undefined {
-  const bare = bareName(channel.name);
-  if (!bare) return undefined;
-  for (const broadcast of broadcasts) {
+type GameNetwork = { broadcast: Broadcast; aliases: string[]; /** Finds an over-the-air network in a station's name. */ station?: RegExp };
+
+/** The networks showing a game that could be channels, worked out once per game. */
+function networksOf(broadcasts: readonly Broadcast[]): GameNetwork[] {
+  return broadcasts.flatMap((broadcast) => {
     const network = networkAliases(broadcast);
-    if (!network) continue;
-    if (network.aliases.includes(bare)) return broadcast;
+    if (!network) return [];
+    const { aliases, overTheAir } = network;
+    return [{ broadcast, aliases, ...(overTheAir ? { station: new RegExp(`\\b(?:${aliases.map(escape).join('|')})\\b`) } : {}) }];
+  });
+}
+
+/** Whether a channel, by its bare name, carries one of the game's networks, and which. */
+function networkOf(channel: GuideChannel, bare: string, networks: readonly GameNetwork[], market: HomeMarket | undefined): Broadcast | undefined {
+  if (!bare) return undefined;
+  for (const { broadcast, aliases, station } of networks) {
+    if (aliases.includes(bare)) return broadcast;
     // A city's station: "FOX 5 New York", "WNYW FOX 5". Only your market's.
-    if (network.overTheAir && market && fromHome(channel, market) && network.aliases.some((a) => new RegExp(`\\b${escape(a)}\\b`).test(bare))) return broadcast;
+    if (station && market && station.test(bare) && fromHome(channel, market)) return broadcast;
   }
   return undefined;
 }
 
 /** Each source's guide grouped for lookups: its channels by guide id, and its programs by channel. */
-type Indexed = { guide: SourceGuide; carriers: Map<string, GuideChannel[]>; programsOf: Map<string, GuideProgram[]> };
+type Indexed = {
+  guide: SourceGuide;
+  programsOf: Map<string, GuideProgram[]>;
+  /** Each channel with its bare name and whether its name could be a game's (EVENT_SHAPE), worked out once for all the games. */
+  channels: { channel: GuideChannel; bare: string; event: boolean }[];
+  /** Programs on a channel the source has, with their times read. */
+  listed: { program: GuideProgram; channels: GuideChannel[]; start: number; stop: number }[];
+};
 
 function indexGuides(guides: readonly SourceGuide[]): Indexed[] {
   return guides.map((guide) => {
     const carriers = new Map<string, GuideChannel[]>();
     for (const channel of guide.channels) {
       if (!channel.guideId) continue;
-      carriers.set(channel.guideId, [...(carriers.get(channel.guideId) ?? []), channel]);
+      const list = carriers.get(channel.guideId);
+      if (list) list.push(channel);
+      else carriers.set(channel.guideId, [channel]);
     }
     const programsOf = new Map<string, GuideProgram[]>();
-    for (const program of guide.programs) programsOf.set(program.channel, [...(programsOf.get(program.channel) ?? []), program]);
-    return { guide, carriers, programsOf };
+    const listed: Indexed['listed'] = [];
+    for (const program of guide.programs) {
+      const list = programsOf.get(program.channel);
+      if (list) list.push(program);
+      else programsOf.set(program.channel, [program]);
+      const channels = carriers.get(program.channel);
+      if (channels) listed.push({ program, channels, ...airtime(program) });
+    }
+    const channels = guide.channels.map((channel) => ({ channel, bare: bareName(channel.name), event: EVENT_SHAPE.test(channel.name) }));
+    return { guide, programsOf, channels, listed };
   });
 }
 
@@ -254,15 +280,17 @@ export function sportsCandidatesFor(game: SportsGame, guides: readonly SourceGui
   const away = teamWords(game.away);
   const found: SportsCandidate[] = [];
 
-  for (const { guide, carriers, programsOf } of indexed) {
+  const networks = networksOf(game.broadcasts);
+
+  for (const { guide, programsOf, channels: named, listed: programs } of indexed) {
     const best = new Map<string, SportsCandidate>();
     const keep = (c: SportsCandidate) => {
       const before = best.get(c.channel.id);
       if (!before || (before.network && !c.network) || (before.network === c.network && c.score > before.score)) best.set(c.channel.id, c);
     };
-    for (const program of guide.programs) {
-      const channels = carriers.get(program.channel);
-      if (!channels || !onBetween(program, start - BEFORE_START_MS, start + sport.lengthMs)) continue;
+    for (const { program, channels, start: from, stop: to } of programs) {
+      const on = from < start + sport.lengthMs && to > start - BEFORE_START_MS;
+      if (!on) continue;
       const scored = programScore(program, sport, home, away);
       if (!scored) continue;
       for (const channel of channels) {
@@ -279,14 +307,14 @@ export function sportsCandidatesFor(game: SportsGame, guides: readonly SourceGui
         keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program, score, reasons, accepted: score >= ACCEPT_AT, network: false });
       }
     }
-    for (const channel of guide.channels) {
+    for (const { channel, bare, event: couldBeEvent } of named) {
       const program = (title: string): GuideProgram => ({
         channel: channel.guideId ?? `event:${channel.id}`,
         start: new Date(start).toISOString(),
         stop: new Date(start + sport.lengthMs).toISOString(),
         title,
       });
-      const event = eventScore(channel, sport, start, home, away);
+      const event = couldBeEvent ? eventScore(channel, sport, start, home, away) : undefined;
       if (event) {
         let score = event.score;
         if (channel.group && SPORTS_GROUP.test(channel.group)) {
@@ -300,7 +328,7 @@ export function sportsCandidatesFor(game: SportsGame, guides: readonly SourceGui
         keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program: program(channel.name), score, reasons: event.reasons, accepted: score >= ACCEPT_AT, network: false });
         continue;
       }
-      const network = networkOf(channel, game.broadcasts, market);
+      const network = networkOf(channel, bare, networks, market);
       if (!network) continue;
       // Its own listing at the start says what's on: a network match only stands when that's this game, or nothing is listed.
       const listed = channel.guideId ? (programsOf.get(channel.guideId) ?? []).filter((p) => onBetween(p, start, start + MINUTE)) : [];
