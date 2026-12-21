@@ -65,7 +65,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #PRNUM | Guide time offset (port plan, feature 3): `XTREAM_GUIDE_OFFSET_HOURS` / `M3U_GUIDE_OFFSET_HOURS` move a source's programs before matching. | Claude ("Decide whether to fold in the EPG builder") | Draft |
+| #124 | Guide time offset (port plan, feature 3): `XTREAM_GUIDE_OFFSET_HOURS` / `M3U_GUIDE_OFFSET_HOURS` move a source's programs before matching. | Claude ("Decide whether to fold in the EPG builder") | Draft |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
