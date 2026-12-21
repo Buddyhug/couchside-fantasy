@@ -35,6 +35,8 @@ data class BridgeSettings(
     val remindTeams: Set<String> = emptySet(),
     /** Show the betting line and over/under on games that haven't started. Off: this is a family TV. */
     val showLines: Boolean = false,
+    /** A "Catch up" toast with the game's key plays when you tune to a game that's already on ([CatchUp]). */
+    val catchUp: Boolean = true,
     /** Manual stream-delay override in seconds; 0 means use measured HLS delay or per-source default. */
     val delayOverrideSec: Int = 0,
     /** Family-friendly chat filter: masks profanity in Trash Talk and chat toasts on this TV. */

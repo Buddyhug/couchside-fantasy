@@ -113,6 +113,7 @@ import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.GameReminders
+import com.buddyhug.couchside.core.fantasy.CatchUp
 import com.buddyhug.couchside.core.fantasy.GameSheet
 import com.buddyhug.couchside.core.fantasy.MultiviewLayout
 import com.buddyhug.couchside.core.fantasy.MultiviewLayouts
@@ -975,6 +976,17 @@ fun PlayerScreen(
     }
     LaunchedEffect(fantasy) {
         fantasy.remoteCommands.collect { onRemoteCommand(it) }
+    }
+
+    // Tuned to a game that's already on: say what has happened (the Game stats sheet has the rest).
+    var lastCatchUpGame by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(gameOnScreen, overlay, settings.catchUp) {
+        val id = gameOnScreen
+        if (!overlay || !settings.catchUp || id == null || id == lastCatchUpGame) return@LaunchedEffect
+        lastCatchUpGame = id
+        GameSheet.build(fantasyState, id, Instant.now(), ZoneId.systemDefault())
+            ?.let { CatchUp.alert(it, Instant.now()) }
+            ?.let { if (activeAlert == null) activeAlert = it }
     }
 
     LaunchedEffect(fantasyState, overlay) {
