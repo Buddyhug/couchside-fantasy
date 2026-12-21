@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 01:40 UTC, by Antigravity (Shield 3-stream Multiview spike recorded + source.maxStreams cap). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 02:10 UTC, by Claude (StreamForge port plan started: guide auto-mapper PR). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -63,7 +63,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| *(none)* | Every PR through #115 is merged to `main` (Dec 21, 00:10 UTC). Main's CI is green: bridge, Android TV and iOS. | — | — |
+| #PRNUM | Guide auto-mapper (StreamForge port plan, feature 1): channels without a usable `tvg-id` get one from the guide's channel names (`bridge/src/epg/automap.ts`). | Claude ("Decide whether to fold in the EPG builder") | Draft, CI pending |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
@@ -90,6 +90,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 6. **ESPN fantasy adapter.** Public leagues are done on the bridge (`bridge/src/espn/`, migration 12): a device adds a league by ID or link and picks its team (`/device/espn` routes in `docs/bridge-api.md`), and its matchup, rosters and points come from ESPN's `mMatchupScore`/`mScoreboard` views. The fixtures are real ESPN answers for a public 2018 league from the MIT espn-api project's test data, with the names replaced (`bridge/test/fixtures/README.md`). The Shield, pairing-page (#94), and iPhone UIs for adding/removing a league are done, ESPN `mSettings` scoring items are mapped to `scoringRules` (#103), ESPN's native per-player weekly projections flow into `LiveHub` (#104, with Sleeper as fallback when missing), and ESPN standings are wired (#105). Still to do: the Apple TV UI; a current 2026 answer as a fixture, captured on David's network (the Claude cloud container can't reach `lm-api-reads.fantasy.espn.com`); David wants both public and private leagues (Dec 20). Private leagues are built on the bridge (migration 13 `espn_cookies`, sealed per device; `/device/espn/cookies`; the pairing page's "Private league?" boxes; iPhone Private League Cookies section; bridge-wide `ESPN_S2`/`ESPN_SWID` in `.env` as the fallback, which is how the Shield gets them, since typing cookies with a remote isn't practical). Not yet tried against a real private league.
 7. **Multi-team:** done on the Shield and iPhone; the Apple TV app still follows one team. Players on two followed teams are matched by the bridge's crosswalk `pid` (#88), or by name and NFL team when one has none. Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82), auto-follow tiers (#84), Guide team chips (#85), two-sided alerts (#86).
 8. **Shield multiview spike:** measured Dec 20, 2026 — 3 simultaneous live streams decoded smoothly on David's NVIDIA Shield (capped at 3 by his provider's connection limit); `LiveMultiviewView` respects `source.maxStreams`. Audio-follows-red-zone still needs a live Sunday/replay try.
+
+9. **StreamForge port plan** (David agreed Dec 21; owner: Claude's thread "Decide whether to fold in the EPG builder"). David's StreamForge IPTV editor is **not** merged in: its Xtream Codes server, multi-user accounts and stream relaying stay out (legal/terms risk, public hosting, plaintext provider passwords). Five ideas are rebuilt in the bridge in TypeScript, one PR each: (1) guide auto-mapper, (2) guides for event channels ("Rams @ Cowboys 1:00 PM") matched to Couchside's own game feed, (3) per-source guide time offset, (4) best-stream ranking that feeds the Shield's Stream Guardian backup order, (5) home-market filter, with David's market the New York tri-state area (NY, NJ, CT).
 
 ## For Gemini (or any agent) picking this up
 

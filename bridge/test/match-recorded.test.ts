@@ -5,6 +5,7 @@ import { loadConfig } from '../src/config.js';
 import { guideSources } from '../src/epg/sources.js';
 import { ESPN_SCOREBOARD_SOURCE, ESPN_SCOREBOARD_URL } from '../src/feed/espn.js';
 import type { Game } from '../src/feed/types.js';
+import { matchChannels } from '../src/match/channels.js';
 import { matchReport, recordedDay, type RecordedDay } from '../src/match/recorded.js';
 import { NFL_TEAMS } from '../src/match/teams.js';
 import { guideSourceInfo, recordGuides } from '../src/replay/guide-recorder.js';
@@ -43,14 +44,18 @@ function board(games: Scheduled[]): unknown {
   return body;
 }
 
-const fetchFixtures: Fetch = async (input) => {
-  const url = new URL(String(input));
-  return new Response(url.pathname.endsWith('.m3u') ? fixture('playlist.m3u') : fixture('sunday.xml'));
-};
+const fetchWith =
+  (playlist: string): Fetch =>
+  async (input) => {
+    const url = new URL(String(input));
+    return new Response(url.pathname.endsWith('.m3u') ? fixture(playlist) : fixture('sunday.xml'));
+  };
 
 /** A Sunday recorded the way npm run record does it: the scoreboard, then the guide recorder's reads through the day. */
-async function recordSunday(): Promise<{ header: RecordingHeader; entries: RecordingEntry[] }> {
-  const { sources } = guideSources(loadConfig({ M3U_URL: 'http://dvr.example.com:8089/devices/ANY/channels.m3u' }));
+async function recordSunday(playlist = 'playlist.m3u'): Promise<{ header: RecordingHeader; entries: RecordingEntry[] }> {
+  const env: Record<string, string> = { M3U_URL: 'http://dvr.example.com:8089/devices/ANY/channels.m3u' };
+  if (playlist !== 'playlist.m3u') env.XMLTV_URL = 'http://dvr.example.com:8089/guide.xml';
+  const { sources } = guideSources(loadConfig(env));
   const header: RecordingHeader = {
     recording: 1,
     started: '2026-12-20T13:00:00.000Z',
@@ -67,7 +72,7 @@ async function recordSunday(): Promise<{ header: RecordingHeader; entries: Recor
     },
     sources,
     games: () => games,
-    fetch: fetchFixtures,
+    fetch: fetchWith(playlist),
     signal: stop.signal,
     now: () => clock,
     sleep: async (ms) => {
@@ -96,6 +101,13 @@ describe('recordedDay', () => {
     expect(day.guides.map((g) => [g.sourceId, g.priority, g.channels.length, g.programs.length])).toEqual([['m3u', 1, 6, 9]]);
     expect(day.covered).toEqual({ from: Date.parse('2026-12-20T12:00:00Z'), to: Date.parse('2026-12-21T05:00:00Z') });
     expect(day.failures).toBe(1);
+  });
+
+  it('ties channels without a usable tvg-id to the recorded guide by name, as the live bridge does', async () => {
+    const { header, entries } = await recordSunday('playlist-no-ids.m3u');
+    const day = await recordedDay(header, each(entries));
+    const [buffalo] = matchChannels(day.games.filter((g) => g.id === '2'), day.guides);
+    expect(buffalo).toMatchObject({ gameId: '2', channelName: 'US: KBBB Sports 4 FHD' });
   });
 
   it("puts every read's programs together, and lists sources in the header's order", async () => {
