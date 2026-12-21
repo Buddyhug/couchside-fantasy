@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
@@ -300,10 +301,12 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 if (liveMatchup != null) {
                     Row(
                         Modifier
+                            // Measured after the settings button, which keeps its size.
+                            .weight(1f, fill = false)
                             .clip(RoundedCornerShape(999.dp))
                             .background(Color(0x5A222B3A))
                             .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -313,6 +316,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                             color = Color(0xF2FFFFFF),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -351,6 +356,10 @@ private fun TopBrandMark() {
             fontSize = 16.5.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 2.4.sp,
+            // The name stays on one line however little room the tabs leave it.
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
         )
     }
 }
@@ -397,7 +406,7 @@ private fun TabChip(
             label,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
 }
