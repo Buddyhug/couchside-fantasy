@@ -50,6 +50,7 @@ describe('loadConfig', () => {
       xtream: { server: 'iptv.example:8080', username: 'made-up-user', password: 'made-up-pass' },
       m3uUrl: 'http://dvr.example:8089/devices/ANY/channels.m3u',
       xmltvUrl: undefined,
+      offsetMinutes: { xtream: 0, m3u: 0 },
     });
     expect(() => loadConfig({ XMLTV_URL: 'file:///etc/passwd' })).toThrow(ConfigError);
   });
@@ -102,6 +103,19 @@ describe('ESPN cookies', () => {
       expect((err as Error).message).not.toContain(S2);
     }
     expect(() => loadConfig({ ESPN_SWID: '{0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}' })).toThrow(/ESPN_S2: needed with ESPN_SWID/);
+  });
+});
+
+describe('guide offsets', () => {
+  it('reads hours, in steps of 15 minutes, as minutes', () => {
+    expect(loadConfig({}).guides.offsetMinutes).toEqual({ xtream: 0, m3u: 0 });
+    expect(loadConfig({ XTREAM_GUIDE_OFFSET_HOURS: '-1', M3U_GUIDE_OFFSET_HOURS: '0.25' }).guides.offsetMinutes).toEqual({ xtream: -60, m3u: 15 });
+  });
+
+  it('turns down an offset that is not a number, too big, or not in 15-minute steps', () => {
+    for (const value of ['soon', '13', '-12.5', '0.1']) {
+      expect(() => loadConfig({ XTREAM_GUIDE_OFFSET_HOURS: value }), value).toThrow(ConfigError);
+    }
   });
 });
 

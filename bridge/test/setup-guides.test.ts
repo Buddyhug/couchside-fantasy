@@ -149,6 +149,11 @@ describe('the Guides check', () => {
     expect(texts(section)).toContain(`ok ${DVR}: 1 channel without a matching tvg-id was tied to its guide by name.`);
   });
 
+  it("says when a source's guide is moved by its .env offset", async () => {
+    const section = await check({ M3U_URL: PLAYLIST_URL, M3U_GUIDE_OFFSET_HOURS: '-1.25' });
+    expect(texts(section)).toContain(`note ${DVR}: its guide's times are moved 1 hour 15 minutes earlier by its .env offset.`);
+  });
+
   it('prints names and titles without control characters', async () => {
     const guide =
       '<tv><channel id="a"><display-name>Sneaky\u001b[2J Channel</display-name></channel>' +

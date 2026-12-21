@@ -22,6 +22,14 @@ const sourceUrl = z.string().refine((value) => {
   return protocol === 'http:' || protocol === 'https:';
 }, 'must be an http:// or https:// link');
 
+/** Hours to move a source's guide by, for providers whose listings run early or late: -12 to 12, in steps of 15 minutes. */
+const guideOffset = z.coerce
+  .number({ message: 'must be a number of hours, such as -1 or 0.5' })
+  .min(-12, 'must be between -12 and 12 hours')
+  .max(12, 'must be between -12 and 12 hours')
+  .refine((hours) => Number.isInteger(hours * 4), 'must be in steps of 15 minutes (0.25 hours)')
+  .default(0);
+
 const encryptionKey = z
   .string()
   .refine(
@@ -60,6 +68,8 @@ export const envSchema = z.object({
   XTREAM_PASSWORD: z.string().optional(),
   M3U_URL: sourceUrl.optional(),
   XMLTV_URL: sourceUrl.optional(),
+  XTREAM_GUIDE_OFFSET_HOURS: guideOffset,
+  M3U_GUIDE_OFFSET_HOURS: guideOffset,
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -100,6 +110,8 @@ export type Config = {
     xtream: { server: string | undefined; username: string | undefined; password: string | undefined };
     m3uUrl: string | undefined;
     xmltvUrl: string | undefined;
+    /** Minutes to move each source's guide by (XTREAM_GUIDE_OFFSET_HOURS, M3U_GUIDE_OFFSET_HOURS): 0 leaves it as it is. */
+    offsetMinutes: { xtream: number; m3u: number };
   };
   sessionSecret: string | undefined;
   apns: {
@@ -165,6 +177,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       xtream: { server: e.XTREAM_SERVER, username: e.XTREAM_USERNAME, password: e.XTREAM_PASSWORD },
       m3uUrl: e.M3U_URL,
       xmltvUrl: e.XMLTV_URL,
+      offsetMinutes: { xtream: e.XTREAM_GUIDE_OFFSET_HOURS * 60, m3u: e.M3U_GUIDE_OFFSET_HOURS * 60 },
     },
     sessionSecret: e.SESSION_SECRET,
     apns: {
