@@ -1,9 +1,10 @@
 /**
  * The guides the live matcher works from (HANDOFF 4.1 `epg/`, 4.3): each source's channel
- * list and the NFL programs in its guide, read from the sources in .env while devices are
+ * list and the NFL and other sports programs in its guide (epg/sports.ts), read from the sources in .env while devices are
  * connected, at most hourly, or played back from a recording.
  */
 import { aboutTheNfl, onBetween } from '../epg/nfl.js';
+import { aboutSports } from '../epg/sports.js';
 import { automapGuideIds, type GuideChannelNames } from '../epg/automap.js';
 import type { GuideSource } from '../epg/sources.js';
 import { whyItFailed, type GuideChannel, type GuideProgram } from '../epg/types.js';
@@ -120,7 +121,7 @@ export class LiveGuides implements GuideBook {
     const at = this.#now();
     const from = at - KEEP_BEFORE_MS;
     const to = at + KEEP_AHEAD_MS;
-    const keep = (p: GuideProgram) => aboutTheNfl(p) && onBetween(p, from, to);
+    const keep = (p: GuideProgram) => (aboutTheNfl(p) || aboutSports(p)) && onBetween(p, from, to);
     const reading = { fetch: this.#options.fetch, signal };
     let changed = false;
     let ok = true;

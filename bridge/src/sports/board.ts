@@ -1,3 +1,4 @@
+import type { ChannelMatch } from '../match/channels.js';
 import { SPORTS_LEAGUES, type SportsLeagueId } from './leagues.js';
 import type { SportsFeed, SportsGame } from './types.js';
 
@@ -10,6 +11,12 @@ export type SportsLeagueState = {
   updatedAt: string | null;
   /** Set once its scoreboard has failed for a while with games on, so scores may be behind. */
   staleSince: string | null;
+  /**
+   * Each game's channels on the bridge's sources, best first, `gameId` being the game's id
+   * (match/sports.ts). Empty for the NFL, whose channels are in `matches`, and when the
+   * bridge has no guides.
+   */
+  matches: ChannelMatch[];
 };
 
 export type SportsCadence = {
@@ -47,6 +54,9 @@ type League = {
   reading: Promise<void> | undefined;
   /** The last message sent for it, to send only when something changed. */
   sent: string | undefined;
+  matches: ChannelMatch[];
+  /** What the matches were worked out from (which games, when, where on TV): scores don't move a match. */
+  matchedFrom: string | undefined;
 };
 
 export type SportsBoardDeps = {
@@ -56,6 +66,8 @@ export type SportsBoardDeps = {
   now?: () => number;
   cadence?: Partial<SportsCadence>;
   log?: { warn(details: object, message: string): void };
+  /** Works out a league's channels from the bridge's guides (match/sports.ts). None: no matches. */
+  matcher?: (league: SportsLeagueId, games: readonly SportsGame[]) => ChannelMatch[];
 };
 
 /**
@@ -71,6 +83,7 @@ export class SportsBoard {
   readonly #now: () => number;
   readonly #cadence: SportsCadence;
   readonly #log: SportsBoardDeps['log'];
+  readonly #matcher: SportsBoardDeps['matcher'];
   readonly #listeners = new Set<(state: SportsLeagueState) => void>();
   #demand = 0;
   #closed = false;
@@ -80,6 +93,7 @@ export class SportsBoard {
     this.#now = deps.now ?? Date.now;
     this.#cadence = { ...SPORTS_CADENCE, ...deps.cadence };
     this.#log = deps.log;
+    this.#matcher = deps.matcher;
     this.#add('nfl', false);
     for (const id of deps.leagues) if (id !== 'nfl') this.#add(id, Boolean(this.#feed));
   }
@@ -110,6 +124,7 @@ export class SportsBoard {
     league.games = [...games];
     league.updatedAt = this.#now();
     if (staleSince !== undefined) league.staleSince = staleSince ? Date.parse(staleSince) : undefined;
+    this.#match(league);
     this.#changed(league);
   }
 
@@ -119,6 +134,16 @@ export class SportsBoard {
     if (!league || league.polled) return;
     league.staleSince = staleSince ? Date.parse(staleSince) : undefined;
     this.#changed(league);
+  }
+
+  /** The guides changed: works out every league's channels again, and sends the leagues whose matches moved. */
+  rematch(): void {
+    if (!this.#matcher) return;
+    for (const league of this.#leagues.values()) {
+      if (league.id === 'nfl' || league.updatedAt === undefined) continue;
+      this.#match(league, true);
+      this.#changed(league);
+    }
   }
 
   /** Every league as it stands. */
@@ -170,6 +195,8 @@ export class SportsBoard {
       timer: undefined,
       reading: undefined,
       sent: undefined,
+      matches: [],
+      matchedFrom: undefined,
     };
     this.#leagues.set(id, league);
     return league;
@@ -186,13 +213,27 @@ export class SportsBoard {
       games: l.games,
       updatedAt: l.updatedAt === undefined ? null : new Date(l.updatedAt).toISOString(),
       staleSince: l.staleSince === undefined ? null : new Date(l.staleSince).toISOString(),
+      matches: l.matches,
     };
+  }
+
+  /** Works out a league's channels when its games' teams, times or networks moved, or when told to. */
+  #match(l: League, force = false): void {
+    if (!this.#matcher || l.id === 'nfl') return;
+    const from = JSON.stringify(l.games.map((g) => [g.id, g.start, g.status === 'final' || g.status === 'postponed', g.home.abbr, g.away.abbr, g.broadcasts]));
+    if (!force && from === l.matchedFrom) return;
+    l.matchedFrom = from;
+    try {
+      l.matches = this.#matcher(l.id, l.games);
+    } catch (err) {
+      this.#log?.warn({ league: l.id, err: String(err) }, "a league's games couldn't be matched to channels");
+    }
   }
 
   /** Tells listeners, unless only `updatedAt` moved. */
   #changed(l: League): void {
     const state = this.#stateOf(l);
-    const key = JSON.stringify({ games: state.games, staleSince: state.staleSince });
+    const key = JSON.stringify({ games: state.games, staleSince: state.staleSince, matches: state.matches });
     if (key === l.sent) return;
     l.sent = key;
     for (const listener of this.#listeners) listener(state);
@@ -229,6 +270,7 @@ export class SportsBoard {
         l.failingSince ??= this.#now();
         if (l.staleSince === undefined && this.#busy(l) && this.#now() - l.failingSince >= this.#cadence.staleMs) l.staleSince = l.failingSince;
       }
+      this.#match(l);
       this.#changed(l);
     })().then(() => {
       l.reading = undefined;

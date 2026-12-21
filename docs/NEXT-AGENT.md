@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 19:15 UTC, by Claude (thread "Review and improve the Sports tab plan"): Gemini's Sports tab PR #130 closed unmerged by David's choice; the tab is being rebuilt through the bridge in five PRs, step 1 open. Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 19:20 UTC, by Claude (thread "Review and improve the Sports tab plan"): Gemini's Sports tab PR #130 closed unmerged by David's choice; the tab is being rebuilt through the bridge in five PRs. Step 1 (#131) merged, step 2 open. Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -67,13 +67,14 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #127 (Antigravity): Shield Fantasy Hub cards, pills and chips scale a little on focus without being clipped (horizontal padding moved into the lists' `contentPadding`). Audited by Claude Dec 21: fine; not yet tried on the Shield.
   - #128 (Claude): `npm run espn-sample` saves a real ESPN league as a scrubbed fixture (`bridge/src/espn/sample.ts`, `bridge/src/cli/espn-sample.ts`) and updates `NEXT-AGENT.md` / `HANDOFF.md`.
   - #129: Gemini (Antigravity) wrap-up and handoff back to Claude (docs only).
+  - #131 (Claude): Sports tab step 1 of 5, the bridge's multi-league scoreboard (`bridge/src/sports/`, `sports` WebSocket message, `GET /sports`, `SPORTS_LEAGUES`, `npm run record-sports`, replay). Real Dec 21 NBA, NHL and college scoreboards from David's PC are fixtures since step 2.
   - #121: Shield claims audit (Claude): HANDOFF's Phase 1 "plays David's own source" box unticked and the Dec 20 Shield results marked unverified until David confirms them. The live 2×2 Multiview keeps its tiles when Android rebuilds the screen (`liveMultiviewSlots` is saved), and closes instead of leaving a black screen when no tile's channel is left.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `feat/bridge-sports-feed` | Sports tab step 1 of 5: the bridge's multi-league scoreboard (`bridge/src/sports/`, `sports` WebSocket message, `GET /sports`, `SPORTS_LEAGUES`, `npm run record-sports`, replay) | Claude ("Review and improve the Sports tab plan") | Draft, waiting on David's OK |
+| `feat/bridge-sports-matching` | Sports tab step 2 of 5: channels for every league's games (`bridge/src/match/sports.ts`: listings, event channels, then ESPN's network names with HOME_MARKET for ABC/CBS/FOX/NBC), `matches` on each `sports` league, live guides keep other sports' listings, NFL matcher turns down other sports' programs | Claude ("Review and improve the Sports tab plan") | Draft, waiting on David's OK |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge: 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 

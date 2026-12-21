@@ -70,6 +70,11 @@ const TOP_SCORE = 6;
 const MAX_PER_GAME = 10;
 
 const NOT_THE_GAME = /\b(?:pre-?game|post-?game|highlights?|replay|classic|red ?zone|whip-?around|college|NCAA)\b/i;
+/**
+ * Another sport's listing. Guides hold those too since the Sports tab (epg/sports.ts), and
+ * some nicknames are shared: an NHL "Panthers at Jets" isn't the NFL's.
+ */
+const OTHER_SPORT = /\b(?:NHL|hockey|NBA|WNBA|basketball|MLB|baseball|soccer|MLS|Premier League)\b/i;
 const FOOTBALL = /\b(?:NFL|football)\b/i;
 const SPORTS_GROUP = /\b(?:sports?|NFL)\b/i;
 const UHD = /\b(?:4K|UHD)\b/i;
@@ -132,7 +137,11 @@ function programScore(program: GuideProgram, home: TeamWords, away: TeamWords): 
     score += 1;
     reasons.push('a football category');
   }
-  const notTheGame = NOT_THE_GAME.exec(headline) ?? (program.categories ?? []).map((c) => NOT_THE_GAME.exec(c)).find(Boolean);
+  const notTheGame =
+    NOT_THE_GAME.exec(headline) ??
+    (program.categories ?? []).map((c) => NOT_THE_GAME.exec(c)).find(Boolean) ??
+    OTHER_SPORT.exec(headline) ??
+    (program.categories ?? []).map((c) => OTHER_SPORT.exec(c)).find(Boolean);
   if (notTheGame) {
     score -= 5;
     reasons.push(`not the game itself ("${notTheGame[0]}")`);
@@ -216,7 +225,7 @@ export function candidatesFor(game: Game, guides: readonly SourceGuide[], market
  * or abbreviation needs the name or group to say NFL or football.
  */
 function eventCandidate(channel: GuideChannel, game: Game, kickoff: number, home: TeamWords, away: TeamWords): Pick<Candidate, 'program' | 'score' | 'reasons'> | undefined {
-  if (!EVENT_SHAPE.test(channel.name) || NOT_THE_GAME.test(channel.name)) return undefined;
+  if (!EVENT_SHAPE.test(channel.name) || NOT_THE_GAME.test(channel.name) || OTHER_SPORT.test(channel.name)) return undefined;
   const homeNamed = named(channel.name, home);
   const awayNamed = named(channel.name, away);
   if (!homeNamed || !awayNamed) return undefined;
@@ -258,19 +267,20 @@ export function matchChannels(games: readonly Game[], guides: readonly SourceGui
     const picked = overrides.find((o) => o.gameId === game.id);
     const pickedChannel = picked ? guides.find((g) => g.sourceId === picked.sourceId)?.channels.find((c) => c.id === picked.channelId) : undefined;
     const forGame: ChannelMatch[] = [];
-    if (picked && pickedChannel) forGame.push(toMatch(game, picked.sourceId, pickedChannel, 1, true));
+    if (picked && pickedChannel) forGame.push(toMatch(game.id, picked.sourceId, pickedChannel, 1, true));
     for (const candidate of candidatesFor(game, guides, home)) {
       if (!candidate.accepted || forGame.length >= MAX_PER_GAME) continue;
       if (picked && candidate.sourceId === picked.sourceId && candidate.channel.id === picked.channelId) continue;
-      forGame.push(toMatch(game, candidate.sourceId, candidate.channel, Math.min(1, candidate.score / TOP_SCORE), false));
+      forGame.push(toMatch(game.id, candidate.sourceId, candidate.channel, Math.min(1, candidate.score / TOP_SCORE), false));
     }
     matches.push(...forGame);
   }
   return matches;
 }
 
-function toMatch(game: Game, sourceId: string, channel: GuideChannel, confidence: number, isManual: boolean): ChannelMatch {
-  const match: ChannelMatch = { gameId: game.id, sourceId, channelId: channel.id, channelName: channel.name, confidence: Math.round(confidence * 100) / 100, isManual };
+/** A ChannelMatch for one game's channel. */
+export function toMatch(gameId: string, sourceId: string, channel: GuideChannel, confidence: number, isManual: boolean): ChannelMatch {
+  const match: ChannelMatch = { gameId, sourceId, channelId: channel.id, channelName: channel.name, confidence: Math.round(confidence * 100) / 100, isManual };
   const number = channel.number === undefined ? NaN : Number(channel.number);
   if (Number.isFinite(number)) match.channelNumber = number;
   const quality = qualityOf(channel.name);
@@ -349,7 +359,7 @@ export function streamRank(name: string): number {
 }
 
 /** Whether a channel's name or group says it's from the home market. */
-function fromHome(channel: GuideChannel, home: HomeMarket): boolean {
+export function fromHome(channel: GuideChannel, home: HomeMarket): boolean {
   return home.test(channel.name) || (channel.group !== undefined && home.test(channel.group));
 }
 
@@ -357,7 +367,7 @@ function fromHome(channel: GuideChannel, home: HomeMarket): boolean {
  * Source priority, then the home market's channels (match/market.ts), then quality, then
  * score, then channel number and name, so the order never wobbles.
  */
-function order(a: Candidate, b: Candidate, home?: HomeMarket): number {
+export function order(a: Candidate, b: Candidate, home?: HomeMarket): number {
   const away = (c: Candidate) => (home && fromHome(c.channel, home) ? 0 : 1);
   const number = (c: Candidate) => {
     const n = c.channel.number === undefined ? NaN : Number(c.channel.number);

@@ -383,6 +383,7 @@ export class LiveHub {
 
   /** The guides changed: sends the matches if that moved any. */
   guidesChanged(): void {
+    this.deps.sports?.rematch();
     this.rematch(true, true);
   }
 

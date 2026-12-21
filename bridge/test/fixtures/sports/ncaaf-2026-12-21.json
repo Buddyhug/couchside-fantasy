@@ -1,0 +1,1369 @@
+{
+  "events": [
+    {
+      "id": "401874407",
+      "date": "2026-12-21T16:00Z",
+      "name": "App State Mountaineers at Middle Tennessee Blue Raiders",
+      "shortName": "APP VS MTSU",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 115,
+            "displayClock": "1:55",
+            "period": 4,
+            "type": {
+              "id": "2",
+              "name": "STATUS_IN_PROGRESS",
+              "state": "in",
+              "completed": false,
+              "description": "In Progress",
+              "detail": "1:55 - 4th Quarter",
+              "shortDetail": "1:55 - 4th"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "situation": {
+            "down": 4,
+            "distance": 1,
+            "possessionText": "MTSU 14",
+            "isRedZone": false,
+            "possession": "2393",
+            "yardLine": 14,
+            "downDistanceText": "4th & 1 at MTSU 14"
+          },
+          "competitors": [
+            {
+              "id": "2393",
+              "homeAway": "home",
+              "score": "10",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "7-5"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "5-1"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "2-4"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "5-3"
+                }
+              ],
+              "team": {
+                "id": "2393",
+                "location": "Middle Tennessee",
+                "name": "Blue Raiders",
+                "abbreviation": "MTSU",
+                "displayName": "Middle Tennessee Blue Raiders",
+                "shortDisplayName": "MTSU",
+                "color": "036eb7"
+              }
+            },
+            {
+              "id": "2026",
+              "homeAway": "away",
+              "score": "45",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "7-5"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "3-3"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "4-4"
+                }
+              ],
+              "team": {
+                "id": "2026",
+                "location": "App State",
+                "name": "Mountaineers",
+                "abbreviation": "APP",
+                "displayName": "App State Mountaineers",
+                "shortDisplayName": "App State",
+                "color": "000000"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874421",
+      "date": "2026-12-12T17:00Z",
+      "name": "Prairie View A&M Panthers at South Carolina State Bulldogs",
+      "shortName": "PV VS SCST",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ABC"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "2569",
+              "homeAway": "home",
+              "score": "34",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "10-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "5-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "4-1"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "5-0"
+                }
+              ],
+              "team": {
+                "id": "2569",
+                "location": "South Carolina State",
+                "name": "Bulldogs",
+                "abbreviation": "SCST",
+                "displayName": "South Carolina State Bulldogs",
+                "shortDisplayName": "SC State",
+                "color": "7d1315"
+              }
+            },
+            {
+              "id": "2504",
+              "homeAway": "away",
+              "score": "51",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "9-5"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "3-3"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "6-2"
+                }
+              ],
+              "team": {
+                "id": "2504",
+                "location": "Prairie View A&M",
+                "name": "Panthers",
+                "abbreviation": "PV",
+                "displayName": "Prairie View A&M Panthers",
+                "shortDisplayName": "Prairie View",
+                "color": "582c83"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874403",
+      "date": "2026-12-15T22:30Z",
+      "name": "Kennesaw State Owls at Tulsa Golden Hurricane",
+      "shortName": "KENN VS TLSA",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "202",
+              "homeAway": "home",
+              "score": "29",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "8-5"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "3-3"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "4-4"
+                }
+              ],
+              "team": {
+                "id": "202",
+                "location": "Tulsa",
+                "name": "Golden Hurricane",
+                "abbreviation": "TLSA",
+                "displayName": "Tulsa Golden Hurricane",
+                "shortDisplayName": "Tulsa",
+                "color": "003595"
+              }
+            },
+            {
+              "id": "338",
+              "homeAway": "away",
+              "score": "23",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "6-7"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "3-3"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "3-3"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "5-3"
+                }
+              ],
+              "team": {
+                "id": "338",
+                "location": "Kennesaw State",
+                "name": "Owls",
+                "abbreviation": "KENN",
+                "displayName": "Kennesaw State Owls",
+                "shortDisplayName": "Kennesaw St",
+                "color": "fdbb30"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874404",
+      "date": "2026-12-16T02:00Z",
+      "name": "Buffalo Bulls at North Texas Mean Green",
+      "shortName": "BUFF VS UNT",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "249",
+              "homeAway": "home",
+              "score": "44",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "9-5"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "6-0"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "2-5"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "6-2"
+                }
+              ],
+              "team": {
+                "id": "249",
+                "location": "North Texas",
+                "name": "Mean Green",
+                "abbreviation": "UNT",
+                "displayName": "North Texas Mean Green",
+                "shortDisplayName": "North Texas",
+                "color": "068f33"
+              }
+            },
+            {
+              "id": "2084",
+              "homeAway": "away",
+              "score": "35",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "9-5"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "5-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "7-1"
+                }
+              ],
+              "team": {
+                "id": "2084",
+                "location": "Buffalo",
+                "name": "Bulls",
+                "abbreviation": "BUFF",
+                "displayName": "Buffalo Bulls",
+                "shortDisplayName": "Buffalo",
+                "color": "005bbb"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401932016",
+      "date": "2026-12-17T00:30Z",
+      "name": "South Alabama Jaguars at Fresno State Bulldogs",
+      "shortName": "USA VS FRES",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "CBSSN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "278",
+              "homeAway": "home",
+              "score": "38",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "7-6"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "2-4"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "3-4"
+                }
+              ],
+              "team": {
+                "id": "278",
+                "location": "Fresno State",
+                "name": "Bulldogs",
+                "abbreviation": "FRES",
+                "displayName": "Fresno State Bulldogs",
+                "shortDisplayName": "Fresno St",
+                "color": "b1102b"
+              }
+            },
+            {
+              "id": "6",
+              "homeAway": "away",
+              "score": "7",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "7-6"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "5-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "2-4"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "5-3"
+                }
+              ],
+              "team": {
+                "id": "6",
+                "location": "South Alabama",
+                "name": "Jaguars",
+                "abbreviation": "USA",
+                "displayName": "South Alabama Jaguars",
+                "shortDisplayName": "South Alabama",
+                "color": "00205b"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874295",
+      "date": "2026-12-19T01:00Z",
+      "name": "Indiana Hoosiers at BYU Cougars",
+      "shortName": "IU @ BYU",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "252",
+              "homeAway": "home",
+              "score": "31",
+              "curatedRank": {
+                "current": 8
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "11-2"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "8-0"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "3-2"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "7-2"
+                }
+              ],
+              "team": {
+                "id": "252",
+                "location": "BYU",
+                "name": "Cougars",
+                "abbreviation": "BYU",
+                "displayName": "BYU Cougars",
+                "shortDisplayName": "BYU",
+                "color": "0047ba"
+              }
+            },
+            {
+              "id": "84",
+              "homeAway": "away",
+              "score": "21",
+              "curatedRank": {
+                "current": 9
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "11-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "7-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "3-2"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "7-2"
+                }
+              ],
+              "team": {
+                "id": "84",
+                "location": "Indiana",
+                "name": "Hoosiers",
+                "abbreviation": "IU",
+                "displayName": "Indiana Hoosiers",
+                "shortDisplayName": "Indiana",
+                "color": "970310"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874406",
+      "date": "2026-12-18T19:30Z",
+      "name": "Cincinnati Bearcats at Alabama Crimson Tide",
+      "shortName": "CIN VS ALA",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "333",
+              "homeAway": "home",
+              "score": "37",
+              "curatedRank": {
+                "current": 13
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "10-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "5-2"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "4-1"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "6-3"
+                }
+              ],
+              "team": {
+                "id": "333",
+                "location": "Alabama",
+                "name": "Crimson Tide",
+                "abbreviation": "ALA",
+                "displayName": "Alabama Crimson Tide",
+                "shortDisplayName": "Alabama",
+                "color": "9e1b32"
+              }
+            },
+            {
+              "id": "2132",
+              "homeAway": "away",
+              "score": "27",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "6-7"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "6-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "0-5"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "3-6"
+                }
+              ],
+              "team": {
+                "id": "2132",
+                "location": "Cincinnati",
+                "name": "Bearcats",
+                "abbreviation": "CIN",
+                "displayName": "Cincinnati Bearcats",
+                "shortDisplayName": "Cincinnati",
+                "color": "000000"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874408",
+      "date": "2026-12-21T19:30Z",
+      "name": "Western Michigan Broncos at Texas State Bobcats",
+      "shortName": "WMU VS TXST",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 2:30 PM EST",
+              "shortDetail": "12/21 - 2:30 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "326",
+              "homeAway": "home",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "7-5"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "6-1"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "1-4"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "5-2"
+                }
+              ],
+              "team": {
+                "id": "326",
+                "location": "Texas State",
+                "name": "Bobcats",
+                "abbreviation": "TXST",
+                "displayName": "Texas State Bobcats",
+                "shortDisplayName": "Texas St",
+                "color": "501214"
+              }
+            },
+            {
+              "id": "2711",
+              "homeAway": "away",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "8-4"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "6-2"
+                }
+              ],
+              "team": {
+                "id": "2711",
+                "location": "Western Michigan",
+                "name": "Broncos",
+                "abbreviation": "WMU",
+                "displayName": "Western Michigan Broncos",
+                "shortDisplayName": "W Michigan",
+                "color": "532e1f"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874409",
+      "date": "2026-12-22T18:30Z",
+      "name": "Delaware Blue Hens at Miami (OH) RedHawks",
+      "shortName": "DEL VS M-OH",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Tue, December 22nd at 1:30 PM EST",
+              "shortDetail": "12/22 - 1:30 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "193",
+              "homeAway": "home",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "8-4"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "6-2"
+                }
+              ],
+              "team": {
+                "id": "193",
+                "location": "Miami (OH)",
+                "name": "RedHawks",
+                "abbreviation": "M-OH",
+                "displayName": "Miami (OH) RedHawks",
+                "shortDisplayName": "Miami OH",
+                "color": "c41230"
+              }
+            },
+            {
+              "id": "48",
+              "homeAway": "away",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "6-6"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "2-4"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "4-4"
+                }
+              ],
+              "team": {
+                "id": "48",
+                "location": "Delaware",
+                "name": "Blue Hens",
+                "abbreviation": "DEL",
+                "displayName": "Delaware Blue Hens",
+                "shortDisplayName": "Delaware",
+                "color": "00539f"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874410",
+      "date": "2026-12-22T22:00Z",
+      "name": "Toledo Rockets at Georgia Southern Eagles",
+      "shortName": "TOL VS GASO",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Tue, December 22nd at 5:00 PM EST",
+              "shortDetail": "12/22 - 5:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "290",
+              "homeAway": "home",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "9-4"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "5-2"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "7-1"
+                }
+              ],
+              "team": {
+                "id": "290",
+                "location": "Georgia Southern",
+                "name": "Eagles",
+                "abbreviation": "GASO",
+                "displayName": "Georgia Southern Eagles",
+                "shortDisplayName": "GA Southern",
+                "color": "041e42"
+              }
+            },
+            {
+              "id": "2649",
+              "homeAway": "away",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "11-2"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "6-1"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "4-1"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "7-1"
+                }
+              ],
+              "team": {
+                "id": "2649",
+                "location": "Toledo",
+                "name": "Rockets",
+                "abbreviation": "TOL",
+                "displayName": "Toledo Rockets",
+                "shortDisplayName": "Toledo",
+                "color": "0b2240"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874411",
+      "date": "2026-12-23T01:30Z",
+      "name": "Arizona State Sun Devils at Washington Huskies",
+      "shortName": "ASU VS WASH",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Tue, December 22nd at 8:30 PM EST",
+              "shortDetail": "12/22 - 8:30 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "264",
+              "homeAway": "home",
+              "score": "0",
+              "curatedRank": {
+                "current": 22
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "8-4"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "4-3"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "4-1"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "5-4"
+                }
+              ],
+              "team": {
+                "id": "264",
+                "location": "Washington",
+                "name": "Huskies",
+                "abbreviation": "WASH",
+                "displayName": "Washington Huskies",
+                "shortDisplayName": "Washington",
+                "color": "33006f"
+              }
+            },
+            {
+              "id": "9",
+              "homeAway": "away",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "6-6"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "4-2"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "1-4"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "4-5"
+                }
+              ],
+              "team": {
+                "id": "9",
+                "location": "Arizona State",
+                "name": "Sun Devils",
+                "abbreviation": "ASU",
+                "displayName": "Arizona State Sun Devils",
+                "shortDisplayName": "Arizona St",
+                "color": "ffc627"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401874412",
+      "date": "2026-12-23T19:00Z",
+      "name": "Louisiana Ragin' Cajuns at Jacksonville State Gamecocks",
+      "shortName": "UL VS JXST",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0,
+            "displayClock": "0:00",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Wed, December 23rd at 2:00 PM EST",
+              "shortDetail": "12/23 - 2:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "55",
+              "homeAway": "home",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "10-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "6-0"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "4-3"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "7-1"
+                }
+              ],
+              "team": {
+                "id": "55",
+                "location": "Jacksonville State",
+                "name": "Gamecocks",
+                "abbreviation": "JXST",
+                "displayName": "Jacksonville State Gamecocks",
+                "shortDisplayName": "Jax State",
+                "color": "cc0000"
+              }
+            },
+            {
+              "id": "309",
+              "homeAway": "away",
+              "score": "0",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "9-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "homerecord",
+                  "summary": "6-0"
+                },
+                {
+                  "name": "Away",
+                  "type": "awayrecord",
+                  "summary": "3-3"
+                },
+                {
+                  "name": "vs. Conf.",
+                  "type": "vsconf",
+                  "summary": "6-2"
+                }
+              ],
+              "team": {
+                "id": "309",
+                "location": "Louisiana",
+                "name": "Ragin' Cajuns",
+                "abbreviation": "UL",
+                "displayName": "Louisiana Ragin' Cajuns",
+                "shortDisplayName": "Louisiana",
+                "color": "ce181e"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
