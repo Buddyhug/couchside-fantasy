@@ -43,6 +43,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import com.buddyhug.couchside.core.TimeShift
 import com.buddyhug.couchside.core.BufferProfile
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.FileNotFoundException
@@ -242,6 +243,10 @@ class LivePlayback(
         player.volume = if (muted) 0f else 1f
     }
 
+    /** How far behind live the picture is after a pause or a skip (see [TimeShift]). Back at live whenever a stream opens. */
+    var timeShift by mutableStateOf(TimeShift())
+        private set
+
     /**
      * Jumps back [backMs] (default 15 seconds) inside a seekable live HLS DVR window
      * for instant replay of a big play (HANDOFF §7 Phase 5). Returns false if the live
@@ -251,7 +256,44 @@ class LivePlayback(
         if (released || !player.isCurrentMediaItemSeekable) return false
         val target = (player.currentPosition - backMs).coerceAtLeast(0L)
         player.seekTo(target)
+        timeShift = timeShift.back(SystemClock.elapsedRealtime(), backMs)
         return true
+    }
+
+    /** Skips ahead [ms] toward live, when the picture is behind it. False at live, or when the stream can't seek. */
+    fun skipForward(ms: Long = TimeShift.SKIP_MS): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (released || !player.isCurrentMediaItemSeekable || timeShift.behindMs(now) <= 0L) return false
+        player.seekTo(player.currentPosition + ms)
+        timeShift = timeShift.forward(now, ms)
+        return true
+    }
+
+    /**
+     * Pauses or resumes the live picture. A paused HLS stream can be resumed as long as the
+     * provider's live window and the player's buffer still hold the spot; past that the player
+     * jumps to what it has. Raw MPEG-TS holds only what the buffer holds.
+     */
+    fun togglePause(): Boolean {
+        if (released) return false
+        val now = SystemClock.elapsedRealtime()
+        return if (timeShift.isPaused) {
+            player.playWhenReady = true
+            timeShift = timeShift.resume(now)
+            false
+        } else {
+            player.playWhenReady = false
+            timeShift = timeShift.pause(now)
+            true
+        }
+    }
+
+    /** Back to the live edge: resumes if paused and drops what was held. */
+    fun goLive() {
+        if (released) return
+        player.seekToDefaultPosition()
+        player.playWhenReady = true
+        timeShift = timeShift.live()
     }
 
     /** The stream's audio tracks the Shield can play. Picking between them means two or more. */
@@ -604,6 +646,7 @@ class LivePlayback(
 
     private fun load(targetUrl: String, forceHls: Boolean) {
         state = State.Loading
+        timeShift = TimeShift()
         measuredDelaySec = null
         val uri = targetUrl.toUri()
         val isHls = forceHls || inferIsHls(uri)
