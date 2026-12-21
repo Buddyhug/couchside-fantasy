@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,7 +122,7 @@ fun SettingsScreen(
         // Left Chillio Sidebar (4 Compact Categories)
         Column(
             modifier = Modifier
-                .width(240.dp)
+                .width(280.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color(0x880E1420))
@@ -202,17 +203,16 @@ fun SettingsScreen(
                     }
                     item("fantasy-grid") {
                         val gameDayOn = settings.spoilerShield && settings.autoFollow
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
                             // Left Column: Bridge & Accounts
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsGroupLabel("BRIDGE & ACCOUNTS")
+                            SettingsGroup("BRIDGE & ACCOUNTS") {
                                 SettingsActionRow(
                                     title = "Bridge Address",
                                     subtitle = settings.address ?: "Not set",
-                                    trailing = "Edit ›",
+                                    trailing = "Edit",
                                     onClick = {
                                         navigator.push(
                                             Screen.EnterText(
@@ -227,7 +227,7 @@ fun SettingsScreen(
                                     SettingsActionRow(
                                         title = if (fantasy.paired) "Pair Again" else "Pair This TV",
                                         subtitle = "Scan QR with phone to link Yahoo / Bridge",
-                                        trailing = "QR ›",
+                                        trailing = "QR",
                                         onClick = { navigator.push(Screen.Pair) },
                                     )
                                 }
@@ -235,7 +235,7 @@ fun SettingsScreen(
                                     SettingsActionRow(
                                         title = "Leagues & Teams",
                                         subtitle = state.matchup?.leagueName?.ifBlank { null } ?: "${state.teams.size} followed",
-                                        trailing = "Manage ›",
+                                        trailing = "Manage",
                                         onClick = { navigator.push(Screen.Leagues) },
                                     )
                                     SettingsActionRow(
@@ -271,8 +271,7 @@ fun SettingsScreen(
                             }
 
                             // Right Column: Sunday Game Day Mode & Protection
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsGroupLabel("GAME DAY & PROTECTION")
+                            SettingsGroup("GAME DAY & PROTECTION") {
                                 SettingsToggleRow(
                                     title = "🏈 Sunday Game Day Mode",
                                     subtitle = "Master switch: Spoiler Shield + Red-Zone Auto-Follow",
@@ -335,12 +334,11 @@ fun SettingsScreen(
                         )
                     }
                     item("sources-grid") {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsGroupLabel("CONNECTED SOURCES")
+                            SettingsGroup("CONNECTED SOURCES") {
                                 model.sources.forEach { src ->
                                     SettingsActionRow(
                                         title = src.label,
@@ -349,26 +347,25 @@ fun SettingsScreen(
                                             SourceKind.M3U -> "M3U Playlist & XMLTV"
                                             SourceKind.APP -> "App Source"
                                         },
-                                        trailing = "Edit ›",
+                                        trailing = "Edit",
                                         onClick = { navigator.push(Screen.SourceDetail(src.id)) },
                                     )
                                 }
                                 SettingsActionRow(
                                     title = "+ Add Xtream Login",
                                     subtitle = "Connect IPTV portal URL, username & password",
-                                    trailing = "Add ›",
+                                    trailing = "Add",
                                     onClick = { navigator.push(Screen.AddXtream()) },
                                 )
                                 SettingsActionRow(
                                     title = "+ Add M3U / Channels DVR",
                                     subtitle = "Add an M3U playlist with XMLTV guide",
-                                    trailing = "Add ›",
+                                    trailing = "Add",
                                     onClick = { navigator.push(Screen.AddM3U()) },
                                 )
                             }
 
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsGroupLabel("STARTUP & GUIDE")
+                            SettingsGroup("STARTUP & GUIDE") {
                                 SettingsActionRow(
                                     title = "Startup Screen",
                                     subtitle = "Opens when Couchside launches",
@@ -406,7 +403,7 @@ fun SettingsScreen(
                         )
                     }
                     item("playback-list") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsGroup(null) {
                             SettingsToggleRow(
                                 title = "Hardware + FFmpeg Fallback",
                                 subtitle = if (preferSoftware) "Currently forcing FFmpeg software decoders" else "NVIDIA Shield hardware first, FFmpeg fallback for MP2/AC-3/DTS",
@@ -450,36 +447,28 @@ fun SettingsScreen(
                         )
                     }
                     item("appearance-themes") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SettingsGroupLabel("THEMES")
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Box(Modifier.weight(1f)) {
-                                    val activeTeam = NflTeamThemes.byCode(settings.nflTeamTheme)
-                                    SettingsActionRow(
-                                        title = "NFL 32-Team Themes",
-                                        subtitle = activeTeam?.name ?: "Couchside Neon (Default)",
-                                        trailing = "Pick ›",
-                                        onClick = { navigator.push(Screen.NflThemes) },
-                                    )
-                                }
-                                Box(Modifier.weight(1f)) {
-                                    SettingsToggleRow(
-                                        title = "💩😂 Doo Doo & Chuckles",
-                                        subtitle = "Gold & brown league color look",
-                                        checked = settings.leagueTheme,
-                                        onToggle = { fantasy.setLeagueTheme(!settings.leagueTheme) },
-                                    )
-                                }
-                            }
+                        SettingsGroup("THEMES") {
+                            val activeTeam = NflTeamThemes.byCode(settings.nflTeamTheme)
+                            SettingsActionRow(
+                                title = "NFL 32-Team Themes",
+                                subtitle = activeTeam?.name ?: "Couchside Neon (Default)",
+                                trailing = "Pick",
+                                onClick = { navigator.push(Screen.NflThemes) },
+                            )
+                            SettingsToggleRow(
+                                title = "💩😂 Doo Doo & Chuckles",
+                                subtitle = "Gold & brown league color look",
+                                checked = settings.leagueTheme,
+                                onToggle = { fantasy.setLeagueTheme(!settings.leagueTheme) },
+                            )
                         }
                     }
                     item("appearance-tools") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SettingsGroupLabel("HEALTH & CACHE TOOLS")
+                        SettingsGroup("HEALTH & CACHE TOOLS") {
                             SettingsActionRow(
                                 title = if (testingHealth) "Testing Bridge Connection…" else "Test Bridge Connection",
                                 subtitle = bridgeHealth ?: "Check Tailscale reachability & response latency",
-                                trailing = "Test ›",
+                                trailing = "Test",
                                 onClick = {
                                     if (!testingHealth) {
                                         testingHealth = true
@@ -510,8 +499,23 @@ fun SettingsScreen(
 @Composable
 private fun SettingsSectionHeader(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        Text(subtitle, color = Palette.mute, fontSize = 13.sp)
+        Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text(subtitle, color = Palette.mute, fontSize = 14.sp)
+    }
+}
+
+/** A Chillio/AnyTV-style group: small caps label, then rows in one rounded card split by hairlines. */
+@Composable
+private fun SettingsGroup(label: String?, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (label != null) SettingsGroupLabel(label)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0x22FFFFFF)),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) { content() }
     }
 }
 
@@ -571,8 +575,8 @@ private fun SettingsSidebarItem(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(icon, fontSize = 14.sp)
-                Text(label, color = fg, fontSize = 13.5.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium)
+                Text(icon, fontSize = 18.sp)
+                Text(label, color = fg, fontSize = 16.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium)
             }
             if (badge != null) {
                 Text(
@@ -594,44 +598,41 @@ private fun SettingsActionRow(
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RectangleShape
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x88141B29),
+            containerColor = Color(0xFF111826),
             contentColor = Color.White,
-            focusedContainerColor = Color(0xDD1E293B),
+            focusedContainerColor = Color(0xFF1E293B),
             focusedContentColor = Color.White,
-            pressedContainerColor = Color(0xDD1E293B),
+            pressedContainerColor = Color(0xFF1E293B),
             pressedContentColor = Color.White,
         ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 0.99f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x1EFFFFFF)), shape = shape),
+            border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
             focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape),
         ),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = Palette.mute, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = Palette.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 trailing,
-                color = if (focused) Color.Black else Palette.accent,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (focused) Palette.accent else Color(0x1FFFFFFF))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                color = if (focused) Color.White else Palette.mute,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
             )
+            Text("›", color = if (focused) Palette.accent else Palette.dim, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -643,38 +644,38 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onToggle: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RectangleShape
     Surface(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x88141B29),
+            containerColor = Color(0xFF111826),
             contentColor = Color.White,
-            focusedContainerColor = Color(0xDD1E293B),
+            focusedContainerColor = Color(0xFF1E293B),
             focusedContentColor = Color.White,
-            pressedContainerColor = Color(0xDD1E293B),
+            pressedContainerColor = Color(0xFF1E293B),
             pressedContentColor = Color.White,
         ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 0.99f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x1EFFFFFF)), shape = shape),
+            border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
             focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape),
         ),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = Palette.mute, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = Palette.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(
                 modifier = Modifier
-                    .width(42.dp)
-                    .height(22.dp)
+                    .width(50.dp)
+                    .height(28.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (checked) Palette.accent else Color(0x33FFFFFF))
                     .padding(3.dp),
@@ -682,7 +683,7 @@ private fun SettingsToggleRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(16.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
                         .background(Color.White),
                 )
