@@ -49,22 +49,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "7-5"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "5-1"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "2-4"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "5-3"
                 }
@@ -77,7 +73,29 @@
                 "displayName": "Middle Tennessee Blue Raiders",
                 "shortDisplayName": "MTSU",
                 "color": "036eb7"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 1
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 2
+                },
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 3
+                },
+                {
+                  "value": 3,
+                  "displayValue": "3",
+                  "period": 4
+                }
+              ]
             },
             {
               "id": "2026",
@@ -88,22 +106,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "7-5"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "3-3"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "4-4"
                 }
@@ -116,7 +130,95 @@
                 "displayName": "App State Mountaineers",
                 "shortDisplayName": "App State",
                 "color": "000000"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 10,
+                  "displayValue": "10",
+                  "period": 1
+                },
+                {
+                  "value": 21,
+                  "displayValue": "21",
+                  "period": 2
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 3
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 4
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Brooks Stadium (SC)",
+            "address": {
+              "city": "Conway",
+              "state": "SC",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "Myrtle Beach Bowl"
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "18/22, 243 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Malachi Singleton",
+                    "shortName": "M. Singleton"
+                  },
+                  "team": {
+                    "id": "2026"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "19 CAR, 94 YDS, 3 TD",
+                  "athlete": {
+                    "displayName": "Jaquari Lewis",
+                    "shortName": "J. Lewis"
+                  },
+                  "team": {
+                    "id": "2026"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "6 REC, 103 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Chris Lofton",
+                    "shortName": "C. Lofton"
+                  },
+                  "team": {
+                    "id": "2026"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -162,22 +264,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "10-3"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "5-1"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "4-1"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "5-0"
                 }
@@ -190,7 +288,29 @@
                 "displayName": "South Carolina State Bulldogs",
                 "shortDisplayName": "SC State",
                 "color": "7d1315"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 10,
+                  "displayValue": "10",
+                  "period": 1
+                },
+                {
+                  "value": 10,
+                  "displayValue": "10",
+                  "period": 2
+                },
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 3
+                },
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 4
+                }
+              ]
             },
             {
               "id": "2504",
@@ -201,22 +321,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "9-5"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "3-3"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "6-2"
                 }
@@ -229,7 +345,95 @@
                 "displayName": "Prairie View A&M Panthers",
                 "shortDisplayName": "Prairie View",
                 "color": "582c83"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 1
+                },
+                {
+                  "value": 17,
+                  "displayValue": "17",
+                  "period": 2
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 3
+                },
+                {
+                  "value": 13,
+                  "displayValue": "13",
+                  "period": 4
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Mercedes-Benz Stadium",
+            "address": {
+              "city": "Atlanta",
+              "state": "GA",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "Cricket Celebration Bowl"
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "26/45, 327 YDS, 3 TD, 3 INT",
+                  "athlete": {
+                    "displayName": "Keely Watson",
+                    "shortName": "K. Watson"
+                  },
+                  "team": {
+                    "id": "2569"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "3 CAR, 69 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Ky'Yon Harris",
+                    "shortName": "K. Harris"
+                  },
+                  "team": {
+                    "id": "2504"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "3 REC, 110 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "DJ Maultsby",
+                    "shortName": "D. Maultsby"
+                  },
+                  "team": {
+                    "id": "2569"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -275,22 +479,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "8-5"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "3-3"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "4-4"
                 }
@@ -303,7 +503,29 @@
                 "displayName": "Tulsa Golden Hurricane",
                 "shortDisplayName": "Tulsa",
                 "color": "003595"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 1
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 2
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 3
+                },
+                {
+                  "value": 8,
+                  "displayValue": "8",
+                  "period": 4
+                }
+              ]
             },
             {
               "id": "338",
@@ -314,22 +536,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "6-7"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "3-3"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "3-3"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "5-3"
                 }
@@ -342,7 +560,95 @@
                 "displayName": "Kennesaw State Owls",
                 "shortDisplayName": "Kennesaw St",
                 "color": "fdbb30"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 10,
+                  "displayValue": "10",
+                  "period": 1
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 2
+                },
+                {
+                  "value": 3,
+                  "displayValue": "3",
+                  "period": 3
+                },
+                {
+                  "value": 3,
+                  "displayValue": "3",
+                  "period": 4
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Cramton Bowl",
+            "address": {
+              "city": "Montgomery",
+              "state": "AL",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "IS4S Salute to Veterans Bowl"
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "38/47, 383 YDS, 2 TD",
+                  "athlete": {
+                    "displayName": "Landon Varnes",
+                    "shortName": "L. Varnes"
+                  },
+                  "team": {
+                    "id": "338"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "14 CAR, 78 YDS, 2 TD",
+                  "athlete": {
+                    "displayName": "Damari Alston",
+                    "shortName": "D. Alston"
+                  },
+                  "team": {
+                    "id": "202"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "11 REC, 121 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Dylan Gary",
+                    "shortName": "D. Gary"
+                  },
+                  "team": {
+                    "id": "338"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -388,22 +694,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "9-5"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "6-0"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "2-5"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "6-2"
                 }
@@ -416,7 +718,29 @@
                 "displayName": "North Texas Mean Green",
                 "shortDisplayName": "North Texas",
                 "color": "068f33"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 1
+                },
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 2
+                },
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 3
+                },
+                {
+                  "value": 16,
+                  "displayValue": "16",
+                  "period": 4
+                }
+              ]
             },
             {
               "id": "2084",
@@ -427,22 +751,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "9-5"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "5-1"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "4-2"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "7-1"
                 }
@@ -455,7 +775,95 @@
                 "displayName": "Buffalo Bulls",
                 "shortDisplayName": "Buffalo",
                 "color": "005bbb"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 3,
+                  "displayValue": "3",
+                  "period": 1
+                },
+                {
+                  "value": 17,
+                  "displayValue": "17",
+                  "period": 2
+                },
+                {
+                  "value": 9,
+                  "displayValue": "9",
+                  "period": 3
+                },
+                {
+                  "value": 6,
+                  "displayValue": "6",
+                  "period": 4
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Ford Center At The Star",
+            "address": {
+              "city": "Frisco",
+              "state": "TX",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "Frisco Football Classic"
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "24/40, 331 YDS, 2 TD, 3 INT",
+                  "athlete": {
+                    "displayName": "Tayven Jackson",
+                    "shortName": "T. Jackson"
+                  },
+                  "team": {
+                    "id": "249"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "16 CAR, 152 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Jahiem White",
+                    "shortName": "J. White"
+                  },
+                  "team": {
+                    "id": "249"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "6 REC, 138 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Baron Tipton",
+                    "shortName": "B. Tipton"
+                  },
+                  "team": {
+                    "id": "249"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -501,22 +909,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "7-6"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "2-4"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "3-4"
                 }
@@ -529,7 +933,29 @@
                 "displayName": "Fresno State Bulldogs",
                 "shortDisplayName": "Fresno St",
                 "color": "b1102b"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 1
+                },
+                {
+                  "value": 10,
+                  "displayValue": "10",
+                  "period": 2
+                },
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 3
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 4
+                }
+              ]
             },
             {
               "id": "6",
@@ -540,22 +966,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "7-6"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "5-1"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "2-4"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "5-3"
                 }
@@ -568,7 +990,94 @@
                 "displayName": "South Alabama Jaguars",
                 "shortDisplayName": "South Alabama",
                 "color": "00205b"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 1
+                },
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 2
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 3
+                },
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 4
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Hiram Bithorn Stadium",
+            "address": {
+              "city": "San Juan",
+              "country": "Puerto Rico"
+            }
+          },
+          "notes": [
+            {
+              "headline": "TransPerfect San Juan Bowl"
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "19/37, 263 YDS, 1 TD, 1 INT",
+                  "athlete": {
+                    "displayName": "Bishop Davenport",
+                    "shortName": "B. Davenport"
+                  },
+                  "team": {
+                    "id": "6"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "18 CAR, 95 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Bryson Donelson",
+                    "shortName": "B. Donelson"
+                  },
+                  "team": {
+                    "id": "278"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "5 REC, 124 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Anthony Eager",
+                    "shortName": "A. Eager"
+                  },
+                  "team": {
+                    "id": "6"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -614,22 +1123,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "11-2"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "8-0"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "3-2"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "7-2"
                 }
@@ -642,7 +1147,29 @@
                 "displayName": "BYU Cougars",
                 "shortDisplayName": "BYU",
                 "color": "0047ba"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 1
+                },
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 2
+                },
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 3
+                },
+                {
+                  "value": 3,
+                  "displayValue": "3",
+                  "period": 4
+                }
+              ]
             },
             {
               "id": "84",
@@ -653,22 +1180,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "11-3"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "7-1"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "3-2"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "7-2"
                 }
@@ -681,7 +1204,95 @@
                 "displayName": "Indiana Hoosiers",
                 "shortDisplayName": "Indiana",
                 "color": "970310"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 1
+                },
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 2
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 3
+                },
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 4
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "LaVell Edwards Stadium",
+            "address": {
+              "city": "Provo",
+              "state": "UT",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "College Football Playoff First Round Game"
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "16/24, 224 YDS, 2 TD, 2 INT",
+                  "athlete": {
+                    "displayName": "Josh Hoover",
+                    "shortName": "J. Hoover"
+                  },
+                  "team": {
+                    "id": "84"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "17 CAR, 81 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Lee Beebe Jr.",
+                    "shortName": "L. Beebe Jr."
+                  },
+                  "team": {
+                    "id": "84"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "6 REC, 116 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Charlie Becker",
+                    "shortName": "C. Becker"
+                  },
+                  "team": {
+                    "id": "84"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -727,22 +1338,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "10-3"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "5-2"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "4-1"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "6-3"
                 }
@@ -755,7 +1362,29 @@
                 "displayName": "Alabama Crimson Tide",
                 "shortDisplayName": "Alabama",
                 "color": "9e1b32"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 6,
+                  "displayValue": "6",
+                  "period": 1
+                },
+                {
+                  "value": 7,
+                  "displayValue": "7",
+                  "period": 2
+                },
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 3
+                },
+                {
+                  "value": 10,
+                  "displayValue": "10",
+                  "period": 4
+                }
+              ]
             },
             {
               "id": "2132",
@@ -766,22 +1395,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "6-7"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "6-1"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "0-5"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "3-6"
                 }
@@ -794,7 +1419,95 @@
                 "displayName": "Cincinnati Bearcats",
                 "shortDisplayName": "Cincinnati",
                 "color": "000000"
-              }
+              },
+              "linescores": [
+                {
+                  "value": 0,
+                  "displayValue": "0",
+                  "period": 1
+                },
+                {
+                  "value": 3,
+                  "displayValue": "3",
+                  "period": 2
+                },
+                {
+                  "value": 14,
+                  "displayValue": "14",
+                  "period": 3
+                },
+                {
+                  "value": 10,
+                  "displayValue": "10",
+                  "period": 4
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Raymond James Stadium",
+            "address": {
+              "city": "Tampa",
+              "state": "FL",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "Union Home Mortgage Gasparilla Bowl"
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "23/33, 263 YDS, 4 TD",
+                  "athlete": {
+                    "displayName": "Keelon Russell",
+                    "shortName": "K. Russell"
+                  },
+                  "team": {
+                    "id": "333"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "20 CAR, 146 YDS, 1 TD",
+                  "athlete": {
+                    "displayName": "Cole Tabb",
+                    "shortName": "C. Tabb"
+                  },
+                  "team": {
+                    "id": "2132"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "8 REC, 142 YDS",
+                  "athlete": {
+                    "displayName": "Rico Scott",
+                    "shortName": "R. Scott"
+                  },
+                  "team": {
+                    "id": "333"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -840,22 +1553,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "7-5"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "6-1"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "1-4"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "5-2"
                 }
@@ -868,7 +1577,60 @@
                 "displayName": "Texas State Bobcats",
                 "shortDisplayName": "Texas St",
                 "color": "501214"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "235/349, 3018 YDS, 26 TD, 7 INT",
+                      "athlete": {
+                        "displayName": "Brad Jackson",
+                        "shortName": "B. Jackson"
+                      },
+                      "team": {
+                        "id": "326"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "212 CAR, 1428 YDS, 7 TD",
+                      "athlete": {
+                        "displayName": "Torrance Burgess Jr.",
+                        "shortName": "T. Burgess Jr."
+                      },
+                      "team": {
+                        "id": "326"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "52 REC, 714 YDS, 6 TD",
+                      "athlete": {
+                        "displayName": "Beau Sparks",
+                        "shortName": "B. Sparks"
+                      },
+                      "team": {
+                        "id": "326"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "2711",
@@ -879,22 +1641,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "8-4"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "6-2"
                 }
@@ -907,7 +1665,132 @@
                 "displayName": "Western Michigan Broncos",
                 "shortDisplayName": "W Michigan",
                 "color": "532e1f"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "157/249, 1766 YDS, 13 TD, 5 INT",
+                      "athlete": {
+                        "displayName": "Broc Lowry",
+                        "shortName": "B. Lowry"
+                      },
+                      "team": {
+                        "id": "2711"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "206 CAR, 1098 YDS, 14 TD",
+                      "athlete": {
+                        "displayName": "Jalen Buckley",
+                        "shortName": "J. Buckley"
+                      },
+                      "team": {
+                        "id": "2711"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "38 REC, 589 YDS, 3 TD",
+                      "athlete": {
+                        "displayName": "Aveion Chenault",
+                        "shortName": "A. Chenault"
+                      },
+                      "team": {
+                        "id": "2711"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Albertsons Stadium",
+            "address": {
+              "city": "Boise",
+              "state": "ID",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "Famous Idaho Potato Bowl"
+            }
+          ],
+          "odds": [
+            {
+              "details": "TXST -14.5",
+              "overUnder": 59.5
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "3018 YDS, 26 TD, 7 INT",
+                  "athlete": {
+                    "displayName": "Brad Jackson",
+                    "shortName": "B. Jackson"
+                  },
+                  "team": {
+                    "id": "326"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "212 CAR, 1428 YDS, 7 TD",
+                  "athlete": {
+                    "displayName": "Torrance Burgess Jr.",
+                    "shortName": "T. Burgess Jr."
+                  },
+                  "team": {
+                    "id": "326"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "52 REC, 714 YDS, 6 TD",
+                  "athlete": {
+                    "displayName": "Beau Sparks",
+                    "shortName": "B. Sparks"
+                  },
+                  "team": {
+                    "id": "326"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -953,22 +1836,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "8-4"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "6-2"
                 }
@@ -981,7 +1860,60 @@
                 "displayName": "Miami (OH) RedHawks",
                 "shortDisplayName": "Miami OH",
                 "color": "c41230"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "65/103, 1121 YDS, 7 TD, 1 INT",
+                      "athlete": {
+                        "displayName": "David McComb",
+                        "shortName": "D. McComb"
+                      },
+                      "team": {
+                        "id": "193"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "123 CAR, 578 YDS, 4 TD",
+                      "athlete": {
+                        "displayName": "Rodney Nelson",
+                        "shortName": "R. Nelson"
+                      },
+                      "team": {
+                        "id": "193"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "35 REC, 629 YDS, 2 TD",
+                      "athlete": {
+                        "displayName": "Maleek Huggins",
+                        "shortName": "M. Huggins"
+                      },
+                      "team": {
+                        "id": "193"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "48",
@@ -992,22 +1924,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "6-6"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "2-4"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "4-4"
                 }
@@ -1020,7 +1948,131 @@
                 "displayName": "Delaware Blue Hens",
                 "shortDisplayName": "Delaware",
                 "color": "00539f"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "234/341, 2795 YDS, 23 TD, 5 INT",
+                      "athlete": {
+                        "displayName": "Nick Minicucci",
+                        "shortName": "N. Minicucci"
+                      },
+                      "team": {
+                        "id": "48"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "111 CAR, 541 YDS, 3 TD",
+                      "athlete": {
+                        "displayName": "Jo Silver",
+                        "shortName": "J. Silver"
+                      },
+                      "team": {
+                        "id": "48"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "71 REC, 863 YDS, 5 TD",
+                      "athlete": {
+                        "displayName": "Sean Wilson",
+                        "shortName": "S. Wilson"
+                      },
+                      "team": {
+                        "id": "48"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Juan Ramón Loubriel Stadium",
+            "address": {
+              "city": "Bayamon",
+              "country": "Puerto Rico"
+            }
+          },
+          "notes": [
+            {
+              "headline": "Sanders Grossman Law Puerto Rico Bowl"
+            }
+          ],
+          "odds": [
+            {
+              "details": "DEL -2.5",
+              "overUnder": 55.5
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "2795 YDS, 23 TD, 5 INT",
+                  "athlete": {
+                    "displayName": "Nick Minicucci",
+                    "shortName": "N. Minicucci"
+                  },
+                  "team": {
+                    "id": "48"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "123 CAR, 578 YDS, 4 TD",
+                  "athlete": {
+                    "displayName": "Rodney Nelson",
+                    "shortName": "R. Nelson"
+                  },
+                  "team": {
+                    "id": "193"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "71 REC, 863 YDS, 5 TD",
+                  "athlete": {
+                    "displayName": "Sean Wilson",
+                    "shortName": "S. Wilson"
+                  },
+                  "team": {
+                    "id": "48"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -1066,22 +2118,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "9-4"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "5-2"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "7-1"
                 }
@@ -1094,7 +2142,60 @@
                 "displayName": "Georgia Southern Eagles",
                 "shortDisplayName": "GA Southern",
                 "color": "041e42"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "283/408, 3110 YDS, 22 TD, 4 INT",
+                      "athlete": {
+                        "displayName": "Max Johnson",
+                        "shortName": "M. Johnson"
+                      },
+                      "team": {
+                        "id": "290"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "62 CAR, 386 YDS, 7 TD",
+                      "athlete": {
+                        "displayName": "Weston Bryan",
+                        "shortName": "W. Bryan"
+                      },
+                      "team": {
+                        "id": "290"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "61 REC, 864 YDS, 8 TD",
+                      "athlete": {
+                        "displayName": "Alex Taylor",
+                        "shortName": "A. Taylor"
+                      },
+                      "team": {
+                        "id": "290"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "2649",
@@ -1105,22 +2206,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "11-2"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "6-1"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "4-1"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "7-1"
                 }
@@ -1133,7 +2230,132 @@
                 "displayName": "Toledo Rockets",
                 "shortDisplayName": "Toledo",
                 "color": "0b2240"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "253/388, 3153 YDS, 22 TD, 4 INT",
+                      "athlete": {
+                        "displayName": "John Alan Richter",
+                        "shortName": "J. Richter"
+                      },
+                      "team": {
+                        "id": "2649"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "190 CAR, 1021 YDS, 10 TD",
+                      "athlete": {
+                        "displayName": "CJ Miller",
+                        "shortName": "C. Miller"
+                      },
+                      "team": {
+                        "id": "2649"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "62 REC, 923 YDS, 9 TD",
+                      "athlete": {
+                        "displayName": "Adjatay Dabbs",
+                        "shortName": "A. Dabbs"
+                      },
+                      "team": {
+                        "id": "2649"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Acrisure Bounce House",
+            "address": {
+              "city": "Orlando",
+              "state": "FL",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "StaffDNA Cure Bowl"
+            }
+          ],
+          "odds": [
+            {
+              "details": "GASO -10.5",
+              "overUnder": 53.5
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "3153 YDS, 22 TD, 4 INT",
+                  "athlete": {
+                    "displayName": "John Alan Richter",
+                    "shortName": "J. Richter"
+                  },
+                  "team": {
+                    "id": "2649"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "190 CAR, 1021 YDS, 10 TD",
+                  "athlete": {
+                    "displayName": "CJ Miller",
+                    "shortName": "C. Miller"
+                  },
+                  "team": {
+                    "id": "2649"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "62 REC, 923 YDS, 9 TD",
+                  "athlete": {
+                    "displayName": "Adjatay Dabbs",
+                    "shortName": "A. Dabbs"
+                  },
+                  "team": {
+                    "id": "2649"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -1179,22 +2401,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "8-4"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "4-3"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "4-1"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "5-4"
                 }
@@ -1207,7 +2425,60 @@
                 "displayName": "Washington Huskies",
                 "shortDisplayName": "Washington",
                 "color": "33006f"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "216/333, 2452 YDS, 17 TD, 5 INT",
+                      "athlete": {
+                        "displayName": "Demond Williams Jr.",
+                        "shortName": "D. Williams Jr."
+                      },
+                      "team": {
+                        "id": "264"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "105 CAR, 389 YDS, 4 TD",
+                      "athlete": {
+                        "displayName": "Demond Williams Jr.",
+                        "shortName": "D. Williams Jr."
+                      },
+                      "team": {
+                        "id": "264"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "68 REC, 1057 YDS, 6 TD",
+                      "athlete": {
+                        "displayName": "Chris Lawson",
+                        "shortName": "C. Lawson"
+                      },
+                      "team": {
+                        "id": "264"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "9",
@@ -1218,22 +2489,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "6-6"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "4-2"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "1-4"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "4-5"
                 }
@@ -1246,7 +2513,132 @@
                 "displayName": "Arizona State Sun Devils",
                 "shortDisplayName": "Arizona St",
                 "color": "ffc627"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "105/173, 1360 YDS, 13 TD, 5 INT",
+                      "athlete": {
+                        "displayName": "Cutter Boley",
+                        "shortName": "C. Boley"
+                      },
+                      "team": {
+                        "id": "9"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "158 CAR, 833 YDS, 8 TD",
+                      "athlete": {
+                        "displayName": "Cardae Mack",
+                        "shortName": "C. Mack"
+                      },
+                      "team": {
+                        "id": "9"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "82 REC, 1332 YDS, 13 TD",
+                      "athlete": {
+                        "displayName": "Reed Harris",
+                        "shortName": "R. Harris"
+                      },
+                      "team": {
+                        "id": "9"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Independence Stadium",
+            "address": {
+              "city": "Shreveport",
+              "state": "LA",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "Radiance Technologies Independence Bowl"
+            }
+          ],
+          "odds": [
+            {
+              "details": "WASH -9.5",
+              "overUnder": 49.5
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "2452 YDS, 17 TD, 5 INT",
+                  "athlete": {
+                    "displayName": "Demond Williams Jr.",
+                    "shortName": "D. Williams Jr."
+                  },
+                  "team": {
+                    "id": "264"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "158 CAR, 833 YDS, 8 TD",
+                  "athlete": {
+                    "displayName": "Cardae Mack",
+                    "shortName": "C. Mack"
+                  },
+                  "team": {
+                    "id": "9"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "82 REC, 1332 YDS, 13 TD",
+                  "athlete": {
+                    "displayName": "Reed Harris",
+                    "shortName": "R. Harris"
+                  },
+                  "team": {
+                    "id": "9"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -1292,22 +2684,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "10-3"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "6-0"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "4-3"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "7-1"
                 }
@@ -1320,7 +2708,60 @@
                 "displayName": "Jacksonville State Gamecocks",
                 "shortDisplayName": "Jax State",
                 "color": "cc0000"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "241/355, 2852 YDS, 19 TD, 9 INT",
+                      "athlete": {
+                        "displayName": "Caden Creel",
+                        "shortName": "C. Creel"
+                      },
+                      "team": {
+                        "id": "55"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "193 CAR, 1003 YDS, 11 TD",
+                      "athlete": {
+                        "displayName": "Caden Creel",
+                        "shortName": "C. Creel"
+                      },
+                      "team": {
+                        "id": "55"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "36 REC, 724 YDS, 5 TD",
+                      "athlete": {
+                        "displayName": "Deondre Johnson",
+                        "shortName": "D. Johnson"
+                      },
+                      "team": {
+                        "id": "55"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "309",
@@ -1331,22 +2772,18 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "9-3"
                 },
                 {
-                  "name": "Home",
                   "type": "homerecord",
                   "summary": "6-0"
                 },
                 {
-                  "name": "Away",
                   "type": "awayrecord",
                   "summary": "3-3"
                 },
                 {
-                  "name": "vs. Conf.",
                   "type": "vsconf",
                   "summary": "6-2"
                 }
@@ -1359,7 +2796,132 @@
                 "displayName": "Louisiana Ragin' Cajuns",
                 "shortDisplayName": "Louisiana",
                 "color": "ce181e"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "passingLeader",
+                  "displayName": "Passing Leader",
+                  "shortDisplayName": "PASS",
+                  "leaders": [
+                    {
+                      "displayValue": "173/259, 2006 YDS, 13 TD, 6 INT",
+                      "athlete": {
+                        "displayName": "Lunch Winfield",
+                        "shortName": "L. Winfield"
+                      },
+                      "team": {
+                        "id": "309"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rushingLeader",
+                  "displayName": "Rushing Leader",
+                  "shortDisplayName": "RUSH",
+                  "leaders": [
+                    {
+                      "displayValue": "91 CAR, 699 YDS, 9 TD",
+                      "athlete": {
+                        "displayName": "JJ Garner",
+                        "shortName": "J. Garner"
+                      },
+                      "team": {
+                        "id": "309"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "receivingLeader",
+                  "displayName": "Receiving Leader",
+                  "shortDisplayName": "REC",
+                  "leaders": [
+                    {
+                      "displayValue": "22 REC, 432 YDS, 3 TD",
+                      "athlete": {
+                        "displayName": "KeDarius Wade",
+                        "shortName": "K. Wade"
+                      },
+                      "team": {
+                        "id": "309"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Caesars Superdome",
+            "address": {
+              "city": "New Orleans",
+              "state": "LA",
+              "country": "USA"
+            }
+          },
+          "notes": [
+            {
+              "headline": "AWM New Orleans Bowl"
+            }
+          ],
+          "odds": [
+            {
+              "details": "UL -3",
+              "overUnder": 49.5
+            }
+          ],
+          "leaders": [
+            {
+              "name": "passingYards",
+              "displayName": "Passing Leader",
+              "shortDisplayName": "PASS",
+              "leaders": [
+                {
+                  "displayValue": "2852 YDS, 19 TD, 9 INT",
+                  "athlete": {
+                    "displayName": "Caden Creel",
+                    "shortName": "C. Creel"
+                  },
+                  "team": {
+                    "id": "55"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "rushingYards",
+              "displayName": "Rushing Leader",
+              "shortDisplayName": "RUSH",
+              "leaders": [
+                {
+                  "displayValue": "193 CAR, 1003 YDS, 11 TD",
+                  "athlete": {
+                    "displayName": "Caden Creel",
+                    "shortName": "C. Creel"
+                  },
+                  "team": {
+                    "id": "55"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "receivingYards",
+              "displayName": "Receiving Leader",
+              "shortDisplayName": "REC",
+              "leaders": [
+                {
+                  "displayValue": "36 REC, 724 YDS, 5 TD",
+                  "athlete": {
+                    "displayName": "Deondre Johnson",
+                    "shortName": "D. Johnson"
+                  },
+                  "team": {
+                    "id": "55"
+                  }
+                }
+              ]
             }
           ]
         }

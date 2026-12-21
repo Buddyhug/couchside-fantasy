@@ -361,10 +361,12 @@ export class LiveHub {
   }
 
   /** The games as the feed or a replay has them now. Sends what changed. */
-  setGames(games: readonly Game[]): void {
+  setGames(read: readonly Game[]): void {
     const before = new Map(this.games.map((g) => [g.id, g]));
+    this.deps.sports?.push('nfl', nflSportsGames(read));
+    // Records and leaders are for the Sports tab's game page; `game` messages stay as they were.
+    const games = read.map(({ extras: _extras, ...game }): Game => game);
     this.games = [...games];
-    this.deps.sports?.push('nfl', nflSportsGames(games));
     const ids = new Set(games.map((g) => g.id));
     // The feed moved on to another week: start every device over.
     const newWeek = [...before.keys()].some((id) => !ids.has(id));

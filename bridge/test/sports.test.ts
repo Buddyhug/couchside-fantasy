@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { normalizeEspnScoreboard } from '../src/feed/espn.js';
 import type { Game } from '../src/feed/types.js';
 import { LiveHub, type Peer } from '../src/live/hub.js';
 import { Replay } from '../src/replay/player.js';
@@ -119,6 +120,57 @@ describe("ESPN's scoreboards for other leagues", () => {
       ['ok', 'nba', 200],
       ['failed', 'nhl', 503],
     ]);
+  });
+});
+
+describe("a game's page", () => {
+  const read = (name: string, league: SportsLeagueId) => normalizeSportsScoreboard(fixture(name), league).games;
+
+  it('has the season leaders, line and venue before a real NBA game', () => {
+    const game = read('nba-2026-12-21.json', 'nba')[0]!;
+    expect(game).toMatchObject({ venue: 'Spectrum Center, Charlotte', line: 'PHI -1.5', overUnder: 214.5 });
+    expect(game.leaders).toHaveLength(6);
+    expect(game.leaders).toContainEqual({ team: 'away', label: 'PPG', name: 'T. Maxey', stat: '24.5' });
+    expect(game.home.periods).toBeUndefined();
+  });
+
+  it("has each quarter's points and the game's own leaders once a real bowl game is on, and no line", () => {
+    const game = read('ncaaf-2026-12-21.json', 'ncaaf').find((g) => g.status === 'live')!;
+    expect(game.note).toBe('Myrtle Beach Bowl');
+    expect(game.away.periods).toEqual([10, 21, 7, 7]);
+    expect(game.home.periods).toEqual([0, 7, 0, 3]);
+    expect(game.leaders).toContainEqual({ team: 'away', label: 'PASS', name: 'M. Singleton', stat: '18/22, 243 YDS, 1 TD' });
+    expect(game.line).toBeUndefined();
+  });
+
+  it("puts tonight's numbers before the season's when ESPN lists both", () => {
+    const leader = (name: string, displayValue: string) => ({ name, shortDisplayName: name, leaders: [{ displayValue, athlete: { shortName: 'T. Maxey' } }] });
+    const body = structuredClone(fixture('nba-2026-12-21.json')) as { events: any[] };
+    const c = body.events[0].competitions[0];
+    c.status.type.state = 'in';
+    c.competitors[0].leaders = [leader('pointsPerGame', '24.5'), leader('points', '31'), leader('rating', '40')];
+    c.competitors[1].leaders = [];
+    const [game] = normalizeSportsScoreboard(body, 'nba').games;
+    expect(game!.leaders!.map((l) => l.stat)).toEqual(['31']);
+  });
+
+  it('leaves out what it cannot read, and keeps the game', () => {
+    const body = structuredClone(fixture('nba-2026-12-21.json')) as { events: any[] };
+    const c = body.events[0].competitions[0];
+    Object.assign(c, { venue: 'here', notes: 3, odds: [null], leaders: 'x' });
+    c.competitors[0].leaders = [{ leaders: [] }, 7];
+    c.competitors[1].leaders = null;
+    const { games, skipped } = normalizeSportsScoreboard(body, 'nba');
+    expect(skipped).toBe(0);
+    for (const field of ['venue', 'note', 'line', 'leaders'] as const) expect(games[0]![field]).toBeUndefined();
+  });
+
+  it('is there for the NFL too', () => {
+    // College football's answer has the NFL's format, less the week.
+    const { games } = normalizeEspnScoreboard({ ...(fixture('ncaaf-2026-12-21.json') as object), week: { number: 16 } });
+    const live = nflSportsGames(games).find((g) => g.status === 'live')!;
+    expect(live).toMatchObject({ note: 'Myrtle Beach Bowl', home: { record: '7-5', periods: [0, 7, 0, 3] } });
+    expect(live.leaders).toHaveLength(3);
   });
 });
 

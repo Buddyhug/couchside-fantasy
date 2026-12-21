@@ -17,6 +17,11 @@ const minAtNe = {
   away: { abbr: 'MIN', name: 'Vikings' },
 };
 
+/** A game without what only the Sports tab's game page shows, which sports.test.ts covers. */
+function played({ extras: _extras, ...game }: Game): Game {
+  return game;
+}
+
 function one(game: FakeGame): Game {
   const { games } = normalizeEspnScoreboard(espnBoard([game]));
   expect(games).toHaveLength(1);
@@ -27,7 +32,7 @@ describe('normalizeEspnScoreboard on real answers', () => {
   it('reads a live game: score, quarter, clock, who has the ball, down, distance and spot', () => {
     const { games, skipped } = normalizeEspnScoreboard(fixture('espn-scoreboard-live.json'));
     expect(skipped).toBe(0);
-    expect(games[0]).toEqual({
+    expect(played(games[0]!)).toEqual({
       ...minAtNe,
       status: 'live',
       quarter: 2,
@@ -45,7 +50,7 @@ describe('normalizeEspnScoreboard on real answers', () => {
   it("ignores ESPN's red-zone flag while the teams line up for a kickoff", () => {
     // NE has just kicked a field goal. ESPN sends down -1, the ball at the 35, and isRedZone: true.
     const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-kickoff.json'));
-    expect(games[0]).toEqual({
+    expect(played(games[0]!)).toEqual({
       ...minAtNe,
       status: 'live',
       quarter: 2,
@@ -59,7 +64,7 @@ describe('normalizeEspnScoreboard on real answers', () => {
 
   it('reads a drive in the red zone', () => {
     const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-redzone.json'));
-    expect(games[0]).toEqual({
+    expect(played(games[0]!)).toEqual({
       ...minAtNe,
       status: 'live',
       quarter: 3,
@@ -76,17 +81,17 @@ describe('normalizeEspnScoreboard on real answers', () => {
 
   it('reads halftime without a clock, a ball or a down', () => {
     const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-half.json'));
-    expect(games[0]).toEqual({ ...minAtNe, status: 'half', quarter: 2, redZone: false, homeScore: 3, awayScore: 0 });
+    expect(played(games[0]!)).toEqual({ ...minAtNe, status: 'half', quarter: 2, redZone: false, homeScore: 3, awayScore: 0 });
   });
 
   it('reads the final score', () => {
     const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-final.json'));
-    expect(games[0]).toEqual({ ...minAtNe, status: 'final', quarter: 4, redZone: false, homeScore: 9, awayScore: 10 });
+    expect(played(games[0]!)).toEqual({ ...minAtNe, status: 'final', quarter: 4, redZone: false, homeScore: 9, awayScore: 10 });
   });
 
   it('reads a scheduled game as teams and kickoff only', () => {
     const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-live.json'));
-    expect(games[1]).toEqual({
+    expect(played(games[1]!)).toEqual({
       id: '401873119',
       week: 14,
       kickoff: '2026-12-13T18:00:00.000Z',

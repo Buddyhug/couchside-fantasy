@@ -47,17 +47,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "12-19-6"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "6-13-2"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "6-6-4"
                 }
@@ -70,7 +67,60 @@
                 "displayName": "Toronto Maple Leafs",
                 "shortDisplayName": "Maple Leafs",
                 "color": "003e7e"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "16",
+                      "athlete": {
+                        "displayName": "Auston Matthews",
+                        "shortName": "A. Matthews"
+                      },
+                      "team": {
+                        "id": "21"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "22",
+                      "athlete": {
+                        "displayName": "Auston Matthews",
+                        "shortName": "A. Matthews"
+                      },
+                      "team": {
+                        "id": "21"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "38",
+                      "athlete": {
+                        "displayName": "Auston Matthews",
+                        "shortName": "A. Matthews"
+                      },
+                      "team": {
+                        "id": "21"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "23",
@@ -81,17 +131,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "18-15-0"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "9-9-0"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "9-6-0"
                 }
@@ -104,7 +151,74 @@
                 "displayName": "Washington Capitals",
                 "shortDisplayName": "Capitals",
                 "color": "d71830"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "16",
+                      "athlete": {
+                        "displayName": "Alex Tuch",
+                        "shortName": "A. Tuch"
+                      },
+                      "team": {
+                        "id": "23"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "19",
+                      "athlete": {
+                        "displayName": "Cole Hutson",
+                        "shortName": "C. Hutson"
+                      },
+                      "team": {
+                        "id": "23"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "33",
+                      "athlete": {
+                        "displayName": "Cole Hutson",
+                        "shortName": "C. Hutson"
+                      },
+                      "team": {
+                        "id": "23"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Scotiabank Arena",
+            "address": {
+              "city": "Toronto",
+              "state": "ON",
+              "country": "Canada"
+            }
+          },
+          "odds": [
+            {
+              "details": "WSH -148",
+              "overUnder": 6.5
             }
           ]
         }
@@ -163,17 +277,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "21-10-5"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "10-4-0"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "11-6-5"
                 }
@@ -186,7 +297,60 @@
                 "displayName": "Florida Panthers",
                 "shortDisplayName": "Panthers",
                 "color": "e51937"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "17",
+                      "athlete": {
+                        "displayName": "Brady Tkachuk",
+                        "shortName": "B. Tkachuk"
+                      },
+                      "team": {
+                        "id": "26"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "33",
+                      "athlete": {
+                        "displayName": "Matthew Tkachuk",
+                        "shortName": "M. Tkachuk"
+                      },
+                      "team": {
+                        "id": "26"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "42",
+                      "athlete": {
+                        "displayName": "Matthew Tkachuk",
+                        "shortName": "M. Tkachuk"
+                      },
+                      "team": {
+                        "id": "26"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "19",
@@ -197,17 +361,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "19-14-4"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "12-6-2"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "7-8-2"
                 }
@@ -220,7 +381,74 @@
                 "displayName": "St. Louis Blues",
                 "shortDisplayName": "Blues",
                 "color": "0070b9"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "20",
+                      "athlete": {
+                        "displayName": "Jimmy Snuggerud",
+                        "shortName": "J. Snuggerud"
+                      },
+                      "team": {
+                        "id": "19"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "32",
+                      "athlete": {
+                        "displayName": "Robert Thomas",
+                        "shortName": "R. Thomas"
+                      },
+                      "team": {
+                        "id": "19"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "39",
+                      "athlete": {
+                        "displayName": "Robert Thomas",
+                        "shortName": "R. Thomas"
+                      },
+                      "team": {
+                        "id": "19"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Amerant Bank Arena",
+            "address": {
+              "city": "Sunrise",
+              "state": "FL",
+              "country": "USA"
+            }
+          },
+          "odds": [
+            {
+              "details": "FLA -218",
+              "overUnder": 6.5
             }
           ]
         }
@@ -278,17 +506,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "15-17-6"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "9-7-3"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "6-10-3"
                 }
@@ -301,7 +526,60 @@
                 "displayName": "Philadelphia Flyers",
                 "shortDisplayName": "Flyers",
                 "color": "fe5823"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "16",
+                      "athlete": {
+                        "displayName": "Matvei Michkov",
+                        "shortName": "M. Michkov"
+                      },
+                      "team": {
+                        "id": "15"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "19",
+                      "athlete": {
+                        "displayName": "Jamie Drysdale",
+                        "shortName": "J. Drysdale"
+                      },
+                      "team": {
+                        "id": "15"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "27",
+                      "athlete": {
+                        "displayName": "Matvei Michkov",
+                        "shortName": "M. Michkov"
+                      },
+                      "team": {
+                        "id": "15"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "29",
@@ -312,17 +590,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "16-17-1"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "9-9-1"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "7-8-0"
                 }
@@ -335,7 +610,74 @@
                 "displayName": "Columbus Blue Jackets",
                 "shortDisplayName": "Blue Jackets",
                 "color": "002d62"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "10",
+                      "athlete": {
+                        "displayName": "Kent Johnson",
+                        "shortName": "K. Johnson"
+                      },
+                      "team": {
+                        "id": "29"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "23",
+                      "athlete": {
+                        "displayName": "Zach Werenski",
+                        "shortName": "Z. Werenski"
+                      },
+                      "team": {
+                        "id": "29"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "32",
+                      "athlete": {
+                        "displayName": "Zach Werenski",
+                        "shortName": "Z. Werenski"
+                      },
+                      "team": {
+                        "id": "29"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Xfinity Mobile Arena",
+            "address": {
+              "city": "Philadelphia",
+              "state": "PA",
+              "country": "USA"
+            }
+          },
+          "odds": [
+            {
+              "details": "CBJ -112",
+              "overUnder": 5.5
             }
           ]
         }
@@ -388,17 +730,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "7-29-2"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "2-15-0"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "5-14-2"
                 }
@@ -411,7 +750,60 @@
                 "displayName": "Vancouver Canucks",
                 "shortDisplayName": "Canucks",
                 "color": "003e7e"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "10",
+                      "athlete": {
+                        "displayName": "Jonathan Lekkerimaki",
+                        "shortName": "J. Lekkerimaki"
+                      },
+                      "team": {
+                        "id": "22"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "23",
+                      "athlete": {
+                        "displayName": "Brock Boeser",
+                        "shortName": "B. Boeser"
+                      },
+                      "team": {
+                        "id": "22"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "31",
+                      "athlete": {
+                        "displayName": "Brock Boeser",
+                        "shortName": "B. Boeser"
+                      },
+                      "team": {
+                        "id": "22"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "129764",
@@ -422,17 +814,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "20-13-5"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "10-3-3"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "10-10-2"
                 }
@@ -445,7 +834,74 @@
                 "displayName": "Utah Mammoth",
                 "shortDisplayName": "Mammoth",
                 "color": "000000"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "18",
+                      "athlete": {
+                        "displayName": "Logan Cooley",
+                        "shortName": "L. Cooley"
+                      },
+                      "team": {
+                        "id": "129764"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "31",
+                      "athlete": {
+                        "displayName": "Clayton Keller",
+                        "shortName": "C. Keller"
+                      },
+                      "team": {
+                        "id": "129764"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "39",
+                      "athlete": {
+                        "displayName": "Clayton Keller",
+                        "shortName": "C. Keller"
+                      },
+                      "team": {
+                        "id": "129764"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rogers Arena",
+            "address": {
+              "city": "Vancouver",
+              "state": "BC",
+              "country": "Canada"
+            }
+          },
+          "odds": [
+            {
+              "details": "UTAH -290",
+              "overUnder": 6.5
             }
           ]
         }
@@ -503,17 +959,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "19-8-9"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "10-4-5"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "9-4-4"
                 }
@@ -526,7 +979,60 @@
                 "displayName": "Vegas Golden Knights",
                 "shortDisplayName": "Golden Knights",
                 "color": "344043"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "13",
+                      "athlete": {
+                        "displayName": "Jack Eichel",
+                        "shortName": "J. Eichel"
+                      },
+                      "team": {
+                        "id": "37"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "34",
+                      "athlete": {
+                        "displayName": "Mitch Marner",
+                        "shortName": "M. Marner"
+                      },
+                      "team": {
+                        "id": "37"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "43",
+                      "athlete": {
+                        "displayName": "Jack Eichel",
+                        "shortName": "J. Eichel"
+                      },
+                      "team": {
+                        "id": "37"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "7",
@@ -537,17 +1043,14 @@
               },
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "27-5-3"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "13-2-2"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "14-3-1"
                 }
@@ -560,7 +1063,74 @@
                 "displayName": "Carolina Hurricanes",
                 "shortDisplayName": "Hurricanes",
                 "color": "e30426"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "goals",
+                  "displayName": "Goals",
+                  "shortDisplayName": "Goals",
+                  "leaders": [
+                    {
+                      "displayValue": "19",
+                      "athlete": {
+                        "displayName": "Sebastian Aho",
+                        "shortName": "S. Aho"
+                      },
+                      "team": {
+                        "id": "7"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assists",
+                  "displayName": "Assists",
+                  "shortDisplayName": "Assists",
+                  "leaders": [
+                    {
+                      "displayValue": "28",
+                      "athlete": {
+                        "displayName": "Sebastian Aho",
+                        "shortName": "S. Aho"
+                      },
+                      "team": {
+                        "id": "7"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "points",
+                  "displayName": "Points",
+                  "shortDisplayName": "Points",
+                  "leaders": [
+                    {
+                      "displayValue": "47",
+                      "athlete": {
+                        "displayName": "Sebastian Aho",
+                        "shortName": "S. Aho"
+                      },
+                      "team": {
+                        "id": "7"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "T-Mobile Arena",
+            "address": {
+              "city": "Las Vegas",
+              "state": "NV",
+              "country": "USA"
+            }
+          },
+          "odds": [
+            {
+              "details": "CAR -162",
+              "overUnder": 6.5
             }
           ]
         }

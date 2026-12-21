@@ -33,7 +33,19 @@ export type SportsGame = {
   redZone?: boolean;
   /** Football only: "3rd & 7 at KC 18". */
   downDistance?: string;
+  /** "Spectrum Center, Charlotte". */
+  venue?: string;
+  /** What the game is, when ESPN says: "Myrtle Beach Bowl". */
+  note?: string;
+  /** Up to three per team: the season's before the start, the game's once ESPN has them. */
+  leaders?: SportsLeader[];
+  /** The betting line and total, before the start only. TVs show them only when the viewer turns lines on. */
+  line?: string;
+  overUnder?: number;
 };
+
+/** One of a game's top players, as ESPN lists them: "PASS", "M. Singleton", "18/22, 243 YDS, 1 TD". */
+export type SportsLeader = { team: 'home' | 'away'; label: string; name: string; stat: string };
 
 export type SportsStatus = 'pre' | 'live' | 'half' | 'final' | 'postponed';
 
@@ -51,6 +63,8 @@ export type SportsTeam = {
   rank?: number;
   /** Season record, like "40-35". */
   record?: string;
+  /** Points in each period so far, first to last. */
+  periods?: number[];
   /** Team color as six hex digits, no #. */
   color?: string;
 };

@@ -204,10 +204,16 @@ type SportsGame = {
   broadcasts: { name: string; market: 'national' | 'home' | 'away' }[]; // as ESPN names the networks ("NBA TV", "FanDuel SN FL")
   neutralSite?: true;
   possession?: 'home' | 'away'; redZone?: boolean; downDistance?: string; // football, while live ("3rd & 7 at KC 18")
+  venue?: string;           // "Spectrum Center, Charlotte"
+  note?: string;            // what the game is: "Myrtle Beach Bowl"
+  leaders?: { team: 'home' | 'away'; label: string; name: string; stat: string }[]; // up to 3 a team: the season's before the start, the game's once ESPN has them
+  line?: string; overUnder?: number; // "PHI -1.5" and 214.5, before the start only; shown only when the viewer turns lines on
 };
 
-type SportsTeam = { id: string; abbr: string; name: string; displayName: string; location?: string; score: number; rank?: number; record?: string; color?: string };
+type SportsTeam = { id: string; abbr: string; name: string; displayName: string; location?: string; score: number; rank?: number; record?: string; color?: string; periods?: number[] }; // periods: points in each one so far
 ```
+
+`venue` to `periods` are for a game's page, and each is left out when ESPN doesn't send it or sends it in a shape the bridge doesn't know (bridge/src/sports/extras.ts). The NFL's games have them too, here only: `game` and `snapshot` messages don't.
 
 NFL games carry the game feed's ids (the `Game` ids), no broadcasts and no ranks; their channels are in `matches`, as always.
 

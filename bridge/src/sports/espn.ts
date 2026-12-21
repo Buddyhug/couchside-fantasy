@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sportsExtras } from './extras.js';
 import { scoreboardUrl, SPORTS_LEAGUES, type SportsLeagueId } from './leagues.js';
 import type { Broadcast, SportsFeed, SportsGame, SportsStatus, SportsTeam } from './types.js';
 
@@ -65,6 +66,10 @@ const event = z.object({
         neutralSite: z.boolean().optional(),
         broadcasts: z.array(broadcast).optional().catch(undefined),
         situation: situation.optional().catch(undefined),
+        odds: z
+          .array(z.object({ details: z.string().optional(), overUnder: z.number().optional() }))
+          .optional()
+          .catch(undefined),
       }),
     )
     .min(1),
@@ -88,14 +93,14 @@ export function normalizeSportsScoreboard(body: unknown, league: SportsLeagueId)
   let skipped = 0;
   for (const raw of board.data.events) {
     const parsed = event.safeParse(raw);
-    const game = parsed.success ? toGame(parsed.data, league) : null;
+    const game = parsed.success ? toGame(parsed.data, league, raw) : null;
     if (game) games.push(game);
     else skipped++;
   }
   return { games, skipped };
 }
 
-function toGame(e: EspnEvent, league: SportsLeagueId): SportsGame | null {
+function toGame(e: EspnEvent, league: SportsLeagueId, raw: unknown): SportsGame | null {
   const c = e.competitions[0];
   const home = c?.competitors.find((x) => x.homeAway === 'home');
   const away = c?.competitors.find((x) => x.homeAway === 'away');
@@ -132,6 +137,19 @@ function toGame(e: EspnEvent, league: SportsLeagueId): SportsGame | null {
     }
     game.redZone = s.isRedZone === true && down !== undefined;
   }
+
+  const odds = c.odds?.[0];
+  if (gameStatus === 'pre' && odds) {
+    const line = odds.details?.trim();
+    if (line) game.line = line;
+    if (odds.overUnder !== undefined) game.overUnder = odds.overUnder;
+  }
+  const extras = sportsExtras(raw);
+  if (extras.venue) game.venue = extras.venue;
+  if (extras.note) game.note = extras.note;
+  if (extras.leaders) game.leaders = extras.leaders;
+  if (gameStatus !== 'pre' && extras.home.periods) game.home.periods = extras.home.periods;
+  if (gameStatus !== 'pre' && extras.away.periods) game.away.periods = extras.away.periods;
   return game;
 }
 

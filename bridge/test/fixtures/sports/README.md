@@ -18,6 +18,10 @@ league, account or source is in them.
 | `nba-live-edited.json` | The Mar 31 answer with one game in the 3rd, one at halftime, one to come, and one broken event | **Hand-edited** from the real one: statuses and scores changed |
 | `football-live-edited.json` | A ranked team in the red zone (3rd & 7), a kickoff (down -1, must not count as red zone), a postponed game | **Hand-edited** from the real football answer |
 
+The three Dec 21 captures also keep what a game's page shows: venue, notes, odds, records,
+scores by period and each category's first leader. No basketball or hockey game was on
+then, so where ESPN lists those leaders during a game is an assumption.
+
 The hand-edited ones follow ESPN's live shapes as the NFL adapter (src/feed/espn.ts) has
 seen them on real Sundays. The Dec 21 captures confirmed the shapes (every event parsed).
 Replace the hand-edited ones with real captures of halftime and a red-zone drive when there are some:
