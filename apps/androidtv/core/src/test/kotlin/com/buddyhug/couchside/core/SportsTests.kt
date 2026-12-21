@@ -15,6 +15,7 @@ import com.buddyhug.couchside.core.sports.SportsGamePage
 import com.buddyhug.couchside.core.sports.SportsLeague
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsState
+import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.SportsStatus
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.sports.SportsTeam
@@ -369,5 +370,27 @@ class SportsFollowsTests {
         assertNull(SportsFollows.kickoff(started, started, setOf(cha), emptyList(), now))
         assertNull(SportsFollows.kickoff(null, started, setOf(cha), emptyList(), now))
         assertNull(SportsFollows.kickoff(before, started, setOf("nba:ZZZ"), emptyList(), now))
+    }
+}
+
+class SportsStandingsTests {
+    private val nba = SportsStandings.decode(Fixture.text("protocol/sports-standings-nba.json"))!!
+
+    @Test
+    fun `reads the bridge's standings`() {
+        assertEquals("NBA", nba.label)
+        assertEquals(listOf("W", "L", "PCT", "GB", "L10", "STRK"), nba.groups.first().columns)
+        assertEquals("BOS", nba.groups.first().rows.first().abbr)
+        assertNull(SportsStandings.decode("<html>"))
+    }
+
+    @Test
+    fun `a followed team's table comes first, and a hidden team's record is blank`() {
+        val tv = nba.forTv(followed = setOf("nba:SA"), hidden = setOf("nba:BOS"))
+        assertEquals("Western Conference", tv.groups.first().name)
+        val east = tv.groups.last()
+        assertTrue(east.rows.first { it.abbr == "BOS" }.cells.all { it.isEmpty() })
+        assertEquals("19", east.rows.first { it.abbr == "PHI" }.cells.first())
+        assertEquals(nba, nba.forTv(setOf("nhl:BOS"), emptySet()))
     }
 }

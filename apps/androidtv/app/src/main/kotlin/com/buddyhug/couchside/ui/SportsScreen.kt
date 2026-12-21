@@ -93,6 +93,7 @@ fun SportsScreen(
     val fantasyState by fantasy.store.state.collectAsState()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<SportsRow?>(null) }
+    var standingsOpen by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     /** Games picked for Multiview, by row key, in the order picked. At most [MULTIVIEW_MAX]. */
     var picks by remember { mutableStateOf(emptyList<String>()) }
@@ -209,6 +210,11 @@ fun SportsScreen(
                             }
                         }
                     }
+                    item("standings") {
+                        FocusSurface(onClick = { standingsOpen = true }, shape = RoundedCornerShape(999.dp)) {
+                            Text("Standings", color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        }
+                    }
                 }
                 if (view.stale.isNotEmpty()) {
                     Banner("Scores may be behind for ${view.stale.joinToString(", ")}: the bridge can't reach ESPN right now.")
@@ -252,6 +258,18 @@ fun SportsScreen(
                 }
             }
         }
+    }
+
+    if (standingsOpen && sports.leagues.isNotEmpty()) {
+        SportsStandingsDialog(
+            leagues = sports.leagues.map { it.league to it.label },
+            initial = selected?.takeIf { id -> sports.leagues.any { it.league == id } } ?: sports.leagues.first().league,
+            followed = settings.followedTeams,
+            hidden = hidden,
+            load = fantasy::sportsStandings,
+            onFollow = fantasy::toggleFollowedTeam,
+            onDismiss = { standingsOpen = false },
+        )
     }
 
     picking?.let { opened ->

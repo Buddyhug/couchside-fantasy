@@ -17,6 +17,7 @@ import { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SportsBoard } from './sports/board.js';
 import { EspnSportsFeed } from './sports/espn.js';
 import type { SportsLeagueId } from './sports/leagues.js';
+import { StandingsBook } from './sports/standings.js';
 import type { SportsGame } from './sports/types.js';
 import { matchSportsGames } from './match/sports.js';
 
@@ -133,6 +134,7 @@ const bridge = await buildBridge({
   ...(market ? { homeMarket: market } : {}),
   overrides: replay ? new MemoryOverrides() : undefined,
   sports,
+  ...(replay ? {} : { standings: new StandingsBook() }),
 });
 const { app } = bridge;
 live = bridge.live;

@@ -7,6 +7,7 @@ import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
+import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.TeamSpoilers
@@ -390,6 +391,21 @@ class FantasyModel(
         } ?: return false
         leagues.forEach(sports::apply)
         return true
+    }
+
+    /** A Sports tab league's standings from the bridge, paired or not. Null when it gave none (an older bridge doesn't have them). */
+    suspend fun sportsStandings(league: String): SportsStandings? {
+        val base = bridge ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "sports/standings").newBuilder().addQueryParameter("league", league).build()
+                http.newCall(Request.Builder().url(url).build()).execute().use { res ->
+                    if (res.isSuccessful) SportsStandings.decode(res.body.string()) else null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     /** Fetches league standings & weekly matchups from the bridge. */

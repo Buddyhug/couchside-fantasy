@@ -225,6 +225,18 @@ Every other league's channels come in its own `matches`, the same `ChannelMatch`
 
 A match needs 3, as for the NFL. Confidence for listings and event channels is the score over 6. The NFL's matcher now also turns down programs that say another sport (NHL, NBA, MLB, soccer and the like), so a hockey "Panthers at Jets" isn't taken for football. Live guides keep listings about any Sports tab league besides the NFL's (a day of sports listings, not the whole guide).
 
+**Standings:** `GET /sports/standings?league=nba` answers any TV, paired or not, with ESPN's public standings, read when asked and kept 15 minutes (older ones stand in while ESPN fails; `updatedAt` says from when):
+
+```ts
+type SportsStandings = {
+  league: SportsLeague['league']; label: string; season?: string; // "2026-27"
+  groups: { name: string; columns: string[]; rows: { id: string; abbr: string; name: string; cells: string[] }[] }[];
+  updatedAt: string;
+};
+```
+
+Each group is a table to print as it is: `name` is "AFC East" or "Eastern Conference", `columns` are the headings for that sport ("W", "L", "PCT", "GB"…), and every row has a cell for each, "–" when ESPN gave none. Rows come best first. The NFL, NHL and MLB come by division, the NBA and colleges by conference. 400 for a league the tab doesn't have, 404 on a replay, 502 `espn_unavailable` when ESPN has given nothing yet.
+
 `npm run record-sports` records these scoreboards for replay (`npm run dev -- --replay FILE` serves them, on the recording's clock), and `--once` saves each league's answer as a fixture.
 
 ## Multiple teams
