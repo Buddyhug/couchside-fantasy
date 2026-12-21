@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sportsExtras } from './extras.js';
+import { sportsExtras, teamLook } from './extras.js';
 import { scoreboardUrl, SPORTS_LEAGUES, type SportsLeagueId } from './leagues.js';
 import type { Broadcast, SportsFeed, SportsGame, SportsStatus, SportsTeam } from './types.js';
 
@@ -19,6 +19,7 @@ const team = z.object({
   name: z.string().optional(),
   location: z.string().optional(),
   color: z.string().optional(),
+  logo: z.string().optional().catch(undefined),
 });
 
 const competitor = z.object({
@@ -181,7 +182,7 @@ function teamOf(c: z.infer<typeof competitor>): SportsTeam {
   if (rank !== undefined && rank >= 1 && rank <= 25) out.rank = rank;
   const record = c.records?.find((r) => r.type === 'total')?.summary ?? c.records?.[0]?.summary;
   if (record) out.record = record;
-  if (t.color && /^[0-9a-fA-F]{6}$/.test(t.color)) out.color = t.color.toLowerCase();
+  Object.assign(out, teamLook(t));
   return out;
 }
 

@@ -14,7 +14,7 @@ export type SportsExtras = {
   home: SideExtras;
   away: SideExtras;
 };
-export type SideExtras = { record?: string; periods?: number[] };
+export type SideExtras = { record?: string; periods?: number[]; color?: string; logo?: string };
 
 const LEADERS_PER_TEAM = 3;
 
@@ -41,7 +41,7 @@ const categories = z
 
 const side = z.object({
   homeAway: z.enum(['home', 'away']),
-  team: z.object({ id: z.string() }),
+  team: z.object({ id: z.string(), color: z.string().optional().catch(undefined), logo: z.string().optional().catch(undefined) }),
   records: z
     .array(z.object({ type: z.string().optional(), summary: z.string().optional() }))
     .optional()
@@ -66,6 +66,20 @@ const event = z.object({
     .min(1),
 });
 
+/** ESPN's picture host. TVs load a logo straight from its link, so no other address is passed on. */
+const LOGO_HOST = 'a.espncdn.com';
+
+/** A team's color and logo, each only when it's in the shape TVs expect. */
+export function teamLook(team: { color?: string | undefined; logo?: string | undefined }): { color?: string; logo?: string } {
+  const out: { color?: string; logo?: string } = {};
+  if (team.color && /^[0-9a-fA-F]{6}$/.test(team.color)) out.color = team.color.toLowerCase();
+  if (team.logo && URL.canParse(team.logo)) {
+    const url = new URL(team.logo);
+    if (url.protocol === 'https:' && url.host === LOGO_HOST) out.logo = url.href;
+  }
+  return out;
+}
+
 export function sportsExtras(raw: unknown): SportsExtras {
   const out: SportsExtras = { home: {}, away: {} };
   const parsed = event.safeParse(raw);
@@ -79,6 +93,7 @@ export function sportsExtras(raw: unknown): SportsExtras {
   for (const s of c.competitors) {
     const record = s.records?.find((r) => r.type === 'total')?.summary ?? s.records?.[0]?.summary;
     if (record) out[s.homeAway].record = record;
+    Object.assign(out[s.homeAway], teamLook(s.team));
     if (s.linescores?.length) out[s.homeAway].periods = s.linescores.map((l) => l.value);
 
     // A team's own leaders, else the game's leaders who play for it (football, once it's on).

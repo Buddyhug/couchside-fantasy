@@ -67,6 +67,8 @@ export type SportsTeam = {
   periods?: number[];
   /** Team color as six hex digits, no #. */
   color?: string;
+  /** The team's logo on ESPN's picture host, always https. */
+  logo?: string;
 };
 
 export type Broadcast = { name: string; market: 'national' | 'home' | 'away' };

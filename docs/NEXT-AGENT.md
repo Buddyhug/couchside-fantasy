@@ -93,7 +93,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `feat/sports-channels-on-tv` | Sports tab: the Shield finds games' channels on its own sources | Claude ("Review and improve the Sports tab plan") | CI, merges on green |
+| `feat/sports-logos-days` | Sports tab look, 1 of 2: the bridge sends team logos (and the NFL's colors) on `SportsTeam` | Claude ("Review and improve the Sports tab plan") | CI, merges on green |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge, now done (#131, #133, #135, #136, #137): 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 
