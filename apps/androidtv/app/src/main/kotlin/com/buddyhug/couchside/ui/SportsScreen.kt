@@ -51,6 +51,12 @@ import java.time.ZoneId
 private val OPP = Color(0xFFFF8FA3)
 private val SECTION = Color(0xFF9AA8BE)
 
+/** The 2×2 Live Multiview's tiles. A source's own stream limit can lower it when it opens. */
+private const val MULTIVIEW_MAX = 4
+
+private fun com.buddyhug.couchside.core.sports.SportsView.rowByKey(key: String): SportsRow? =
+    (listOfNotNull(spotlight) + live + upcoming + finals).firstOrNull { it.key == key }
+
 /**
  * The Sports tab (step 4 of the Sports tab plan, design/ Sports tab mockup): every game today
  * in the leagues the bridge serves, ranked by what's at stake for the followed teams. The
@@ -71,6 +77,8 @@ fun SportsScreen(
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<SportsRow?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    /** Games picked for Multiview, by row key, in the order picked. At most [MULTIVIEW_MAX]. */
+    var picks by remember { mutableStateOf(emptyList<String>()) }
     val scope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
 
@@ -80,6 +88,8 @@ fun SportsScreen(
     val view = remember(sports, cards, fantasyState.matches, selected) {
         SportsBoard.view(sports, cards, fantasyState.matches, selected)
     }
+    /** Every league's games, for Multiview picks made under another league's button. */
+    val everything = remember(sports, cards, fantasyState.matches) { SportsBoard.view(sports, cards, fantasyState.matches) }
 
     /** Plays [row]'s channel, [first] when given, with its other channels on the same source a press of up or down away. */
     fun watch(row: SportsRow, first: ChannelMatch? = null) {
@@ -97,6 +107,41 @@ fun SportsScreen(
             val channels: List<LiveChannel> = found.filter { it.first.id == source.id }.map { it.second }.distinctBy { it.id }
             notice = null
             navigator.push(Screen.Player(source.id, channels, 0, onChannel = {}))
+        }
+    }
+
+    /** Adds [row] to the Multiview picks, or takes it off. */
+    fun togglePick(row: SportsRow) {
+        picks = when {
+            row.key in picks -> picks - row.key
+            row.channels.isEmpty() -> {
+                notice = "No channel on your sources shows ${SportsBoard.scoreLine(row.game)}, so it can't go in Multiview."
+                picks
+            }
+            picks.size >= MULTIVIEW_MAX -> {
+                notice = "Multiview shows up to $MULTIVIEW_MAX games. Take one off first."
+                picks
+            }
+            else -> picks + row.key
+        }
+    }
+
+    /** Opens the 2×2 Live Multiview with each picked game's best channel on one source. */
+    fun openMultiview() {
+        val rows = picks.mapNotNull { key -> everything.rowByKey(key) }
+        if (rows.isEmpty()) return
+        scope.launch {
+            val found = rows.mapNotNull { row -> row.channels.firstNotNullOfOrNull { model.resolveMatch(it) } }
+            if (found.isEmpty()) {
+                notice = "Couldn't find the picked games' channels on your sources."
+                return@launch
+            }
+            // The player plays one source: the one most picked games are on.
+            val sourceId = found.groupingBy { it.first.id }.eachCount().maxBy { it.value }.key
+            val channels = found.filter { it.first.id == sourceId }.map { it.second }.distinctBy { it.id }
+            val left = rows.size - channels.size
+            notice = if (left > 0) "$left picked game${if (left == 1) " is" else "s are"} on another source and left out of Multiview." else null
+            navigator.push(Screen.Player(sourceId, channels, 0, onChannel = {}, multiview = channels.size >= 2))
         }
     }
 
@@ -133,26 +178,36 @@ fun SportsScreen(
                     Banner("Scores may be behind for ${view.stale.joinToString(", ")}: the bridge can't reach ESPN right now.")
                 }
                 notice?.let { Banner(it) }
+                if (picks.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${picks.size} game${if (picks.size == 1) "" else "s"} picked for Multiview",
+                            color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                        ActionButton(if (picks.size >= 2) "Open Multiview" else "Watch", { openMultiview() }, primary = true)
+                        ActionButton("Clear", { picks = emptyList() })
+                    }
+                }
                 if (view.isEmpty) {
                     SportsEmpty("No games today", "Nothing is on or coming up in ${view.pills.firstOrNull { it.league == selected }?.label ?: "these leagues"} today.")
                 } else {
                     Row(Modifier.weight(1.15f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Box(Modifier.weight(1.3f)) {
-                            view.spotlight?.let { Spotlight(it, zone, onWatch = { watch(it) }, onPick = { picking = it }) }
+                            view.spotlight?.let { Spotlight(it, zone, picked = it.key in picks, onWatch = { watch(it) }, onPick = { picking = it }, onMultiview = { togglePick(it) }) }
                         }
                         Panel("Live now", Modifier.weight(1f)) {
                             if (view.live.isEmpty()) {
                                 item("none") { Text("Nothing else is on right now.", color = Palette.mute, fontSize = 13.sp) }
                             }
-                            items(view.live, key = { it.key }) { row -> GameRow(row, zone, onWatch = { watch(row) }, onPick = { picking = row }) }
+                            items(view.live, key = { it.key }) { row -> GameRow(row, zone, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
                         }
                     }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Panel("Coming up", Modifier.weight(1.3f)) {
-                            items(view.upcoming, key = { it.key }) { row -> GameRow(row, zone, onWatch = { watch(row) }, onPick = { picking = row }) }
+                            items(view.upcoming, key = { it.key }) { row -> GameRow(row, zone, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
                         }
                         Panel("Finals", Modifier.weight(1f)) {
-                            items(view.finals, key = { it.key }) { row -> GameRow(row, zone, onWatch = { watch(row) }, onPick = { picking = row }) }
+                            items(view.finals, key = { it.key }) { row -> GameRow(row, zone, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
                         }
                     }
                 }
@@ -232,7 +287,7 @@ private fun Tag(text: String, color: Color) {
 }
 
 @Composable
-private fun Spotlight(row: SportsRow, zone: ZoneId, onWatch: () -> Unit, onPick: () -> Unit) {
+private fun Spotlight(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
     val game = row.game
     Column(
         Modifier
@@ -266,6 +321,7 @@ private fun Spotlight(row: SportsRow, zone: ZoneId, onWatch: () -> Unit, onPick:
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionButton("▶ Watch", onWatch, primary = true, enabled = row.channels.isNotEmpty())
             ActionButton("Pick channel", onPick, enabled = row.channels.isNotEmpty())
+            ActionButton(if (picked) "✓ In Multiview" else "Add to Multiview", onMultiview, enabled = row.channels.isNotEmpty())
         }
     }
 }
@@ -293,11 +349,17 @@ private fun PlayersLine(prefix: String, names: List<String>, color: Color) {
     )
 }
 
-/** One game: OK plays it, holding OK picks its channel. */
+/** One game: OK plays it, holding OK picks its channel, pressing OK twice adds it to Multiview or takes it off. */
 @Composable
-private fun GameRow(row: SportsRow, zone: ZoneId, onWatch: () -> Unit, onPick: () -> Unit) {
+private fun GameRow(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
     val game = row.game
-    FocusSurface(onClick = onWatch, onLongClick = onPick, modifier = Modifier.fillMaxWidth()) { focused ->
+    FocusSurface(
+        onClick = onWatch,
+        onLongClick = onPick,
+        onDoubleClick = onMultiview,
+        color = if (picked) Palette.accent2.copy(alpha = 0.16f) else Palette.panel,
+        modifier = Modifier.fillMaxWidth(),
+    ) { focused ->
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(row.leagueLabel.take(6), color = Palette.mute, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(44.dp), maxLines = 1)
             Column(Modifier.weight(1f)) {
@@ -308,8 +370,11 @@ private fun GameRow(row: SportsRow, zone: ZoneId, onWatch: () -> Unit, onPick: (
                     color = Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (picked) Tag("MULTIVIEW", Palette.accent2)
             Tags(row)
-            if (focused && row.channels.size > 1) Text("Hold OK: channels", color = Palette.dim, fontSize = 10.sp)
+            if (focused && row.channels.isNotEmpty()) {
+                Text(if (picked) "OK twice: take off" else "OK twice: Multiview", color = Palette.mute, fontSize = 10.sp)
+            }
         }
     }
 }

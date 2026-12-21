@@ -90,12 +90,17 @@ sealed interface Screen {
         internal val results: MutableState<SearchResults?> = mutableStateOf(null)
     }
 
-    /** Plays [channels] from [index]. Up and down move through them; [onChannel] hears each one. */
+    /**
+     * Plays [channels] from [index]. Up and down move through them; [onChannel] hears each one.
+     * [multiview]: opens straight into the 2×2 Live Multiview with the first channels as its tiles,
+     * as the Sports tab does for the games picked on it.
+     */
     class Player(
         val sourceId: String,
         val channels: List<LiveChannel>,
         val index: Int,
         val onChannel: (String) -> Unit,
+        val multiview: Boolean = false,
     ) : Screen
 
     class EnterText(val entry: TextEntry) : Screen
