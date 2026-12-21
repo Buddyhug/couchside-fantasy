@@ -438,7 +438,6 @@ describe('GET /sports and /health', () => {
     const sports = new SportsBoard({ leagues: ['nba'], feed });
     const app = await buildApp({ config: PAIRING_CONFIG, db, now: clock.now, sports });
     try {
-      expect((await app.inject({ method: 'GET', url: '/sports' })).statusCode).toBe(401);
       const res = await app.inject({ method: 'GET', url: '/sports', headers: { authorization: `Bearer ${device.deviceToken}` } });
       expect(res.statusCode).toBe(200);
       expect(res.json().leagues.map((l: SportsLeagueState) => [l.league, l.games.length])).toEqual([
@@ -447,6 +446,31 @@ describe('GET /sports and /health', () => {
       ]);
       const health = (await app.inject({ method: 'GET', url: '/health' })).json();
       expect(health.sports).toEqual({ nfl: 'pushed', nba: 'ok' });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("answers a TV that isn't paired with the scores but no channels", async () => {
+    const clock = testClock();
+    const db = memoryDb();
+    const device = pairedDevice(db, clock.now, (async () => new Response('{}')) as unknown as typeof fetch);
+    const { feed } = scriptedFeed({ nba: [[game('1', 'pre')]] });
+    const sports = new SportsBoard({
+      leagues: ['nba'],
+      feed,
+      matcher: (_id, list) => list.map((g) => ({ gameId: g.id, sourceId: 'src', channelId: 'c1', channelName: 'Private Channel', confidence: 0.9, isManual: false })),
+    });
+    const app = await buildApp({ config: PAIRING_CONFIG, db, now: clock.now, sports });
+    try {
+      const open = await app.inject({ method: 'GET', url: '/sports' });
+      expect(open.statusCode).toBe(200);
+      const nba = open.json().leagues.find((l: SportsLeagueState) => l.league === 'nba');
+      expect(nba.games).toHaveLength(1);
+      expect(nba.matches).toEqual([]);
+      expect(open.body).not.toContain('Private Channel');
+      const paired = await app.inject({ method: 'GET', url: '/sports', headers: { authorization: `Bearer ${device.deviceToken}` } });
+      expect(paired.json().leagues.find((l: SportsLeagueState) => l.league === 'nba').matches).toHaveLength(1);
     } finally {
       await app.close();
     }

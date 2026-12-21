@@ -3,6 +3,7 @@ package com.buddyhug.couchside.fantasy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.BridgeFailover
 import com.buddyhug.couchside.core.fantasy.BridgeHttp
@@ -355,6 +356,28 @@ class FantasyModel(
     fun setGameDayMode(enabled: Boolean) {
         setSpoilerShield(enabled)
         setAutoFollow(enabled)
+    }
+
+    /**
+     * Reads the Sports tab's scores with `GET /sports`, for a TV that has a bridge address but
+     * isn't paired, so it has no socket to send them. The bridge answers it without channels.
+     * False when there's no bridge or it didn't answer.
+     */
+    suspend fun refreshSportsWithoutPairing(): Boolean {
+        val base = bridge ?: return false
+        val leagues = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(BridgeHttp.endpoint(base, "sports")).build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@withContext null
+                    Sports.decodeLeagues(res.body.string())
+                }
+            } catch (_: Exception) {
+                null
+            }
+        } ?: return false
+        leagues.forEach(sports::apply)
+        return true
     }
 
     /** Fetches league standings & weekly matchups from the bridge. */

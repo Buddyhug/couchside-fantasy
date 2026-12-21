@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import com.buddyhug.couchside.core.sports.SportsStatus
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
@@ -52,6 +54,7 @@ private val OPP = Color(0xFFFF8FA3)
 private val SECTION = Color(0xFF9AA8BE)
 
 /** The 2×2 Live Multiview's tiles. A source's own stream limit can lower it when it opens. */
+private const val UNPAIRED_REFRESH_MS = 30_000L
 private const val MULTIVIEW_MAX = 4
 
 private fun com.buddyhug.couchside.core.sports.SportsView.rowByKey(key: String): SportsRow? =
@@ -81,6 +84,19 @@ fun SportsScreen(
     var picks by remember { mutableStateOf(emptyList<String>()) }
     val scope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
+    val bridgeAddress = fantasy.bridge?.toString()
+    /** Whether the last `GET /sports` worked, for a TV with a bridge address that isn't paired. Null before the first. */
+    var openRead by remember { mutableStateOf<Boolean?>(null) }
+
+    // A paired TV gets its scores on the bridge's socket. One that isn't paired yet has no socket,
+    // so it reads the scores (no channels) every 30 seconds while the tab is open.
+    LaunchedEffect(fantasy.paired, bridgeAddress) {
+        if (fantasy.paired || bridgeAddress == null) return@LaunchedEffect
+        while (true) {
+            openRead = fantasy.refreshSportsWithoutPairing()
+            delay(UNPAIRED_REFRESH_MS)
+        }
+    }
 
     val cards = remember(fantasyState.games, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey) {
         FantasyGuide.cards(fantasyState.games.values, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey)
@@ -147,9 +163,15 @@ fun SportsScreen(
 
     Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp, bottom = 24.dp)) {
         when {
-            !fantasy.paired -> SportsEmpty(
+            !fantasy.paired && bridgeAddress == null -> SportsEmpty(
                 "Every game today, with your fantasy players first",
-                "The Sports tab reads its games from your Couchside bridge. Pair this TV with it in Settings.",
+                "The Sports tab reads its games from your Couchside bridge. Add the bridge's address in Settings, then pair this TV for channels and your fantasy players.",
+                action = "Open Settings" to onOpenSettings,
+                modifier = Modifier.remembersFocus(focus, tabKey),
+            )
+            !fantasy.paired && openRead == false && sports.leagues.isEmpty() -> SportsEmpty(
+                "Can't get scores from the bridge yet",
+                "This TV isn't paired, and the bridge at $bridgeAddress didn't answer with scores. Check that it's running and up to date, or pair this TV in Settings.",
                 action = "Open Settings" to onOpenSettings,
                 modifier = Modifier.remembersFocus(focus, tabKey),
             )
@@ -176,6 +198,9 @@ fun SportsScreen(
                 }
                 if (view.stale.isNotEmpty()) {
                     Banner("Scores may be behind for ${view.stale.joinToString(", ")}: the bridge can't reach ESPN right now.")
+                }
+                if (!fantasy.paired) {
+                    Banner("Scores only for now. Pair this TV in Settings to get each game's channels and your fantasy players first.")
                 }
                 notice?.let { Banner(it) }
                 if (picks.isNotEmpty()) {
