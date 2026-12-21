@@ -113,6 +113,7 @@ import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.GameReminders
+import com.buddyhug.couchside.core.fantasy.GameSheet
 import com.buddyhug.couchside.core.fantasy.MultiviewLayout
 import com.buddyhug.couchside.core.fantasy.MultiviewLayouts
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
@@ -138,6 +139,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.time.Instant
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** The player's menus: the info panel's own, and the lists it opens. */
@@ -380,6 +382,7 @@ fun PlayerScreen(
     var espnManage by remember { mutableStateOf<EspnLeagues?>(null) }
     var toastSpotPicker by remember { mutableStateOf(false) }
     var insightsOpen by remember { mutableStateOf(false) }
+    var gameSheetOpen by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
@@ -478,6 +481,7 @@ fun PlayerScreen(
             return@BackHandler
         }
         when {
+            gameSheetOpen -> gameSheetOpen = false
             insightsOpen -> insightsOpen = false
             liveMultiviewOpen -> liveMultiviewOpen = false
             overlay && moving -> moving = false
@@ -701,6 +705,14 @@ fun PlayerScreen(
                         menus = emptyList()
                     }
                 }
+            } ?: emptyList()).toTypedArray(),
+            *(gameOnScreen?.let {
+                listOf(
+                    MenuAction("📊 Game stats (score, key plays, your players)") {
+                        menus = emptyList()
+                        gameSheetOpen = true
+                    },
+                )
             } ?: emptyList()).toTypedArray(),
             MenuAction("⏪ Instant replay (−15s)") {
                 menus = emptyList()
@@ -1663,6 +1675,15 @@ fun PlayerScreen(
             onDismiss = { toastSpotPicker = false },
             focused = ToastSpot.entries.indexOf(settings.toastSpot).coerceAtLeast(0),
         )
+    }
+
+    if (gameSheetOpen) {
+        val sheet = gameOnScreen?.let { GameSheet.build(fantasyState, it, minute, ZoneId.systemDefault(), settings.showLines) }
+        if (sheet == null) {
+            LaunchedEffect(Unit) { gameSheetOpen = false }
+        } else {
+            GameSheetOverlay(sheet, title = "Game stats")
+        }
     }
 
     if (insightsOpen) {
