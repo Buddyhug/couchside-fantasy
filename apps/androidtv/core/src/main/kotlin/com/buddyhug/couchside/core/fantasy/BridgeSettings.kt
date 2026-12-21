@@ -8,6 +8,11 @@ import kotlinx.serialization.json.Json
 data class BridgeSettings(
     /** As typed, such as "http://192.168.1.20:8787". */
     val address: String? = null,
+    /**
+     * A second address for the same bridge, tried when [address] can't be reached, such as the
+     * bridge's Tailscale address while away from home. The TV goes back to [address] when it answers.
+     */
+    val fallbackAddress: String? = null,
     /** This TV's sign-in at the bridge, from pairing. Never shown or logged. */
     val deviceToken: String? = null,
     val layout: OverlayLayout = OverlayLayout.Overlay,

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.sports.SportsStore
+import com.buddyhug.couchside.core.fantasy.BridgeFailover
 import com.buddyhug.couchside.core.fantasy.BridgeHttp
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.fantasy.BridgeLink
@@ -120,6 +121,8 @@ class FantasyModel(
     /** For sockets: no read timeout, since the bridge can be quiet for minutes, but pings to notice a dead line. */
     private val sockets = http.newBuilder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
+        // Short, so a home address that can't be reached from away gives way to the fallback quickly.
+        .connectTimeout(8, TimeUnit.SECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
         .build()
 
@@ -137,9 +140,24 @@ class FantasyModel(
     private var retry: Job? = null
     private var failures = 0
 
-    val bridge: HttpUrl? get() = settings.address?.let(BridgeHttp::address)
+    private val failover = BridgeFailover()
+    private var probe: Job? = null
+
+    /** The bridge's addresses: the main one, then the fallback when there is one. */
+    private val addresses: List<HttpUrl> get() = BridgeFailover.addresses(settings.address, settings.fallbackAddress)
+
+    /** True while the TV is using the fallback address because the main one can't be reached. */
+    var onFallback by mutableStateOf(false)
+        private set
+
+    /** The address in use now: the main one, or the fallback while the main one can't be reached. */
+    val bridge: HttpUrl? get() = failover.active(addresses)
 
     val paired: Boolean get() = bridge != null && settings.deviceToken != null
+
+    private fun syncFallbackFlag() {
+        onFallback = failover.onFallback && addresses.size > 1
+    }
 
     /** Couchside is on screen: connect, if paired. */
     fun start() {
@@ -297,15 +315,24 @@ class FantasyModel(
         refreshCommissionerPolls()
     }
 
-    /** Pings the bridge's `/health` endpoint and returns a human-readable status + latency. */
+    /** Pings each address's `/health` endpoint and returns a human-readable status + latency. */
     suspend fun testBridgeHealth(): String {
-        val base = bridge ?: return "No bridge address set."
+        val all = addresses
+        if (all.isEmpty()) return "No bridge address set."
+        val lines = all.mapIndexed { i, base ->
+            val label = if (i == 0) "Main" else "Fallback"
+            "$label (${BridgeHttp.display(base)}): ${pingHealth(base)}"
+        }
+        return if (all.size == 1) pingHealth(all[0]) else lines.joinToString(" · ") + if (onFallback) " · Using fallback" else ""
+    }
+
+    private suspend fun pingHealth(base: HttpUrl): String {
         val url = base.newBuilder().addPathSegment("health").build()
         return withContext(Dispatchers.IO) {
             val started = System.currentTimeMillis()
             try {
                 val req = Request.Builder().url(url).build()
-                http.newCall(req).execute().use { res ->
+                probeClient.newCall(req).execute().use { res ->
                     val ms = System.currentTimeMillis() - started
                     if (res.isSuccessful) {
                         "Connected · ${ms}ms · HTTP ${res.code} OK"
@@ -318,6 +345,11 @@ class FantasyModel(
             }
         }
     }
+
+    /** Short timeouts, for asking whether an address answers. */
+    private val probeClient: OkHttpClient = http.newBuilder()
+        .callTimeout(5, TimeUnit.SECONDS)
+        .build()
 
     /** Master Sunday Game Day switch: enables or disables Spoiler Shield + Red-Zone Auto-Follow together. */
     fun setGameDayMode(enabled: Boolean) {
@@ -445,8 +477,30 @@ class FantasyModel(
     fun setAddress(text: String): Boolean {
         val url = BridgeHttp.address(text)
         if (text.isNotBlank() && url == null) return false
-        val sameBridge = url != null && bridge?.let { it.host == url.host && it.port == url.port } == true
-        update { it.copy(address = url?.let(BridgeHttp::display), deviceToken = if (sameBridge) it.deviceToken else null) }
+        // The sign-in belongs to the bridge, so it stays when the new address is one the TV already had for it.
+        val known = addresses
+        val sameBridge = url != null && known.any { it.host == url.host && it.port == url.port }
+        update {
+            it.copy(
+                address = url?.let(BridgeHttp::display),
+                deviceToken = if (sameBridge) it.deviceToken else null,
+                // Nothing to fall back from without a main address.
+                fallbackAddress = if (url == null) null else it.fallbackAddress,
+            )
+        }
+        reconnect()
+        return true
+    }
+
+    /**
+     * Keeps the second address of the same bridge, tried when the main one can't be reached,
+     * or forgets it when [text] is blank. False when it isn't an address. The sign-in stays,
+     * since both addresses are the one bridge.
+     */
+    fun setFallbackAddress(text: String): Boolean {
+        val url = BridgeHttp.address(text)
+        if (text.isNotBlank() && url == null) return false
+        update { it.copy(fallbackAddress = url?.let(BridgeHttp::display)) }
         reconnect()
         return true
     }
@@ -531,6 +585,8 @@ class FantasyModel(
 
     private fun reconnect() {
         disconnect()
+        failover.reset()
+        syncFallbackFlag()
         sports.clear()
         if (paired) store.clear(BridgeLink.Connecting) else store.clear(BridgeLink.Off)
         connect()
@@ -558,6 +614,8 @@ class FantasyModel(
     private fun disconnect() {
         retry?.cancel()
         retry = null
+        probe?.cancel()
+        probe = null
         generation++
         socket?.close(1000, null)
         socket = null
@@ -567,6 +625,15 @@ class FantasyModel(
     private fun lost(reason: String) {
         socket = null
         if (!shouldStayConnected) return
+        probe?.cancel()
+        probe = null
+        if (failover.failed(addresses.size)) {
+            // The other address next, at once: it may well answer where this one didn't.
+            syncFallbackFlag()
+            connect()
+            return
+        }
+        syncFallbackFlag()
         failures++
         val seconds = BACKOFF[(failures - 1).coerceAtMost(BACKOFF.lastIndex)]
         val wait = (seconds * 1000 * (1 + Random.nextDouble(0.0, 0.2))).toLong()
@@ -578,6 +645,35 @@ class FantasyModel(
         }
     }
 
+    /** While on the fallback, asks the main address now and then, and goes back to it once it answers. */
+    private fun watchMainAddress() {
+        probe?.cancel()
+        probe = null
+        if (!failover.onFallback) return
+        probe = scope.launch {
+            while (true) {
+                delay(PROBE_SECONDS * 1000L)
+                val main = addresses.firstOrNull() ?: return@launch
+                if (!answers(main)) continue
+                probe = null
+                failover.switchTo(0)
+                syncFallbackFlag()
+                disconnect()
+                connect()
+                return@launch
+            }
+        }
+    }
+
+    private suspend fun answers(base: HttpUrl): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url(base.newBuilder().addPathSegment("health").build()).build()
+            probeClient.newCall(request).execute().use { it.isSuccessful }
+        } catch (e: IOException) {
+            false
+        }
+    }
+
     private fun onMain(id: Int, block: () -> Unit) {
         scope.launch { if (id == generation) block() }
     }
@@ -586,7 +682,12 @@ class FantasyModel(
         override fun onOpen(webSocket: WebSocket, response: Response) {
             // sports: the Sports tab is in the app, so the bridge sends every league's games.
             webSocket.send(BridgeProtocol.hello(appVersion, sports = true))
-            onMain(id) { failures = 0 }
+            onMain(id) {
+                failures = 0
+                failover.succeeded()
+                syncFallbackFlag()
+                watchMainAddress()
+            }
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -912,33 +1013,50 @@ class FantasyModel(
         query: Pair<String, String>? = null,
         read: (String) -> T,
     ): T {
-        val bridge = bridge ?: throw BridgeHttpException(0, null, "Type your bridge's address first.")
+        val first = bridge ?: throw BridgeHttpException(0, null, "Type your bridge's address first.")
         val token = settings.deviceToken
         if (signedIn && token == null) throw BridgeHttpException(401, null, "Pair this TV with the bridge first.")
-        val url = BridgeHttp.endpoint(bridge, path).let { endpoint ->
-            if (query == null) endpoint else endpoint.newBuilder().addQueryParameter(query.first, query.second).build()
-        }
-        val request = Request.Builder().url(url).apply {
-            if (signedIn) header("Authorization", "Bearer $token")
-            when (method) {
-                // With no body, send no content type too: the bridge refuses an empty JSON body.
-                "POST" -> post(body?.toRequestBody(JSON) ?: ByteArray(0).toRequestBody(null))
-                "PUT" -> put((body ?: "").toRequestBody(JSON))
-                "DELETE" -> delete()
-                else -> get()
+        suspend fun attempt(bridge: HttpUrl): Result<T> {
+            val url = BridgeHttp.endpoint(bridge, path).let { endpoint ->
+                if (query == null) endpoint else endpoint.newBuilder().addQueryParameter(query.first, query.second).build()
             }
-        }.build()
-        val result: Result<T> = withContext(Dispatchers.IO) {
-            try {
-                http.newCall(request).execute().use { response ->
-                    val text = response.body.string()
-                    if (response.isSuccessful) Result.success(read(text)) else Result.failure(BridgeHttp.failure(response.code, text))
+            val request = Request.Builder().url(url).apply {
+                if (signedIn) header("Authorization", "Bearer $token")
+                when (method) {
+                    // With no body, send no content type too: the bridge refuses an empty JSON body.
+                    "POST" -> post(body?.toRequestBody(JSON) ?: ByteArray(0).toRequestBody(null))
+                    "PUT" -> put((body ?: "").toRequestBody(JSON))
+                    "DELETE" -> delete()
+                    else -> get()
                 }
-            } catch (e: IOException) {
-                Result.failure(BridgeHttpException(0, null, reason(e, null)))
-            } catch (e: IllegalArgumentException) {
-                // Not the JSON a bridge answers with.
-                Result.failure(BridgeHttpException(0, null, "That address answers, but not like a Couchside bridge."))
+            }.build()
+            return withContext(Dispatchers.IO) {
+                try {
+                    http.newCall(request).execute().use { response ->
+                        val text = response.body.string()
+                        if (response.isSuccessful) Result.success(read(text)) else Result.failure(BridgeHttp.failure(response.code, text))
+                    }
+                } catch (e: IOException) {
+                    Result.failure(BridgeHttpException(0, null, reason(e, null)))
+                } catch (e: IllegalArgumentException) {
+                    // Not the JSON a bridge answers with.
+                    Result.failure(BridgeHttpException(0, null, "That address answers, but not like a Couchside bridge."))
+                }
+            }
+        }
+        var result = attempt(first)
+        val other = addresses.firstOrNull { it != first }
+        if (other != null && (result.exceptionOrNull() as? BridgeHttpException)?.status == 0) {
+            // The address in use didn't answer: the other one may. If it does, the socket moves there too.
+            val second = attempt(other)
+            if (second.isSuccess || (second.exceptionOrNull() as? BridgeHttpException)?.status != 0) {
+                failover.switchTo(addresses.indexOf(other))
+                syncFallbackFlag()
+                if (shouldStayConnected) {
+                    disconnect()
+                    connect()
+                }
+                result = second
             }
         }
         val failure = result.exceptionOrNull()
@@ -954,6 +1072,9 @@ class FantasyModel(
 
         /** Seconds before each try after a drop. */
         val BACKOFF = intArrayOf(1, 2, 4, 8, 15, 30)
+
+        /** Seconds between asking the main address whether it answers again, while on the fallback. */
+        const val PROBE_SECONDS = 20
 
         fun reason(t: Throwable, status: Int?): String = when {
             status != null -> "The bridge answered HTTP $status."

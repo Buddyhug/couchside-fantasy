@@ -59,6 +59,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val BRIDGE_ADDRESS = "fantasy:address"
+private const val BRIDGE_FALLBACK = "fantasy:fallback"
 private const val PAIR = "fantasy:pair"
 private const val LEAGUE = "fantasy:league"
 private const val SLEEPER = "fantasy:sleeper"
@@ -95,6 +96,7 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
     val keys = buildSet {
         addAll(listOf("tab:live", "tab:sources", tabKey))
         add(BRIDGE_ADDRESS)
+        if (settings.address != null) add(BRIDGE_FALLBACK)
         if (bridge != null) add(PAIR)
         if (paired) addAll(listOf(LEAGUE, SLEEPER, ESPN, UNPAIR))
         addAll(listOf(LAYOUT, LOOK, FLOAT_OVER_APPS, NFL_THEME, COMMISH, CLOUD_SAVE, CLOUD_RESTORE))
@@ -129,6 +131,26 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                 },
                 modifier = Modifier.remembersFocus(focus, BRIDGE_ADDRESS),
             )
+        }
+        if (settings.address != null) {
+            item(key = BRIDGE_FALLBACK) {
+                FieldRow(
+                    "Fallback address (optional), tried when the first can't be reached",
+                    (settings.fallbackAddress ?: "Not set") + if (fantasy.onFallback) " · in use now" else "",
+                    onClick = {
+                        navigator.push(
+                            Screen.EnterText(
+                                TextEntry("Fallback address of the same bridge", settings.fallbackAddress.orEmpty(), TextKind.ADDRESS, hint = "Such as https://your-pc.your-tailnet.ts.net") {
+                                    if (!fantasy.setFallbackAddress(it)) {
+                                        throw EntryProblem("That isn't a web address. Type it like https://your-pc.your-tailnet.ts.net.")
+                                    }
+                                },
+                            ),
+                        )
+                    },
+                    modifier = Modifier.remembersFocus(focus, BRIDGE_FALLBACK),
+                )
+            }
         }
         if (bridge != null) {
             item(key = PAIR) {

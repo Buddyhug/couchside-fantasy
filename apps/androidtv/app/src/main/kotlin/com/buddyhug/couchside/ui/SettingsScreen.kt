@@ -223,6 +223,23 @@ fun SettingsScreen(
                                         )
                                     },
                                 )
+                                if (settings.address != null) {
+                                    SettingsActionRow(
+                                        title = "Fallback Address (optional)",
+                                        subtitle = (settings.fallbackAddress ?: "Not set") +
+                                            if (fantasy.onFallback) " · in use now" else "",
+                                        trailing = "Edit",
+                                        onClick = {
+                                            navigator.push(
+                                                Screen.EnterText(
+                                                    TextEntry("Fallback address, tried when the first can't be reached", settings.fallbackAddress.orEmpty(), TextKind.ADDRESS, hint = "https://your-pc.your-tailnet.ts.net") {
+                                                        if (!fantasy.setFallbackAddress(it)) throw EntryProblem("Enter a valid http:// or https:// address.")
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
                                 if (fantasy.bridge != null) {
                                     SettingsActionRow(
                                         title = if (fantasy.paired) "Pair Again" else "Pair This TV",
