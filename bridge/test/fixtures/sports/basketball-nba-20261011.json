@@ -1,0 +1,101 @@
+{
+  "events": [
+    {
+      "id": "401898400",
+      "date": "2026-10-11T10:00Z",
+      "name": "Dallas Mavericks at Houston Rockets",
+      "shortName": "DAL VS HOU",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 0.0,
+            "displayClock": "0.0",
+            "period": 4,
+            "type": {
+              "id": "3",
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final",
+              "shortDetail": "Final"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NBA TV"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "10",
+              "homeAway": "home",
+              "score": "115",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "1-1"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "0-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-0"
+                }
+              ],
+              "team": {
+                "id": "10",
+                "location": "Houston",
+                "name": "Rockets",
+                "abbreviation": "HOU",
+                "displayName": "Houston Rockets",
+                "shortDisplayName": "Rockets",
+                "color": "ce0e2d"
+              }
+            },
+            {
+              "id": "6",
+              "homeAway": "away",
+              "score": "132",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "1-1"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "0-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-0"
+                }
+              ],
+              "team": {
+                "id": "6",
+                "location": "Dallas",
+                "name": "Mavericks",
+                "abbreviation": "DAL",
+                "displayName": "Dallas Mavericks",
+                "shortDisplayName": "Mavericks",
+                "color": "0064b1"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

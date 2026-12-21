@@ -1,0 +1,323 @@
+{
+  "events": [
+    {
+      "id": "401872981",
+      "date": "2026-10-11T13:30Z",
+      "name": "Philadelphia Eagles at Jacksonville Jaguars",
+      "shortName": "PHI VS JAX",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 512.0,
+            "displayClock": "8:32",
+            "period": 2,
+            "type": {
+              "id": "2",
+              "name": "STATUS_IN_PROGRESS",
+              "state": "in",
+              "completed": false,
+              "description": "In Progress",
+              "detail": "8:32 - 2nd Quarter",
+              "shortDetail": "8:32 - 2nd"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NFL Net"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "30",
+              "homeAway": "home",
+              "score": "10",
+              "curatedRank": {
+                "current": 4
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "4-1"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "3-0"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-1"
+                }
+              ],
+              "team": {
+                "id": "30",
+                "location": "Jacksonville",
+                "name": "Jaguars",
+                "abbreviation": "JAX",
+                "displayName": "Jacksonville Jaguars",
+                "shortDisplayName": "Jaguars",
+                "color": "007487"
+              }
+            },
+            {
+              "id": "21",
+              "homeAway": "away",
+              "score": "7",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "2-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "1-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-2"
+                }
+              ],
+              "team": {
+                "id": "21",
+                "location": "Philadelphia",
+                "name": "Eagles",
+                "abbreviation": "PHI",
+                "displayName": "Philadelphia Eagles",
+                "shortDisplayName": "Eagles",
+                "color": "06424d"
+              }
+            }
+          ],
+          "situation": {
+            "down": 3,
+            "distance": 7,
+            "possessionText": "JAX 18",
+            "isRedZone": true,
+            "possession": "21"
+          }
+        }
+      ]
+    },
+    {
+      "id": "401872981-kickoff",
+      "date": "2026-10-11T13:30Z",
+      "name": "Philadelphia Eagles at Jacksonville Jaguars",
+      "shortName": "PHI VS JAX",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "clock": 512.0,
+            "displayClock": "8:32",
+            "period": 2,
+            "type": {
+              "id": "2",
+              "name": "STATUS_IN_PROGRESS",
+              "state": "in",
+              "completed": false,
+              "description": "In Progress",
+              "detail": "8:32 - 2nd Quarter",
+              "shortDetail": "8:32 - 2nd"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NFL Net"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "30",
+              "homeAway": "home",
+              "score": "10",
+              "curatedRank": {
+                "current": 4
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "4-1"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "3-0"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-1"
+                }
+              ],
+              "team": {
+                "id": "30",
+                "location": "Jacksonville",
+                "name": "Jaguars",
+                "abbreviation": "JAX",
+                "displayName": "Jacksonville Jaguars",
+                "shortDisplayName": "Jaguars",
+                "color": "007487"
+              }
+            },
+            {
+              "id": "21",
+              "homeAway": "away",
+              "score": "7",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "2-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "1-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-2"
+                }
+              ],
+              "team": {
+                "id": "21",
+                "location": "Philadelphia",
+                "name": "Eagles",
+                "abbreviation": "PHI",
+                "displayName": "Philadelphia Eagles",
+                "shortDisplayName": "Eagles",
+                "color": "06424d"
+              }
+            }
+          ],
+          "situation": {
+            "down": -1,
+            "isRedZone": true,
+            "possession": "30"
+          }
+        }
+      ]
+    },
+    {
+      "id": "401872981-postponed",
+      "date": "2026-10-11T13:30Z",
+      "name": "Philadelphia Eagles at Jacksonville Jaguars",
+      "shortName": "PHI VS JAX",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "status": {
+            "period": 0,
+            "type": {
+              "id": "6",
+              "name": "STATUS_POSTPONED",
+              "state": "post",
+              "completed": true,
+              "description": "Postponed",
+              "detail": "Postponed",
+              "shortDetail": "Postponed"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NFL Net"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "30",
+              "homeAway": "home",
+              "score": "19",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "4-1"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "3-0"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-1"
+                }
+              ],
+              "team": {
+                "id": "30",
+                "location": "Jacksonville",
+                "name": "Jaguars",
+                "abbreviation": "JAX",
+                "displayName": "Jacksonville Jaguars",
+                "shortDisplayName": "Jaguars",
+                "color": "007487"
+              }
+            },
+            {
+              "id": "21",
+              "homeAway": "away",
+              "score": "17",
+              "curatedRank": {
+                "current": 99
+              },
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "2-3"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "1-1"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-2"
+                }
+              ],
+              "team": {
+                "id": "21",
+                "location": "Philadelphia",
+                "name": "Eagles",
+                "abbreviation": "PHI",
+                "displayName": "Philadelphia Eagles",
+                "shortDisplayName": "Eagles",
+                "color": "06424d"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

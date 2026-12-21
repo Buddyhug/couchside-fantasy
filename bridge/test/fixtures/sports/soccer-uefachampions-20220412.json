@@ -1,0 +1,59 @@
+{
+  "events": [
+    {
+      "id": "633241",
+      "date": "2022-04-12T19:00Z",
+      "name": "Chelsea at Real Madrid",
+      "shortName": "CHE @ RMA",
+      "competitions": [
+        {
+          "status": {
+            "clock": 7200.0,
+            "displayClock": "120'+4'",
+            "period": 4,
+            "type": {
+              "id": "45",
+              "name": "STATUS_FINAL_AET",
+              "state": "post",
+              "completed": true,
+              "description": "Final Score - After Extra Time",
+              "detail": "AET",
+              "shortDetail": "AET"
+            }
+          },
+          "broadcasts": [],
+          "competitors": [
+            {
+              "id": "86",
+              "homeAway": "home",
+              "score": "2",
+              "team": {
+                "id": "86",
+                "location": "Real Madrid",
+                "name": "Real Madrid",
+                "abbreviation": "RMA",
+                "displayName": "Real Madrid",
+                "shortDisplayName": "Real Madrid",
+                "color": "ffffff"
+              }
+            },
+            {
+              "id": "363",
+              "homeAway": "away",
+              "score": "3",
+              "team": {
+                "id": "363",
+                "location": "Chelsea",
+                "name": "Chelsea",
+                "abbreviation": "CHE",
+                "displayName": "Chelsea",
+                "shortDisplayName": "Chelsea",
+                "color": "144992"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

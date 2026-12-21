@@ -1,0 +1,325 @@
+{
+  "leagues": [
+    {
+      "slug": "nba"
+    }
+  ],
+  "events": [
+    {
+      "id": "401810954",
+      "date": "2026-03-31T23:00Z",
+      "name": "Phoenix Suns at Orlando Magic",
+      "shortName": "PHX @ ORL",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 252.0,
+            "displayClock": "4:12",
+            "period": 3,
+            "type": {
+              "id": "2",
+              "name": "STATUS_IN_PROGRESS",
+              "state": "in",
+              "completed": false,
+              "description": "In Progress",
+              "detail": "4:12 - 3rd Quarter",
+              "shortDetail": "4:12 - 3rd"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "FanDuel SN FL"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "Arizona's Family 3TV",
+                "Suns Live",
+                "NBA League Pass"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "19",
+              "homeAway": "home",
+              "score": "86",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "40-35"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "24-15"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "16-20"
+                }
+              ],
+              "team": {
+                "id": "19",
+                "location": "Orlando",
+                "name": "Magic",
+                "abbreviation": "ORL",
+                "displayName": "Orlando Magic",
+                "shortDisplayName": "Magic",
+                "color": "0150b5"
+              }
+            },
+            {
+              "id": "21",
+              "homeAway": "away",
+              "score": "83",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "42-34"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "24-15"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "18-19"
+                }
+              ],
+              "team": {
+                "id": "21",
+                "location": "Phoenix",
+                "name": "Suns",
+                "abbreviation": "PHX",
+                "displayName": "Phoenix Suns",
+                "shortDisplayName": "Suns",
+                "color": "29127a"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401810955",
+      "date": "2026-03-31T23:30Z",
+      "name": "Charlotte Hornets at Brooklyn Nets",
+      "shortName": "CHA @ BKN",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0.0,
+            "displayClock": "0.0",
+            "period": 2,
+            "type": {
+              "id": "23",
+              "name": "STATUS_HALFTIME",
+              "state": "in",
+              "completed": false,
+              "description": "Halftime",
+              "detail": "Halftime",
+              "shortDetail": "Halftime"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "FanDuel SN SE",
+                "NBA League Pass"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "WLNY"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "17",
+              "homeAway": "home",
+              "score": "43",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "18-58"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "10-27"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "8-31"
+                }
+              ],
+              "team": {
+                "id": "17",
+                "location": "Brooklyn",
+                "name": "Nets",
+                "abbreviation": "BKN",
+                "displayName": "Brooklyn Nets",
+                "shortDisplayName": "Nets",
+                "color": "000000"
+              }
+            },
+            {
+              "id": "30",
+              "homeAway": "away",
+              "score": "58",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "40-36"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "19-19"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "21-17"
+                }
+              ],
+              "team": {
+                "id": "30",
+                "location": "Charlotte",
+                "name": "Hornets",
+                "abbreviation": "CHA",
+                "displayName": "Charlotte Hornets",
+                "shortDisplayName": "Hornets",
+                "color": "008ca8"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401810956",
+      "date": "2026-04-01T00:00Z",
+      "name": "Toronto Raptors at Detroit Pistons",
+      "shortName": "TOR @ DET",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0.0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Tue, March 31st at 10:00 PM EDT",
+              "shortDetail": "3/31 - 10:00 PM EDT"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "FanDuel SN DET Ext"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "Sportsnet",
+                "NBA League Pass"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "8",
+              "homeAway": "home",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "55-21"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "30-9"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "25-12"
+                }
+              ],
+              "team": {
+                "id": "8",
+                "location": "Detroit",
+                "name": "Pistons",
+                "abbreviation": "DET",
+                "displayName": "Detroit Pistons",
+                "shortDisplayName": "Pistons",
+                "color": "1d428a"
+              }
+            },
+            {
+              "id": "28",
+              "homeAway": "away",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "42-33"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "21-16"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "21-17"
+                }
+              ],
+              "team": {
+                "id": "28",
+                "location": "Toronto",
+                "name": "Raptors",
+                "abbreviation": "TOR",
+                "displayName": "Toronto Raptors",
+                "shortDisplayName": "Raptors",
+                "color": "d91244"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "broken",
+      "date": "not a date",
+      "competitions": []
+    }
+  ]
+}

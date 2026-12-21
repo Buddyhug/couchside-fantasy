@@ -154,6 +154,18 @@ npm run espn-sample -- 123456 --week 15  # another week; --season 2025 for anoth
 
 It reads one ESPN fantasy league the way the bridge does and saves the league and one week's boxscore in `data/espn-samples/`, which git ignores. Only the fields the bridge reads are kept, and every league, team and manager name and manager ID is made up; player names and points stay, as public NFL data. It then reads the saved files like the bridge would and prints the week, the matchups, whether each side's starters add up to ESPN's total, and the field names ESPN sent that the bridge leaves out (names only), so a change in ESPN's answers shows up. Public leagues need nothing; for a private one it sends `ESPN_S2` and `ESPN_SWID` from `.env` after ESPN turns the read down without them. Look the files over before copying them to `test/fixtures/espn/` (test/fixtures/README.md).
 
+### Record the Sports tab's other leagues
+
+The Sports tab's NBA, NHL, college and soccer games come from ESPN's public scoreboards (`SPORTS_LEAGUES` in `.env`, default `nba,nhl,ncaaf`; docs/bridge-api.md, Sports tab). To record an evening of them for replay:
+
+```
+npm run record-sports                          # SPORTS_LEAGUES, until tonight's games are over (12 hours at most)
+npm run record-sports -- --leagues nba,nhl,epl --hours 3
+npm run record-sports -- --once                # each league's scoreboard once, as JSON, for test fixtures
+```
+
+It reads each league every 30 seconds while it has a game on or starting within 15 minutes and every 10 minutes otherwise, keeps only answers that changed, and stops once games have been on and none is left within two hours. Recordings go to `data/recordings/sports-<date>_<time>.jsonl.br` and play back with `npm run dev -- --replay FILE`. `--once` saves to `data/sports-samples/`, which git ignores; these are public scoreboards with nothing from your leagues or sources, so copying one into `test/fixtures/sports/` needs only trimming (test/fixtures/sports/README.md).
+
 ## Watch it live
 
 A paired device that connects to `/ws` gets a `snapshot`: the matchup it follows and this week's games. After that it gets a `game` for every game that changes and the whole `matchup` whenever anything in it does (docs/bridge-api.md). The bridge reads ESPN's scoreboard and Yahoo only while a device is connected, at the pace HANDOFF 4.1 sets.

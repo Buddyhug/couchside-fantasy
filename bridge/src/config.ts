@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { espnS2Schema, swidSchema, type EspnCookies } from './espn/cookies.js';
 import { homeMarketProblem } from './match/market.js';
+import { parseSportsLeagues, type SportsLeagueId } from './sports/leagues.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -78,6 +79,14 @@ export const envSchema = z.object({
       if (problem) ctx.addIssue({ code: 'custom', message: problem });
     })
     .optional(),
+  // Leagues besides the NFL on the Sports tab, read from ESPN's public scoreboards while a TV shows it
+  SPORTS_LEAGUES: z
+    .string()
+    .superRefine((value, ctx) => {
+      const parsed = parseSportsLeagues(value);
+      if ('problem' in parsed) ctx.addIssue({ code: 'custom', message: parsed.problem });
+    })
+    .optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -123,6 +132,8 @@ export type Config = {
     /** HOME_MARKET as written: a preset ("new-york"), "none", or words and call signs. Unset means the default market (match/market.ts). */
     homeMarket: string | undefined;
   };
+  /** SPORTS_LEAGUES: the leagues besides the NFL the Sports tab polls (src/sports/). */
+  sportsLeagues: SportsLeagueId[];
   sessionSecret: string | undefined;
   apns: {
     teamId: string | undefined;
@@ -190,6 +201,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       offsetMinutes: { xtream: e.XTREAM_GUIDE_OFFSET_HOURS * 60, m3u: e.M3U_GUIDE_OFFSET_HOURS * 60 },
       homeMarket: e.HOME_MARKET,
     },
+    sportsLeagues: (() => {
+      const parsed = parseSportsLeagues(e.SPORTS_LEAGUES);
+      return 'leagues' in parsed ? parsed.leagues : [];
+    })(),
     sessionSecret: e.SESSION_SECRET,
     apns: {
       teamId: e.APNS_TEAM_ID,

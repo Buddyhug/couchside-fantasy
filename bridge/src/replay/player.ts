@@ -5,6 +5,9 @@ import { ESPN_SCOREBOARD_SOURCE, normalizeEspnScoreboard } from '../feed/espn.js
 import type { Game, GameFeed } from '../feed/types.js';
 import type { SourceGuide } from '../match/channels.js';
 import type { GuideBook } from '../match/guides.js';
+import { normalizeSportsScoreboard } from '../sports/espn.js';
+import { leagueOfSource, type SportsLeagueId } from '../sports/leagues.js';
+import type { SportsGame } from '../sports/types.js';
 import type { JsonObject } from '../yahoo/json.js';
 import { isAnswer, type Recording } from './recording.js';
 import { readYahooAnswers, YAHOO_SOURCE, type RecordedAnswers } from './yahoo-answers.js';
@@ -37,6 +40,7 @@ export type ReplaySummary = {
 type OnGames = (games: Game[], at: number, previous: Game[]) => void;
 type OnYahoo = (at: number) => void;
 type OnGuides = (at: number) => void;
+type OnSports = (league: SportsLeagueId, games: SportsGame[], at: number) => void;
 
 /** A recorded guide read's source id: guide-recorder.ts's guideSourceIds. */
 const GUIDE_SOURCE = /^guide:([^:]+):(channels|programs)$/;
@@ -64,6 +68,8 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
   readonly #sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   readonly #observe: ((games: Game[], at: number) => void) | undefined;
   #games: Game[] = [];
+  /** Each recorded league's games besides the NFL (npm run record-sports). */
+  readonly #sports = new Map<SportsLeagueId, SportsGame[]>();
   readonly #yahoo = new Map<string, JsonObject>();
   readonly #channels = new Map<string, GuideChannel[]>();
   readonly #programs = new Map<string, GuideProgram[]>();
@@ -121,6 +127,14 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
     return this.#yahoo.get(path);
   }
 
+  /** The leagues besides the NFL whose scoreboards the recording holds. */
+  get sportsLeagues(): SportsLeagueId[] {
+    return this.#recording.header.sources.flatMap((s) => {
+      const league = leagueOfSource(s.id);
+      return league ? [league] : [];
+    });
+  }
+
   /** Whether the recording holds its sources' guides (npm run record with sources in .env), so games can be matched to channels. */
   get hasGuides(): boolean {
     return this.#guideIds().length > 0;
@@ -160,11 +174,11 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
   /**
    * Plays to the end, or until the signal fires. Calls onGames after each scoreboard is
    * applied, and onYahoo after each poll's worth of Yahoo answers, and onGuides after each
-   * recorded guide read. Playback starts at the
+   * recorded guide read, and onSports after each recorded scoreboard of another league. Playback starts at the
    * first entry, or with `from` once the entries before it are read: the state those set
    * up is handed over then, through the same callbacks, and the clock starts.
    */
-  async run(onGames?: OnGames, onYahoo?: OnYahoo, onGuides?: OnGuides): Promise<ReplaySummary> {
+  async run(onGames?: OnGames, onYahoo?: OnYahoo, onGuides?: OnGuides, onSports?: OnSports): Promise<ReplaySummary> {
     let entries = 0;
     let endedAt: number | undefined;
     try {
@@ -175,7 +189,7 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
         const live = at >= (this.#from ?? -Infinity);
         if (live) {
           // At `from` when entries before it were read through to get here.
-          if (!this.#clock) this.#start(entries > 0 ? (this.#from ?? at) : at, onGames, onYahoo, onGuides);
+          if (!this.#clock) this.#start(entries > 0 ? (this.#from ?? at) : at, onGames, onYahoo, onGuides, onSports);
           if (this.#skipQuiet && !this.#anyGameOn() && at - this.now() > QUIET_GAP_MS) this.#jumpTo(at - QUIET_LEAD_MS);
           const waitMs = (at - this.now()) / this.#speed;
           if (waitMs > 0) {
@@ -200,6 +214,19 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
           if (live) onGuides?.(at);
           continue;
         }
+        const league = leagueOfSource(entry.source);
+        if (league) {
+          if (!isAnswer(entry)) continue;
+          let sports: SportsGame[];
+          try {
+            sports = normalizeSportsScoreboard(entry.body, league).games;
+          } catch {
+            continue;
+          }
+          this.#sports.set(league, sports);
+          if (live) onSports?.(league, sports, at);
+          continue;
+        }
         if (entry.source !== ESPN_SCOREBOARD_SOURCE || !isAnswer(entry)) continue;
         let games: Game[];
         try {
@@ -213,7 +240,7 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
         if (live) onGames?.(games, at, previous);
       }
       // `from` is after the last entry: the day as it ended.
-      if (!this.#clock) this.#start(this.now(), onGames, onYahoo, onGuides);
+      if (!this.#clock) this.#start(this.now(), onGames, onYahoo, onGuides, onSports);
       return { entries, endedAt, stopped: false };
     } finally {
       // Stopped or failed before starting: nobody waits for a start that won't come.
@@ -225,16 +252,18 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
    * Starts the clock at `recorded`, so reading up to `from` takes none of the replay's
    * time, and hands over the state the entries read so far set up.
    */
-  #start(recorded: number, onGames?: OnGames, onYahoo?: OnYahoo, onGuides?: OnGuides): void {
+  #start(recorded: number, onGames?: OnGames, onYahoo?: OnYahoo, onGuides?: OnGuides, onSports?: OnSports): void {
     this.#clock = { recorded, wall: this.#wallNow() };
     if (this.#games.length > 0) onGames?.(this.#games, recorded, []);
+    for (const [league, games] of this.#sports) onSports?.(league, games, recorded);
     if (this.#yahoo.size > 0) onYahoo?.(recorded);
     if (this.#channels.size > 0) onGuides?.(recorded);
     this.#markStarted();
   }
 
   #anyGameOn(): boolean {
-    return this.#games.some((g) => g.status === 'live' || g.status === 'half');
+    const on = (g: { status: string }) => g.status === 'live' || g.status === 'half';
+    return this.#games.some(on) || [...this.#sports.values()].some((games) => games.some(on));
   }
 
   #jumpTo(recorded: number): void {
