@@ -1011,7 +1011,7 @@ private fun HubPlayerRow(
                     if (!player.line.isNullOrBlank()) append(player.line)
                     if (game != null) {
                         if (isNotEmpty()) append(" · ")
-                        append("${game.away.abbr} ${game.awayScore} @ ${game.home.abbr} ${game.homeScore}")
+                        append("${game.away.abbr} ${game.awayScoreText} @ ${game.home.abbr} ${game.homeScoreText}")
                         if (game.isOn && !game.clock.isNullOrBlank()) append(" (Q${game.quarter ?: 1} ${game.clock})")
                     }
                 }
@@ -1089,9 +1089,9 @@ private fun HubGameCard(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("${game.away.abbr}  ${game.awayScore}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("${game.away.abbr}  ${game.awayScoreText}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("@", color = Palette.dim, fontSize = 14.sp)
-                Text("${game.homeScore}  ${game.home.abbr}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("${game.homeScoreText}  ${game.home.abbr}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
             if (myStarters > 0 || oppStarters > 0) {
                 Text(
@@ -1145,7 +1145,7 @@ private fun FocusGameCard(card: FantasyGuideCard, zone: ZoneId, onWatch: () -> U
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "${game.away.abbr} ${game.awayScore} @ ${game.home.abbr} ${game.homeScore}",
+                    "${game.away.abbr} ${game.awayScoreText} @ ${game.home.abbr} ${game.homeScoreText}",
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,

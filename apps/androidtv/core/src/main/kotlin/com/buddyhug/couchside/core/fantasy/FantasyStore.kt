@@ -231,24 +231,52 @@ object Fantasy {
 
 /** The fantasy state the app shows, changed by the bridge client. Safe to use from any thread. */
 class FantasyStore(private val clock: () -> Instant = Instant::now) {
+    /** Everything the bridge said, before spoiler-hidden teams are blanked. */
     private val mutable = MutableStateFlow(FantasyState())
-    val state: StateFlow<FantasyState> = mutable.asStateFlow()
+    private val shown = MutableStateFlow(FantasyState())
+    private var hiddenTeams: Set<String> = emptySet()
 
-    fun apply(message: ServerMessage) = mutable.update { Fantasy.reduce(it, message, clock()) }
+    /** What the screens read: [mutable] with the hidden teams' games blanked ([TeamSpoilers]). */
+    val state: StateFlow<FantasyState> = shown.asStateFlow()
 
-    fun link(link: BridgeLink) = mutable.update { it.copy(link = link) }
+    private fun publish() {
+        shown.value = TeamSpoilers.apply(mutable.value, hiddenTeams)
+    }
 
-    fun markChatRead() = mutable.update { if (it.unreadChat == 0) it else it.copy(unreadChat = 0) }
+    fun apply(message: ServerMessage) {
+        mutable.update { Fantasy.reduce(it, message, clock()) }
+        publish()
+    }
+
+    fun link(link: BridgeLink) {
+        mutable.update { it.copy(link = link) }
+        publish()
+    }
+
+    fun markChatRead() {
+        mutable.update { if (it.unreadChat == 0) it else it.copy(unreadChat = 0) }
+        publish()
+    }
+
+    /** Teams whose games read "–" until they're taken off the list (Settings, spoiler mode per team). */
+    fun setHiddenTeams(teams: Set<String>) {
+        val clean = teams.map(TeamSpoilers::normalize).filter { it.isNotEmpty() }.toSet()
+        if (clean == hiddenTeams) return
+        hiddenTeams = clean
+        publish()
+    }
 
     /** Switches the active team on screen at once. True when it changed. */
     fun switchTeam(teamKey: String): Boolean {
         var changed = false
         mutable.update { before -> Fantasy.switchTeam(before, teamKey).also { changed = it !== before } }
+        publish()
         return changed
     }
 
     /** Unpaired or signed out: nothing of the old matchup stays. */
     fun clear(link: BridgeLink = BridgeLink.Off) {
         mutable.value = FantasyState(link = link)
+        publish()
     }
 }

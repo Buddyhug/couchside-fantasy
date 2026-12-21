@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsStore
+import com.buddyhug.couchside.core.fantasy.TeamSpoilers
 import com.buddyhug.couchside.core.fantasy.BridgeFailover
 import com.buddyhug.couchside.core.fantasy.BridgeHttp
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
@@ -106,6 +107,10 @@ class FantasyModel(
 
     var settings by mutableStateOf(bridgeStore.load())
         private set
+
+    init {
+        store.setHiddenTeams(settings.hiddenTeams)
+    }
 
     var commissionerPosts by mutableStateOf<List<CommissionerPost>>(emptyList())
         private set
@@ -546,6 +551,15 @@ class FantasyModel(
 
     fun setSpoilerShield(on: Boolean) = update { it.copy(spoilerShield = on) }
 
+    /** Adds [team] to, or takes it off, the teams whose games hide their scores (spoiler mode per team). */
+    fun toggleHiddenTeam(team: String) {
+        val code = TeamSpoilers.normalize(team)
+        if (code.isEmpty()) return
+        update { it.copy(hiddenTeams = if (code in it.hiddenTeams) it.hiddenTeams - code else it.hiddenTeams + code) }
+    }
+
+    fun clearHiddenTeams() = update { it.copy(hiddenTeams = emptySet()) }
+
     fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 180)) }
 
     fun setSwearFilter(on: Boolean) = update { it.copy(swearFilter = on) }
@@ -597,6 +611,7 @@ class FantasyModel(
         val next = change(settings)
         if (next == settings) return
         settings = next
+        store.setHiddenTeams(next.hiddenTeams)
         scope.launch(saving) {
             try {
                 bridgeStore.save(next)

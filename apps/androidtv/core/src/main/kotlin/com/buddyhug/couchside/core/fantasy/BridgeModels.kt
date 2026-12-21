@@ -66,7 +66,15 @@ data class Game(
     val redZone: Boolean = false,
     val homeScore: Int = 0,
     val awayScore: Int = 0,
+    /** Set on this TV, never by the bridge: a team in this game is on the spoiler-hide list ([TeamSpoilers]), so the score reads "–". */
+    @kotlinx.serialization.Transient val scoreHidden: Boolean = false,
 ) {
+    /** The away score as shown: "–" while hidden. */
+    val awayScoreText: String get() = if (scoreHidden) "–" else awayScore.toString()
+
+    /** The home score as shown: "–" while hidden. */
+    val homeScoreText: String get() = if (scoreHidden) "–" else homeScore.toString()
+
     val kickoffTime: Instant?
         get() = kickoff?.let {
             try {
