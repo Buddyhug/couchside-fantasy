@@ -415,7 +415,8 @@ fun PlayerScreen(
                 MenuAction(if (liveMultiviewOpen) "Exit 2×2 Live Multiview" else "📺 2×2 Live Multiview") {
                     menus = emptyList()
                     if (!liveMultiviewOpen) {
-                        val count = minOf(4, channels.size)
+                        val cap = source.maxStreams?.takeIf { it > 0 }?.coerceAtMost(4) ?: 4
+                        val count = minOf(cap, channels.size)
                         liveMultiviewSlots = List(count) { offset -> (index + offset) % channels.size }
                         liveMultiviewFocus = 0
                         liveMultiviewAudio = 0
