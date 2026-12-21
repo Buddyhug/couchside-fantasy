@@ -80,7 +80,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `feat/fantasy-page-matchup` | Fantasy page rearranged like the mockup (Claude, Sports tab thread). Merges itself on green CI; if it shows here as open after it merged, it's done. Other threads may have their own PRs: check GitHub. | Claude | CI |
+| #140 `feat/fantasy-page-matchup` | Fantasy page rearranged like the mockup (Claude, Sports tab thread). Merges itself on green CI; if it shows here as open after it merged, it's done. Other threads may have their own PRs: check GitHub. | Claude | CI |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge, now done (#131, #133, #135, #136, #137): 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 
