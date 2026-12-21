@@ -173,7 +173,7 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 | Y (yellow) | Next team | Previous team | Cycle teams on or off |
 | Back | Close the top layer | Leave the player to Live TV | |
 
-In Live TV's channel list, a double press on OK adds or removes the channel from Favorites (the first press then waits for the window before it plays).
+In every channel list (Live TV channels and Recent, a folder's channels, Search), a double press on OK adds or removes the channel from Favorites (the first press then waits for the window before it plays).
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
 - **Recent:** left and right move along the cards. OK plays a channel, and holding down OK opens its menu.

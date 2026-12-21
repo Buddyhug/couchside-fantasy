@@ -484,6 +484,11 @@ internal fun LiveTvHub(
                                         Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}),
                                     )
                                 },
+                                // Double press OK: Favorites on or off.
+                                onDoubleClick = { row ->
+                                    val favorite = row.edited.isFavorite
+                                    editProblem = applyEdit(model, row.source) { it.withFavorite(row.channel.id, !favorite) }
+                                },
                             )
                             RAIL_NFL -> NflList(
                                 quickTune,
@@ -917,6 +922,7 @@ private fun RecentList(
     focus: FocusMemory,
     onFocused: (RecentShown) -> Unit,
     onPlay: (RecentShown) -> Unit,
+    onDoubleClick: ((RecentShown) -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().focusRestorer(),
@@ -935,6 +941,7 @@ private fun RecentList(
                 onFocused = { onFocused(row) },
                 onClick = { onPlay(row) },
                 onLongClick = {},
+                onDoubleClick = onDoubleClick?.let { handler -> { handler(row) } },
                 modifier = Modifier.remembersFocus(focus, rowKey(RAIL_RECENT, row.key)),
             )
         }

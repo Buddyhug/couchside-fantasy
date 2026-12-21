@@ -442,6 +442,11 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                                     }
                                 },
                                 onLongClick = { menuFor = row },
+                                // Double press OK: Favorites on or off.
+                                onDoubleClick = {
+                                    val favorite = row.result.channel.isFavorite
+                                    playProblem = applyEdit(model, row.source) { it.withFavorite(row.channel.id, !favorite) }
+                                },
                                 modifier = Modifier.remembersFocus(focus, row.key),
                                 detail = channelDetail(row, several),
                             )
