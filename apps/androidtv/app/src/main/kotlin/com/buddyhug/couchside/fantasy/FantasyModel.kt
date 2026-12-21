@@ -570,6 +570,8 @@ class FantasyModel(
 
     fun setShowLines(on: Boolean) = update { it.copy(showLines = on) }
 
+    fun setCatchUp(on: Boolean) = update { it.copy(catchUp = on) }
+
     fun clearRemindTeams() = update { it.copy(remindTeams = emptySet()) }
 
     fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 180)) }

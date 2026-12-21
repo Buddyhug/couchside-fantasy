@@ -323,6 +323,12 @@ fun SettingsScreen(
                                     onClick = { fantasy.clearRemindTeams() },
                                 )
                                 SettingsToggleRow(
+                                    title = "Catch-up toast",
+                                    subtitle = "Key plays so far when you tune to a game that's already on",
+                                    checked = settings.catchUp,
+                                    onToggle = { fantasy.setCatchUp(!settings.catchUp) },
+                                )
+                                SettingsToggleRow(
                                     title = "Pre-game lines",
                                     subtitle = "Spread and over/under on games that haven't started",
                                     checked = settings.showLines,
