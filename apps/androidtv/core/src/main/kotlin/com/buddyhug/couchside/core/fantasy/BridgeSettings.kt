@@ -33,6 +33,11 @@ data class BridgeSettings(
     val hiddenTeams: Set<String> = emptySet(),
     /** NFL team codes that get a Watch toast at kickoff ([GameReminders]). */
     val remindTeams: Set<String> = emptySet(),
+    /**
+     * The Sports tab's leagues besides the NFL, by the bridge's ids ([SportsLeagueChoices]), or null
+     * for whatever the bridge reads by default (its SPORTS_LEAGUES).
+     */
+    val sportsLeagues: List<String>? = null,
     /** Show the betting line and over/under on games that haven't started. Off: this is a family TV. */
     val showLines: Boolean = false,
     /** A "Catch up" toast with the game's key plays when you tune to a game that's already on ([CatchUp]). */

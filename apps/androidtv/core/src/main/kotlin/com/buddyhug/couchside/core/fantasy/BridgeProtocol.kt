@@ -4,6 +4,7 @@ import com.buddyhug.couchside.core.sports.SportsLeague
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -204,7 +205,7 @@ object BridgeProtocol {
      * [sports] says this TV shows the Sports tab: the bridge then reads the other leagues'
      * scoreboards and sends `sports` messages, so leave it off until the tab is there.
      */
-    fun hello(appVersion: String, delaySec: Int? = null, sports: Boolean = false): String = buildJsonObject {
+    fun hello(appVersion: String, delaySec: Int? = null, sports: Boolean = false, sportsLeagues: List<String>? = null): String = buildJsonObject {
         put("t", "hello")
         put("v", VERSION)
         put("device", "tv")
@@ -212,6 +213,14 @@ object BridgeProtocol {
         if (delaySec != null) put("delaySec", delaySec)
         put("teams", true)
         if (sports) put("sports", true)
+        if (sports && sportsLeagues != null) put("sportsLeagues", JsonArray(sportsLeagues.map(::JsonPrimitive)))
+    }.toString()
+
+    /** The Sports tab's leagues picked on this TV (besides the NFL, which always comes). */
+    fun sportsLeagues(leagues: List<String>): String = buildJsonObject {
+        put("t", "sports.leagues")
+        put("v", VERSION)
+        put("leagues", JsonArray(leagues.map(::JsonPrimitive)))
     }.toString()
 
     /** Makes one of the device's followed teams the active one, kept on the bridge. */

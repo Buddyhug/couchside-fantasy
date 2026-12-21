@@ -11,7 +11,8 @@ import type { GuideBook } from '../match/guides.js';
 import type { HomeMarket } from '../match/market.js';
 import { MemoryOverrides, type OverrideStore } from '../match/overrides.js';
 import { NO_PLAYER_PROJECTIONS, type ProjectionSource } from '../projections/types.js';
-import type { SportsBoard } from '../sports/board.js';
+import type { SportsBoard, SportsLeagueState } from '../sports/board.js';
+import { isSportsLeague, type SportsLeagueId } from '../sports/leagues.js';
 import { nflSportsGames } from '../sports/nfl.js';
 import {
   chatMessage,
@@ -172,6 +173,11 @@ type Connection = {
   teams?: boolean;
   /** The client said in `hello` that it shows the Sports tab: it gets every league's `sports` message. */
   sports?: boolean;
+  /**
+   * The leagues it picked (`hello` `sportsLeagues`, or `sports.leagues`): it gets only those and
+   * the NFL. Unset: every league the bridge reads.
+   */
+  sportsLeagues?: Set<SportsLeagueId>;
   /** Set once the client sends `hello` or `watching`, for league presence. */
   presence?: {
     device: PresenceDevice;
@@ -219,7 +225,7 @@ export class LiveHub {
     this.overrides = deps.overrides ?? new MemoryOverrides();
     deps.sports?.onChange((state) => {
       const message = sportsMessage(state);
-      for (const conn of this.connections) if (conn.ready && conn.sports) send(conn, message);
+      for (const conn of this.connections) if (conn.ready && conn.sports && wantsLeague(conn, state)) send(conn, message);
     });
   }
 
@@ -425,9 +431,33 @@ export class LiveHub {
       case 'team.select':
         this.handleTeamSelect(peer, deviceId, message);
         return;
+      case 'sports.leagues': {
+        const conn = this.connectionOf(peer);
+        if (!conn || !this.deps.sports) return;
+        this.pickLeagues(conn, message.leagues);
+        if (conn.ready && conn.sports) this.sendSports(conn);
+        return;
+      }
       default:
         return;
     }
+  }
+
+  /**
+   * Keeps the leagues a TV picked, known ones only, and has the board read them too. Anything
+   * but an array leaves the pick as it was.
+   */
+  private pickLeagues(conn: Connection, value: unknown): void {
+    if (!Array.isArray(value) || !this.deps.sports) return;
+    const ids = value.filter((v): v is string => typeof v === 'string').map((v) => v.trim().toLowerCase()).filter(isSportsLeague);
+    conn.sportsLeagues = new Set(ids);
+    this.deps.sports.want(ids);
+  }
+
+  /** Every league this client gets, as it stands. */
+  private sendSports(conn: Connection): void {
+    if (!this.deps.sports) return;
+    for (const state of this.deps.sports.state()) if (wantsLeague(conn, state)) send(conn, sportsMessage(state));
   }
 
   /** Every team a device follows, with the active one put first if the store left it out. */
@@ -502,11 +532,12 @@ export class LiveHub {
       device,
       ...(delaySec !== undefined ? { delaySec } : {}),
     };
+    if (message.sports === true && this.deps.sports) this.pickLeagues(conn, message.sportsLeagues);
     if (message.sports === true && !conn.sports && this.deps.sports) {
       conn.sports = true;
       this.sportsDemand();
       // Before its snapshot, they follow it (sendSnapshot).
-      if (conn.ready) for (const state of this.deps.sports.state()) send(conn, sportsMessage(state));
+      if (conn.ready) this.sendSports(conn);
     }
     if (message.teams === true && !conn.teams) {
       conn.teams = true;
@@ -816,7 +847,7 @@ export class LiveHub {
     const problem = signedOut ? SIGNED_OUT : following && !this.deps.yahoo ? NOT_SET_UP : watch?.problem;
     if (problem) send(conn, errorMessage(problem.code, problem.message));
     if (this.feedStaleSince) send(conn, feedMessage(this.feedStaleSince));
-    if (conn.sports && this.deps.sports) for (const state of this.deps.sports.state()) send(conn, sportsMessage(state));
+    if (conn.sports) this.sendSports(conn);
     // Callers still get a promise that settles once the matchups are current.
     if (warm) await reads;
   }
@@ -1381,4 +1412,9 @@ async function within(work: Promise<unknown>, ms: number): Promise<void> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Whether a Sports tab client gets this league: the NFL always, the rest when it picked them or picked none. */
+function wantsLeague(conn: { sportsLeagues?: Set<SportsLeagueId> }, state: SportsLeagueState): boolean {
+  return state.league === 'nfl' || !conn.sportsLeagues || conn.sportsLeagues.has(state.league);
 }

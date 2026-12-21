@@ -103,6 +103,22 @@ export class SportsBoard {
     return [...this.#leagues.keys()];
   }
 
+  /**
+   * Adds leagues a TV picked (docs/bridge-api.md, `sports.leagues`) to the ones this bridge
+   * reads, on top of SPORTS_LEAGUES. They stay for as long as the bridge runs, read like the
+   * others only while a TV shows the Sports tab. Returns the ones it added.
+   */
+  want(ids: readonly SportsLeagueId[]): SportsLeagueId[] {
+    const added: SportsLeagueId[] = [];
+    for (const id of ids) {
+      if (id === 'nfl' || this.#leagues.has(id)) continue;
+      const league = this.#add(id, Boolean(this.#feed));
+      added.push(id);
+      if (this.#demand > 0 && league.polled) this.#wake(league);
+    }
+    return added;
+  }
+
   /** Called with a league's state whenever it changes. Returns the way to stop. */
   onChange(listener: (state: SportsLeagueState) => void): () => void {
     this.#listeners.add(listener);

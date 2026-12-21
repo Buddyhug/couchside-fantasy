@@ -41,6 +41,7 @@ import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsRow
 import com.buddyhug.couchside.core.sports.SportsStatus
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -75,7 +76,9 @@ fun SportsScreen(
     tabKey: String,
     onOpenSettings: () -> Unit,
 ) {
-    val sports by fantasy.sports.state.collectAsState()
+    val allSports by fantasy.sports.state.collectAsState()
+    // The NFL and the leagues picked in Settings; the bridge may still hold others another TV picked.
+    val sports = remember(allSports, fantasy.settings.sportsLeagues) { SportsLeagueChoices.shown(allSports, fantasy.settings.sportsLeagues) }
     val fantasyState by fantasy.store.state.collectAsState()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<SportsRow?>(null) }
