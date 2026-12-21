@@ -112,6 +112,7 @@ import com.buddyhug.couchside.core.fantasy.Multiview
 import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
+import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
@@ -657,6 +658,16 @@ fun PlayerScreen(
                     }
                 }
             } ?: emptyList()).toTypedArray(),
+            *(gameOnScreen?.let { fantasyState.game(it) }?.let { g ->
+                listOf(g.away.abbr, g.home.abbr).map { abbr ->
+                    MenuAction(
+                        if (abbr.uppercase() in settings.remindTeams) "Stop kickoff reminders for $abbr" else "Remind me when $abbr games start",
+                    ) {
+                        fantasy.toggleRemindTeam(abbr)
+                        menus = emptyList()
+                    }
+                }
+            } ?: emptyList()).toTypedArray(),
             MenuAction("⏪ Instant replay (−15s)") {
                 menus = emptyList()
                 val ok = playback.instantReplay(15_000L)
@@ -938,9 +949,10 @@ fun PlayerScreen(
             lastAutoTuneAt = lastAutoTuneAt,
             stakes = stakes,
         )
-        val otherTeam = if (decision.alert == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant, stakes) else null
+        val kickoff = if (decision.alert == null) GameReminders.kickoff(previousFantasy, fantasyState, settings.remindTeams, nowInstant) else null
+        val otherTeam = if (decision.alert == null && kickoff == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant, stakes) else null
         previousFantasy = fantasyState
-        (decision.alert ?: otherTeam)?.let { activeAlert = it }
+        (decision.alert ?: kickoff ?: otherTeam)?.let { activeAlert = it }
         decision.autoTuneGameId?.let { target ->
             lastAutoTuneAt = nowInstant
             tuneGameById(target)

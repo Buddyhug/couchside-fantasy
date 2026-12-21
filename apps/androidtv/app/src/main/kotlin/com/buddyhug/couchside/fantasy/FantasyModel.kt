@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsStore
+import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.TeamSpoilers
 import com.buddyhug.couchside.core.fantasy.BridgeFailover
 import com.buddyhug.couchside.core.fantasy.BridgeHttp
@@ -559,6 +560,15 @@ class FantasyModel(
     }
 
     fun clearHiddenTeams() = update { it.copy(hiddenTeams = emptySet()) }
+
+    /** Adds [team] to, or takes it off, the teams that get a kickoff toast with Watch. */
+    fun toggleRemindTeam(team: String) {
+        val code = GameReminders.normalize(team)
+        if (code.isEmpty()) return
+        update { it.copy(remindTeams = if (code in it.remindTeams) it.remindTeams - code else it.remindTeams + code) }
+    }
+
+    fun clearRemindTeams() = update { it.copy(remindTeams = emptySet()) }
 
     fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 180)) }
 

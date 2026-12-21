@@ -312,6 +312,16 @@ fun SettingsScreen(
                                     trailing = if (settings.hiddenTeams.isEmpty()) "Off" else "Clear",
                                     onClick = { fantasy.clearHiddenTeams() },
                                 )
+                                SettingsActionRow(
+                                    title = "Kickoff reminders",
+                                    subtitle = if (settings.remindTeams.isEmpty()) {
+                                        "None. Open a game's OK menu → Remind me when its teams' games start."
+                                    } else {
+                                        settings.remindTeams.sorted().joinToString(", ") + " · a Watch toast at kickoff"
+                                    },
+                                    trailing = if (settings.remindTeams.isEmpty()) "Off" else "Clear",
+                                    onClick = { fantasy.clearRemindTeams() },
+                                )
                                 SettingsToggleRow(
                                     title = "Red-Zone Auto-Follow",
                                     subtitle = "Auto-tune drives featuring your starters",
