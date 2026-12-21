@@ -41,10 +41,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.sports.GamePageTeam
 import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsChannels
 import com.buddyhug.couchside.core.sports.SportsDay
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGame
@@ -67,6 +69,12 @@ private val SECTION = Color(0xFF9AA8BE)
 
 /** How often a TV that isn't paired reads the scores, here and in the player. */
 internal const val UNPAIRED_REFRESH_MS = 30_000L
+
+/** How often the open tab looks through this TV's guide again for games' channels. */
+private const val FIND_CHANNELS_MS = 30 * 60_000L
+
+/** The same when a source didn't load. */
+private const val FIND_CHANNELS_AGAIN_MS = 60_000L
 
 /** The 2×2 Live Multiview's tiles. A source's own stream limit can lower it when it opens. */
 private const val MULTIVIEW_MAX = 4
@@ -93,10 +101,17 @@ fun SportsScreen(
     // The NFL and the leagues picked in Settings; the bridge may still hold others another TV picked.
     val settings = fantasy.settings
     val hidden = fantasy.hiddenSportsKeys
-    val sports = remember(allSports, settings.sportsLeagues, hidden) {
+    val shown = remember(allSports, settings.sportsLeagues, hidden) {
         SportsFollows.mask(SportsLeagueChoices.shown(allSports, settings.sportsLeagues), hidden)
     }
+    // The bridge's channels come first; games it sent none for get this TV's own (all of them when it isn't paired).
+    val own = model.sportsChannels
+    val sports = remember(shown, own) { SportsChannels.fill(shown, own) }
     val fantasyState by fantasy.store.state.collectAsState()
+    val nflMatches = remember(shown, fantasyState.matches, own) { SportsChannels.fillNfl(shown, fantasyState.matches, own) }
+    /** This TV's sources are being looked through for games' channels. */
+    var finding by remember { mutableStateOf(false) }
+    val hasSources = model.sources.any { it.kind != SourceKind.APP }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<SportsRow?>(null) }
     var standingsOpen by remember { mutableStateOf(false) }
@@ -114,7 +129,7 @@ fun SportsScreen(
     var openRead by remember { mutableStateOf<Boolean?>(null) }
 
     // A paired TV gets its scores on the bridge's socket. One that isn't paired yet has no socket,
-    // so it reads the scores (no channels) every 30 seconds while the tab is open.
+    // so it reads the scores every 30 seconds while the tab is open.
     LaunchedEffect(fantasy.paired, bridgeAddress) {
         if (fantasy.paired || bridgeAddress == null) return@LaunchedEffect
         while (true) {
@@ -126,8 +141,8 @@ fun SportsScreen(
     val cards = remember(fantasyState.games, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey) {
         FantasyGuide.cards(fantasyState.games.values, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey)
     }
-    val view = remember(sports, cards, fantasyState.matches, selected, settings.followedTeams) {
-        SportsBoard.view(sports, cards, fantasyState.matches, selected, settings.followedTeams)
+    val view = remember(sports, cards, nflMatches, selected, settings.followedTeams) {
+        SportsBoard.view(sports, cards, nflMatches, selected, settings.followedTeams)
     }
     LaunchedEffect(day, settings.sportsLeagues, bridgeAddress) {
         otherDay = null
@@ -137,11 +152,29 @@ fun SportsScreen(
         otherDay = read
         otherDayFailed = read == null
     }
-    val dayRows = remember(otherDay, hidden, cards, fantasyState.matches, selected, settings.followedTeams) {
-        otherDay?.let { SportsBoard.view(SportsFollows.mask(it, hidden), cards, fantasyState.matches, selected, settings.followedTeams).all() }
+    val dayRows = remember(otherDay, hidden, cards, fantasyState.matches, own, selected, settings.followedTeams) {
+        otherDay?.let {
+            val filled = SportsChannels.fill(SportsFollows.mask(it, hidden), own)
+            SportsBoard.view(filled, cards, SportsChannels.fillNfl(filled, fantasyState.matches, own), selected, settings.followedTeams).all()
+        }
+    }
+    // Looks for the games' channels on this TV's own sources, again when the games, a network or the sources change.
+    val games = remember(shown, otherDay) { (otherDay ?: shown).leagues.flatMap { it.games } }
+    val toFind = remember(games) { SportsChannels.signature(games) }
+    LaunchedEffect(toFind, model.sources, model.channelFilter) {
+        if (toFind.isEmpty() || !hasSources) return@LaunchedEffect
+        while (true) {
+            finding = true
+            val complete = try {
+                model.findSportsChannels(games)
+            } finally {
+                finding = false
+            }
+            delay(if (complete) FIND_CHANNELS_MS else FIND_CHANNELS_AGAIN_MS)
+        }
     }
     /** Every league's games, for Multiview picks made under another league's button and an open game page. Worked out only when one asks. */
-    val everything = remember(sports, cards, fantasyState.matches) { lazy(LazyThreadSafetyMode.NONE) { SportsBoard.view(sports, cards, fantasyState.matches) } }
+    val everything = remember(sports, cards, nflMatches) { lazy(LazyThreadSafetyMode.NONE) { SportsBoard.view(sports, cards, nflMatches) } }
 
     /** Plays [row]'s channel, [first] when given, with its other channels on the same source a press of up or down away. */
     fun watch(row: SportsRow, first: ChannelMatch? = null) {
@@ -201,7 +234,7 @@ fun SportsScreen(
         when {
             !fantasy.paired && bridgeAddress == null -> SportsEmpty(
                 "Every game today, with your fantasy players first",
-                "The Sports tab reads its games from your Couchside bridge. Add the bridge's address in Settings, then pair this TV for channels and your fantasy players.",
+                "The Sports tab reads its games from your Couchside bridge. Add the bridge's address in Settings, then pair this TV for your fantasy players.",
                 action = "Open Settings" to onOpenSettings,
                 modifier = Modifier.remembersFocus(focus, tabKey),
             )
@@ -255,7 +288,10 @@ fun SportsScreen(
                     Banner("Scores may be behind for ${view.stale.joinToString(", ")}: the bridge can't reach ESPN right now.")
                 }
                 if (!fantasy.paired) {
-                    Banner("Scores only for now. Pair this TV in Settings to get each game's channels and your fantasy players first.")
+                    Banner("Pair this TV in Settings to put your fantasy players' games first.")
+                }
+                if (!hasSources) {
+                    Banner("Add your TV source in Settings to get each game's channel.")
                 }
                 notice?.let { Banner(it) }
                 if (picks.isNotEmpty()) {
@@ -275,7 +311,7 @@ fun SportsScreen(
                         rows == null -> SportsEmpty("Getting ${day.label.lowercase()}'s games…", "")
                         rows.isEmpty() -> SportsEmpty("No games ${day.label.lowercase()}", "Nothing in ${view.pills.firstOrNull { it.league == selected }?.takeIf { it.league != null }?.label ?: "these leagues"} that day.")
                         else -> Panel(day.label, Modifier.fillMaxWidth().weight(1f)) {
-                            items(rows, key = { it.key }) { row -> GameRow(row, zone, picked = false, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = {}) }
+                            items(rows, key = { it.key }) { row -> GameRow(row, zone, finding, picked = false, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = {}) }
                         }
                     }
                 } else if (view.isEmpty) {
@@ -283,21 +319,21 @@ fun SportsScreen(
                 } else {
                     Row(Modifier.weight(1.15f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Box(Modifier.weight(1.3f)) {
-                            view.spotlight?.let { Spotlight(it, zone, picked = it.key in picks, onWatch = { watch(it) }, onPick = { picking = it }, onMultiview = { togglePick(it) }) }
+                            view.spotlight?.let { Spotlight(it, zone, finding, picked = it.key in picks, onWatch = { watch(it) }, onPick = { picking = it }, onMultiview = { togglePick(it) }) }
                         }
                         Panel("Live now", Modifier.weight(1f)) {
                             if (view.live.isEmpty()) {
                                 item("none") { Text("Nothing else is on right now.", color = Palette.mute, fontSize = 13.sp) }
                             }
-                            items(view.live, key = { it.key }) { row -> GameRow(row, zone, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
+                            items(view.live, key = { it.key }) { row -> GameRow(row, zone, finding, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
                         }
                     }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Panel("Coming up", Modifier.weight(1.3f)) {
-                            items(view.upcoming, key = { it.key }) { row -> GameRow(row, zone, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
+                            items(view.upcoming, key = { it.key }) { row -> GameRow(row, zone, finding, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
                         }
                         Panel("Finals", Modifier.weight(1f)) {
-                            items(view.finals, key = { it.key }) { row -> GameRow(row, zone, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
+                            items(view.finals, key = { it.key }) { row -> GameRow(row, zone, finding, picked = row.key in picks, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = { togglePick(row) }) }
                         }
                     }
                 }
@@ -400,7 +436,7 @@ private fun Tag(text: String, color: Color) {
 private fun showsScore(game: SportsGame): Boolean = game.status != SportsStatus.Pre && !game.scoreHidden
 
 @Composable
-private fun Spotlight(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
+private fun Spotlight(row: SportsRow, zone: ZoneId, finding: Boolean, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
     val game = row.game
     Column(
         Modifier
@@ -427,7 +463,7 @@ private fun Spotlight(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: ()
             row.bestChannel?.let { best ->
                 val more = row.channels.size - 1
                 "On ${best.channelName}" + if (more > 0) " · $more other channel${if (more == 1) "" else "s"}" else ""
-            } ?: "No channel on your sources yet" + (game.broadcasts.firstOrNull()?.let { " · ESPN lists ${it.name}" } ?: ""),
+            } ?: (if (finding) "Finding its channel…" else "No channel on your sources yet") + (game.broadcasts.firstOrNull()?.let { " · ESPN lists ${it.name}" } ?: ""),
             color = Palette.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.weight(1f))
@@ -464,7 +500,7 @@ private fun PlayersLine(prefix: String, names: List<String>, color: Color) {
 
 /** One game: OK plays it, holding OK opens its page (scores, leaders, channels, follow, hide scores), pressing OK twice adds it to Multiview or takes it off. */
 @Composable
-private fun GameRow(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
+private fun GameRow(row: SportsRow, zone: ZoneId, finding: Boolean, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
     val game = row.game
     FocusSurface(
         onClick = onWatch,
@@ -477,7 +513,11 @@ private fun GameRow(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -
             Text(row.leagueLabel.take(6), color = Palette.mute, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(44.dp), maxLines = 1)
             Column(Modifier.weight(1f)) {
                 Text(SportsBoard.scoreLine(game), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val where = row.bestChannel?.channelName ?: if (game.isDone) null else "no channel found"
+                val where = row.bestChannel?.channelName ?: when {
+                    game.isDone -> null
+                    finding -> "finding its channel…"
+                    else -> "no channel found"
+                }
                 Text(
                     listOfNotNull(SportsBoard.statusLine(game, zone).ifBlank { null }, where).joinToString(" · "),
                     color = Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

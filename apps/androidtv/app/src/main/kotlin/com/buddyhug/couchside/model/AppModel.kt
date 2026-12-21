@@ -29,6 +29,12 @@ import com.buddyhug.couchside.core.guide.SharedValue
 import com.buddyhug.couchside.core.m3u.M3UAddress
 import com.buddyhug.couchside.core.m3u.M3UClient
 import com.buddyhug.couchside.core.m3u.M3UException
+import com.buddyhug.couchside.core.sports.SportsChannel
+import com.buddyhug.couchside.core.sports.SportsChannelIndex
+import com.buddyhug.couchside.core.sports.SportsChannels
+import com.buddyhug.couchside.core.sports.SportsGame
+import com.buddyhug.couchside.core.sports.SportsListing
+import com.buddyhug.couchside.core.sports.SportsSource
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
 import com.buddyhug.couchside.core.xtream.XtreamAccount
 import com.buddyhug.couchside.core.xtream.XtreamCategory
@@ -53,6 +59,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -448,6 +457,83 @@ class AppModel(
             return source to (edited?.let { found.withEdits(it) } ?: found)
         }
         return null
+    }
+
+    /**
+     * Each game's channels on this TV's own sources, by [com.buddyhug.couchside.core.sports.SportsRow.key],
+     * for the Sports tab. Kept here so the tab has them at once when it opens again.
+     */
+    var sportsChannels: Map<String, List<ChannelMatch>> by mutableStateOf(emptyMap())
+        private set
+
+    /** Each loaded list as [SportsChannels] reads it, kept while the list is. */
+    private val sportsIndexes = java.util.WeakHashMap<LoadedChannels, SportsChannelIndex>()
+
+    /**
+     * Works out [games]' channels into [sportsChannels]: first from the channels' names, which is
+     * quick, then with what the guide lists. An M3U source's whole guide is looked through; an
+     * Xtream source is asked about the few channels most likely to have a game. A source that
+     * doesn't load is left out until the next call: false when that happened.
+     */
+    suspend fun findSportsChannels(games: List<SportsGame>): Boolean {
+        if (games.all { it.isDone }) return true
+        val keys = games.map { "${it.league}:${it.id}" }.toSet()
+        val playable = sources.filter { it.kind != SourceKind.APP }.sortedBy { it.priority }
+        val loaded = playable.mapNotNull { source ->
+            val list = cachedWholeList(source) ?: try {
+                wholeList(source)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@mapNotNull null
+            }
+            Triple(source, list, sportsIndex(source, list))
+        }
+        suspend fun publish(from: List<SportsSource>) {
+            val found = withContext(Dispatchers.Default) { SportsChannels.find(games, from) }
+            sportsChannels = sportsChannels - keys + found
+        }
+        // A game that already has channels keeps them until the guide has been read too.
+        if (keys.none { it in sportsChannels }) publish(loaded.map { SportsSource(it.third) })
+        publish(loaded.map { (source, list, index) -> SportsSource(index, sportsListings(source, list, index, games)) })
+        return loaded.size == playable.size
+    }
+
+    private suspend fun sportsIndex(source: SourceConfig, list: LoadedChannels): SportsChannelIndex {
+        synchronized(sportsIndexes) { sportsIndexes[list] }?.let { return it }
+        return withContext(Dispatchers.Default) {
+            val folders = list.list.folders.associate { it.id to it.name }
+            SportsChannelIndex(source.id, list.list.channels.map { SportsChannel(it.id, it.name, it.number, folders[it.folderId]) })
+                .also { synchronized(sportsIndexes) { sportsIndexes[list] = it } }
+        }
+    }
+
+    private suspend fun sportsListings(source: SourceConfig, list: LoadedChannels, index: SportsChannelIndex, games: List<SportsGame>): List<SportsListing> {
+        if (source.kind == SourceKind.M3U) {
+            val guide = fullGuide(source) ?: return emptyList()
+            return withContext(Dispatchers.Default) {
+                val byGuideId = HashMap<String, MutableList<String>>()
+                for (c in list.list.channels) {
+                    val m3u = (list.channel(c.id)?.origin as? LiveChannel.Origin.M3U)?.channel ?: continue
+                    guide.channelId(m3u)?.let { byGuideId.getOrPut(it) { ArrayList(1) } += c.id }
+                }
+                byGuideId.map { (id, channels) -> SportsListing(channels, guide.programs(id)) }
+            }
+        }
+        val worth = withContext(Dispatchers.Default) { SportsChannels.worthListing(games, index, Instant.now()) }
+        return coroutineScope {
+            worth.mapNotNull { list.channel(it) }.map { channel ->
+                async {
+                    try {
+                        SportsListing(listOf(channel.id), guide(channel, source).programs)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
     }
 
     /** Finds the highest-priority NFL RedZone channel across this TV's playable sources. */
