@@ -1,0 +1,230 @@
+package com.buddyhug.couchside.core
+
+import com.buddyhug.couchside.core.fantasy.BridgeProtocol
+import com.buddyhug.couchside.core.fantasy.Fantasy
+import com.buddyhug.couchside.core.fantasy.FantasyGuide
+import com.buddyhug.couchside.core.fantasy.FantasyState
+import com.buddyhug.couchside.core.fantasy.Game
+import com.buddyhug.couchside.core.fantasy.GameStatus
+import com.buddyhug.couchside.core.fantasy.ServerMessage
+import com.buddyhug.couchside.core.sports.Sports
+import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsGame
+import com.buddyhug.couchside.core.sports.SportsLeague
+import com.buddyhug.couchside.core.sports.SportsState
+import com.buddyhug.couchside.core.sports.SportsStatus
+import com.buddyhug.couchside.core.sports.SportsStore
+import com.buddyhug.couchside.core.sports.SportsTeam
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * The `sports` messages the bridge's tests write (bridge/test/fixtures/protocol): real ESPN
+ * games from Dec 21 2026, with channels from a made-up guide.
+ */
+object SportsFixture {
+    fun league(name: String): SportsLeague =
+        (BridgeProtocol.decode(Fixture.text("protocol/$name")) as ServerMessage.SportsChanged).league
+
+    val nba: SportsLeague get() = league("sports-nba.json")
+    val ncaaf: SportsLeague get() = league("sports-ncaaf.json")
+
+    /** The snapshot's NFL week as the bridge's `sports` message carries it (bridge/src/sports/nfl.ts). */
+    val nfl: SportsLeague
+        get() = SportsLeague("nfl", "NFL", Snapshot.message.games.map { it.asSports() })
+
+    private fun Game.asSports() = SportsGame(
+        id = id,
+        league = "nfl",
+        start = kickoff,
+        status = when (status) {
+            GameStatus.Pre -> SportsStatus.Pre
+            GameStatus.Live -> SportsStatus.Live
+            GameStatus.Half -> SportsStatus.Half
+            GameStatus.Final -> SportsStatus.Final
+            GameStatus.Unknown -> SportsStatus.Unknown
+        },
+        home = SportsTeam(abbr = home.abbr, name = home.name, score = homeScore),
+        away = SportsTeam(abbr = away.abbr, name = away.name, score = awayScore),
+        redZone = redZone,
+    )
+}
+
+class SportsProtocolTests {
+    @Test
+    fun `reads the bridge's sports message, games, channels and all`() {
+        val nba = SportsFixture.nba
+        assertEquals("nba", nba.league)
+        assertEquals("NBA", nba.label)
+        assertEquals(10, nba.games.size)
+        assertNull(nba.staleSince)
+        val knicks = nba.games.first { it.id == "401910160" }
+        assertEquals("New York Knicks", knicks.away.displayName)
+        assertEquals("CLE", knicks.home.abbr)
+        assertEquals(SportsStatus.Pre, knicks.status)
+        assertEquals(Instant.parse("2026-12-22T00:00:00Z"), knicks.startTime)
+        assertEquals("NBCSN", knicks.broadcasts.single().name)
+        assertEquals(listOf("US: MSG 4K", "US: NBCSN HD"), nba.matches.map { it.channelName })
+        assertEquals(210.0, nba.matches.first().channelNumber)
+    }
+
+    @Test
+    fun `reads a live college game with its down and distance, and a stale league`() {
+        val ncaaf = SportsFixture.ncaaf
+        assertEquals("College Football", ncaaf.label)
+        assertEquals("2026-12-21T19:03:30.000Z", ncaaf.staleSince)
+        val live = ncaaf.games.single { it.isOn }
+        assertEquals("4th & 1 at MTSU 14", live.downDistance)
+        assertFalse(live.redZone)
+        assertEquals(6, ncaaf.games.count { it.status == SportsStatus.Final })
+    }
+
+    @Test
+    fun `a status or field this app doesn't know doesn't lose the league`() {
+        val text = """{"t":"sports","v":1,"league":"cricket","label":"Cricket","games":[{"id":"1","league":"cricket","status":"rain-delay","home":{"abbr":"A"},"away":{"abbr":"B"},"newField":1}],"updatedAt":null,"staleSince":null,"matches":[]}"""
+        val league = (BridgeProtocol.decode(text) as ServerMessage.SportsChanged).league
+        assertEquals("Cricket", league.label)
+        assertEquals(SportsStatus.Unknown, league.games.single().status)
+    }
+
+    @Test
+    fun `says hello with sports only when asked`() {
+        val plain = BridgeProtocol.json.parseToJsonElement(BridgeProtocol.hello("1.0")) as JsonObject
+        assertFalse("sports" in plain)
+        val sports = BridgeProtocol.json.parseToJsonElement(BridgeProtocol.hello("1.0", sports = true)) as JsonObject
+        assertEquals("true", sports["sports"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `the fantasy store leaves sports messages alone`() {
+        val before = FantasyState()
+        assertEquals(before, Fantasy.reduce(before, ServerMessage.SportsChanged(SportsFixture.nba), Snapshot.at))
+    }
+}
+
+class SportsStoreTests {
+    @Test
+    fun `keeps each league in the order the bridge first sent it, replacing it whole`() {
+        val store = SportsStore()
+        store.apply(ServerMessage.SportsChanged(SportsFixture.nfl))
+        store.apply(ServerMessage.SportsChanged(SportsFixture.nba))
+        store.apply(ServerMessage.SportsChanged(SportsFixture.ncaaf))
+        val fewer = SportsFixture.nba.copy(games = SportsFixture.nba.games.take(2))
+        store.apply(ServerMessage.SportsChanged(fewer))
+        val state = store.state.value
+        assertEquals(listOf("nfl", "nba", "ncaaf"), state.leagues.map { it.league })
+        assertEquals(2, state.league("nba")!!.games.size)
+        assertEquals("Knicks", state.game("nba", "401910160")!!.away.name)
+        assertNull(state.game("nhl", "401910160"))
+        store.clear()
+        assertTrue(store.state.value.isEmpty)
+    }
+
+    @Test
+    fun `other messages change nothing`() {
+        val state = SportsState(listOf(SportsFixture.nba))
+        assertEquals(state, Sports.reduce(state, ServerMessage.MatchesChanged(emptyList())))
+    }
+}
+
+class SportsBoardTests {
+    private val state = SportsState(listOf(SportsFixture.nfl, SportsFixture.nba, SportsFixture.ncaaf))
+    private val cards = FantasyGuide.cards(Snapshot.message.games, Snapshot.matchup, Snapshot.message.matches)
+
+    @Test
+    fun `puts the game with most at stake in the spotlight, then live games by stakes, fantasy first`() {
+        val view = SportsBoard.view(state, cards)
+        // PHI @ DAL: your QB in the red zone and their QB: 3 + 1 + 4.
+        assertEquals("nfl:990008", view.spotlight!!.key)
+        assertTrue(view.spotlight!!.redZone)
+        assertEquals(8, view.spotlight!!.stakes)
+        assertEquals(listOf("Avery Stone"), view.spotlight!!.yours.map { it.player.name })
+        assertEquals(listOf("Blake Turner"), view.spotlight!!.theirs.map { it.player.name })
+        // KC @ DEN (yours 1, theirs 1: 4), SF @ LAR at the half (yours 1: 3), JAX @ TB (theirs 2: 2), then the college game nobody's in.
+        assertEquals(listOf("nfl:990011", "nfl:990010", "nfl:990009"), view.live.take(3).map { it.key })
+        assertEquals("ncaaf", view.live.last().game.league)
+        assertEquals(listOf(4, 3, 2, 0), view.live.map { it.stakes })
+    }
+
+    @Test
+    fun `lists games to come soonest first and finished ones latest first`() {
+        val view = SportsBoard.view(state, cards)
+        val starts = view.upcoming.map { it.game.startTime!! }
+        assertEquals(starts.sorted(), starts)
+        assertTrue(view.upcoming.any { it.key == "nba:401910160" })
+        val ended = view.finals.map { it.game.startTime!! }
+        assertEquals(ended.sortedDescending(), ended)
+        assertTrue(view.finals.all { it.game.isDone })
+    }
+
+    @Test
+    fun `counts only games on now in each league's button`() {
+        val view = SportsBoard.view(state, cards)
+        assertEquals(listOf(null, "nfl", "nba", "ncaaf"), view.pills.map { it.league })
+        assertEquals(listOf("All", "NFL", "NBA", "College Football"), view.pills.map { it.label })
+        // NFL: two live and one at the half; NBA: none yet; college: one.
+        assertEquals(listOf(5, 4, 0, 1), view.pills.map { it.live })
+    }
+
+    @Test
+    fun `shows one league, with its channels and whether its scores are behind`() {
+        val nba = SportsBoard.view(state, cards, selected = "nba")
+        assertTrue(nba.live.isEmpty())
+        // Nothing on and no stakes: the first game to start leads.
+        assertEquals(Instant.parse("2026-12-22T00:00:00Z"), nba.spotlight!!.game.startTime)
+        val knicks = (listOfNotNull(nba.spotlight) + nba.upcoming).first { it.game.id == "401910160" }
+        assertEquals("US: MSG 4K", knicks.bestChannel!!.channelName)
+        assertTrue(nba.stale.isEmpty())
+
+        val college = SportsBoard.view(state, cards, selected = "ncaaf")
+        assertEquals(listOf("College Football"), college.stale)
+        assertEquals("ncaaf", college.spotlight!!.game.league)
+        assertTrue(college.spotlight!!.game.isOn)
+    }
+
+    @Test
+    fun `takes NFL channels from the fantasy cards or the snapshot's matches`() {
+        val match = com.buddyhug.couchside.core.fantasy.ChannelMatch("990012", "iptv", "5", channelName = "FOX 5 New York")
+        val view = SportsBoard.view(SportsState(listOf(SportsFixture.nfl)), emptyList(), listOf(match))
+        val seaWsh = view.upcoming.single { it.key == "nfl:990012" }
+        assertEquals("FOX 5 New York", seaWsh.bestChannel!!.channelName)
+        // With no matchup, nobody's in anything: the live games rank by red zone, then start.
+        assertEquals("nfl:990008", view.spotlight!!.key)
+        assertEquals(1, view.spotlight!!.stakes)
+    }
+
+    @Test
+    fun `is empty with no leagues, as before the bridge sends any`() {
+        val view = SportsBoard.view(SportsState())
+        assertTrue(view.isEmpty)
+        assertEquals(listOf(0), view.pills.map { it.live })
+    }
+
+    @Test
+    fun `writes scores and status for the TV`() {
+        val ny = ZoneId.of("America/New_York")
+        val knicks = SportsFixture.nba.games.first { it.id == "401910160" }
+        assertEquals("NY @ CLE", SportsBoard.scoreLine(knicks))
+        assertEquals("7:00 PM", SportsBoard.statusLine(knicks, ny))
+        val live = SportsFixture.ncaaf.games.single { it.isOn }
+        assertEquals("${live.away.abbr} ${live.away.score} @ ${live.home.abbr} ${live.home.score}", SportsBoard.scoreLine(live))
+        assertEquals("${live.detail} · 4th & 1 at MTSU 14", SportsBoard.statusLine(live, ny))
+        val ranked = live.copy(home = live.home.copy(rank = 12))
+        assertTrue(SportsBoard.scoreLine(ranked).contains("#12 ${live.home.abbr}"))
+    }
+
+    @Test
+    fun `says a league is behind once its staleSince has passed`() {
+        val ncaaf = SportsFixture.ncaaf
+        assertTrue(SportsBoard.isStale(ncaaf, Instant.parse("2026-12-21T19:05:00Z")))
+        assertFalse(SportsBoard.isStale(ncaaf, Instant.parse("2026-12-21T19:03:00Z")))
+        assertFalse(SportsBoard.isStale(SportsFixture.nba, Instant.parse("2026-12-21T19:05:00Z")))
+    }
+}

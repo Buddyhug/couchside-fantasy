@@ -182,7 +182,8 @@ object Fantasy {
                 "The bridge speaks a version of its protocol this Couchside can't read. Update Couchside.",
             ),
         )
-        is ServerMessage.Paired, is ServerMessage.RemoteCommand, is ServerMessage.Ignored -> state
+        // The Sports tab's leagues go to SportsStore.
+        is ServerMessage.Paired, is ServerMessage.RemoteCommand, is ServerMessage.SportsChanged, is ServerMessage.Ignored -> state
     }
 
     /**

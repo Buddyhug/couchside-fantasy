@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.core.fantasy
 
+import com.buddyhug.couchside.core.sports.SportsLeague
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -49,6 +50,12 @@ sealed interface ServerMessage {
 
     /** Every game's channels on the bridge's sources, after a guide read, override, or schedule change. */
     data class MatchesChanged(val matches: List<ChannelMatch>) : ServerMessage
+
+    /**
+     * One Sports tab league, whole: its games today and their channels. Only after a hello
+     * with `sports` true; each league once after the hello, then whenever it changes.
+     */
+    data class SportsChanged(val league: SportsLeague) : ServerMessage
 
     /** A scoring or red-zone play stamped with wallTime for the spoiler shield. */
     data class PlayArrived(val play: Play) : ServerMessage
@@ -153,6 +160,7 @@ object BridgeProtocol {
                     val matches = message["matches"] ?: return ServerMessage.Ignored(type, "no matches")
                     ServerMessage.MatchesChanged(json.decodeFromJsonElement<List<ChannelMatch>>(matches))
                 }
+                "sports" -> ServerMessage.SportsChanged(json.decodeFromJsonElement<SportsLeague>(message))
                 "play" -> {
                     val play = message["play"] ?: return ServerMessage.Ignored(type, "no play")
                     ServerMessage.PlayArrived(json.decodeFromJsonElement<Play>(play))
@@ -193,14 +201,17 @@ object BridgeProtocol {
     /**
      * The first message on a device's socket. `teams: true` says this app reads `teamKey`, so
      * the bridge sends every followed team's matchups, plays and chat (HANDOFF 4.10).
+     * [sports] says this TV shows the Sports tab: the bridge then reads the other leagues'
+     * scoreboards and sends `sports` messages, so leave it off until the tab is there.
      */
-    fun hello(appVersion: String, delaySec: Int? = null): String = buildJsonObject {
+    fun hello(appVersion: String, delaySec: Int? = null, sports: Boolean = false): String = buildJsonObject {
         put("t", "hello")
         put("v", VERSION)
         put("device", "tv")
         put("appVersion", appVersion)
         if (delaySec != null) put("delaySec", delaySec)
         put("teams", true)
+        if (sports) put("sports", true)
     }.toString()
 
     /** Makes one of the device's followed teams the active one, kept on the bridge. */
