@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 01:40 UTC, by Antigravity (Shield 3-stream Multiview spike recorded + source.maxStreams cap). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 02:15 UTC, by Claude (thread "Audit Gemini's latest changes": ESPN scoring map fix). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -58,6 +58,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #107–#115 (Antigravity): Shield full-screen TV guide with a 3-hour timeline, a categories drawer (Recent, Favorites, All, Folders), a reordered top bar with the TV Guide and a Sources gear, 4-category Settings with Fantasy Stats and a Commissioner hub, TV Insights overlay with cast shelves and search by actor, and top-bar pill fixes. Verified on the Shield Dec 20, 2026 (except bridge pairing/overlay and Multiview).
   - #117: unified Search into one screen (`openSearch()` opens `Screen.Search` directly; removed duplicate inline Movies/Shows search bars).
   - #118: standalone 2×2 Live TV Multiview (`📺 2×2 Live Multiview` in the player OK menu, Arrows move, OK switches audio, CH± swaps tile channel, Menu full-screen, Back exit); respects `source.maxStreams`. Verified Dec 20, 2026 on Shield: 3 simultaneous streams smooth (provider max = 3).
+  - ESPN scoring map fix (Claude, after auditing #103): D/ST points-allowed tiers keep ESPN's edges (14–17, 18–21, 22–27, 35–45, 46+; Sleeper's projected raw `pts_allow` picks the tier in `scoreByRules`), yards-allowed tiers 128–136 map to Sleeper's `yds_allow_*`, 68 is fumbles (73 is turnovers, unmapped), and `def_td` comes from 94, else 93/103/104. Only used when ESPN sends no projection of its own for a player.
 
 ## Open PRs and who owns them
 
