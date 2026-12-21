@@ -225,6 +225,8 @@ Every other league's channels come in its own `matches`, the same `ChannelMatch`
 
 A match needs 3, as for the NFL. Confidence for listings and event channels is the score over 6. The NFL's matcher now also turns down programs that say another sport (NHL, NBA, MLB, soccer and the like), so a hockey "Panthers at Jets" isn't taken for football. Live guides keep listings about any Sports tab league besides the NFL's (a day of sports listings, not the whole guide).
 
+**Other days:** `GET /sports/day?date=2026-12-20&leagues=nba,nhl` answers any TV with that day's games, `{date, leagues: SportsLeague[], missing: string[]}`: the NFL and the leagues asked for (without `leagues`, the bridge's own), each like today's. `matches` are filled only for a paired TV and for games still to come, from what the guides already list; the NFL's are in `matches`, as always. `missing` names the leagues ESPN gave nothing for. `date` is within a week of today, else 400. A finished day is kept an hour, one with a game on a minute, any other 10 minutes. 404 on a replay, 502 `espn_unavailable` when no league answered.
+
 **Standings:** `GET /sports/standings?league=nba` answers any TV, paired or not, with ESPN's public standings, read when asked and kept 15 minutes (older ones stand in while ESPN fails; `updatedAt` says from when):
 
 ```ts

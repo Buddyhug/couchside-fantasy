@@ -26,9 +26,10 @@ export function isSportsLeague(value: string): value is SportsLeagueId {
   return Object.hasOwn(SPORTS_LEAGUES, value);
 }
 
-/** ESPN's scoreboard for a league. Public, no sign-in. */
-export function scoreboardUrl(league: SportsLeagueId): string {
-  return `https://site.api.espn.com/apis/site/v2/sports/${SPORTS_LEAGUES[league].espnPath}/scoreboard`;
+/** ESPN's scoreboard for a league: what it's showing now, or `date`'s (YYYY-MM-DD). Public, no sign-in. */
+export function scoreboardUrl(league: SportsLeagueId, date?: string): string {
+  const url = `https://site.api.espn.com/apis/site/v2/sports/${SPORTS_LEAGUES[league].espnPath}/scoreboard`;
+  return date ? `${url}?dates=${date.replaceAll('-', '')}` : url;
 }
 
 /** A recording's source id for a league's scoreboard. The NFL's stays `espn.scoreboard` (src/feed/espn.ts). */

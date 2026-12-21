@@ -15,6 +15,7 @@ import { Replay } from './replay/player.js';
 import { openRecording, RecordingFormatError } from './replay/recording.js';
 import { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SportsBoard } from './sports/board.js';
+import { SportsDays } from './sports/days.js';
 import { EspnSportsFeed } from './sports/espn.js';
 import type { SportsLeagueId } from './sports/leagues.js';
 import { StandingsBook } from './sports/standings.js';
@@ -118,9 +119,10 @@ function guideBook(): GuideBook | undefined {
 const guides = guideBook();
 /** Each league's channels, from the same guides as the NFL's (match/sports.ts). */
 const matcher = guides ? (_league: SportsLeagueId, games: readonly SportsGame[]) => matchSportsGames(games, guides.guides(), market) : undefined;
+const sportsFeed = new EspnSportsFeed({ log: { warn: (details, message) => console.warn(message, details) } });
 const sports = replay
   ? new SportsBoard({ leagues: replay.sportsLeagues, now: () => replay.now(), ...(matcher ? { matcher } : {}) })
-  : new SportsBoard({ leagues: config.sportsLeagues, feed: new EspnSportsFeed({ log: { warn: (details, message) => console.warn(message, details) } }), ...(matcher ? { matcher } : {}) });
+  : new SportsBoard({ leagues: config.sportsLeagues, feed: sportsFeed, ...(matcher ? { matcher } : {}) });
 
 const bridge = await buildBridge({
   config,
@@ -134,7 +136,7 @@ const bridge = await buildBridge({
   ...(market ? { homeMarket: market } : {}),
   overrides: replay ? new MemoryOverrides() : undefined,
   sports,
-  ...(replay ? {} : { standings: new StandingsBook() }),
+  ...(replay ? {} : { standings: new StandingsBook(), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
 });
 const { app } = bridge;
 live = bridge.live;
