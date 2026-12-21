@@ -88,6 +88,7 @@ import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.ChannelRecall
 import com.buddyhug.couchside.core.DoublePressDetector
 import com.buddyhug.couchside.core.RemoteGestures
+import com.buddyhug.couchside.core.TimeShift
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ProviderCapacity
