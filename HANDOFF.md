@@ -160,6 +160,7 @@ Unit-test this with real XMLTV samples, kept under `bridge/test/fixtures/epg/` a
 - *A listing that names a team only in its description scores +2 instead of +3, so it needs one more sign to pass. A team named only by its place or abbreviation ("Los Angeles at Dallas") could be another sport's, so then the listing must also say football or NFL.*
 - *The −5 also covers RedZone, whip-around, college and NCAA, and it reads categories as well as the title and subtitle. RedZone names teams without being their game, and college teams share NFL nicknames (Broncos, Panthers, Falcons, Bears).*
 - *At most 10 channels per game, since an IPTV provider can list one game on dozens of local channels.*
+- *A channel whose playlist gives no guide id the guide knows gets one from the guide's channel names (`bridge/src/epg/automap.ts`, after StreamForge's auto-mapper): its id in other letter case, then its tidied name (country tags, HD/FHD/4K and brackets dropped), then a close name (0.85 of letter pairs shared, same numbers and east/west feed, clearly ahead of the next). Names two guide channels share tie to neither. Without this the matcher skips the channel entirely.*
 
 ### 4.4 tvOS app: overlay layer (new)
 
