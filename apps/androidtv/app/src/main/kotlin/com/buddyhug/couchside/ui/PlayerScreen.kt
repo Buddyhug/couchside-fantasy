@@ -113,7 +113,10 @@ import com.buddyhug.couchside.core.fantasy.MultiviewAudio
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.GameReminders
+import com.buddyhug.couchside.core.fantasy.MultiviewLayout
+import com.buddyhug.couchside.core.fantasy.MultiviewLayouts
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
+import com.buddyhug.couchside.core.fantasy.TileMove
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.fantasy.SpoilerShield
 import com.buddyhug.couchside.core.fantasy.Stakes
@@ -194,6 +197,8 @@ fun PlayerScreen(
     var liveMultiviewOpen by rememberSaveable { mutableStateOf(screen.multiview && channels.size >= 2) }
     var liveMultiviewFocus by rememberSaveable { mutableIntStateOf(0) }
     var liveMultiviewAudio by rememberSaveable { mutableIntStateOf(0) }
+    var liveMultiviewLayoutName by rememberSaveable { mutableStateOf(MultiviewLayout.Grid.name) }
+    val liveMultiviewLayout = MultiviewLayout.valueOf(liveMultiviewLayoutName)
     // Saved with the open flag, so a rebuilt screen (rotation, low memory) comes back with its tiles.
     var liveMultiviewSlots by rememberSaveable(
         saver = listSaver<MutableState<List<Int>>, Int>(save = { it.value }, restore = { mutableStateOf(it) }),
@@ -515,6 +520,35 @@ fun PlayerScreen(
                         liveMultiviewOpen = true
                     } else {
                         liveMultiviewOpen = false
+                    }
+                },
+            )
+        }
+        if (liveMultiviewOpen) {
+            add(
+                MenuAction("Multiview layout: ${liveMultiviewLayout.label} (switch)") {
+                    liveMultiviewLayoutName = liveMultiviewLayout.next().name
+                    menus = emptyList()
+                },
+            )
+        }
+        // RedZone as one more tile: found in this source's channel list, the way the "Tune NFL RedZone" action finds it.
+        val redZoneIdx = channels.indexOfFirst { FantasyGuide.isRedZoneChannel(it.name) }
+        if (redZoneIdx >= 0 && redZoneIdx != index) {
+            add(
+                MenuAction(if (liveMultiviewOpen && redZoneIdx in liveMultiviewSlots) "RedZone is in the Multiview" else "🔴 Add NFL RedZone to Multiview") {
+                    menus = emptyList()
+                    val cap = source.maxStreams?.takeIf { it > 0 }?.coerceAtMost(4) ?: 4
+                    val base = if (liveMultiviewOpen) liveMultiviewSlots else listOf(index)
+                    liveMultiviewSlots = MultiviewLayouts.withChannel(base, redZoneIdx, cap)
+                    if (!liveMultiviewOpen) {
+                        liveMultiviewFocus = 0
+                        liveMultiviewAudio = 0
+                        multiviewOpen = false
+                        panelOpen = false
+                        guideOpen = false
+                        chatOpen = false
+                        liveMultiviewOpen = true
                     }
                 },
             )
@@ -1089,10 +1123,10 @@ fun PlayerScreen(
                 if (liveMultiviewOpen) {
                     val slotCount = liveMultiviewSlots.size
                     when (code) {
-                        KeyEvent.KEYCODE_DPAD_LEFT -> if (liveMultiviewFocus % 2 == 1) liveMultiviewFocus -= 1
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (liveMultiviewFocus % 2 == 0 && liveMultiviewFocus + 1 < slotCount) liveMultiviewFocus += 1
-                        KeyEvent.KEYCODE_DPAD_UP -> if (liveMultiviewFocus >= 2) liveMultiviewFocus -= 2
-                        KeyEvent.KEYCODE_DPAD_DOWN -> if (liveMultiviewFocus < 2 && liveMultiviewFocus + 2 < slotCount) liveMultiviewFocus += 2
+                        KeyEvent.KEYCODE_DPAD_LEFT -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Left, slotCount)
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Right, slotCount)
+                        KeyEvent.KEYCODE_DPAD_UP -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Up, slotCount)
+                        KeyEvent.KEYCODE_DPAD_DOWN -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Down, slotCount)
                         KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> {
                             if (liveMultiviewFocus in liveMultiviewSlots.indices && channels.isNotEmpty()) {
                                 val nextIdx = (liveMultiviewSlots[liveMultiviewFocus] + 1) % channels.size
@@ -1389,6 +1423,7 @@ fun PlayerScreen(
                 LaunchedEffect(Unit) { liveMultiviewOpen = false }
             }
             LiveMultiviewView(
+                layout = liveMultiviewLayout,
                 tileChannels = tileChs,
                 source = source,
                 activeAudioIndex = liveMultiviewAudio.coerceIn(0, (tileChs.size - 1).coerceAtLeast(0)),

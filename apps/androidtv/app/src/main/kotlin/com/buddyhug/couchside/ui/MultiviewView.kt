@@ -47,6 +47,8 @@ import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyText
+import com.buddyhug.couchside.core.fantasy.MultiviewLayout
+import com.buddyhug.couchside.core.fantasy.MultiviewLayouts
 import com.buddyhug.couchside.core.fantasy.MultiviewTile
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
@@ -366,6 +368,7 @@ fun LiveMultiviewView(
     model: AppModel,
     http: OkHttpClient,
     modifier: Modifier = Modifier,
+    layout: MultiviewLayout = MultiviewLayout.Grid,
 ) {
     Column(
         modifier
@@ -380,7 +383,7 @@ fun LiveMultiviewView(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                "📺 LIVE MULTIVIEW (2×2)  ·  ${tileChannels.size} streams",
+                "📺 LIVE MULTIVIEW (${layout.label})  ·  ${tileChannels.size} streams",
                 color = Color.White,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -395,14 +398,15 @@ fun LiveMultiviewView(
         }
         val gap = 8.dp
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val tileW = (maxWidth - gap) / 2f
-            val tileH = (maxHeight - gap) / 2f
+            val rects = MultiviewLayouts.rects(layout)
             for (idx in 0 until 4) {
                 val ch = tileChannels.getOrNull(idx)
-                val row = idx / 2
-                val col = idx % 2
-                val xOff = if (col == 0) 0.dp else tileW + gap
-                val yOff = if (row == 0) 0.dp else tileH + gap
+                val r = rects[idx]
+                // Each tile takes its share of the area, less half a gap on every side it shares with another tile.
+                val xOff = maxWidth * r.x + (if (r.x > 0f) gap / 2 else 0.dp)
+                val yOff = maxHeight * r.y + (if (r.y > 0f) gap / 2 else 0.dp)
+                val tileW = maxWidth * r.w - (if (r.x > 0f) gap / 2 else 0.dp) - (if (r.x + r.w < 0.999f) gap / 2 else 0.dp)
+                val tileH = maxHeight * r.h - (if (r.y > 0f) gap / 2 else 0.dp) - (if (r.y + r.h < 0.999f) gap / 2 else 0.dp)
                 val slotModifier = Modifier.offset(x = xOff, y = yOff).size(width = tileW, height = tileH)
                 val focused = idx == focusedIndex
                 val hasAudio = idx == activeAudioIndex
