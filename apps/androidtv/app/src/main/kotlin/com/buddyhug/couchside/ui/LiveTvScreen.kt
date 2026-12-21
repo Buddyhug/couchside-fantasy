@@ -540,6 +540,12 @@ internal fun LiveTvHub(
                                             }
                                         },
                                         onMenu = { menuFor = channelsCategory to it },
+                                        // Double press OK: Favorites on or off.
+                                        onDoubleClick = { channel ->
+                                            val source = channelsCategory.source
+                                            val favorite = channel.id in model.edits(source).favorites
+                                            editProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
+                                        },
                                     )
                                 }
                             }
@@ -761,6 +767,7 @@ private fun ChannelColumn(
     onFocused: (LiveChannel) -> Unit,
     onPlay: (Int) -> Unit,
     onMenu: (LiveChannel) -> Unit,
+    onDoubleClick: (LiveChannel) -> Unit,
 ) {
     val numbered = remember(list) { list.any { !it.number.isNullOrBlank() } }
     val listState = rememberLazyListState()
@@ -788,6 +795,7 @@ private fun ChannelColumn(
                 onFocused = { onFocused(channel) },
                 onClick = { onPlay(index) },
                 onLongClick = { onMenu(channel) },
+                onDoubleClick = { onDoubleClick(channel) },
                 modifier = Modifier.remembersFocus(focus, rowKey(category.key, channel.id)),
             )
         }
@@ -808,6 +816,7 @@ private fun HubChannelRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     val guide by rememberGuide(model, source, channel)
     val now = clock.value
@@ -819,6 +828,7 @@ private fun HubChannelRow(
         shape = RoundedCornerShape(12.dp),
         onFocused = onFocused,
         onLongClick = onLongClick,
+        onDoubleClick = onDoubleClick,
     ) { focused ->
         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             if (numbered) {
