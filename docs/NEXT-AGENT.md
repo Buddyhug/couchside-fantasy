@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 02:45 UTC, by Claude (thread "Audit Gemini's latest changes": #120 and #121 merged; Dec 20 Shield claims marked unverified). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 02:45 UTC, by Claude (thread "Audit Gemini's latest changes": handoff for Gemini; #120–#126 merged tonight, no open PRs, Dec 20 Shield claims marked unverified). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -89,7 +89,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Test on the Shield (needs David).** Install latest `main` (`cd apps\androidtv`, then `.\gradlew :app:assembleRelease`, then `adb install -r app\build\outputs\apk\release\app-release.apk`; see `CLAUDE.md` for `JAVA_HOME`/`ANDROID_HOME`). Check that Couchside is in front before sending adb keys. Try playback, AC-3, VOD, the overlay, pairing, and the Live TV/guide screens from #96, #101 and #107–#115. Fix what breaks, one PR each, green CI first.
+1. **Test on the Shield (needs David).** Install latest `main` (`cd apps\androidtv`, then `.\gradlew :app:assembleRelease`, then `adb install -r app\build\outputs\apk\release\app-release.apk`; see `CLAUDE.md` for `JAVA_HOME`/`ANDROID_HOME`). Check that Couchside is in front before sending adb keys. Try playback, AC-3, VOD, the overlay, pairing, and the Live TV/guide screens from #96, #101 and #107–#121, plus 2×2 Live Multiview (#118, #119, #121). Fix what breaks, one PR each, green CI first.
 2. **Follow ESPN and Sleeper leagues meanwhile.** From the Shield's Teams menu (ESPN league…, Sleeper username…) or the pairing page. Private ESPN leagues use `ESPN_S2`/`ESPN_SWID` from `.env`. This is the first test against real ESPN answers: if a field differs from the 2018 fixtures, capture a current answer on David's network (names replaced, `bridge/test/fixtures/README.md`), add it as a fixture and fix the adapter.
 3. **Yahoo, once Yahoo approves Fantasy API access.** `npm run check`, `npm run follow`, then compare the TV's matchup with Yahoo's app. Tick Phase 1 boxes only with dated notes.
 4. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
@@ -98,7 +98,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 7. **Multi-team:** done on the Shield and iPhone; the Apple TV app still follows one team. Players on two followed teams are matched by the bridge's crosswalk `pid` (#88), or by name and NFL team when one has none. Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82), auto-follow tiers (#84), Guide team chips (#85), two-sided alerts (#86).
 8. **Shield multiview spike:** not measured. Gemini's Dec 20 report of 3 smooth streams is unconfirmed by David, and 3 is his provider's connection limit, not the Shield's decode limit. Measuring the Shield's own limit needs a source that allows more streams. Audio-follows-red-zone still needs a live Sunday or replay try.
 
-9. **StreamForge port plan** (David agreed Dec 21; owner: Claude's thread "Decide whether to fold in the EPG builder"). David's StreamForge IPTV editor is **not** merged in: its Xtream Codes server, multi-user accounts and stream relaying stay out (legal/terms risk, public hosting, plaintext provider passwords). Five ideas are rebuilt in the bridge in TypeScript, one PR each: (1) guide auto-mapper, (2) guides for event channels ("Rams @ Cowboys 1:00 PM") matched to Couchside's own game feed, (3) per-source guide time offset, (4) best-stream ranking that feeds the Shield's Stream Guardian backup order, (5) home-market filter, with David's market the New York tri-state area (NY, NJ, CT).
+9. **StreamForge port plan: done** (#122–#126, merged Dec 21). David's StreamForge IPTV editor is **not** merged in: its Xtream Codes server, multi-user accounts and stream relaying stay out (legal/terms risk, public hosting, plaintext provider passwords). Its five ideas were rebuilt in the bridge in TypeScript: guide auto-mapper (#122), event channels matched to the game feed (#123), per-source guide offset (#124), stream ranking for the Shield's Stream Guardian (#125), and home market, default New York tri-state (#126). None has been tried against David's real sources yet: `npm run check` lists the guides, and a recorded Sunday (task 4) measures matching.
 
 ## For Gemini (or any agent) picking this up
 
