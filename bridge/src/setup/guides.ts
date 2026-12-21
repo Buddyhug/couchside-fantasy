@@ -75,7 +75,17 @@ async function sourceFindings(source: GuideSource, options: ReadOptions, now: nu
     return findings;
   }
   findings.push(...guideFindings(name, guide, channels, now));
+  if (source.offsetMinutes !== 0) findings.push(note(`${name}: its guide's times are moved ${offsetText(source.offsetMinutes)} by its .env offset.`));
   return findings;
+}
+
+/** "1 hour later", "30 minutes earlier", "1 hour 15 minutes later". */
+export function offsetText(minutes: number): string {
+  const size = Math.abs(minutes);
+  const hours = Math.floor(size / 60);
+  const rest = size % 60;
+  const parts = [hours ? count(hours, 'hour') : '', rest ? count(rest, 'minute') : ''].filter(Boolean);
+  return `${parts.join(' ')} ${minutes > 0 ? 'later' : 'earlier'}`;
 }
 
 function guideFindings(name: string, guide: XmltvRead, channels: GuideChannel[] | undefined, now: number): Finding[] {

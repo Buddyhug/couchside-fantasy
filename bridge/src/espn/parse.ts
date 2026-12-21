@@ -66,10 +66,11 @@ const ESPN_TO_SLEEPER_STATS: Readonly<Record<number, readonly string[]>> = {
   43: ['rec_td'],
   44: ['rec_2pt'],
   53: ['rec'],
-  // Fumbles & return TDs
+  // Fumbles & return TDs. ESPN's 73 is turnovers (interceptions plus fumbles lost), which
+  // Sleeper has no single stat for, so it isn't mapped; 68 is fumbles.
   63: ['fum_rec_td'],
+  68: ['fum'],
   72: ['fum_lost'],
-  73: ['fum'],
   101: ['st_td'],
   102: ['st_td'],
   // Kicking
@@ -81,21 +82,47 @@ const ESPN_TO_SLEEPER_STATS: Readonly<Record<number, readonly string[]>> = {
   88: ['xpmiss'],
 };
 
-/** D/ST stats where ESPN often puts `points: 0` and the real value in `pointsOverrides["16"]`. */
+/**
+ * D/ST stats where ESPN often puts `points: 0` and the real value in `pointsOverrides["16"]`.
+ * Checked against the espn-api project's stat table (espn_api/football/constant.py).
+ *
+ * Points-allowed tiers keep ESPN's own edges (14–17, 18–21, 22–27, 35–45, 46+), which differ
+ * from Sleeper's (14–20, 21–27, 35+). Sleeper's projection carries the raw `pts_allow`, and
+ * `scoreByRules` puts it in the league's tier. Yards-allowed tiers have the same edges on both
+ * sites, so they map straight to Sleeper's keys.
+ */
 const ESPN_DST_STATS: Readonly<Record<number, readonly string[]>> = {
   89: ['pts_allow_0'],
   90: ['pts_allow_1_6'],
   91: ['pts_allow_7_13'],
-  92: ['pts_allow_14_20'],
-  93: ['def_td'],
+  92: ['pts_allow_14_17'],
+  121: ['pts_allow_18_21'],
+  122: ['pts_allow_22_27'],
+  123: ['pts_allow_28_34'],
+  124: ['pts_allow_35_45'],
+  125: ['pts_allow_46p'],
+  120: ['pts_allow'],
+  127: ['yds_allow'],
+  128: ['yds_allow_0_100'],
+  129: ['yds_allow_100_199'],
+  130: ['yds_allow_200_299'],
+  131: ['yds_allow_300_349'],
+  132: ['yds_allow_350_399'],
+  133: ['yds_allow_400_449'],
+  134: ['yds_allow_450_499'],
+  135: ['yds_allow_500_549'],
+  136: ['yds_allow_550p'],
   95: ['int'],
   96: ['fum_rec'],
   97: ['blk_kick'],
   98: ['safe'],
   99: ['sack'],
-  103: ['def_td'],
-  104: ['def_td'],
 };
+
+/** ESPN's defensive TD stat (94), which leaves out blocked-kick TDs. */
+const DEF_TD_STAT = 94;
+/** Used for Sleeper's `def_td` when a league scores TDs by kind instead of 94: blocked kick, interception and fumble return TDs. */
+const DEF_TD_BY_KIND = [93, 103, 104] as const;
 
 /**
  * Translates ESPN's `mSettings` scoring items into Sleeper-keyed `scoringRules`
@@ -122,6 +149,18 @@ export function espnScoringRules(league: EspnLeague): Record<string, number> {
       }
     }
   }
+  // Sleeper projects one `def_td` for every defensive TD. Score it with ESPN's 94 when the
+  // league has it, else with the most a TD of one kind is worth.
+  const dstPoints = (statId: number): number | undefined => {
+    const item = items.find((i) => i.statId === statId);
+    const override = item?.pointsOverrides?.[DST_OVERRIDE];
+    const pts = typeof override === 'number' && Number.isFinite(override) ? override : item?.points;
+    return typeof pts === 'number' && Number.isFinite(pts) ? pts : undefined;
+  };
+  const defTd = dstPoints(DEF_TD_STAT);
+  const byKind = DEF_TD_BY_KIND.map(dstPoints).filter((p): p is number => p !== undefined);
+  if (defTd !== undefined) rules.def_td = defTd;
+  else if (byKind.length > 0) rules.def_td = Math.max(...byKind);
   return rules;
 }
 

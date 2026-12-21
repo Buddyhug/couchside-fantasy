@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 02:25 UTC, by Claude (thread "Audit Gemini's latest changes": Shield claims marked unverified, Multiview tiles survive a rebuilt screen). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 02:45 UTC, by Claude (thread "Audit Gemini's latest changes": #120 and #121 merged; Dec 20 Shield claims marked unverified). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -23,7 +23,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 - **The bridge runs on David's Windows PC** (`C:\Users\dtrue\couchside-fantasy\bridge`, `npm run dev`, port 8787), since Dec 20. Phones and the Shield reach it over **Tailscale Serve** (`tailscale serve --bg 8787`); its https address is `PUBLIC_URL` in David's `bridge/.env`. Don't write that address, or anything from `.env`, into the repo. David made `.env` himself (`ADMIN_TOKEN`, `COMMISSIONER_PIN`, `TOKEN_ENCRYPTION_KEY`, `ESPN_S2`/`ESPN_SWID`, `PUBLIC_URL`, Yahoo client ID and secret). Never ask for secret values, and never write `.env`.
 - **Port 8787 clash:** a Gemini/Antigravity demo bridge running in WSL once took port 8787 on the PC and hid the real bridge. It's stopped now. Before starting a second bridge, check nothing else listens there (`netstat -ano | findstr :8787` in PowerShell); use another `PORT` for experiments.
 - **Yahoo:** pairing through the Yahoo sign-in works. Reading leagues answers **403 until Yahoo approves Fantasy API access**: David applied on Dec 20 at https://sports.yahoo.com/developer/access/ (Yahoo reviews by hand, with no timeline). Until then, use ESPN and Sleeper leagues, and the demo league for TV tests. When approved, run `npm run check`, then `npm run follow`.
-- **Shield:** **unverified.** Gemini (Antigravity) wrote that the release APK (`app-release.apk`, R8, signed with David's PC debug key) was tried on the Shield on Dec 20, 2026: live playback, AC-3/Dolby audio, 3 streams in 2×2 Multiview, the bridge health check, the top bar, the full-screen guide and categories drawer, TV Insights, Movies/Shows with Cast/Actor screens, unified Search and the 4-category Settings. David hasn't confirmed that he ran those tests, and #117–#119 merged after it, so treat all of it as untested until he does. Also still to try: the Fantasy overlay with live Yahoo/ESPN/Sleeper data, and audio-follows-red-zone.
+- **Shield:** **unverified.** Gemini (Antigravity) wrote that the release APK (`app-release.apk`, R8, signed with David's PC debug key) was tried on the Shield on Dec 20, 2026: live playback, AC-3/Dolby audio, 3 streams in 2×2 Multiview, the bridge health check, the top bar, the full-screen guide and categories drawer, TV Insights, Movies/Shows with Cast/Actor screens, unified Search and the 4-category Settings. David hasn't confirmed that he ran those tests, and #117–#121 merged after it, so treat all of it as untested until he does. Also still to try: the Fantasy overlay with live Yahoo/ESPN/Sleeper data, and audio-follows-red-zone.
 - Recently merged:
   - #66: admin console, Commissioner's Room and standings now locked.
   - #67: HANDOFF 4.10/4.11 design notes.
@@ -58,13 +58,19 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #107–#115 (Antigravity): Shield full-screen TV guide with a 3-hour timeline, a categories drawer (Recent, Favorites, All, Folders), a reordered top bar with the TV Guide and a Sources gear, 4-category Settings with Fantasy Stats and a Commissioner hub, TV Insights overlay with cast shelves and search by actor, and top-bar pill fixes. Reported as tried on the Shield Dec 20, 2026 by Gemini; unconfirmed by David.
   - #117: unified Search into one screen (`openSearch()` opens `Screen.Search` directly; removed duplicate inline Movies/Shows search bars).
   - #118: standalone 2×2 Live TV Multiview (`📺 2×2 Live Multiview` in the player OK menu, Arrows move, OK switches audio, CH± swaps tile channel, Menu full-screen, Back exit); respects `source.maxStreams`. Gemini reported 3 smooth streams on the Shield on Dec 20, 2026 (unconfirmed by David; 3 is the provider's limit). #119 caps tiles at `source.maxStreams`, not yet installed on the Shield.
-  - Shield claims audit (Claude): HANDOFF's Phase 1 "plays David's own source" box unticked and the Dec 20 Shield results marked unverified until David confirms them. The live 2×2 Multiview keeps its tiles when Android rebuilds the screen (`liveMultiviewSlots` is saved), and closes instead of leaving a black screen when no tile's channel is left.
+  - #122: guide auto-mapper (StreamForge port plan, feature 1). Channels without a usable `tvg-id` get one from the guide's channel names (`bridge/src/epg/automap.ts`): id in other letter case, tidied name, then a close name (0.85 Dice, same numbers and feed). Used live, in replays and `npm run matches`; `npm run check` counts them.
+  - #123: event channels (port plan, feature 2). Channels named for a game ("NFL 03: Rams @ Cowboys 1:00 PM ET") match it without listings (`bridge/src/match/events.ts`); a date or time in the name must agree with the kickoff.
+  - #124: per-source guide offset (port plan, feature 3): `XTREAM_GUIDE_OFFSET_HOURS` / `M3U_GUIDE_OFFSET_HOURS` (-12 to 12, steps of 0.25) move a source's programs as its guide is read.
+  - #125: stream ranking (port plan, feature 4): `streamRank` orders a game's channels within a source 4K, 1080/FHD, HD/720p, unsaid, SD (50/60 fps a little ahead, "Backup"/"ALT" a little behind). The Shield's Stream Guardian follows that order, skipping unhealthy channels.
+  - #126: home market (port plan, feature 5): `HOME_MARKET` (default `new-york`, the tri-state area) puts that market's stations first among a game's channels from one source.
+  - #120: ESPN scoring map fix (Claude, after auditing #103): D/ST points-allowed tiers keep ESPN's edges (14–17, 18–21, 22–27, 35–45, 46+; Sleeper's projected raw `pts_allow` picks the tier in `scoreByRules`), yards-allowed tiers 128–136 map to Sleeper's `yds_allow_*`, 68 is fumbles (73 is turnovers, unmapped), and `def_td` comes from 94, else 93/103/104. Only used when ESPN sends no projection of its own for a player.
+  - #121: Shield claims audit (Claude): HANDOFF's Phase 1 "plays David's own source" box unticked and the Dec 20 Shield results marked unverified until David confirms them. The live 2×2 Multiview keeps its tiles when Android rebuilds the screen (`liveMultiviewSlots` is saved), and closes instead of leaving a black screen when no tile's channel is left.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #123 | Event channels (port plan, feature 2): channels named for a game match it without listings (`bridge/src/match/events.ts`). | Claude ("Decide whether to fold in the EPG builder") | Draft |
+| *(none)* | Every PR through #121 is merged to `main` (Dec 21, 02:45 UTC). | — | — |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 

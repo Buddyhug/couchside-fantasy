@@ -8,6 +8,7 @@ import type { ChatKind, ChatMessage, Play, Presence, PresenceDevice } from '../c
 import type { Game, GameFeed } from '../feed/types.js';
 import { matchChannels, type ChannelMatch } from '../match/channels.js';
 import type { GuideBook } from '../match/guides.js';
+import type { HomeMarket } from '../match/market.js';
 import { MemoryOverrides, type OverrideStore } from '../match/overrides.js';
 import { NO_PLAYER_PROJECTIONS, type ProjectionSource } from '../projections/types.js';
 import {
@@ -107,6 +108,8 @@ export type LiveHubDeps = {
   feed?: GameFeed;
   /** Your sources' channels and guides, for matching games to channels (HANDOFF 4.3). None: no matches. */
   guides?: GuideBook;
+  /** Your market's channels come first among a game's channels from one source (HOME_MARKET, match/market.ts). None: no preference. */
+  homeMarket?: HomeMarket;
   /** Channels picked by hand (match.override). Kept in memory for this run by default. */
   overrides?: OverrideStore;
   /** League chat and reactions (Phase 4). When omitted, chat.send / chat.react are ignored. */
@@ -699,7 +702,7 @@ export class LiveHub {
     if (!force && games === this.matchedGames) return;
     this.matchedGames = games;
     const guides = this.deps.guides?.guides() ?? [];
-    this.matches = guides.length > 0 ? matchChannels(this.games, guides, this.overrides.all()) : [];
+    this.matches = guides.length > 0 ? matchChannels(this.games, guides, this.overrides.all(), this.deps.homeMarket) : [];
     const message = matchesMessage(this.matches);
     if (message === this.matchesSent) return;
     this.matchesSent = message;
