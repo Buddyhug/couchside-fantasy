@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 02:35 UTC, by Claude (StreamForge port plan: #122–#125 merged; home market PR open, the last of the five). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 02:40 UTC, by Claude (thread "Audit Gemini's latest changes": ESPN scoring map fix merged; #126 merged). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -62,12 +62,14 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #123: event channels (port plan, feature 2). Channels named for a game ("NFL 03: Rams @ Cowboys 1:00 PM ET") match it without listings (`bridge/src/match/events.ts`); a date or time in the name must agree with the kickoff.
   - #124: per-source guide offset (port plan, feature 3): `XTREAM_GUIDE_OFFSET_HOURS` / `M3U_GUIDE_OFFSET_HOURS` (-12 to 12, steps of 0.25) move a source's programs as its guide is read.
   - #125: stream ranking (port plan, feature 4): `streamRank` orders a game's channels within a source 4K, 1080/FHD, HD/720p, unsaid, SD (50/60 fps a little ahead, "Backup"/"ALT" a little behind). The Shield's Stream Guardian follows that order, skipping unhealthy channels.
+  - #126: home market (port plan, feature 5): `HOME_MARKET` (default `new-york`, the tri-state area) puts that market's stations first among a game's channels from one source.
+  - #120: ESPN scoring map fix (Claude, after auditing #103): D/ST points-allowed tiers keep ESPN's edges (14–17, 18–21, 22–27, 35–45, 46+; Sleeper's projected raw `pts_allow` picks the tier in `scoreByRules`), yards-allowed tiers 128–136 map to Sleeper's `yds_allow_*`, 68 is fumbles (73 is turnovers, unmapped), and `def_td` comes from 94, else 93/103/104. Only used when ESPN sends no projection of its own for a player.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #126 | Home market (port plan, feature 5): `HOME_MARKET` (default `new-york`, the tri-state area) puts that market's stations first among a game's channels from one source. | Claude ("Decide whether to fold in the EPG builder") | Draft |
+| #121 | Shield: Live Multiview keeps its tiles on a rebuilt screen; HANDOFF's Phase 1 Shield box unticked and the Dec 20 Shield results marked unverified | Claude ("Audit Gemini's latest changes") | CI green, David OK'd merge |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 

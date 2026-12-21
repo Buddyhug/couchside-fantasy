@@ -171,18 +171,49 @@ export function scoreProjection(
   return finite(stats.pts_std) ?? finite(stats.pts_half_ppr) ?? finite(stats.pts_ppr);
 }
 
+/** Sleeper's own points-allowed tiers. A league scored with only these uses Sleeper's tier stats as sent. */
+const SLEEPER_PA_TIERS = new Set([
+  'pts_allow_0',
+  'pts_allow_1_6',
+  'pts_allow_7_13',
+  'pts_allow_14_20',
+  'pts_allow_21_27',
+  'pts_allow_28_34',
+  'pts_allow_35p',
+]);
+/** A points-allowed tier key: `pts_allow_0`, `pts_allow_14_17`, `pts_allow_46p`. */
+const PA_TIER = /^pts_allow_(\d+)(?:_(\d+)|(p))?$/;
+
 /**
  * A projection under one league's own rules: each projected stat times the points the league
  * gives per unit of it. Sleeper projects stats under the same names as its scoring settings,
  * so this matches the projections Sleeper's app shows for that league (HANDOFF 4.11). Stats the
  * league doesn't score, and Sleeper's preset totals (`pts_ppr`…), add nothing.
+ *
+ * A league whose points-allowed tiers aren't Sleeper's (ESPN's 14–17, 18–21…) gets its tier from
+ * the projection's raw `pts_allow`, rounded down as Sleeper does (13.5 is 7–13), in place of
+ * Sleeper's tier stats.
  */
 export function scoreByRules(stats: Readonly<Record<string, unknown>>, scoringRules: Readonly<Record<string, number>>): number {
+  const ownTiers = Object.keys(scoringRules).filter((k) => PA_TIER.test(k) && !SLEEPER_PA_TIERS.has(k));
+  const rawAllowed = stats.pts_allow;
+  const useOwnTiers = ownTiers.length > 0 && typeof rawAllowed === 'number' && Number.isFinite(rawAllowed);
   let total = 0;
   for (const [stat, value] of Object.entries(stats)) {
+    if (useOwnTiers && PA_TIER.test(stat)) continue;
     const perUnit = scoringRules[stat];
     if (typeof perUnit === 'number' && Number.isFinite(perUnit) && typeof value === 'number' && Number.isFinite(value)) {
       total += value * perUnit;
+    }
+  }
+  if (useOwnTiers) {
+    const allowed = Math.max(0, Math.floor(rawAllowed as number));
+    for (const [key, perUnit] of Object.entries(scoringRules)) {
+      const m = PA_TIER.exec(key);
+      if (!m || !Number.isFinite(perUnit)) continue;
+      const lo = Number(m[1]);
+      const hi = m[3] ? Infinity : m[2] !== undefined ? Number(m[2]) : lo;
+      if (allowed >= lo && allowed <= hi) total += perUnit;
     }
   }
   return total;
