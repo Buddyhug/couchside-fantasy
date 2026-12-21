@@ -38,6 +38,8 @@ export type GuideSource = {
    * given as the playlist's server.
    */
   places: { channels: string; guide: string };
+  /** Minutes its guide's programs are moved by, from .env (XTREAM_GUIDE_OFFSET_HOURS, M3U_GUIDE_OFFSET_HOURS). Usually 0. */
+  offsetMinutes: number;
   /** Whether the guide's address comes from the playlist (its url-tvg), so reading it needs the channel list first. */
   guideFromPlaylist: boolean;
   /** Whether the provider takes the login. Xtream only. */
@@ -55,27 +57,28 @@ const ACCOUNT = { maxBytes: 1_048_576, timeoutMs: 30_000 };
 
 /** The guide sources .env sets up, and what's wrong with the settings, if anything. */
 export function guideSources(config: Config): { sources: GuideSource[]; problems: string[] } {
-  const { xtream, m3uUrl, xmltvUrl } = config.guides;
+  const { xtream, m3uUrl, xmltvUrl, offsetMinutes } = config.guides;
   const sources: GuideSource[] = [];
   const problems: string[] = [];
 
   if (xtream.server || xtream.username || xtream.password) {
     const login = xtreamLogin(xtream.server ?? '', xtream.username, xtream.password);
     if ('problem' in login) problems.push(login.problem);
-    else sources.push(xtreamSource(login));
+    else sources.push(xtreamSource(login, offsetMinutes.xtream));
   }
-  if (m3uUrl) sources.push(m3uSource(m3uUrl, xmltvUrl));
+  if (m3uUrl) sources.push(m3uSource(m3uUrl, xmltvUrl, offsetMinutes.m3u));
   else if (xmltvUrl) problems.push('XMLTV_URL is set without M3U_URL, the playlist it goes with.');
   return { sources, problems };
 }
 
-function xtreamSource(login: XtreamLogin): GuideSource {
+function xtreamSource(login: XtreamLogin, offsetMinutes: number): GuideSource {
   const json = async (action: string | undefined, options: ReadOptions, limits = CHANNELS) =>
     parseJson(await downloadAll(xtreamApiUrl(login, action), { ...limits, ...options }));
   return {
     id: 'xtream',
     label: `Xtream at ${login.host}`,
     places: { channels: xtreamPlace(login, 'player_api.php'), guide: xtreamPlace(login, 'xmltv.php') },
+    offsetMinutes,
     guideFromPlaylist: false,
     account: async (options) => xtreamAccount(await json(undefined, options, ACCOUNT)),
     channels: async (options) => {
@@ -84,24 +87,25 @@ function xtreamSource(login: XtreamLogin): GuideSource {
       if (!Array.isArray(streams)) throw new GuideError("its channel list wasn't a list, which happens when it turns the login down", 'login');
       return xtreamChannels(categories, streams);
     },
-    guide: (keep, options) => readXmltv(downloadText(xtreamGuideUrl(login), { ...GUIDE, ...options }), keep),
+    guide: (keep, options) => readXmltv(downloadText(xtreamGuideUrl(login), { ...GUIDE, ...options }), keep, offsetMinutes),
   };
 }
 
-function m3uSource(m3uUrl: string, xmltvUrl: string | undefined): GuideSource {
+function m3uSource(m3uUrl: string, xmltvUrl: string | undefined, offsetMinutes: number): GuideSource {
   const host = new URL(m3uUrl).hostname;
   return {
     id: 'm3u',
     label: `M3U playlist at ${host}`,
     places: { channels: new URL(m3uUrl).origin, guide: new URL(xmltvUrl ?? m3uUrl).origin },
+    offsetMinutes,
     guideFromPlaylist: xmltvUrl === undefined,
     channels: async (options) => readM3u(linesOf(downloadText(m3uUrl, { ...CHANNELS, ...options }))),
     guide: (keep, options, playlistGuide) => {
-      if (xmltvUrl) return readXmltv(downloadText(xmltvUrl, { ...GUIDE, ...options }), keep);
+      if (xmltvUrl) return readXmltv(downloadText(xmltvUrl, { ...GUIDE, ...options }), keep, offsetMinutes);
       if (playlistGuide === undefined) return Promise.reject(new GuideError('it has no guide: the playlist names none, so set XMLTV_URL', 'format'));
       const url = webLink(playlistGuide, m3uUrl);
       if (!url) return Promise.reject(new GuideError("the guide its playlist names isn't an http or https link, so set XMLTV_URL", 'format'));
-      return readXmltv(downloadText(url, { ...GUIDE, ...options }), keep);
+      return readXmltv(downloadText(url, { ...GUIDE, ...options }), keep, offsetMinutes);
     },
   };
 }

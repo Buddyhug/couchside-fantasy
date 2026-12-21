@@ -300,6 +300,20 @@ describe('guideSources', () => {
     ]);
   });
 
+  it("moves a source's guide by its .env offset, before the day's programs are picked", async () => {
+    const { fetch } = sourceFetch(xtreamRoutes);
+    const plain = await only(XTREAM_ENV).guide(() => true, { fetch });
+    const late = only({ ...XTREAM_ENV, XTREAM_GUIDE_OFFSET_HOURS: '-1' });
+    expect(late.offsetMinutes).toBe(-60);
+    const moved = await late.guide(() => true, { fetch });
+    const bills = (read: typeof plain) => read.programs.find((p) => p.subTitle === 'Buffalo Bills at New York Jets')!;
+    expect(bills(plain)).toMatchObject({ start: '2026-12-20T18:00:00.000Z', stop: '2026-12-20T21:15:00.000Z' });
+    expect(bills(moved)).toMatchObject({ start: '2026-12-20T17:00:00.000Z', stop: '2026-12-20T20:15:00.000Z' });
+    expect(Date.parse(moved.until!)).toBe(Date.parse(plain.until!) - 3_600_000);
+    // The other source's offset doesn't touch it.
+    expect(only({ ...XTREAM_ENV, M3U_GUIDE_OFFSET_HOURS: '2' }).offsetMinutes).toBe(0);
+  });
+
   it('reads a gzipped guide', async () => {
     const { fetch } = sourceFetch(() => new Response(gzipSync(SUNDAY)));
     expect((await only(XTREAM_ENV).guide(theDay, { fetch })).programs).toHaveLength(9);
