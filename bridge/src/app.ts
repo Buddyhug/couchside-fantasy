@@ -46,6 +46,7 @@ import type { ProjectionSource } from './projections/types.js';
 import { ApnsPusher, ApnsTokenStore, apnsReady } from './push/apns.js';
 import { VERSION } from './version.js';
 import type { SportsBoard } from './sports/board.js';
+import { isSportsLeague } from './sports/leagues.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
 import type { Fetch } from './yahoo/oauth.js';
@@ -495,7 +496,11 @@ export async function buildBridge({
   app.get('/sports', async (req, reply) => {
     const paired = authenticateDevice(req) !== null;
     if (!sports) return reply.code(404).send({ error: 'not_found', message: "This bridge doesn't serve the Sports tab." });
-    const leagues = await sports.current();
+    // ?leagues=nba,mlb: those (and the NFL) only, read too if SPORTS_LEAGUES leaves them out.
+    const asked = (req.query as Record<string, unknown> | undefined)?.leagues;
+    const picked = typeof asked === 'string' ? asked.split(',').map((id) => id.trim().toLowerCase()).filter(isSportsLeague) : undefined;
+    if (picked) sports.want(picked);
+    const leagues = (await sports.current()).filter((l) => !picked || l.league === 'nfl' || picked.includes(l.league));
     return reply.send({ leagues: paired ? leagues : leagues.map((l) => ({ ...l, matches: [] })) });
   });
 

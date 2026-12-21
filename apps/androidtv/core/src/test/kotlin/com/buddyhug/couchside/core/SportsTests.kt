@@ -11,6 +11,7 @@ import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsGame
 import com.buddyhug.couchside.core.sports.SportsLeague
+import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStatus
 import com.buddyhug.couchside.core.sports.SportsStore
@@ -238,5 +239,31 @@ class SportsBoardTests {
         assertEquals(SportsFixture.nba, state.league("nba"))
         assertEquals(emptyList<Any>(), Sports.decodeLeagues("not json"))
         assertEquals(emptyList<Any>(), Sports.decodeLeagues("""{"error":"unauthorized"}"""))
+    }
+}
+
+class SportsLeagueChoicesTests {
+    @Test
+    fun `toggling starts from the bridge default and keeps the list order`() {
+        assertEquals(listOf("nba", "nhl", "ncaaf"), SportsLeagueChoices.picked(null))
+        assertEquals(listOf("nba", "nhl", "mlb", "ncaaf"), SportsLeagueChoices.toggle(null, "mlb"))
+        assertEquals(listOf("nhl", "ncaaf"), SportsLeagueChoices.toggle(null, "nba"))
+        assertEquals(listOf("nba", "nhl", "ncaaf"), SportsLeagueChoices.toggle(null, "nfl"))
+        assertEquals(listOf("epl"), SportsLeagueChoices.toggle(emptyList(), "epl"))
+    }
+
+    @Test
+    fun `shows the NFL and the picked leagues, or everything when nothing was picked`() {
+        val state = SportsState(listOf(SportsFixture.nfl, SportsFixture.nba, SportsFixture.ncaaf))
+        assertEquals(listOf("nfl", "nba", "ncaaf"), SportsLeagueChoices.shown(state, null).leagues.map { it.league })
+        assertEquals(listOf("nfl", "ncaaf"), SportsLeagueChoices.shown(state, listOf("ncaaf", "mlb")).leagues.map { it.league })
+    }
+
+    @Test
+    fun `hello carries the picked leagues and sports dot leagues changes them`() {
+        val hello = BridgeProtocol.hello("1.0", sports = true, sportsLeagues = listOf("nba", "epl"))
+        assertTrue(hello.contains("\"sportsLeagues\":[\"nba\",\"epl\"]"))
+        assertFalse(BridgeProtocol.hello("1.0", sports = true).contains("sportsLeagues"))
+        assertEquals("""{"t":"sports.leagues","v":1,"leagues":["mlb"]}""", BridgeProtocol.sportsLeagues(listOf("mlb")))
     }
 }

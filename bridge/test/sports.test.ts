@@ -402,6 +402,28 @@ describe('`sports` on the WebSocket', () => {
     live.close();
   });
 
+  it('sends a TV only the leagues it picked, and reads a picked league SPORTS_LEAGUES leaves out', async () => {
+    const { feed, calls } = scriptedFeed({ nba: [[game('1', 'live')]], mlb: [[game('9', 'pre')]] });
+    const board = new SportsBoard({ leagues: ['nba'], feed });
+    const live = hubWith(board);
+    const picky = new FakePeer();
+    const everything = new FakePeer();
+    await live.connect(picky, 'device-1');
+    await live.connect(everything, 'device-2');
+    live.receive(picky, 'device-1', JSON.stringify({ t: 'hello', v: 1, sports: true, sportsLeagues: ['mlb', 'cricket'] }));
+    live.receive(everything, 'device-2', JSON.stringify({ t: 'hello', v: 1, sports: true }));
+    await vi.waitFor(() => expect([...new Set(calls)].sort()).toEqual(['mlb', 'nba']));
+    await vi.waitFor(() => expect(picky.of('sports').some((m) => m.league === 'mlb' && m.games.length === 1)).toBe(true));
+    expect(board.leagues).toEqual(['nfl', 'nba', 'mlb']);
+    expect(new Set(picky.of('sports').map((m) => m.league))).toEqual(new Set(['nfl', 'mlb']));
+    expect(new Set(everything.of('sports').map((m) => m.league))).toEqual(new Set(['nfl', 'nba', 'mlb']));
+    // Changing the pick sends the newly picked leagues as they stand.
+    picky.sent.length = 0;
+    live.receive(picky, 'device-1', JSON.stringify({ t: 'sports.leagues', v: 1, leagues: ['nba'] }));
+    expect(picky.of('sports').map((m) => m.league)).toEqual(['nfl', 'nba']);
+    live.close();
+  });
+
   it('polls only while a TV that shows the tab is connected', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-12-21T23:10:00Z') });
     try {
@@ -471,6 +493,23 @@ describe('GET /sports and /health', () => {
       expect(open.body).not.toContain('Private Channel');
       const paired = await app.inject({ method: 'GET', url: '/sports', headers: { authorization: `Bearer ${device.deviceToken}` } });
       expect(paired.json().leagues.find((l: SportsLeagueState) => l.league === 'nba').matches).toHaveLength(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('answers ?leagues= with those leagues and the NFL, reading one SPORTS_LEAGUES leaves out', async () => {
+    const clock = testClock();
+    const db = memoryDb();
+    const { feed } = scriptedFeed({ nba: [[game('1', 'pre')]], mls: [[game('5', 'pre')]] });
+    const sports = new SportsBoard({ leagues: ['nba'], feed });
+    const app = await buildApp({ config: PAIRING_CONFIG, db, now: clock.now, sports });
+    try {
+      const res = await app.inject({ method: 'GET', url: '/sports?leagues=mls,bogus' });
+      expect(res.json().leagues.map((l: SportsLeagueState) => [l.league, l.games.length])).toEqual([
+        ['nfl', 0],
+        ['mls', 1],
+      ]);
     } finally {
       await app.close();
     }

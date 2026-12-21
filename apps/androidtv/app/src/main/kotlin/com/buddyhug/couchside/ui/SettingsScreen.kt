@@ -48,6 +48,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
+import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
@@ -371,6 +372,19 @@ fun SettingsScreen(
                                     checked = settings.swearFilter,
                                     onToggle = { fantasy.setSwearFilter(!settings.swearFilter) },
                                 )
+                            }
+
+                            SettingsGroup("SPORTS TAB LEAGUES") {
+                                val picked = SportsLeagueChoices.picked(settings.sportsLeagues)
+                                SportsLeagueChoices.all.forEach { choice ->
+                                    val on = choice.id in picked
+                                    SettingsToggleRow(
+                                        title = choice.label,
+                                        subtitle = if (on) "Shown on the Sports tab with the NFL" else "Not shown",
+                                        checked = on,
+                                        onToggle = { fantasy.toggleSportsLeague(choice.id) },
+                                    )
+                                }
                             }
                         }
                     }

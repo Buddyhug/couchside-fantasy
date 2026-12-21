@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.sports.Sports
+import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.TeamSpoilers
@@ -373,7 +374,10 @@ class FantasyModel(
         val base = bridge ?: return false
         val leagues = withContext(Dispatchers.IO) {
             try {
-                val req = Request.Builder().url(BridgeHttp.endpoint(base, "sports")).build()
+                val url = BridgeHttp.endpoint(base, "sports").newBuilder()
+                    .apply { settings.sportsLeagues?.let { addQueryParameter("leagues", it.joinToString(",")) } }
+                    .build()
+                val req = Request.Builder().url(url).build()
                 http.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) return@withContext null
                     Sports.decodeLeagues(res.body.string())
@@ -572,6 +576,13 @@ class FantasyModel(
 
     fun setShowLines(on: Boolean) = update { it.copy(showLines = on) }
 
+    /** Turns one of the Sports tab's leagues on or off, and tells the bridge at once. */
+    fun toggleSportsLeague(id: String) {
+        val next = SportsLeagueChoices.toggle(settings.sportsLeagues, id)
+        update { it.copy(sportsLeagues = next) }
+        socket?.send(BridgeProtocol.sportsLeagues(next))
+    }
+
     fun setCatchUp(on: Boolean) = update { it.copy(catchUp = on) }
 
     fun clearRemindTeams() = update { it.copy(remindTeams = emptySet()) }
@@ -735,7 +746,7 @@ class FantasyModel(
     private inner class DeviceListener(private val id: Int) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             // sports: the Sports tab is in the app, so the bridge sends every league's games.
-            webSocket.send(BridgeProtocol.hello(appVersion, sports = true))
+            webSocket.send(BridgeProtocol.hello(appVersion, sports = true, sportsLeagues = settings.sportsLeagues))
             onMain(id) {
                 failures = 0
                 failover.succeeded()
