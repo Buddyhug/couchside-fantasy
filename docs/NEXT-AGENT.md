@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 20:35 UTC, by Claude (thread "Review and improve the Sports tab plan"): Sports tab (#131–#137) and the rearranged Fantasy page (#140) are on main; David installed e265212 on the Shield but it isn't paired, so the Sports tab now shows scores without pairing (PR `fix/sports-unpaired`). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 20:50 UTC. Claude (thread "Review the Sundayroom IPTV build"): Shield channel filters, live buffer setting and provider-full failover (PR #141), not yet tried on the Shield. Claude (thread "Review and improve the Sports tab plan"): Sports tab (#131–#137) and the rearranged Fantasy page (#140) are on main; David's Shield isn't paired, so the Sports tab shows scores without pairing (#142). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -76,13 +76,14 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #136 (Claude): Sports tab step 4 of 5, the Shield's Sports tab (`ui/SportsScreen.kt`, between Shows and Fantasy): league buttons, spotlight with Watch and Pick channel, Live now, Coming up, Finals; the hello sends `sports: true`. Not yet tried on the Shield.
   - #137 (Claude): Sports tab step 5 of 5, games picked on the Sports tab (Add to Multiview, or OK twice) open in the existing 2×2 Live Multiview (`Screen.Player(multiview = true)`). Not yet tried on the Shield.
   - #140 (Claude): the Fantasy page rearranged around the matchup like the mockup (core `FantasyPage.kt`). David installed it Dec 21 but his TV isn't paired (Yahoo leagues still 403), so he sees only the no-matchup card and the League row.
+  - #141 (Claude, from the SundayRoom review): Settings → Sources & TV has **Hide adult channels** (on by default) and **English-language folders only** (keeps folders with no country mark, and US/UK/CA/AU/IE/NZ ones); `AppModel` applies core `ChannelFilter` to every folder and channel list it hands out. Settings → Playback has **Live buffer** (Balanced = the old sizes, Steady, Low latency; core `BufferProfile`). **Provider full:** when the player opens or moves to an Xtream source whose `active_cons` ≥ `max_connections` (core `ProviderCapacity`), or a stream fails while it's full, it plays the same channel on another source (guide id, then name without country/quality tags), else tries anyway / says the provider is full. Settings saved in `couchside_app_prefs` (`data/ViewingPrefs.kt`). Not yet tried on the Shield.
   - #121: Shield claims audit (Claude): HANDOFF's Phase 1 "plays David's own source" box unticked and the Dec 20 Shield results marked unverified until David confirms them. The live 2×2 Multiview keeps its tiles when Android rebuilds the screen (`liveMultiviewSlots` is saved), and closes instead of leaving a black screen when no tile's channel is left.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `fix/sports-unpaired` | Sports tab shows scores on a TV that isn't paired (bridge `GET /sports` answers without a token, with no `matches`; the Shield reads it every 30 s). #140 (Fantasy page) merged Dec 21 20:13 UTC. Merges itself on green CI. Other threads may have their own PRs: check GitHub. | Claude | CI |
+| #142 `fix/sports-unpaired` | Sports tab shows scores on a TV that isn't paired (bridge `GET /sports` answers without a token, with no `matches`; the Shield reads it every 30 s). #140 (Fantasy page) merged Dec 21 20:13 UTC. Merges itself on green CI. Other threads may have their own PRs: check GitHub. | Claude | CI |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge, now done (#131, #133, #135, #136, #137): 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 
