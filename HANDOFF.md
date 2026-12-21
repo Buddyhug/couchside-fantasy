@@ -161,6 +161,7 @@ Unit-test this with real XMLTV samples, kept under `bridge/test/fixtures/epg/` a
 - *The −5 also covers RedZone, whip-around, college and NCAA, and it reads categories as well as the title and subtitle. RedZone names teams without being their game, and college teams share NFL nicknames (Broncos, Panthers, Falcons, Bears).*
 - *At most 10 channels per game, since an IPTV provider can list one game on dozens of local channels.*
 - *A channel whose playlist gives no guide id the guide knows gets one from the guide's channel names (`bridge/src/epg/automap.ts`, after StreamForge's auto-mapper): its id in other letter case, then its tidied name (country tags, HD/FHD/4K and brackets dropped), then a close name (0.85 of letter pairs shared, same numbers and east/west feed, clearly ahead of the next). Names two guide channels share tie to neither. Without this the matcher skips the channel entirely.*
+- *Event channels named for a game ("NFL 03: Rams @ Cowboys 1:00 PM ET", "BUF vs NYJ (12/20)"), which usually have no listings, are scored as if the guide listed the game at kickoff (`bridge/src/match/events.ts`, after StreamForge's sports matcher): +3 both teams around vs/@/at, +1 when a date or time in the name agrees with the kickoff (Eastern time unless the name gives a zone, an hour's slack), plus the usual group and UHD points. A date or time that disagrees means another day's game, and the "not the game" words still take it out. A team named only by place or abbreviation needs NFL or football in the name or group.*
 
 ### 4.4 tvOS app: overlay layer (new)
 

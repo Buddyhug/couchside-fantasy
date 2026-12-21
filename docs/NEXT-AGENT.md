@@ -64,7 +64,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #122 | Guide auto-mapper (StreamForge port plan, feature 1): channels without a usable `tvg-id` get one from the guide's channel names (`bridge/src/epg/automap.ts`). | Claude ("Decide whether to fold in the EPG builder") | Draft, CI pending |
+| #123 | Event channels (port plan, feature 2): channels named for a game match it without listings (`bridge/src/match/events.ts`). | Claude ("Decide whether to fold in the EPG builder") | Draft |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
