@@ -35,6 +35,47 @@
           "name": "NBA League Pass",
           "market": "away"
         }
+      ],
+      "line": "PHI -1.5",
+      "overUnder": 214.5,
+      "venue": "Spectrum Center, Charlotte",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "B. Miller",
+          "stat": "19.1"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "M. Diabate",
+          "stat": "10.3"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "C. White",
+          "stat": "4.3"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "T. Maxey",
+          "stat": "24.5"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "L. James",
+          "stat": "6.5"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "L. James",
+          "stat": "6.4"
+        }
       ]
     },
     {
@@ -68,6 +109,47 @@
           "name": "NBCSN",
           "market": "national"
         }
+      ],
+      "line": "CLE -1.5",
+      "overUnder": 219.5,
+      "venue": "Rocket Arena, Cleveland",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "D. Mitchell",
+          "stat": "25.4"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "J. Allen",
+          "stat": "8.2"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "J. Harden",
+          "stat": "6.6"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "K. Towns",
+          "stat": "21.3"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "K. Towns",
+          "stat": "13.2"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "J. Hart",
+          "stat": "4.7"
+        }
       ]
     },
     {
@@ -100,6 +182,47 @@
         {
           "name": "NBA League Pass",
           "market": "away"
+        }
+      ],
+      "line": "ORL -11.5",
+      "overUnder": 216.5,
+      "venue": "Kia Center, Orlando",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "D. Bane",
+          "stat": "18.8"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "W. Carter Jr.",
+          "stat": "8.8"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "A. Black",
+          "stat": "5.1"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "D. Acuff Jr.",
+          "stat": "24.7"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "D. Sabonis",
+          "stat": "13.1"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "D. Acuff Jr.",
+          "stat": "7.2"
         }
       ]
     },
@@ -146,6 +269,47 @@
           "name": "DAZN (YES)",
           "market": "home"
         }
+      ],
+      "line": "POR -9.5",
+      "overUnder": 219.5,
+      "venue": "Barclays Center, Brooklyn",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "J. Randle",
+          "stat": "22.6"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "D. Sharpe",
+          "stat": "8.0"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "J. Randle",
+          "stat": "4.4"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "D. Avdija",
+          "stat": "23.7"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "D. Clingan",
+          "stat": "11.0"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "D. Avdija",
+          "stat": "6.3"
+        }
       ]
     },
     {
@@ -178,6 +342,47 @@
         {
           "name": "NBA League Pass",
           "market": "away"
+        }
+      ],
+      "line": "MIA -7.5",
+      "overUnder": 236.5,
+      "venue": "Kaseya Center, Miami",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "G. Antetokounmpo",
+          "stat": "27.5"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "G. Antetokounmpo",
+          "stat": "12.9"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "D. Mitchell",
+          "stat": "8.9"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "N. Powell",
+          "stat": "20.7"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "J. Giddey",
+          "stat": "6.5"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "J. Giddey",
+          "stat": "8.7"
         }
       ]
     },
@@ -228,6 +433,47 @@
           "name": "KPHO",
           "market": "home"
         }
+      ],
+      "line": "MIN -8.5",
+      "overUnder": 221.5,
+      "venue": "Target Center, Minneapolis",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "L. Ball",
+          "stat": "18.5"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "R. Gobert",
+          "stat": "10.0"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "L. Ball",
+          "stat": "6.4"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "D. Booker",
+          "stat": "26.0"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "M. Bridges",
+          "stat": "6.7"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "D. Booker",
+          "stat": "5.0"
+        }
       ]
     },
     {
@@ -272,6 +518,47 @@
         {
           "name": "Pelicans.com",
           "market": "home"
+        }
+      ],
+      "line": "MEM -4.5",
+      "overUnder": 225.5,
+      "venue": "Smoothie King Center, New Orleans",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "Z. Williamson",
+          "stat": "23.0"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "Y. Missi",
+          "stat": "7.8"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "J. Fears",
+          "stat": "5.3"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "C. Coward",
+          "stat": "17.7"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "C. Coward",
+          "stat": "7.9"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "C. Spencer",
+          "stat": "5.9"
         }
       ]
     },
@@ -318,6 +605,47 @@
           "name": "DAZN SAS",
           "market": "home"
         }
+      ],
+      "line": "SA -9.5",
+      "overUnder": 224.5,
+      "venue": "Frost Bank Center, San Antonio",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "D. Harper",
+          "stat": "18.8"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "S. Castle",
+          "stat": "5.3"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "S. Castle",
+          "stat": "6.9"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "T. Herro",
+          "stat": "20.9"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "K. Ware",
+          "stat": "7.7"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "T. Herro",
+          "stat": "4.6"
+        }
       ]
     },
     {
@@ -363,6 +691,47 @@
           "name": "DAZN IND",
           "market": "away"
         }
+      ],
+      "line": "LAL -9.5",
+      "overUnder": 230.5,
+      "venue": "crypto.com Arena, Los Angeles",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "L. Doncic",
+          "stat": "36.4"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "W. Kessler",
+          "stat": "11.1"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "L. Doncic",
+          "stat": "7.8"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "P. Siakam",
+          "stat": "22.0"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "I. Zubac",
+          "stat": "10.3"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "A. Nembhard",
+          "stat": "7.5"
+        }
       ]
     },
     {
@@ -399,6 +768,47 @@
         {
           "name": "ClipperVision",
           "market": "home"
+        }
+      ],
+      "line": "DEN -9.5",
+      "overUnder": 234.5,
+      "venue": "Intuit Dome, Inglewood",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PPG",
+          "name": "D. Garland",
+          "stat": "19.5"
+        },
+        {
+          "team": "home",
+          "label": "RPG",
+          "name": "B. Lopez",
+          "stat": "5.1"
+        },
+        {
+          "team": "home",
+          "label": "APG",
+          "name": "D. Garland",
+          "stat": "7.0"
+        },
+        {
+          "team": "away",
+          "label": "PPG",
+          "name": "J. Murray",
+          "stat": "26.0"
+        },
+        {
+          "team": "away",
+          "label": "RPG",
+          "name": "N. Jokic",
+          "stat": "10.2"
+        },
+        {
+          "team": "away",
+          "label": "APG",
+          "name": "N. Jokic",
+          "stat": "8.7"
         }
       ]
     }

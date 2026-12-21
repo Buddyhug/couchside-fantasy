@@ -43,7 +43,13 @@ data class SportsTeam(
     val record: String? = null,
     /** Six hex digits, no #. */
     val color: String? = null,
+    /** Points in each period so far, first to last. */
+    val periods: List<Int> = emptyList(),
 )
+
+/** One of a game's top players, as ESPN lists them: "PASS", "M. Singleton", "18/22, 243 YDS, 1 TD". [team]: "home" or "away". */
+@Serializable
+data class SportsLeader(val team: String, val label: String = "", val name: String = "", val stat: String = "")
 
 /** Where a game is on TV, as ESPN names the network. [market]: "national", "home" or "away". */
 @Serializable
@@ -70,6 +76,15 @@ data class SportsGame(
     val redZone: Boolean = false,
     /** Football, while it's on: "4th & 1 at MTSU 14". */
     val downDistance: String? = null,
+    /** "Spectrum Center, Charlotte". */
+    val venue: String? = null,
+    /** What the game is, when ESPN says: "Myrtle Beach Bowl". */
+    val note: String? = null,
+    /** Top players, up to three per team: the season's before the start, the game's after. */
+    val leaders: List<SportsLeader> = emptyList(),
+    /** The betting line and total before the start. Shown only when lines are turned on in Settings. */
+    val line: String? = null,
+    val overUnder: Double? = null,
     /** Set on this TV, never by the bridge: a team's scores are hidden ([SportsFollows.mask]). */
     val scoreHidden: Boolean = false,
 ) {

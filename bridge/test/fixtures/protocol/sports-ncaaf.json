@@ -18,7 +18,13 @@
         "score": 10,
         "location": "Middle Tennessee",
         "record": "7-5",
-        "color": "036eb7"
+        "color": "036eb7",
+        "periods": [
+          0,
+          7,
+          0,
+          3
+        ]
       },
       "away": {
         "id": "2026",
@@ -28,7 +34,13 @@
         "score": 45,
         "location": "App State",
         "record": "7-5",
-        "color": "000000"
+        "color": "000000",
+        "periods": [
+          10,
+          21,
+          7,
+          7
+        ]
       },
       "broadcasts": [
         {
@@ -41,7 +53,29 @@
       "clock": "1:55",
       "possession": "home",
       "downDistance": "4th & 1 at MTSU 14",
-      "redZone": false
+      "redZone": false,
+      "venue": "Brooks Stadium (SC), Conway",
+      "note": "Myrtle Beach Bowl",
+      "leaders": [
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "M. Singleton",
+          "stat": "18/22, 243 YDS, 1 TD"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "J. Lewis",
+          "stat": "19 CAR, 94 YDS, 3 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "C. Lofton",
+          "stat": "6 REC, 103 YDS, 1 TD"
+        }
+      ]
     },
     {
       "id": "401874421",
@@ -57,7 +91,13 @@
         "score": 34,
         "location": "South Carolina State",
         "record": "10-3",
-        "color": "7d1315"
+        "color": "7d1315",
+        "periods": [
+          10,
+          10,
+          0,
+          14
+        ]
       },
       "away": {
         "id": "2504",
@@ -67,7 +107,13 @@
         "score": 51,
         "location": "Prairie View A&M",
         "record": "9-5",
-        "color": "582c83"
+        "color": "582c83",
+        "periods": [
+          14,
+          17,
+          7,
+          13
+        ]
       },
       "broadcasts": [
         {
@@ -76,7 +122,29 @@
         }
       ],
       "neutralSite": true,
-      "period": 4
+      "period": 4,
+      "venue": "Mercedes-Benz Stadium, Atlanta",
+      "note": "Cricket Celebration Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "K. Watson",
+          "stat": "26/45, 327 YDS, 3 TD, 3 INT"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "D. Maultsby",
+          "stat": "3 REC, 110 YDS, 1 TD"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "K. Harris",
+          "stat": "3 CAR, 69 YDS, 1 TD"
+        }
+      ]
     },
     {
       "id": "401874403",
@@ -92,7 +160,13 @@
         "score": 29,
         "location": "Tulsa",
         "record": "8-5",
-        "color": "003595"
+        "color": "003595",
+        "periods": [
+          7,
+          7,
+          7,
+          8
+        ]
       },
       "away": {
         "id": "338",
@@ -102,7 +176,13 @@
         "score": 23,
         "location": "Kennesaw State",
         "record": "6-7",
-        "color": "fdbb30"
+        "color": "fdbb30",
+        "periods": [
+          10,
+          7,
+          3,
+          3
+        ]
       },
       "broadcasts": [
         {
@@ -111,7 +191,29 @@
         }
       ],
       "neutralSite": true,
-      "period": 4
+      "period": 4,
+      "venue": "Cramton Bowl, Montgomery",
+      "note": "IS4S Salute to Veterans Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "D. Alston",
+          "stat": "14 CAR, 78 YDS, 2 TD"
+        },
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "L. Varnes",
+          "stat": "38/47, 383 YDS, 2 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "D. Gary",
+          "stat": "11 REC, 121 YDS, 1 TD"
+        }
+      ]
     },
     {
       "id": "401874404",
@@ -127,7 +229,13 @@
         "score": 44,
         "location": "North Texas",
         "record": "9-5",
-        "color": "068f33"
+        "color": "068f33",
+        "periods": [
+          14,
+          14,
+          0,
+          16
+        ]
       },
       "away": {
         "id": "2084",
@@ -137,7 +245,13 @@
         "score": 35,
         "location": "Buffalo",
         "record": "9-5",
-        "color": "005bbb"
+        "color": "005bbb",
+        "periods": [
+          3,
+          17,
+          9,
+          6
+        ]
       },
       "broadcasts": [
         {
@@ -146,7 +260,29 @@
         }
       ],
       "neutralSite": true,
-      "period": 4
+      "period": 4,
+      "venue": "Ford Center At The Star, Frisco",
+      "note": "Frisco Football Classic",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "T. Jackson",
+          "stat": "24/40, 331 YDS, 2 TD, 3 INT"
+        },
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "J. White",
+          "stat": "16 CAR, 152 YDS, 1 TD"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "B. Tipton",
+          "stat": "6 REC, 138 YDS, 1 TD"
+        }
+      ]
     },
     {
       "id": "401932016",
@@ -162,7 +298,13 @@
         "score": 38,
         "location": "Fresno State",
         "record": "7-6",
-        "color": "b1102b"
+        "color": "b1102b",
+        "periods": [
+          7,
+          10,
+          14,
+          7
+        ]
       },
       "away": {
         "id": "6",
@@ -172,7 +314,13 @@
         "score": 7,
         "location": "South Alabama",
         "record": "7-6",
-        "color": "00205b"
+        "color": "00205b",
+        "periods": [
+          0,
+          0,
+          7,
+          0
+        ]
       },
       "broadcasts": [
         {
@@ -181,7 +329,29 @@
         }
       ],
       "neutralSite": true,
-      "period": 4
+      "period": 4,
+      "venue": "Hiram Bithorn Stadium, San Juan",
+      "note": "TransPerfect San Juan Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "B. Donelson",
+          "stat": "18 CAR, 95 YDS, 1 TD"
+        },
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "B. Davenport",
+          "stat": "19/37, 263 YDS, 1 TD, 1 INT"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "A. Eager",
+          "stat": "5 REC, 124 YDS, 1 TD"
+        }
+      ]
     },
     {
       "id": "401874295",
@@ -198,7 +368,13 @@
         "location": "BYU",
         "rank": 8,
         "record": "11-2",
-        "color": "0047ba"
+        "color": "0047ba",
+        "periods": [
+          14,
+          14,
+          0,
+          3
+        ]
       },
       "away": {
         "id": "84",
@@ -209,7 +385,13 @@
         "location": "Indiana",
         "rank": 9,
         "record": "11-3",
-        "color": "970310"
+        "color": "970310",
+        "periods": [
+          0,
+          14,
+          7,
+          0
+        ]
       },
       "broadcasts": [
         {
@@ -217,7 +399,29 @@
           "market": "national"
         }
       ],
-      "period": 4
+      "period": 4,
+      "venue": "LaVell Edwards Stadium, Provo",
+      "note": "College Football Playoff First Round Game",
+      "leaders": [
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "J. Hoover",
+          "stat": "16/24, 224 YDS, 2 TD, 2 INT"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "L. Beebe Jr.",
+          "stat": "17 CAR, 81 YDS, 1 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "C. Becker",
+          "stat": "6 REC, 116 YDS, 1 TD"
+        }
+      ]
     },
     {
       "id": "401874406",
@@ -234,7 +438,13 @@
         "location": "Alabama",
         "rank": 13,
         "record": "10-3",
-        "color": "9e1b32"
+        "color": "9e1b32",
+        "periods": [
+          6,
+          7,
+          14,
+          10
+        ]
       },
       "away": {
         "id": "2132",
@@ -244,7 +454,13 @@
         "score": 27,
         "location": "Cincinnati",
         "record": "6-7",
-        "color": "000000"
+        "color": "000000",
+        "periods": [
+          0,
+          3,
+          14,
+          10
+        ]
       },
       "broadcasts": [
         {
@@ -253,7 +469,29 @@
         }
       ],
       "neutralSite": true,
-      "period": 4
+      "period": 4,
+      "venue": "Raymond James Stadium, Tampa",
+      "note": "Union Home Mortgage Gasparilla Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "K. Russell",
+          "stat": "23/33, 263 YDS, 4 TD"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "R. Scott",
+          "stat": "8 REC, 142 YDS"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "C. Tabb",
+          "stat": "20 CAR, 146 YDS, 1 TD"
+        }
+      ]
     },
     {
       "id": "401874408",
@@ -287,7 +525,49 @@
           "market": "national"
         }
       ],
-      "neutralSite": true
+      "neutralSite": true,
+      "line": "TXST -14.5",
+      "overUnder": 59.5,
+      "venue": "Albertsons Stadium, Boise",
+      "note": "Famous Idaho Potato Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "B. Jackson",
+          "stat": "235/349, 3018 YDS, 26 TD, 7 INT"
+        },
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "T. Burgess Jr.",
+          "stat": "212 CAR, 1428 YDS, 7 TD"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "B. Sparks",
+          "stat": "52 REC, 714 YDS, 6 TD"
+        },
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "B. Lowry",
+          "stat": "157/249, 1766 YDS, 13 TD, 5 INT"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "J. Buckley",
+          "stat": "206 CAR, 1098 YDS, 14 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "A. Chenault",
+          "stat": "38 REC, 589 YDS, 3 TD"
+        }
+      ]
     },
     {
       "id": "401874409",
@@ -321,7 +601,49 @@
           "market": "national"
         }
       ],
-      "neutralSite": true
+      "neutralSite": true,
+      "line": "DEL -2.5",
+      "overUnder": 55.5,
+      "venue": "Juan Ramón Loubriel Stadium, Bayamon",
+      "note": "Sanders Grossman Law Puerto Rico Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "D. McComb",
+          "stat": "65/103, 1121 YDS, 7 TD, 1 INT"
+        },
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "R. Nelson",
+          "stat": "123 CAR, 578 YDS, 4 TD"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "M. Huggins",
+          "stat": "35 REC, 629 YDS, 2 TD"
+        },
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "N. Minicucci",
+          "stat": "234/341, 2795 YDS, 23 TD, 5 INT"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "J. Silver",
+          "stat": "111 CAR, 541 YDS, 3 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "S. Wilson",
+          "stat": "71 REC, 863 YDS, 5 TD"
+        }
+      ]
     },
     {
       "id": "401874410",
@@ -355,7 +677,49 @@
           "market": "national"
         }
       ],
-      "neutralSite": true
+      "neutralSite": true,
+      "line": "GASO -10.5",
+      "overUnder": 53.5,
+      "venue": "Acrisure Bounce House, Orlando",
+      "note": "StaffDNA Cure Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "M. Johnson",
+          "stat": "283/408, 3110 YDS, 22 TD, 4 INT"
+        },
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "W. Bryan",
+          "stat": "62 CAR, 386 YDS, 7 TD"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "A. Taylor",
+          "stat": "61 REC, 864 YDS, 8 TD"
+        },
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "J. Richter",
+          "stat": "253/388, 3153 YDS, 22 TD, 4 INT"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "C. Miller",
+          "stat": "190 CAR, 1021 YDS, 10 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "A. Dabbs",
+          "stat": "62 REC, 923 YDS, 9 TD"
+        }
+      ]
     },
     {
       "id": "401874411",
@@ -390,7 +754,49 @@
           "market": "national"
         }
       ],
-      "neutralSite": true
+      "neutralSite": true,
+      "line": "WASH -9.5",
+      "overUnder": 49.5,
+      "venue": "Independence Stadium, Shreveport",
+      "note": "Radiance Technologies Independence Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "D. Williams Jr.",
+          "stat": "216/333, 2452 YDS, 17 TD, 5 INT"
+        },
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "D. Williams Jr.",
+          "stat": "105 CAR, 389 YDS, 4 TD"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "C. Lawson",
+          "stat": "68 REC, 1057 YDS, 6 TD"
+        },
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "C. Boley",
+          "stat": "105/173, 1360 YDS, 13 TD, 5 INT"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "C. Mack",
+          "stat": "158 CAR, 833 YDS, 8 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "R. Harris",
+          "stat": "82 REC, 1332 YDS, 13 TD"
+        }
+      ]
     },
     {
       "id": "401874412",
@@ -424,7 +830,49 @@
           "market": "national"
         }
       ],
-      "neutralSite": true
+      "neutralSite": true,
+      "line": "UL -3",
+      "overUnder": 49.5,
+      "venue": "Caesars Superdome, New Orleans",
+      "note": "AWM New Orleans Bowl",
+      "leaders": [
+        {
+          "team": "home",
+          "label": "PASS",
+          "name": "C. Creel",
+          "stat": "241/355, 2852 YDS, 19 TD, 9 INT"
+        },
+        {
+          "team": "home",
+          "label": "RUSH",
+          "name": "C. Creel",
+          "stat": "193 CAR, 1003 YDS, 11 TD"
+        },
+        {
+          "team": "home",
+          "label": "REC",
+          "name": "D. Johnson",
+          "stat": "36 REC, 724 YDS, 5 TD"
+        },
+        {
+          "team": "away",
+          "label": "PASS",
+          "name": "L. Winfield",
+          "stat": "173/259, 2006 YDS, 13 TD, 6 INT"
+        },
+        {
+          "team": "away",
+          "label": "RUSH",
+          "name": "J. Garner",
+          "stat": "91 CAR, 699 YDS, 9 TD"
+        },
+        {
+          "team": "away",
+          "label": "REC",
+          "name": "K. Wade",
+          "stat": "22 REC, 432 YDS, 3 TD"
+        }
+      ]
     }
   ],
   "updatedAt": "2026-12-21T19:05:00.000Z",

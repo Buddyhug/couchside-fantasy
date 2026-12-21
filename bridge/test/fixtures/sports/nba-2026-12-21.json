@@ -37,17 +37,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "9-18"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "7-9"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "2-9"
                 }
@@ -60,7 +57,77 @@
                 "displayName": "Charlotte Hornets",
                 "shortDisplayName": "Hornets",
                 "color": "008ca8"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "19.1",
+                      "athlete": {
+                        "displayName": "Brandon Miller",
+                        "shortName": "B. Miller"
+                      },
+                      "team": {
+                        "id": "30"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "10.3",
+                      "athlete": {
+                        "displayName": "Moussa Diabate",
+                        "shortName": "M. Diabate"
+                      },
+                      "team": {
+                        "id": "30"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "4.3",
+                      "athlete": {
+                        "displayName": "Coby White",
+                        "shortName": "C. White"
+                      },
+                      "team": {
+                        "id": "30"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "17.0 PPG, 8.3 RPG, 2.5 APG, 0.9 SPG, 0.6 BPG",
+                      "athlete": {
+                        "displayName": "Naz Reid",
+                        "shortName": "N. Reid"
+                      },
+                      "team": {
+                        "id": "30"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "20",
@@ -68,17 +135,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "19-9"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "11-5"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "8-4"
                 }
@@ -91,7 +155,90 @@
                 "displayName": "Philadelphia 76ers",
                 "shortDisplayName": "76ers",
                 "color": "1d428a"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "24.5",
+                      "athlete": {
+                        "displayName": "Tyrese Maxey",
+                        "shortName": "T. Maxey"
+                      },
+                      "team": {
+                        "id": "20"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.5",
+                      "athlete": {
+                        "displayName": "LeBron James",
+                        "shortName": "L. James"
+                      },
+                      "team": {
+                        "id": "20"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.4",
+                      "athlete": {
+                        "displayName": "LeBron James",
+                        "shortName": "L. James"
+                      },
+                      "team": {
+                        "id": "20"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "24.5 PPG, 3.3 RPG, 5.3 APG, 1.2 SPG, 0.5 BPG",
+                      "athlete": {
+                        "displayName": "Tyrese Maxey",
+                        "shortName": "T. Maxey"
+                      },
+                      "team": {
+                        "id": "20"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Spectrum Center",
+            "address": {
+              "city": "Charlotte",
+              "state": "NC"
+            }
+          },
+          "odds": [
+            {
+              "details": "PHI -1.5",
+              "overUnder": 214.5
             }
           ]
         }
@@ -134,17 +281,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "12-17"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "8-8"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "4-9"
                 }
@@ -157,7 +301,77 @@
                 "displayName": "Cleveland Cavaliers",
                 "shortDisplayName": "Cavaliers",
                 "color": "860038"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "25.4",
+                      "athlete": {
+                        "displayName": "Donovan Mitchell",
+                        "shortName": "D. Mitchell"
+                      },
+                      "team": {
+                        "id": "5"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "8.2",
+                      "athlete": {
+                        "displayName": "Jarrett Allen",
+                        "shortName": "J. Allen"
+                      },
+                      "team": {
+                        "id": "5"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.6",
+                      "athlete": {
+                        "displayName": "James Harden",
+                        "shortName": "J. Harden"
+                      },
+                      "team": {
+                        "id": "5"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "25.4 PPG, 4.3 RPG, 5.1 APG, 1.6 SPG, 0.4 BPG",
+                      "athlete": {
+                        "displayName": "Donovan Mitchell",
+                        "shortName": "D. Mitchell"
+                      },
+                      "team": {
+                        "id": "5"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "18",
@@ -165,17 +379,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "15-13"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "7-6"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "8-7"
                 }
@@ -188,7 +399,90 @@
                 "displayName": "New York Knicks",
                 "shortDisplayName": "Knicks",
                 "color": "1d428a"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "21.3",
+                      "athlete": {
+                        "displayName": "Karl-Anthony Towns",
+                        "shortName": "K. Towns"
+                      },
+                      "team": {
+                        "id": "18"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "13.2",
+                      "athlete": {
+                        "displayName": "Karl-Anthony Towns",
+                        "shortName": "K. Towns"
+                      },
+                      "team": {
+                        "id": "18"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "4.7",
+                      "athlete": {
+                        "displayName": "Josh Hart",
+                        "shortName": "J. Hart"
+                      },
+                      "team": {
+                        "id": "18"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "21.3 PPG, 13.2 RPG, 4.0 APG, 0.8 SPG, 0.8 BPG",
+                      "athlete": {
+                        "displayName": "Karl-Anthony Towns",
+                        "shortName": "K. Towns"
+                      },
+                      "team": {
+                        "id": "18"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rocket Arena",
+            "address": {
+              "city": "Cleveland",
+              "state": "OH"
+            }
+          },
+          "odds": [
+            {
+              "details": "CLE -1.5",
+              "overUnder": 219.5
             }
           ]
         }
@@ -231,17 +525,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "14-13"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "2-8"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "12-5"
                 }
@@ -254,7 +545,77 @@
                 "displayName": "Orlando Magic",
                 "shortDisplayName": "Magic",
                 "color": "0150b5"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "18.8",
+                      "athlete": {
+                        "displayName": "Desmond Bane",
+                        "shortName": "D. Bane"
+                      },
+                      "team": {
+                        "id": "19"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "8.8",
+                      "athlete": {
+                        "displayName": "Wendell Carter Jr.",
+                        "shortName": "W. Carter Jr."
+                      },
+                      "team": {
+                        "id": "19"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "5.1",
+                      "athlete": {
+                        "displayName": "Anthony Black",
+                        "shortName": "A. Black"
+                      },
+                      "team": {
+                        "id": "19"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "18.8 PPG, 3.6 RPG, 3.1 APG, 1.0 SPG, 0.5 BPG",
+                      "athlete": {
+                        "displayName": "Desmond Bane",
+                        "shortName": "D. Bane"
+                      },
+                      "team": {
+                        "id": "19"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "23",
@@ -262,17 +623,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "4-23"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "2-13"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "2-10"
                 }
@@ -285,7 +643,90 @@
                 "displayName": "Sacramento Kings",
                 "shortDisplayName": "Kings",
                 "color": "5a2d81"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "24.7",
+                      "athlete": {
+                        "displayName": "Darius Acuff Jr.",
+                        "shortName": "D. Acuff Jr."
+                      },
+                      "team": {
+                        "id": "23"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "13.1",
+                      "athlete": {
+                        "displayName": "Domantas Sabonis",
+                        "shortName": "D. Sabonis"
+                      },
+                      "team": {
+                        "id": "23"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "7.2",
+                      "athlete": {
+                        "displayName": "Darius Acuff Jr.",
+                        "shortName": "D. Acuff Jr."
+                      },
+                      "team": {
+                        "id": "23"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "24.7 PPG, 3.6 RPG, 7.2 APG, 0.8 SPG, 0.3 BPG",
+                      "athlete": {
+                        "displayName": "Darius Acuff Jr.",
+                        "shortName": "D. Acuff Jr."
+                      },
+                      "team": {
+                        "id": "23"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Kia Center",
+            "address": {
+              "city": "Orlando",
+              "state": "FL"
+            }
+          },
+          "odds": [
+            {
+              "details": "ORL -11.5",
+              "overUnder": 216.5
             }
           ]
         }
@@ -336,17 +777,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "10-18"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "3-10"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "7-8"
                 }
@@ -359,7 +797,77 @@
                 "displayName": "Brooklyn Nets",
                 "shortDisplayName": "Nets",
                 "color": "000000"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "22.6",
+                      "athlete": {
+                        "displayName": "Julius Randle",
+                        "shortName": "J. Randle"
+                      },
+                      "team": {
+                        "id": "17"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "8.0",
+                      "athlete": {
+                        "displayName": "Day'Ron Sharpe",
+                        "shortName": "D. Sharpe"
+                      },
+                      "team": {
+                        "id": "17"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "4.4",
+                      "athlete": {
+                        "displayName": "Julius Randle",
+                        "shortName": "J. Randle"
+                      },
+                      "team": {
+                        "id": "17"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "22.6 PPG, 6.4 RPG, 4.4 APG, 1.0 SPG, 0.1 BPG",
+                      "athlete": {
+                        "displayName": "Julius Randle",
+                        "shortName": "J. Randle"
+                      },
+                      "team": {
+                        "id": "17"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "22",
@@ -367,17 +875,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "17-11"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "7-6"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "10-5"
                 }
@@ -390,7 +895,90 @@
                 "displayName": "Portland Trail Blazers",
                 "shortDisplayName": "Trail Blazers",
                 "color": "e03a3e"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "23.7",
+                      "athlete": {
+                        "displayName": "Deni Avdija",
+                        "shortName": "D. Avdija"
+                      },
+                      "team": {
+                        "id": "22"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "11.0",
+                      "athlete": {
+                        "displayName": "Donovan Clingan",
+                        "shortName": "D. Clingan"
+                      },
+                      "team": {
+                        "id": "22"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.3",
+                      "athlete": {
+                        "displayName": "Deni Avdija",
+                        "shortName": "D. Avdija"
+                      },
+                      "team": {
+                        "id": "22"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "23.7 PPG, 7.4 RPG, 6.3 APG, 1.0 SPG, 0.5 BPG",
+                      "athlete": {
+                        "displayName": "Deni Avdija",
+                        "shortName": "D. Avdija"
+                      },
+                      "team": {
+                        "id": "22"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Barclays Center",
+            "address": {
+              "city": "Brooklyn",
+              "state": "NY"
+            }
+          },
+          "odds": [
+            {
+              "details": "POR -9.5",
+              "overUnder": 219.5
             }
           ]
         }
@@ -433,17 +1021,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "19-9"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "12-3"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "7-6"
                 }
@@ -456,7 +1041,77 @@
                 "displayName": "Miami Heat",
                 "shortDisplayName": "Heat",
                 "color": "98002e"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "27.5",
+                      "athlete": {
+                        "displayName": "Giannis Antetokounmpo",
+                        "shortName": "G. Antetokounmpo"
+                      },
+                      "team": {
+                        "id": "14"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "12.9",
+                      "athlete": {
+                        "displayName": "Giannis Antetokounmpo",
+                        "shortName": "G. Antetokounmpo"
+                      },
+                      "team": {
+                        "id": "14"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "8.9",
+                      "athlete": {
+                        "displayName": "Davion Mitchell",
+                        "shortName": "D. Mitchell"
+                      },
+                      "team": {
+                        "id": "14"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "27.5 PPG, 12.9 RPG, 5.4 APG, 1.0 SPG, 1.4 BPG",
+                      "athlete": {
+                        "displayName": "Giannis Antetokounmpo",
+                        "shortName": "G. Antetokounmpo"
+                      },
+                      "team": {
+                        "id": "14"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "4",
@@ -464,17 +1119,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "12-16"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "6-9"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "6-7"
                 }
@@ -487,7 +1139,90 @@
                 "displayName": "Chicago Bulls",
                 "shortDisplayName": "Bulls",
                 "color": "ce1141"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "20.7",
+                      "athlete": {
+                        "displayName": "Norman Powell",
+                        "shortName": "N. Powell"
+                      },
+                      "team": {
+                        "id": "4"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.5",
+                      "athlete": {
+                        "displayName": "Josh Giddey",
+                        "shortName": "J. Giddey"
+                      },
+                      "team": {
+                        "id": "4"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "8.7",
+                      "athlete": {
+                        "displayName": "Josh Giddey",
+                        "shortName": "J. Giddey"
+                      },
+                      "team": {
+                        "id": "4"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "10.4 PPG, 6.5 RPG, 8.7 APG, 0.5 SPG, 0.5 BPG",
+                      "athlete": {
+                        "displayName": "Josh Giddey",
+                        "shortName": "J. Giddey"
+                      },
+                      "team": {
+                        "id": "4"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Kaseya Center",
+            "address": {
+              "city": "Miami",
+              "state": "FL"
+            }
+          },
+          "odds": [
+            {
+              "details": "MIA -7.5",
+              "overUnder": 236.5
             }
           ]
         }
@@ -539,17 +1274,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "20-9"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "10-6"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "10-3"
                 }
@@ -562,7 +1294,77 @@
                 "displayName": "Minnesota Timberwolves",
                 "shortDisplayName": "Timberwolves",
                 "color": "266092"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "18.5",
+                      "athlete": {
+                        "displayName": "LaMelo Ball",
+                        "shortName": "L. Ball"
+                      },
+                      "team": {
+                        "id": "16"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "10.0",
+                      "athlete": {
+                        "displayName": "Rudy Gobert",
+                        "shortName": "R. Gobert"
+                      },
+                      "team": {
+                        "id": "16"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.4",
+                      "athlete": {
+                        "displayName": "LaMelo Ball",
+                        "shortName": "L. Ball"
+                      },
+                      "team": {
+                        "id": "16"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "17.5 PPG, 6.6 RPG, 4.0 APG, 1.5 SPG, 0.9 BPG",
+                      "athlete": {
+                        "displayName": "Jaden McDaniels",
+                        "shortName": "J. McDaniels"
+                      },
+                      "team": {
+                        "id": "16"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "21",
@@ -570,17 +1372,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "14-14"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "7-8"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "7-6"
                 }
@@ -593,7 +1392,90 @@
                 "displayName": "Phoenix Suns",
                 "shortDisplayName": "Suns",
                 "color": "29127a"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "26.0",
+                      "athlete": {
+                        "displayName": "Devin Booker",
+                        "shortName": "D. Booker"
+                      },
+                      "team": {
+                        "id": "21"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.7",
+                      "athlete": {
+                        "displayName": "Miles Bridges",
+                        "shortName": "M. Bridges"
+                      },
+                      "team": {
+                        "id": "21"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "5.0",
+                      "athlete": {
+                        "displayName": "Devin Booker",
+                        "shortName": "D. Booker"
+                      },
+                      "team": {
+                        "id": "21"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "26.0 PPG, 3.0 RPG, 5.0 APG, 1.0 SPG, 0.2 BPG",
+                      "athlete": {
+                        "displayName": "Devin Booker",
+                        "shortName": "D. Booker"
+                      },
+                      "team": {
+                        "id": "21"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Target Center",
+            "address": {
+              "city": "Minneapolis",
+              "state": "MN"
+            }
+          },
+          "odds": [
+            {
+              "details": "MIN -8.5",
+              "overUnder": 221.5
             }
           ]
         }
@@ -644,17 +1526,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "8-22"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "4-13"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "4-9"
                 }
@@ -667,7 +1546,77 @@
                 "displayName": "New Orleans Pelicans",
                 "shortDisplayName": "Pelicans",
                 "color": "0a2240"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "23.0",
+                      "athlete": {
+                        "displayName": "Zion Williamson",
+                        "shortName": "Z. Williamson"
+                      },
+                      "team": {
+                        "id": "3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "7.8",
+                      "athlete": {
+                        "displayName": "Yves Missi",
+                        "shortName": "Y. Missi"
+                      },
+                      "team": {
+                        "id": "3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "5.3",
+                      "athlete": {
+                        "displayName": "Jeremiah Fears",
+                        "shortName": "J. Fears"
+                      },
+                      "team": {
+                        "id": "3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "23.0 PPG, 5.6 RPG, 3.1 APG, 1.4 SPG, 0.9 BPG",
+                      "athlete": {
+                        "displayName": "Zion Williamson",
+                        "shortName": "Z. Williamson"
+                      },
+                      "team": {
+                        "id": "3"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "29",
@@ -675,17 +1624,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "19-11"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "8-8"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "11-3"
                 }
@@ -698,7 +1644,90 @@
                 "displayName": "Memphis Grizzlies",
                 "shortDisplayName": "Grizzlies",
                 "color": "5d76a9"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "17.7",
+                      "athlete": {
+                        "displayName": "Cedric Coward",
+                        "shortName": "C. Coward"
+                      },
+                      "team": {
+                        "id": "29"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "7.9",
+                      "athlete": {
+                        "displayName": "Cedric Coward",
+                        "shortName": "C. Coward"
+                      },
+                      "team": {
+                        "id": "29"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "5.9",
+                      "athlete": {
+                        "displayName": "Cam Spencer",
+                        "shortName": "C. Spencer"
+                      },
+                      "team": {
+                        "id": "29"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "17.7 PPG, 7.9 RPG, 3.4 APG, 1.2 SPG, 0.5 BPG",
+                      "athlete": {
+                        "displayName": "Cedric Coward",
+                        "shortName": "C. Coward"
+                      },
+                      "team": {
+                        "id": "29"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Smoothie King Center",
+            "address": {
+              "city": "New Orleans",
+              "state": "LA"
+            }
+          },
+          "odds": [
+            {
+              "details": "MEM -4.5",
+              "overUnder": 225.5
             }
           ]
         }
@@ -749,17 +1778,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "24-6"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "11-4"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "13-2"
                 }
@@ -772,7 +1798,77 @@
                 "displayName": "San Antonio Spurs",
                 "shortDisplayName": "Spurs",
                 "color": "000000"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "18.8",
+                      "athlete": {
+                        "displayName": "Dylan Harper",
+                        "shortName": "D. Harper"
+                      },
+                      "team": {
+                        "id": "24"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "5.3",
+                      "athlete": {
+                        "displayName": "Stephon Castle",
+                        "shortName": "S. Castle"
+                      },
+                      "team": {
+                        "id": "24"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "6.9",
+                      "athlete": {
+                        "displayName": "Stephon Castle",
+                        "shortName": "S. Castle"
+                      },
+                      "team": {
+                        "id": "24"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "17.7 PPG, 5.3 RPG, 6.9 APG, 1.2 SPG, 0.5 BPG",
+                      "athlete": {
+                        "displayName": "Stephon Castle",
+                        "shortName": "S. Castle"
+                      },
+                      "team": {
+                        "id": "24"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "15",
@@ -780,17 +1876,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "5-25"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "4-12"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "1-13"
                 }
@@ -803,7 +1896,90 @@
                 "displayName": "Milwaukee Bucks",
                 "shortDisplayName": "Bucks",
                 "color": "00471b"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "20.9",
+                      "athlete": {
+                        "displayName": "Tyler Herro",
+                        "shortName": "T. Herro"
+                      },
+                      "team": {
+                        "id": "15"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "7.7",
+                      "athlete": {
+                        "displayName": "Kel'el Ware",
+                        "shortName": "K. Ware"
+                      },
+                      "team": {
+                        "id": "15"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "4.6",
+                      "athlete": {
+                        "displayName": "Tyler Herro",
+                        "shortName": "T. Herro"
+                      },
+                      "team": {
+                        "id": "15"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "20.9 PPG, 4.0 RPG, 4.6 APG, 0.8 SPG, 0.2 BPG",
+                      "athlete": {
+                        "displayName": "Tyler Herro",
+                        "shortName": "T. Herro"
+                      },
+                      "team": {
+                        "id": "15"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Frost Bank Center",
+            "address": {
+              "city": "San Antonio",
+              "state": "TX"
+            }
+          },
+          "odds": [
+            {
+              "details": "SA -9.5",
+              "overUnder": 224.5
             }
           ]
         }
@@ -859,17 +2035,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "22-6"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "9-3"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "13-3"
                 }
@@ -882,7 +2055,77 @@
                 "displayName": "Los Angeles Lakers",
                 "shortDisplayName": "Lakers",
                 "color": "552583"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "36.4",
+                      "athlete": {
+                        "displayName": "Luka Doncic",
+                        "shortName": "L. Doncic"
+                      },
+                      "team": {
+                        "id": "13"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "11.1",
+                      "athlete": {
+                        "displayName": "Walker Kessler",
+                        "shortName": "W. Kessler"
+                      },
+                      "team": {
+                        "id": "13"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "7.8",
+                      "athlete": {
+                        "displayName": "Luka Doncic",
+                        "shortName": "L. Doncic"
+                      },
+                      "team": {
+                        "id": "13"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "36.4 PPG, 6.7 RPG, 7.8 APG, 1.8 SPG, 0.5 BPG",
+                      "athlete": {
+                        "displayName": "Luka Doncic",
+                        "shortName": "L. Doncic"
+                      },
+                      "team": {
+                        "id": "13"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "11",
@@ -890,17 +2133,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "12-16"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "6-7"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "6-8"
                 }
@@ -913,7 +2153,90 @@
                 "displayName": "Indiana Pacers",
                 "shortDisplayName": "Pacers",
                 "color": "0c2340"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "22.0",
+                      "athlete": {
+                        "displayName": "Pascal Siakam",
+                        "shortName": "P. Siakam"
+                      },
+                      "team": {
+                        "id": "11"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "10.3",
+                      "athlete": {
+                        "displayName": "Ivica Zubac",
+                        "shortName": "I. Zubac"
+                      },
+                      "team": {
+                        "id": "11"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "7.5",
+                      "athlete": {
+                        "displayName": "Andrew Nembhard",
+                        "shortName": "A. Nembhard"
+                      },
+                      "team": {
+                        "id": "11"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "22.0 PPG, 5.3 RPG, 3.4 APG, 0.8 SPG, 0.3 BPG",
+                      "athlete": {
+                        "displayName": "Pascal Siakam",
+                        "shortName": "P. Siakam"
+                      },
+                      "team": {
+                        "id": "11"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "crypto.com Arena",
+            "address": {
+              "city": "Los Angeles",
+              "state": "CA"
+            }
+          },
+          "odds": [
+            {
+              "details": "LAL -9.5",
+              "overUnder": 230.5
             }
           ]
         }
@@ -962,17 +2285,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "5-22"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "4-8"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "1-14"
                 }
@@ -985,7 +2305,77 @@
                 "displayName": "LA Clippers",
                 "shortDisplayName": "Clippers",
                 "color": "12173f"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "19.5",
+                      "athlete": {
+                        "displayName": "Darius Garland",
+                        "shortName": "D. Garland"
+                      },
+                      "team": {
+                        "id": "12"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "5.1",
+                      "athlete": {
+                        "displayName": "Brook Lopez",
+                        "shortName": "B. Lopez"
+                      },
+                      "team": {
+                        "id": "12"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "7.0",
+                      "athlete": {
+                        "displayName": "Darius Garland",
+                        "shortName": "D. Garland"
+                      },
+                      "team": {
+                        "id": "12"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "19.5 PPG, 2.1 RPG, 7.0 APG, 0.7 SPG, 0.2 BPG",
+                      "athlete": {
+                        "displayName": "Darius Garland",
+                        "shortName": "D. Garland"
+                      },
+                      "team": {
+                        "id": "12"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "id": "7",
@@ -993,17 +2383,14 @@
               "score": "0",
               "records": [
                 {
-                  "name": "overall",
                   "type": "total",
                   "summary": "14-12"
                 },
                 {
-                  "name": "Home",
                   "type": "home",
                   "summary": "5-6"
                 },
                 {
-                  "name": "Road",
                   "type": "road",
                   "summary": "8-6"
                 }
@@ -1016,7 +2403,90 @@
                 "displayName": "Denver Nuggets",
                 "shortDisplayName": "Nuggets",
                 "color": "0e2240"
-              }
+              },
+              "leaders": [
+                {
+                  "name": "pointsPerGame",
+                  "displayName": "Points Per Game",
+                  "shortDisplayName": "PPG",
+                  "leaders": [
+                    {
+                      "displayValue": "26.0",
+                      "athlete": {
+                        "displayName": "Jamal Murray",
+                        "shortName": "J. Murray"
+                      },
+                      "team": {
+                        "id": "7"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "reboundsPerGame",
+                  "displayName": "Rebounds Per Game",
+                  "shortDisplayName": "RPG",
+                  "leaders": [
+                    {
+                      "displayValue": "10.2",
+                      "athlete": {
+                        "displayName": "Nikola Jokic",
+                        "shortName": "N. Jokic"
+                      },
+                      "team": {
+                        "id": "7"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "assistsPerGame",
+                  "displayName": "Assists Per Game",
+                  "shortDisplayName": "APG",
+                  "leaders": [
+                    {
+                      "displayValue": "8.7",
+                      "athlete": {
+                        "displayName": "Nikola Jokic",
+                        "shortName": "N. Jokic"
+                      },
+                      "team": {
+                        "id": "7"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "rating",
+                  "displayName": "Rating",
+                  "shortDisplayName": "RAT",
+                  "leaders": [
+                    {
+                      "displayValue": "24.0 PPG, 10.2 RPG, 8.7 APG, 1.5 SPG, 0.8 BPG",
+                      "athlete": {
+                        "displayName": "Nikola Jokic",
+                        "shortName": "N. Jokic"
+                      },
+                      "team": {
+                        "id": "7"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Intuit Dome",
+            "address": {
+              "city": "Inglewood",
+              "state": "CA"
+            }
+          },
+          "odds": [
+            {
+              "details": "DEN -9.5",
+              "overUnder": 234.5
             }
           ]
         }

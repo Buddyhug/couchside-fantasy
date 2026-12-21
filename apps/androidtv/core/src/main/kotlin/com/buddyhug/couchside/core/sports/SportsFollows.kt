@@ -30,7 +30,7 @@ object SportsFollows {
         return "${key.substringAfter(':')} ($name)"
     }
 
-    /** [state] with the games of [hidden] teams blanked: no score, down, red zone or final wording. */
+    /** [state] with the games of [hidden] teams blanked: no score, down, red zone, top players or final wording. */
     fun mask(state: SportsState, hidden: Set<String>): SportsState {
         if (hidden.isEmpty()) return state
         return state.copy(leagues = state.leagues.map { l -> l.copy(games = l.games.map { if (has(it, hidden)) mask(it) else it }) })
@@ -40,12 +40,17 @@ object SportsFollows {
         scoreHidden = true,
         // "Final/OT" says it was close.
         detail = if (game.status == SportsStatus.Final) "Final" else game.detail,
-        home = game.home.copy(score = 0),
-        away = game.away.copy(score = 0),
+        home = blank(game.home, game.status),
+        away = blank(game.away, game.status),
         redZone = false,
         possession = null,
         downDistance = null,
+        leaders = if (game.status == SportsStatus.Pre) game.leaders else emptyList(),
     )
+
+    /** A finished game's records already count it, so they'd give the result away. */
+    private fun blank(team: SportsTeam, status: SportsStatus): SportsTeam =
+        team.copy(score = 0, periods = emptyList(), record = team.record.takeIf { status == SportsStatus.Pre })
 
     /** The first game of a [followed] team that went from not started to on between [before] and [after]. */
     fun kickoff(

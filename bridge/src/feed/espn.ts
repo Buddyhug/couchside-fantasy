@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sportsExtras } from '../sports/extras.js';
 import type { Game, GameFeed, GameStatus, TeamRef } from './types.js';
 
 /**
@@ -87,7 +88,7 @@ export function normalizeEspnScoreboard(body: unknown): EspnScoreboard {
   for (const raw of board.data.events) {
     const parsed = event.safeParse(raw);
     const game = parsed.success ? toGame(parsed.data, board.data.week?.number) : null;
-    if (game) games.push(game);
+    if (game) games.push({ ...game, extras: sportsExtras(raw) });
     else skipped++;
   }
   return { games, skipped };

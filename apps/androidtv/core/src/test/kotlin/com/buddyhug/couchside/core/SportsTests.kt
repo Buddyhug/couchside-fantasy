@@ -11,6 +11,7 @@ import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGame
+import com.buddyhug.couchside.core.sports.SportsGamePage
 import com.buddyhug.couchside.core.sports.SportsLeague
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsState
@@ -295,6 +296,54 @@ class SportsFollowsTests {
         assertFalse(SportsFollows.has(pre, setOf(cha.replace("nba", "nhl"))))
         assertEquals(setOf("nfl:KC"), SportsFollows.nfl(setOf("kc")))
         assertEquals("NYK (NBA)", SportsFollows.label("nba:NYK"))
+    }
+
+    @Test
+    fun `a hidden team's finished game gives nothing away on its page`() {
+        val bowl = SportsFixture.ncaaf.games.first { it.status == SportsStatus.Final && it.leaders.isNotEmpty() }
+        val key = SportsFollows.key("ncaaf", bowl.home.abbr)
+        val masked = SportsFollows.mask(SportsState(listOf(SportsFixture.ncaaf)), setOf(key)).game("ncaaf", bowl.id)!!
+        val page = SportsGamePage.build(masked, ZoneId.of("America/New_York"), showLines = true)
+        assertTrue(page.periods.isEmpty())
+        assertTrue(page.leaders.isEmpty())
+        assertNull(page.home.score)
+        assertNull(page.home.record)
+        assertNull(page.away.record)
+    }
+
+    @Test
+    fun `a game's page before the start has season leaders, and the line only when lines are on`() {
+        val zone = ZoneId.of("America/New_York")
+        val page = SportsGamePage.build(pre, zone, showLines = true)
+        assertEquals("Season leaders", page.leadersTitle)
+        assertEquals("PHI -1.5 · O/U 214.5", page.line)
+        assertEquals("Spectrum Center, Charlotte", page.place)
+        assertEquals(listOf("PHI", "PHI", "PHI", "CHA", "CHA", "CHA"), page.leaders.map { it.abbr })
+        assertEquals("19-9", page.away.record)
+        assertNull(page.away.score)
+        assertNull(SportsGamePage.build(pre, zone, showLines = false).line)
+    }
+
+    @Test
+    fun `a game's page while it's on has each quarter and the top performers`() {
+        val live = SportsFixture.ncaaf.games.single { it.isOn }
+        val page = SportsGamePage.build(live, ZoneId.of("America/New_York"), showLines = true)
+        assertEquals(listOf("1", "2", "3", "4"), page.periods)
+        assertEquals(listOf("10", "21", "7", "7"), page.away.periods)
+        assertEquals(45, page.away.score)
+        assertEquals("Top performers", page.leadersTitle)
+        assertEquals("Myrtle Beach Bowl · Brooks Stadium (SC), Conway", page.place)
+        assertNull(page.line)
+        assertEquals("ESPN", page.networks)
+    }
+
+    @Test
+    fun `names extra periods the way each sport does`() {
+        assertEquals(listOf("4", "OT", "2OT"), (4..6).map { SportsGamePage.period("ncaaf", it) })
+        assertEquals(listOf("3", "OT", "SO"), (3..5).map { SportsGamePage.period("nhl", it) })
+        assertEquals("11", SportsGamePage.period("mlb", 11))
+        assertEquals(listOf("2", "OT"), (2..3).map { SportsGamePage.period("ncaab", it) })
+        assertEquals(listOf("2", "ET"), (2..3).map { SportsGamePage.period("epl", it) })
     }
 
     @Test

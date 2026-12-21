@@ -19,6 +19,16 @@ export function nflSportsGames(games: readonly Game[]): SportsGame[] {
       away: { id: g.away.abbr, abbr: g.away.abbr, name: g.away.name, displayName: g.away.name, score: g.awayScore },
       broadcasts: [],
     };
+    if (g.line) out.line = g.line;
+    if (g.overUnder !== undefined) out.overUnder = g.overUnder;
+    const x = g.extras;
+    if (x?.venue) out.venue = x.venue;
+    if (x?.note) out.note = x.note;
+    if (x?.leaders) out.leaders = x.leaders;
+    for (const side of ['home', 'away'] as const) {
+      if (x?.[side].record) out[side].record = x[side].record;
+      if (g.status !== 'pre' && x?.[side].periods) out[side].periods = x[side].periods;
+    }
     if (g.quarter !== undefined) out.period = g.quarter;
     if (g.status === 'live' && g.clock) out.clock = g.clock;
     if (g.status === 'live') {

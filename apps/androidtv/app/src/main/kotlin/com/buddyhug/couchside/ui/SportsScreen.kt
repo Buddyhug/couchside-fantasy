@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -33,16 +34,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
+import com.buddyhug.couchside.core.sports.GamePageTeam
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGame
+import com.buddyhug.couchside.core.sports.SportsGamePage
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsRow
 import com.buddyhug.couchside.core.sports.SportsStatus
@@ -249,9 +254,13 @@ fun SportsScreen(
         }
     }
 
-    picking?.let { row ->
-        GameMenu(
+    picking?.let { opened ->
+        // The game as it is now, so the page keeps up while it's open.
+        val row = everything.rowByKey(opened.key) ?: opened
+        val page = remember(row.game, settings.showLines) { SportsGamePage.build(row.game, zone, settings.showLines) }
+        GamePage(
             row,
+            page,
             followed = settings.followedTeams,
             hidden = hidden,
             onFollow = fantasy::toggleFollowedTeam,
@@ -361,7 +370,7 @@ private fun Spotlight(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: ()
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionButton("▶ Watch", onWatch, primary = true, enabled = row.channels.isNotEmpty())
-            ActionButton("More", onPick)
+            ActionButton("Game page", onPick)
             ActionButton(if (picked) "✓ In Multiview" else "Add to Multiview", onMultiview, enabled = row.channels.isNotEmpty())
         }
     }
@@ -390,7 +399,7 @@ private fun PlayersLine(prefix: String, names: List<String>, color: Color) {
     )
 }
 
-/** One game: OK plays it, holding OK opens its menu (channels, follow, hide scores), pressing OK twice adds it to Multiview or takes it off. */
+/** One game: OK plays it, holding OK opens its page (scores, leaders, channels, follow, hide scores), pressing OK twice adds it to Multiview or takes it off. */
 @Composable
 private fun GameRow(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
     val game = row.game
@@ -420,10 +429,11 @@ private fun GameRow(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -
     }
 }
 
-/** A game's menu: its channels, then following either team or hiding their scores. */
+/** A game's page: what's known about it on the left; its channels, following either team and hiding their scores on the right. */
 @Composable
-private fun GameMenu(
+private fun GamePage(
     row: SportsRow,
+    page: SportsGamePage,
     followed: Set<String>,
     hidden: Set<String>,
     onFollow: (String) -> Unit,
@@ -431,56 +441,120 @@ private fun GameMenu(
     onPick: (ChannelMatch) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Row(
             Modifier
-                .widthIn(min = 360.dp, max = 520.dp)
+                .width(860.dp)
+                .heightIn(max = 480.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF0E121A))
                 .border(1.dp, Palette.line, RoundedCornerShape(18.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(22.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Text(SportsBoard.scoreLine(row.game), color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(
-                if (row.channels.isEmpty()) "No channel on your sources shows this game." else "Pick a channel",
-                color = Palette.mute, fontSize = 13.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(row.channels, key = { "${it.sourceId}:${it.channelId}" }) { match ->
-                    ListRow(
-                        title = match.channelName,
-                        subtitle = listOfNotNull(
-                            FantasyGuide.channelNumber(match.channelNumber)?.let { "Ch $it" },
-                            if (match.confidence < 0.5) "from the network ESPN lists" else "in the guide",
-                        ).joinToString(" · "),
-                        onClick = { onPick(match) },
-                    )
-                }
-                for (team in listOf(row.game.away, row.game.home)) {
-                    val key = SportsFollows.key(row.game.league, team.abbr)
-                    val name = team.name.ifBlank { team.abbr }
-                    item("follow:$key") {
-                        val on = key in followed
+            GameFacts(row, page, Modifier.weight(1.35f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (row.channels.isEmpty()) "No channel on your sources shows this game." else "Pick a channel",
+                    color = Palette.mute, fontSize = 13.sp,
+                )
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(2.dp)) {
+                    items(row.channels, key = { "${it.sourceId}:${it.channelId}" }) { match ->
                         ListRow(
-                            title = if (on) "★ Following $name" else "☆ Follow $name",
-                            subtitle = if (on) "OK to stop" else "First on this tab, and a toast when their games start",
-                            trailing = null,
-                            onClick = { onFollow(key) },
+                            title = match.channelName,
+                            subtitle = listOfNotNull(
+                                FantasyGuide.channelNumber(match.channelNumber)?.let { "Ch $it" },
+                                if (match.confidence < 0.5) "from the network ESPN lists" else "in the guide",
+                            ).joinToString(" · "),
+                            onClick = { onPick(match) },
                         )
                     }
-                    item("hide:$key") {
-                        val on = key in hidden
-                        ListRow(
-                            title = if (on) "Show $name scores" else "Hide $name scores",
-                            subtitle = if (on) "Hidden until you turn it back on" else "For games you haven't watched yet",
-                            trailing = null,
-                            onClick = { onHide(key) },
-                        )
+                    for (team in listOf(row.game.away, row.game.home)) {
+                        val key = SportsFollows.key(row.game.league, team.abbr)
+                        val name = team.name.ifBlank { team.abbr }
+                        item("follow:$key") {
+                            val on = key in followed
+                            ListRow(
+                                title = if (on) "★ Following $name" else "☆ Follow $name",
+                                subtitle = if (on) "OK to stop" else "First on this tab, and a toast when their games start",
+                                trailing = null,
+                                onClick = { onFollow(key) },
+                            )
+                        }
+                        item("hide:$key") {
+                            val on = key in hidden
+                            ListRow(
+                                title = if (on) "Show $name scores" else "Hide $name scores",
+                                subtitle = if (on) "Hidden until you turn it back on" else "For games you haven't watched yet",
+                                trailing = null,
+                                onClick = { onHide(key) },
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GameFacts(row: SportsRow, page: SportsGamePage, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            listOfNotNull(row.leagueLabel, page.status.ifBlank { null }).joinToString(" · "),
+            color = if (row.game.isOn) Palette.accent else Palette.mute, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (page.periods.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                for (heading in page.periods) PeriodCell(heading, Palette.mute)
+                Spacer(Modifier.width(48.dp))
+            }
+        }
+        GameFactsTeam(page.away)
+        GameFactsTeam(page.home)
+        if (page.leaders.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(page.leadersTitle.uppercase(), color = SECTION, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+            for (leader in page.leaders) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(leader.abbr, color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(40.dp))
+                    Text(leader.label, color = Palette.mute, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(52.dp))
+                    Text(leader.name, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(leader.stat, color = Palette.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        page.networks?.let { Fact("TV", it) }
+        page.line?.let { Fact("Line", it) }
+        page.place?.let { Fact("Where", it) }
+    }
+}
+
+@Composable
+private fun GameFactsTeam(team: GamePageTeam) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(team.name, color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            team.record?.let { Text(it, color = Palette.mute, fontSize = 12.sp) }
+        }
+        for (points in team.periods) PeriodCell(points, Palette.mute)
+        team.score?.let {
+            Text("$it", color = Palette.text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
+        }
+    }
+}
+
+@Composable
+private fun PeriodCell(text: String, color: Color) {
+    Text(text, color = color, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.width(26.dp))
+}
+
+@Composable
+private fun Fact(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = Palette.mute, fontSize = 12.sp, modifier = Modifier.width(44.dp))
+        Text(value, color = Palette.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

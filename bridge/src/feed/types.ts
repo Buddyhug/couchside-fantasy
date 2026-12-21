@@ -1,3 +1,5 @@
+import type { SportsExtras } from '../sports/extras.js';
+
 /** A team as the protocol names it: `{abbr: 'KC', name: 'Chiefs'}`. */
 export type TeamRef = { abbr: string; name: string };
 
@@ -32,6 +34,8 @@ export type Game = {
   line?: string;
   /** The over/under total before kickoff, like 47.5. */
   overUnder?: number;
+  /** For the Sports tab's game page only: the live hub takes it off before games go anywhere else. */
+  extras?: SportsExtras;
 };
 
 /** A source of live NFL game state (HANDOFF 4.1). ESPN's scoreboard is the first adapter. */
