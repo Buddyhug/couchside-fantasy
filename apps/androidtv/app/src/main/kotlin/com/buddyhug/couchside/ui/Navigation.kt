@@ -125,6 +125,12 @@ sealed interface Screen {
         val tvmazeId: Int? = null,
     ) : Screen
 
+    /** Multi-sport 2-4 game Multiview screen launched from the Sports tab. */
+    class SportsMultiview(
+        val tiles: List<SportsMultiviewTile>,
+        val streamCap: Int,
+    ) : Screen
+
     /** An upcoming episode queued for Up-Next autoplay in [VodPlayer]. */
     data class VodEpisode(
         val id: String,
@@ -289,6 +295,23 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, navigator)
         is Screen.Actor -> ActorScreen(screen, model, navigator)
+        is Screen.SportsMultiview -> SportsMultiviewScreen(
+            tiles = screen.tiles,
+            streamCap = screen.streamCap,
+            model = model,
+            http = http,
+            onFullScreen = { tile ->
+                navigator.push(
+                    Screen.Player(
+                        sourceId = tile.source.id,
+                        channels = listOf(tile.channel),
+                        index = 0,
+                        onChannel = {},
+                    ),
+                )
+            },
+            onClose = { navigator.pop() },
+        )
         is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, navigator, onClose = { navigator.pop() })
     }
 }

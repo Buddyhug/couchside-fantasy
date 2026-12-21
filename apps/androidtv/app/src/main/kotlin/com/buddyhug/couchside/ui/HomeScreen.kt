@@ -78,12 +78,14 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 private const val LIVE_TV = 0
-private const val MOVIES = 1
-private const val SHOWS = 2
-private const val FANTASY = 3
-private const val SOURCES = 4
+private const val SPORTS = 1
+private const val MOVIES = 2
+private const val SHOWS = 3
+private const val FANTASY = 4
+private const val SOURCES = 5
 private const val TAB_LIVE = "tab:live"
 private const val TAB_GUIDE = "tab:guide"
+private const val TAB_SPORTS = "tab:sports"
 private const val TAB_MOVIES = "tab:movies"
 private const val TAB_SHOWS = "tab:shows"
 private const val TAB_FANTASY = "tab:fantasy"
@@ -94,7 +96,7 @@ private const val ADD_M3U = "add:m3u"
 
 private fun sourceKey(source: SourceConfig) = "source:${source.id}"
 
-/** Live TV, Sources and Fantasy, as tabs along the top. */
+/** Live TV, Sports, Movies, Shows, Fantasy and Sources, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, http: OkHttpClient) {
@@ -103,6 +105,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     var tab by rememberSaveable {
         mutableIntStateOf(
             when (initialStartup) {
+                StartupDestination.SPORTS -> SPORTS
                 StartupDestination.MOVIES -> MOVIES
                 StartupDestination.FANTASY -> FANTASY
                 else -> LIVE_TV
@@ -114,6 +117,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     val focus = rememberFocusMemory(TAB_LIVE)
     val liveTab = remember { FocusRequester() }
     val guideTab = remember { FocusRequester() }
+    val sportsTab = remember { FocusRequester() }
     val moviesTab = remember { FocusRequester() }
     val showsTab = remember { FocusRequester() }
     val fantasyTab = remember { FocusRequester() }
@@ -144,7 +148,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         }
     }
 
-    val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY
+    val isFullBleed = tab == SPORTS || tab == MOVIES || tab == SHOWS || tab == FANTASY
 
     Box(
         Modifier
@@ -156,9 +160,10 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 ),
             ),
     ) {
-        // Content layer: Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
+        // Content layer: Sports, Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
         if (isFullBleed) {
             when (tab) {
+                SPORTS -> SportsScreen(model, fantasy, navigator, http)
                 MOVIES -> MoviesTab(model, navigator)
                 SHOWS -> ShowsTab(model, navigator)
                 else -> FantasyHubScreen(
@@ -182,7 +187,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         navigator,
                         http,
                         focus,
-                        tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
+                        tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_SPORTS, TAB_MOVIES, TAB_SHOWS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
                         fallbackKey = TAB_LIVE,
                         onSearch = { openSearch(navigator, model) },
                     )
@@ -226,6 +231,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     .focusRestorer(
                         when (tab) {
                             LIVE_TV -> liveTab
+                            SPORTS -> sportsTab
                             MOVIES -> moviesTab
                             SHOWS -> showsTab
                             SOURCES -> sourcesTab
@@ -247,6 +253,12 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     onSelect = { openTopGuide() },
                     Modifier.focusRequester(guideTab).remembersFocus(focus, TAB_GUIDE),
                     selectOnFocus = false,
+                )
+                TabChip(
+                    "Sports",
+                    selected = tab == SPORTS,
+                    onSelect = { tab = SPORTS },
+                    Modifier.focusRequester(sportsTab).remembersFocus(focus, TAB_SPORTS),
                 )
                 TabChip(
                     "Movies",

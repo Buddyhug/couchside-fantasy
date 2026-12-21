@@ -286,7 +286,7 @@ private fun MultiviewTileBox(
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun TileVideo(
+internal fun TileVideo(
     source: SourceConfig,
     channel: LiveChannel,
     hasAudio: Boolean,

@@ -64,6 +64,7 @@ enum class SettingsCategory(val icon: String, val label: String) {
 enum class StartupDestination(val key: String, val label: String) {
     LIVE_TV("live_tv", "Live TV"),
     TV_GUIDE("tv_guide", "Full-Screen TV Guide"),
+    SPORTS("sports", "Sports"),
     MOVIES("movies", "Movies"),
     FANTASY("fantasy", "Fantasy Hub"),
     ;

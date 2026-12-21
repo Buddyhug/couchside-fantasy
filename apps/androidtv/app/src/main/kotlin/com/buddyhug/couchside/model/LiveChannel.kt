@@ -99,6 +99,9 @@ class LoadedChannels(
     /** The channel with this key, as the source gives it. */
     fun channel(id: String): LiveChannel? = channels[id]
 
+    /** Every channel in this loaded snapshot, for cross-source matching. */
+    fun allLiveChannels(): List<LiveChannel> = channels.values.toList()
+
     /** The channels to play for these, with their edits. */
     fun live(edited: List<EditedChannel>): List<LiveChannel> = edited.mapNotNull { channel -> channels[channel.id]?.withEdits(channel) }
 
