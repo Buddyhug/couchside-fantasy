@@ -43,6 +43,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import com.buddyhug.couchside.core.BufferProfile
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -113,6 +114,8 @@ class LivePlayback(
     preferSoftwareDecoders: Boolean = false,
     disableTextTracks: Boolean = false,
     private val isVod: Boolean = false,
+    /** How much live video to keep ahead, from Settings. Tiles in a multiview always keep little. */
+    bufferProfile: BufferProfile = BufferProfile.BALANCED,
 ) {
     sealed interface State {
         data object Loading : State
@@ -195,13 +198,13 @@ class LivePlayback(
                 setTargetBufferBytes(10 * 1024 * 1024)
             } else {
                 setBufferDurationsMs(
-                    /* minBufferMs = */ 15_000,
-                    /* maxBufferMs = */ 30_000,
-                    /* bufferForPlaybackMs = */ 3_000,
-                    /* bufferForPlaybackAfterRebufferMs = */ 6_000,
+                    bufferProfile.minBufferMs,
+                    bufferProfile.maxBufferMs,
+                    bufferProfile.bufferForPlaybackMs,
+                    bufferProfile.bufferForPlaybackAfterRebufferMs,
                 )
                 // Keep buffer bounded on the Shield's 192 MB JVM heap to avoid GC pauses.
-                setTargetBufferBytes(32 * 1024 * 1024)
+                setTargetBufferBytes(bufferProfile.targetBufferBytes)
             }
         }
         .setPrioritizeTimeOverSizeThresholds(false)

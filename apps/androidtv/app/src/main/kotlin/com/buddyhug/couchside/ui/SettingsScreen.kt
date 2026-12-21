@@ -47,6 +47,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
@@ -382,6 +383,29 @@ fun SettingsScreen(
                                 )
                             }
 
+                            SettingsGroup("CHANNEL FILTERS") {
+                                val filter = model.channelFilter
+                                SettingsToggleRow(
+                                    title = "Hide Adult Channels",
+                                    subtitle = "Leaves out XXX / adult folders and channels in every source",
+                                    checked = filter.hideAdult,
+                                    onToggle = {
+                                        model.changeChannelFilter(filter.copy(hideAdult = !filter.hideAdult))
+                                        statusToast = if (filter.hideAdult) "Adult channels will show." else "Adult channels are hidden."
+                                    },
+                                )
+                                SettingsToggleRow(
+                                    title = "English-Language Folders Only",
+                                    subtitle = "Hides folders marked for other countries, like \"FR |\" or \"[DE]\"; keeps US, UK, CA, AU, IE, NZ",
+                                    checked = filter.keepCountries != null,
+                                    onToggle = {
+                                        val englishOnly = filter.keepCountries == null
+                                        model.changeChannelFilter(filter.copy(keepCountries = if (englishOnly) ChannelFilter.ENGLISH else null))
+                                        statusToast = if (englishOnly) "Showing English-language folders only." else "Showing folders from every country."
+                                    },
+                                )
+                            }
+
                             SettingsGroup("STARTUP & GUIDE") {
                                 SettingsActionRow(
                                     title = "Startup Screen",
@@ -437,6 +461,16 @@ fun SettingsScreen(
                                 onToggle = {
                                     preferHls = !preferHls
                                     model.trackPreferences.preferHls = preferHls
+                                },
+                            )
+                            SettingsActionRow(
+                                title = "Live Buffer",
+                                subtitle = model.bufferProfile.summary + " · applies to the next channel",
+                                trailing = model.bufferProfile.label,
+                                onClick = {
+                                    val next = model.bufferProfile.next()
+                                    model.changeBufferProfile(next)
+                                    statusToast = "Live buffer set to ${next.label}."
                                 },
                             )
                             SettingsActionRow(

@@ -12,6 +12,7 @@ import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.data.WatchProgressStore
+import com.buddyhug.couchside.data.ViewingPrefs
 import com.buddyhug.couchside.data.WatchlistStore
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
@@ -82,6 +83,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
             scope,
             watchProgressStore = WatchProgressStore(this),
             watchlistStore = WatchlistStore(this),
+            viewingPrefs = ViewingPrefs(this),
         )
     }
 

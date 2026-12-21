@@ -3,6 +3,7 @@ package com.buddyhug.couchside.model
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.CheckedSource
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.SourceConfig
@@ -11,9 +12,11 @@ import com.buddyhug.couchside.core.TimeWindow
 import com.buddyhug.couchside.core.checkM3USource
 import com.buddyhug.couchside.core.checkXtreamSource
 import com.buddyhug.couchside.core.channels.ChannelEditException
+import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.ChannelEdits
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.GuideChoice
+import com.buddyhug.couchside.core.channels.ProviderCapacity
 import com.buddyhug.couchside.core.channels.RecentChannel
 import com.buddyhug.couchside.core.channels.RecentChannels
 import com.buddyhug.couchside.core.channels.SourceFolder
@@ -27,6 +30,7 @@ import com.buddyhug.couchside.core.m3u.M3UAddress
 import com.buddyhug.couchside.core.m3u.M3UClient
 import com.buddyhug.couchside.core.m3u.M3UException
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
+import com.buddyhug.couchside.core.xtream.XtreamAccount
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
@@ -39,6 +43,7 @@ import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
+import com.buddyhug.couchside.data.ViewingPrefs
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.data.WatchProgressStore
 import com.buddyhug.couchside.data.WatchlistItem
@@ -52,6 +57,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 import kotlin.time.Duration.Companion.hours
@@ -70,6 +76,7 @@ class AppModel(
     private val scope: CoroutineScope,
     private val watchProgressStore: WatchProgressStore? = null,
     private val watchlistStore: WatchlistStore? = null,
+    private val viewingPrefs: ViewingPrefs? = null,
 ) {
     /** The saved sources, in priority order. */
     var sources: List<SourceConfig> by mutableStateOf(emptyList())
@@ -88,6 +95,43 @@ class AppModel(
 
     /** The audio and captions picked last in the player, for the channels after. */
     val trackPreferences = TrackPreferences()
+
+    /**
+     * Which folders and channels Live TV leaves out (adult, other countries).
+     * Every list the model hands out has it applied.
+     */
+    var channelFilter: ChannelFilter by mutableStateOf(viewingPrefs?.channelFilter ?: ChannelFilter())
+        private set
+
+    fun changeChannelFilter(filter: ChannelFilter) {
+        channelFilter = filter
+        viewingPrefs?.channelFilter = filter
+        synchronized(filteredLists) { filteredLists.clear() }
+    }
+
+    /** How much live video the player keeps ahead. Applies to the next channel opened. */
+    var bufferProfile: BufferProfile by mutableStateOf(viewingPrefs?.bufferProfile ?: BufferProfile.BALANCED)
+        private set
+
+    fun changeBufferProfile(profile: BufferProfile) {
+        bufferProfile = profile
+        viewingPrefs?.bufferProfile = profile
+    }
+
+    /** Each loaded list with the [channelFilter] applied, kept while the loaded list is. */
+    private val filteredLists = java.util.WeakHashMap<LoadedChannels, Pair<ChannelFilter, LoadedChannels>>()
+
+    /** A loaded list as Live TV shows it, with the [channelFilter] applied. */
+    private fun filtered(loaded: LoadedChannels): LoadedChannels {
+        val filter = channelFilter
+        if (filter.isOff || loaded === LoadedChannels.EMPTY) return loaded
+        synchronized(filteredLists) {
+            filteredLists[loaded]?.takeIf { it.first == filter }?.let { return it.second }
+        }
+        val result = loaded.filtered(filter)
+        synchronized(filteredLists) { filteredLists[loaded] = filter to result }
+        return result
+    }
 
     /** Persists watch-progress and watchlist updates in order, off the main thread. */
     private val vodSaving = Dispatchers.IO.limitedParallelism(1)
@@ -257,20 +301,23 @@ class AppModel(
      * whole list when it's loaded, or else the folder the source lists the
      * channel in, so a big provider doesn't send every channel for it.
      */
-    suspend fun recentList(source: SourceConfig, entry: RecentChannel): LoadedChannels =
-        cachedWholeList(source)?.takeIf { it.channel(entry.channelId) != null } ?: when (source.kind) {
+    suspend fun recentList(source: SourceConfig, entry: RecentChannel): LoadedChannels = filtered(
+        cachedSourceWholeList(source)?.takeIf { it.channel(entry.channelId) != null } ?: when (source.kind) {
             SourceKind.XTREAM -> xtreamFolder(source, entry.folderId)
             SourceKind.M3U -> playlist(source)
             SourceKind.APP -> LoadedChannels.EMPTY
-        }
+        },
+    )
 
     /** What [recentList] gives, if it loaded a moment ago. */
     fun cachedRecentList(source: SourceConfig, entry: RecentChannel): LoadedChannels? =
-        cachedWholeList(source)?.takeIf { it.channel(entry.channelId) != null } ?: when (source.kind) {
-            SourceKind.XTREAM -> xtreamFolders.cached(source.id to entry.folderId)
-            SourceKind.M3U -> playlists.cached(source.id)
-            SourceKind.APP -> LoadedChannels.EMPTY
-        }
+        (
+            cachedSourceWholeList(source)?.takeIf { it.channel(entry.channelId) != null } ?: when (source.kind) {
+                SourceKind.XTREAM -> xtreamFolders.cached(source.id to entry.folderId)
+                SourceKind.M3U -> playlists.cached(source.id)
+                SourceKind.APP -> LoadedChannels.EMPTY
+            }
+            )?.let(::filtered)
 
     /** What the person changed about a source's channels. */
     fun edits(source: SourceConfig): ChannelEdits = channelEdits[source.id] ?: ChannelEdits.NONE
@@ -292,10 +339,16 @@ class AppModel(
     }
 
     /** A source's folders, if they loaded a moment ago. */
-    fun cachedFolders(source: SourceConfig): List<SourceFolder>? = folders.cached(source.id)
+    fun cachedFolders(source: SourceConfig): List<SourceFolder>? = folders.cached(source.id)?.let(channelFilter::folders)
 
-    /** A source's folders as the source lists them: Xtream categories, or the playlist's groups. */
-    suspend fun folders(source: SourceConfig): List<SourceFolder> = folders.get(source.id) {
+    /**
+     * A source's folders as the source lists them, Xtream categories or the
+     * playlist's groups, less the ones the [channelFilter] leaves out.
+     */
+    suspend fun folders(source: SourceConfig): List<SourceFolder> = channelFilter.folders(sourceFolders(source))
+
+    /** A source's folders as the source lists them, all of them. */
+    private suspend fun sourceFolders(source: SourceConfig): List<SourceFolder> = folders.get(source.id) {
         when (source.kind) {
             SourceKind.XTREAM -> xtreamClient(source).liveCategories().map { SourceFolder(it.id, it.name) }
             SourceKind.M3U -> playlist(source).list.folders
@@ -313,7 +366,9 @@ class AppModel(
     }
 
     /** The channels a list needs, if they loaded a moment ago. */
-    fun cachedChannels(source: SourceConfig, content: ChannelListContent): LoadedChannels? = when {
+    fun cachedChannels(source: SourceConfig, content: ChannelListContent): LoadedChannels? = cachedSourceChannels(source, content)?.let(::filtered)
+
+    private fun cachedSourceChannels(source: SourceConfig, content: ChannelListContent): LoadedChannels? = when {
         source.kind == SourceKind.APP -> LoadedChannels.EMPTY
         source.kind == SourceKind.M3U -> playlists.cached(source.id)
         content is ChannelListContent.Folder && !needsWholeList(source, content) ->
@@ -326,17 +381,18 @@ class AppModel(
      * edits to apply to: a folder's own, or every channel the source has
      * when the list [needsWholeList].
      */
-    suspend fun channels(source: SourceConfig, content: ChannelListContent): LoadedChannels =
+    suspend fun channels(source: SourceConfig, content: ChannelListContent): LoadedChannels = filtered(
         if (source.kind == SourceKind.XTREAM && content is ChannelListContent.Folder && !needsWholeList(source, content)) {
             xtreamFolder(source, content.folder.id)
         } else {
-            wholeList(source)
-        }
+            sourceWholeList(source)
+        },
+    )
 
     /** One Xtream category's channels, all of them in that folder. */
     private suspend fun xtreamFolder(source: SourceConfig, folderId: String): LoadedChannels =
         xtreamFolders.get(source.id to folderId) {
-            val folders = folders(source)
+            val folders = sourceFolders(source)
             val streams = xtreamClient(source).liveStreams(folderId)
             withContext(Dispatchers.Default) { LoadedChannels.of(folders, streams, folderId) }
         }
@@ -345,9 +401,11 @@ class AppModel(
      * Every channel a source has. An Xtream source gives them as one big
      * answer, so lists of one folder ask for that folder alone.
      */
-    suspend fun wholeList(source: SourceConfig): LoadedChannels = when (source.kind) {
+    suspend fun wholeList(source: SourceConfig): LoadedChannels = filtered(sourceWholeList(source))
+
+    private suspend fun sourceWholeList(source: SourceConfig): LoadedChannels = when (source.kind) {
         SourceKind.XTREAM -> xtreamLists.get(source.id) {
-            val folders = folders(source)
+            val folders = sourceFolders(source)
             val streams = xtreamClient(source).liveStreams()
             withContext(Dispatchers.Default) { LoadedChannels.of(folders, streams) }
         }
@@ -356,7 +414,9 @@ class AppModel(
     }
 
     /** Every channel a source has, if they loaded a moment ago. */
-    fun cachedWholeList(source: SourceConfig): LoadedChannels? = when (source.kind) {
+    fun cachedWholeList(source: SourceConfig): LoadedChannels? = cachedSourceWholeList(source)?.let(::filtered)
+
+    private fun cachedSourceWholeList(source: SourceConfig): LoadedChannels? = when (source.kind) {
         SourceKind.XTREAM -> xtreamLists.cached(source.id)
         SourceKind.M3U -> playlists.cached(source.id)
         SourceKind.APP -> LoadedChannels.EMPTY
@@ -395,6 +455,58 @@ class AppModel(
             val best = loaded.findRedZone() ?: continue
             val edited = EditedChannelList(loaded.list, edits(source)).channel(best.id)
             return source to (edited?.let { best.withEdits(it) } ?: best)
+        }
+        return null
+    }
+
+    /**
+     * An Xtream source's account as its server tells it now, for whether a
+     * stream is free. Null for other sources, or when the server doesn't
+     * answer within a couple of seconds: then nothing waits on it.
+     */
+    suspend fun liveAccount(source: SourceConfig): XtreamAccount? {
+        if (source.kind != SourceKind.XTREAM || source.xtream == null) return null
+        return try {
+            withTimeoutOrNull(ACCOUNT_CHECK_MS) { xtreamClient(source).account() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The same channel as [channel] on another of this TV's sources, in
+     * priority order, skipping sources whose own streams are all in use: for
+     * when [current]'s are. Matched by guide id, then by name without
+     * country and quality tags (ProviderCapacity.nameKey).
+     */
+    suspend fun sameChannelElsewhere(current: SourceConfig, channel: LiveChannel): Pair<SourceConfig, LiveChannel>? {
+        val guideId = (channel.origin as? LiveChannel.Origin.M3U)?.channel?.guideId
+            ?: (channel.origin as? LiveChannel.Origin.Xtream)?.stream?.epgChannelId
+        val others = sources.filter { it.id != current.id && it.kind != SourceKind.APP }.sortedBy { it.priority }
+        for (source in others) {
+            val loaded = cachedWholeList(source) ?: try {
+                wholeList(source)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue
+            }
+            val found = ProviderCapacity.sameChannel(
+                channel.sourceName,
+                guideId,
+                loaded.list.channels.asSequence().mapNotNull { loaded.channel(it.id) },
+                candidateName = { it.sourceName },
+                candidateGuideId = {
+                    (it.origin as? LiveChannel.Origin.M3U)?.channel?.guideId
+                        ?: (it.origin as? LiveChannel.Origin.Xtream)?.stream?.epgChannelId
+                },
+            ) ?: continue
+            val account = liveAccount(source)
+            if (account != null && ProviderCapacity.isFull(account)) continue
+            val edited = EditedChannelList(loaded.list, edits(source)).channel(found.id)
+            return source to (edited?.let { found.withEdits(it) } ?: found)
         }
         return null
     }
@@ -593,6 +705,9 @@ class AppModel(
 
     private companion object {
         val KEEP_LISTS: Duration = Duration.ofMinutes(10)
+
+        /** How long the player waits for a provider to say how many streams are in use. */
+        const val ACCOUNT_CHECK_MS = 2_500L
     }
 }
 
