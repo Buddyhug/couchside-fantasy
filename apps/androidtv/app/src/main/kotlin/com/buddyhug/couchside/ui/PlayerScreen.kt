@@ -130,6 +130,7 @@ import com.buddyhug.couchside.core.fantasy.SwearFilter
 import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.guide.NowNext
+import com.buddyhug.couchside.core.sports.ScoreBarMode
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsKickoff
 import com.buddyhug.couchside.core.sports.SportsState
@@ -473,6 +474,14 @@ fun PlayerScreen(
             val followed = if (overlayNow) fantasy.settings.followedTeams - reminders else fantasy.settings.followedTeams + reminders
             SportsFollows.kickoff(previous, state, followed, fantasy.store.state.value.matches, Instant.now())?.let { sportsKickoff = it }
             previous = state
+        }
+    }
+    // A TV that isn't paired has no socket: read the scores here as the Sports tab does, for the toast and the score bar.
+    val wantsScores = !fantasy.paired && fantasy.bridge != null && (settings.scoreBar != ScoreBarMode.Off || settings.followedTeams.isNotEmpty())
+    LaunchedEffect(wantsScores) {
+        while (wantsScores) {
+            fantasy.refreshSportsWithoutPairing()
+            delay(UNPAIRED_REFRESH_MS)
         }
     }
     LaunchedEffect(sportsKickoff?.alert?.id) {
@@ -1527,6 +1536,18 @@ fun PlayerScreen(
                 model = model,
                 http = http,
             )
+        }
+        // The fantasy overlay's own scorebug, for the NFL, takes this bar's place.
+        if (settings.scoreBar != ScoreBarMode.Off) {
+            CompositionLocalProvider(LocalFantasyColors provides fantasyColors, LocalOverlayUnits provides units) {
+                SportsScoreBar(
+                    fantasy, channel, source.id, source.kind, program,
+                    delaySec = effectiveDelaySec,
+                    covered = bug != null || bannerVisible || guideOpen || liveMultiviewOpen || multiviewOpen,
+                    isBehind = { settings.spoilerShield && playback.timeShift.isBehind(it) },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = units.dp(SCOREBUG_BOTTOM)),
+                )
+            }
         }
         val sportsToast = sportsKickoff?.alert
         if (sportsToast != null && activeAlert == null && !liveMultiviewOpen && !multiviewOpen) {

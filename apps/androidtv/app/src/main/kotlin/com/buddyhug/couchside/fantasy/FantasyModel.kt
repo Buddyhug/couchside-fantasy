@@ -606,6 +606,8 @@ class FantasyModel(
 
     fun setChatThreadOnly(on: Boolean) = update { it.copy(chatThreadOnly = on) }
 
+    fun cycleScoreBar() = update { it.copy(scoreBar = it.scoreBar.next()) }
+
     fun setShowLines(on: Boolean) = update { it.copy(showLines = on) }
 
     /** Turns one of the Sports tab's leagues on or off, and tells the bridge at once. */

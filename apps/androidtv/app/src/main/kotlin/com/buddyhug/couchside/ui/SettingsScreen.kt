@@ -340,6 +340,12 @@ fun SettingsScreen(
                                     checked = settings.catchUp,
                                     onToggle = { fantasy.setCatchUp(!settings.catchUp) },
                                 )
+                                SettingsActionRow(
+                                    title = "Score bar while watching",
+                                    subtitle = "The score of the game on screen, in any league",
+                                    trailing = settings.scoreBar.label,
+                                    onClick = { fantasy.cycleScoreBar() },
+                                )
                                 SettingsToggleRow(
                                     title = "Pre-game lines",
                                     subtitle = "Spread and over/under on games that haven't started",

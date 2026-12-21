@@ -8,6 +8,7 @@ import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.sports.Sports
+import com.buddyhug.couchside.core.sports.ScoreBar
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGame
@@ -392,5 +393,52 @@ class SportsStandingsTests {
         assertTrue(east.rows.first { it.abbr == "BOS" }.cells.all { it.isEmpty() })
         assertEquals("19", east.rows.first { it.abbr == "PHI" }.cells.first())
         assertEquals(nba, nba.forTv(setOf("nhl:BOS"), emptySet()))
+    }
+}
+
+class ScoreBarTests {
+    private val nba = SportsFixture.nba
+    private val knicks = nba.games.first { it.id == "401910160" }
+
+    /** The Knicks and the 76ers on, and the rest of the evening still to come. */
+    private val evening = SportsState(
+        listOf(
+            nba.copy(games = nba.games.map { if (it.id == knicks.id || it.away.abbr == "PHI") it.copy(status = SportsStatus.Live, period = 2) else it }),
+            SportsFixture.ncaaf,
+        ),
+    )
+
+    private fun find(state: SportsState = evening, vararg texts: String, current: String? = null, channel: String? = null) =
+        ScoreBar.game(state, emptyList(), texts.toList(), current) { it.channelName == channel }
+
+    @Test
+    fun `finds the game by the bridge's channel match`() {
+        assertEquals(knicks.id, find(channel = "US: MSG 4K")?.id)
+        assertNull(find(channel = "US: Food"))
+        assertNull(find(SportsState(listOf(nba)), channel = "US: MSG 4K"), "a game that hasn't started")
+    }
+
+    @Test
+    fun `finds the game by the guide's words when there are no matches`() {
+        assertEquals(knicks.id, find(evening, "MSG", "NBA Basketball", "New York Knicks at Cleveland Cavaliers")?.id)
+        assertEquals(knicks.id, find(evening, "NBA 04: New York @ Cleveland")?.id)
+        assertNull(find(evening, "ESPN", "SportsCenter", "Highlights of the Knicks"), "one team isn't a game")
+    }
+
+    @Test
+    fun `picks none when the words fit two games`() {
+        val hockey = SportsLeague("nhl", games = listOf(knicks.copy(id = "9", league = "nhl", home = knicks.home.copy(name = "Barons", displayName = "Cleveland Barons"), away = knicks.away.copy(name = "Rangers", displayName = "New York Rangers"))))
+            .let { it.copy(games = it.games.map { g -> g.copy(status = SportsStatus.Live) }) }
+        val both = SportsState(evening.leagues + hockey)
+        assertNull(find(both, "New York at Cleveland"))
+        assertEquals("nhl", find(both, "New York Rangers at Cleveland Barons")?.league)
+    }
+
+    @Test
+    fun `keeps the game it was showing once it ends, and never one with hidden scores`() {
+        val over = SportsState(listOf(nba.copy(games = listOf(knicks.copy(status = SportsStatus.Final)))))
+        assertNull(find(over, channel = "US: MSG 4K"))
+        assertEquals(knicks.id, find(over, channel = "US: MSG 4K", current = "nba:${knicks.id}")?.id)
+        assertNull(find(SportsFollows.mask(evening, setOf("nba:NY", "nba:NYK")), channel = "US: MSG 4K"))
     }
 }
