@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 00:25 UTC, by Antigravity (Shield live verification of #101/#107–#115 + unified Search PR). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 00:35 UTC, by Antigravity (standalone 2×2 Live TV Multiview PR). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -56,7 +56,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #103, #104, #105: ESPN `mSettings` scoring rules mapping (`scoringRules`), ESPN native per-player weekly projections wired into `LiveHub` (Sleeper fallback), and ESPN league standings (`fetchEspnStandings` + `readBoxscores`).
   - #106: iPhone ESPN League UI (`apps/ios/CouchsideCompanion/EspnLeaguesView.swift`): add/remove public ESPN leagues by ID or URL, pick team (`mine` highlighted), and set/clear sealed private-league cookies (`espn_s2`/`SWID`) via `/device/espn` and `/device/espn/cookies`.
   - #107–#115 (Antigravity): Shield full-screen TV guide with a 3-hour timeline, a categories drawer (Recent, Favorites, All, Folders), a reordered top bar with the TV Guide and a Sources gear, 4-category Settings with Fantasy Stats and a Commissioner hub, TV Insights overlay with cast shelves and search by actor, and top-bar pill fixes. Verified on the Shield Dec 20, 2026 (except bridge pairing/overlay and Multiview).
-  - Unified Search (`fix/unified-search`): `openSearch()` opens `Screen.Search` directly (no stacked second `EnterText` prompt), and duplicate inline search bars removed from Movies/Shows tabs.
+  - #117: unified Search into one screen (`openSearch()` opens `Screen.Search` directly; removed duplicate inline Movies/Shows search bars).
+  - Standalone 2×2 Live TV Multiview (`feat/standalone-live-multiview`): `📺 2×2 Live Multiview` in the player OK menu on any day of the week (Arrows move, OK switches audio, CH± swaps tile channel, Menu full-screen, Back exit).
 
 ## Open PRs and who owns them
 

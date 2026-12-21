@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
@@ -349,4 +350,136 @@ private fun TileVideo(
         onRelease = { it.player = null },
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+/**
+ * Standalone 2×2 Live TV Multiview (works any day of the week without needing a live NFL matchup).
+ * Arrows move between tiles, OK switches audio, CH± swaps the focused tile's channel,
+ * Menu opens the focused tile full-screen, and Back exits Multiview.
+ */
+@Composable
+fun LiveMultiviewView(
+    tileChannels: List<LiveChannel>,
+    source: SourceConfig,
+    activeAudioIndex: Int,
+    focusedIndex: Int,
+    model: AppModel,
+    http: OkHttpClient,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                "📺 LIVE MULTIVIEW (2×2)  ·  ${tileChannels.size} streams",
+                color = Color.White,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                "Arrows move  ·  OK audio  ·  CH± swap channel  ·  Menu full screen  ·  Back exit",
+                color = Palette.mute,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val gap = 8.dp
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val tileW = (maxWidth - gap) / 2f
+            val tileH = (maxHeight - gap) / 2f
+            for (idx in 0 until 4) {
+                val ch = tileChannels.getOrNull(idx)
+                val row = idx / 2
+                val col = idx % 2
+                val xOff = if (col == 0) 0.dp else tileW + gap
+                val yOff = if (row == 0) 0.dp else tileH + gap
+                val slotModifier = Modifier.offset(x = xOff, y = yOff).size(width = tileW, height = tileH)
+                val focused = idx == focusedIndex
+                val hasAudio = idx == activeAudioIndex
+                val shape = RoundedCornerShape(10.dp)
+                val borderColor = when {
+                    focused -> Color.White
+                    hasAudio -> Palette.accent
+                    else -> Color(0x28FFFFFF)
+                }
+                if (ch != null) {
+                    key("${source.id}:${ch.id}:$idx") {
+                        Box(
+                            slotModifier
+                                .clip(shape)
+                                .background(Color(0xFF0A0D14))
+                                .border(if (focused || hasAudio) 2.5.dp else 1.dp, borderColor, shape),
+                        ) {
+                            TileVideo(
+                                source = source,
+                                channel = ch,
+                                hasAudio = hasAudio,
+                                model = model,
+                                http = http,
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.BottomCenter)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color.Transparent, Color(0xCC04060A)),
+                                        ),
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        listOfNotNull(ch.number, ch.name).joinToString(" · "),
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (hasAudio) {
+                                        Text(
+                                            "🔊 AUDIO",
+                                            color = Color.Black,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(Palette.accent)
+                                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Box(
+                        slotModifier
+                            .clip(shape)
+                            .background(Color(0x55121826))
+                            .border(1.dp, Color(0x22FFFFFF), shape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("No additional channel", color = Palette.mute, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
 }
