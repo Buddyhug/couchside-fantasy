@@ -302,6 +302,16 @@ fun SettingsScreen(
                                     checked = settings.spoilerShield,
                                     onToggle = { fantasy.setSpoilerShield(!settings.spoilerShield) },
                                 )
+                                SettingsActionRow(
+                                    title = "Hidden teams (spoiler mode)",
+                                    subtitle = if (settings.hiddenTeams.isEmpty()) {
+                                        "None. Pick a game's OK menu → Hide scores. Your own players' points still show."
+                                    } else {
+                                        settings.hiddenTeams.sorted().joinToString(", ") + " · scores, plays and alerts hidden"
+                                    },
+                                    trailing = if (settings.hiddenTeams.isEmpty()) "Off" else "Clear",
+                                    onClick = { fantasy.clearHiddenTeams() },
+                                )
                                 SettingsToggleRow(
                                     title = "Red-Zone Auto-Follow",
                                     subtitle = "Auto-tune drives featuring your starters",

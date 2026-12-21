@@ -85,7 +85,7 @@ object FantasyText {
         if (game.status == GameStatus.Pre) {
             "${game.away.abbr} at ${game.home.abbr}"
         } else {
-            "${game.away.abbr} ${game.awayScore} · ${game.home.abbr} ${game.homeScore}"
+            "${game.away.abbr} ${game.awayScoreText} · ${game.home.abbr} ${game.homeScoreText}"
         }
 
     /** Under a player's name: "PHI · Q2 · 1:48", "WSH · 8:20 PM", "DET · Final", or "Bye". */

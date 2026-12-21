@@ -647,6 +647,16 @@ fun PlayerScreen(
                 fantasy.setSpoilerShield(!settings.spoilerShield)
                 menus = emptyList()
             },
+            *(gameOnScreen?.let { fantasyState.game(it) }?.let { g ->
+                listOf(g.away.abbr, g.home.abbr).map { abbr ->
+                    MenuAction(
+                        if (abbr.uppercase() in settings.hiddenTeams) "Show $abbr scores again" else "Hide $abbr scores (haven't watched yet)",
+                    ) {
+                        fantasy.toggleHiddenTeam(abbr)
+                        menus = emptyList()
+                    }
+                }
+            } ?: emptyList()).toTypedArray(),
             MenuAction("⏪ Instant replay (−15s)") {
                 menus = emptyList()
                 val ok = playback.instantReplay(15_000L)

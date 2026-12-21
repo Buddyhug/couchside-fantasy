@@ -188,7 +188,7 @@ object FantasyGuide {
     fun matchupLine(game: Game): String = if (game.status == GameStatus.Pre) {
         "${game.away.abbr} vs ${game.home.abbr}"
     } else {
-        "${game.away.abbr} ${game.awayScore} vs ${game.home.abbr} ${game.homeScore}"
+        "${game.away.abbr} ${game.awayScoreText} vs ${game.home.abbr} ${game.homeScoreText}"
     }
 
     private val redZoneNameRe = Regex("""\b(?:NFL\s*)?Red\s*Zone\b""", RegexOption.IGNORE_CASE)

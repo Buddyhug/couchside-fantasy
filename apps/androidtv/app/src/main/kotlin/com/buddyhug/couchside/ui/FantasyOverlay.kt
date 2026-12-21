@@ -936,8 +936,8 @@ fun ScoreBug(game: Game, mine: Int, theirs: Int, now: Instant, modifier: Modifie
         modifier.height(u.dp(SCOREBUG_HEIGHT)).clip(shape).background(Color(0xD1080A0E)).border(1.dp, c.line, shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BugTeam(game.away.abbr, game.awayScore, game)
-        BugTeam(game.home.abbr, game.homeScore, game)
+        BugTeam(game.away.abbr, game.awayScoreText, game)
+        BugTeam(game.home.abbr, game.homeScoreText, game)
         Column(
             Modifier.fillMaxHeight().background(Color(0x0FFFFFFF)).padding(horizontal = u.dp(16f)),
             verticalArrangement = Arrangement.Center,
@@ -1401,13 +1401,13 @@ fun ChatPanel(
 }
 
 @Composable
-private fun BugTeam(abbr: String, score: Int, game: Game) {
+private fun BugTeam(abbr: String, score: String, game: Game) {
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     Row(Modifier.padding(horizontal = u.dp(16f)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u.dp(12f))) {
         Text(abbr, color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.Bold)
         if (game.status != com.buddyhug.couchside.core.fantasy.GameStatus.Pre) {
-            Text(score.toString(), color = c.mute, fontSize = u.sp(14f), fontWeight = FontWeight.SemiBold)
+            Text(score, color = c.mute, fontSize = u.sp(14f), fontWeight = FontWeight.SemiBold)
         }
     }
 }
