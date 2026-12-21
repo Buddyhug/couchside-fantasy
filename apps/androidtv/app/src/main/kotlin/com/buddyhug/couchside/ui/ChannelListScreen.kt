@@ -192,6 +192,11 @@ fun ChannelListScreen(
                                 }
                             },
                             onLongClick = { menuFor = channel },
+                            // Double press OK: Favorites on or off.
+                            onDoubleClick = {
+                                val favorite = channel.id in model.edits(source).favorites
+                                playProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
+                            },
                             modifier = Modifier.remembersFocus(focus, channel.id),
                         )
                     }
@@ -252,9 +257,10 @@ internal fun ChannelRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     val guide by rememberGuide(model, source, channel)
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), onLongClick = onLongClick) {
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), onLongClick = onLongClick, onDoubleClick = onDoubleClick) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ChannelLogo(channel.iconUrl, Modifier.size(width = 72.dp, height = 48.dp))
             Spacer(Modifier.width(16.dp))

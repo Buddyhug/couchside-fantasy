@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.ui
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -43,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.referentialEqualityPolicy
@@ -83,6 +85,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.ChannelRecall
+import com.buddyhug.couchside.core.DoublePressDetector
+import com.buddyhug.couchside.core.RemoteGestures
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
@@ -122,6 +127,7 @@ import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.playback.LivePlayback
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -157,6 +163,10 @@ fun PlayerScreen(
     fantasy: FantasyModel,
     http: OkHttpClient,
     onOpenActor: (com.buddyhug.couchside.data.ActorSummary) -> Unit = {},
+    /** Double-press Back: all the way out, to Live TV. */
+    onHome: () -> Unit = {},
+    /** Double-press Guide: the full TV guide for a source. */
+    onFullGuide: (sourceId: String) -> Unit = {},
     onClose: () -> Unit,
 ) {
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
@@ -308,6 +318,11 @@ fun PlayerScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
     var okHeld by remember { mutableStateOf(false) }
+    // Press, double press and hold (RemoteGestures): a press that could be the first of a double waits for the window.
+    val doublePress = remember { DoublePressDetector() }
+    val pendingPress = remember { HashMap<Int, Job>() }
+    val recall = remember { ChannelRecall<Pair<String, String>>() }
+    var lastBackMs by remember { mutableLongStateOf(0L) }
     val lists = remember { List(3) { LazyListState() } }
     val chatList = remember { LazyListState() }
     val guideList = remember { LazyListState() }
@@ -389,6 +404,14 @@ fun PlayerScreen(
         withContext(Dispatchers.IO) { MatchupHomeChannel.publish(context, current) }
     }
     BackHandler(enabled = true) {
+        // Back twice, quickly, leaves the player whatever is open.
+        val now = SystemClock.uptimeMillis()
+        val twice = now - lastBackMs in 1..400L
+        lastBackMs = now
+        if (twice) {
+            onHome()
+            return@BackHandler
+        }
         when {
             insightsOpen -> insightsOpen = false
             liveMultiviewOpen -> liveMultiviewOpen = false
@@ -645,10 +668,50 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(activeSourceId, index, channels) {
+        channels.getOrNull(index)?.let { recall.visit(activeSourceId to it.id) }
+    }
+
     fun step(by: Int) {
         index = Math.floorMod(index + by, channels.size)
         if (activeSourceId == screen.sourceId) screen.onChannel(channels[index].id)
         bannerShows += 1
+    }
+
+    // Held Up or Down: one step, then ten channels at a time.
+    fun stepHeld(delta: Int, repeat: Int) {
+        if (repeat == 0) {
+            step(delta)
+        } else {
+            val jump = RemoteGestures.holdJump(repeat, up = true)
+            if (jump != 0) step(delta * jump)
+        }
+    }
+
+    // Double-press OK: back to the channel before this one, when it's in this list.
+    fun lastChannel() {
+        val before = recall.recall()
+        val at = if (before != null && before.first == activeSourceId) channels.indexOfFirst { it.id == before.second } else -1
+        if (at >= 0) {
+            index = at
+            if (activeSourceId == screen.sourceId) screen.onChannel(channels[at].id)
+        }
+        bannerShows += 1
+    }
+
+    /** A key with a double press: [single] runs once the double window has passed, [double] at once on the second press. */
+    fun singleOrDouble(key: Int, atMs: Long, single: () -> Unit, double: () -> Unit) {
+        if (doublePress.press(key, atMs)) {
+            pendingPress.remove(key)?.cancel()
+            double()
+        } else {
+            pendingPress.remove(key)?.cancel()
+            pendingPress[key] = scope.launch {
+                delay(RemoteGestures.DOUBLE_WINDOW_MS)
+                pendingPress.remove(key)
+                single()
+            }
+        }
     }
 
     fun tuneMatchList(matches: List<ChannelMatch>, label: String, closeGuide: Boolean = false) {
@@ -905,20 +968,28 @@ fun PlayerScreen(
                             }
                         }
                         playback.state is LivePlayback.State.Failed -> playback.retry()
-                        bannerVisible && hasOptions -> menus = listOf(PlayerMenu.OPTIONS)
-                        else -> bannerShows += 1
+                        else -> singleOrDouble(
+                            code,
+                            event.nativeKeyEvent.eventTime,
+                            single = { if (bannerVisible && hasOptions) menus = listOf(PlayerMenu.OPTIONS) else bannerShows += 1 },
+                            double = ::lastChannel,
+                        )
                     }
                     return@onKeyEvent true
                 }
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 if (ok) {
-                    if (event.nativeKeyEvent.repeatCount > 0 && overlay && !okHeld && !moving) {
+                    if (event.nativeKeyEvent.repeatCount > 0 && !okHeld && !moving) {
                         if (guideOpen) {
                             val card = guideCards.getOrNull(guideSelected)
                             if (card != null && card.matches.isNotEmpty()) overrideCard = card
                             okHeld = true
-                        } else {
+                        } else if (overlay) {
                             moving = true
+                            okHeld = true
+                        } else if (hasOptions) {
+                            // No fantasy overlay: holding OK opens the menu.
+                            menus = listOf(PlayerMenu.OPTIONS)
                             okHeld = true
                         }
                     }
@@ -1033,19 +1104,56 @@ fun PlayerScreen(
                     if (code != KeyEvent.KEYCODE_DPAD_LEFT) islandFocusUntil = null
                 }
                 when (code) {
-                    KeyEvent.KEYCODE_DPAD_UP -> step(-1)
-                    KeyEvent.KEYCODE_DPAD_DOWN -> step(1)
-                    KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> step(1)
-                    KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> step(-1)
-                    KeyEvent.KEYCODE_MENU -> if (hasOptions) menus = listOf(PlayerMenu.OPTIONS) else bannerShows += 1
+                    KeyEvent.KEYCODE_DPAD_UP -> stepHeld(-1, event.nativeKeyEvent.repeatCount)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> stepHeld(1, event.nativeKeyEvent.repeatCount)
+                    KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> stepHeld(1, event.nativeKeyEvent.repeatCount)
+                    KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> stepHeld(-1, event.nativeKeyEvent.repeatCount)
+                    // Menu: press is Options, double press Teams, hold flips the layout (Overlay / Side by side).
+                    KeyEvent.KEYCODE_MENU -> {
+                        val repeat = event.nativeKeyEvent.repeatCount
+                        val options = { if (hasOptions) menus = listOf(PlayerMenu.OPTIONS) else bannerShows += 1 }
+                        when {
+                            repeat > 0 -> if (repeat == 1 && overlay) {
+                                fantasy.setLayout(if (side) OverlayLayout.Overlay else OverlayLayout.SideBySide)
+                            }
+                            !overlay -> options()
+                            else -> singleOrDouble(
+                                code,
+                                event.nativeKeyEvent.eventTime,
+                                single = options,
+                                double = {
+                                    menus = emptyList()
+                                    teamPicker = true
+                                },
+                            )
+                        }
+                    }
                     // A remote's own CC or audio-track button goes straight to its list.
                     KeyEvent.KEYCODE_CAPTIONS ->
                         if (playback.captionTracks.isNotEmpty()) menus = listOf(PlayerMenu.CAPTIONS) else bannerShows += 1
                     KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK ->
                         if (playback.audioTracks.size > 1) menus = listOf(PlayerMenu.AUDIO) else bannerShows += 1
-                    KeyEvent.KEYCODE_GUIDE -> if (overlay) guideOpen = !guideOpen else bannerShows += 1
+                    // Guide: press is the Fantasy Guide strip, double press the full TV guide.
+                    KeyEvent.KEYCODE_GUIDE -> if (event.nativeKeyEvent.repeatCount > 0) {
+                        Unit
+                    } else if (overlay) {
+                        singleOrDouble(
+                            code,
+                            event.nativeKeyEvent.eventTime,
+                            single = { guideOpen = !guideOpen },
+                            double = { onFullGuide(activeSourceId) },
+                        )
+                    } else {
+                        bannerShows += 1
+                    }
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay) panelOpen = true else bannerShows += 1
-                    KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> if (event.nativeKeyEvent.repeatCount > 0) {
+                        // Hold: shut the island at once.
+                        if (event.nativeKeyEvent.repeatCount == 1 && overlay) {
+                            islandFocusUntil = null
+                            fantasy.setIsland(open = false)
+                        }
+                    } else if (overlay) {
                         val focused = islandFocusUntil?.isAfter(Instant.now()) == true
                         when (TeamSwitcher.islandLeft(settings.islandOpen, focused, fantasyState.teams.size)) {
                             TeamSwitcher.IslandLeft.Open -> {
@@ -1063,9 +1171,29 @@ fun PlayerScreen(
                     }
                     KeyEvent.KEYCODE_INFO -> bannerShows += 1
                     // The mockup's Y: the next followed team (HANDOFF 4.10). Never touches the stream.
+                    // Press: next team. Double press: the one before. Hold: Cycle teams on or off.
                     KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_Y -> {
-                        val next = if (overlay) fantasy.stepTeam(1) else null
-                        if (next != null) announceTeam(next) else bannerShows += 1
+                        val repeat = event.nativeKeyEvent.repeatCount
+                        when {
+                            repeat > 0 -> if (repeat == 1 && overlay) {
+                                val on = !settings.cycleTeams
+                                fantasy.setCycleTeams(on)
+                                activeAlert = TeamSwitcher.cycleToggle(on, Instant.now())
+                            }
+                            !overlay -> bannerShows += 1
+                            else -> singleOrDouble(
+                                code,
+                                event.nativeKeyEvent.eventTime,
+                                single = {
+                                    val next = fantasy.stepTeam(1)
+                                    if (next != null) announceTeam(next) else bannerShows += 1
+                                },
+                                double = {
+                                    val before = fantasy.stepTeam(-1)
+                                    if (before != null) announceTeam(before) else bannerShows += 1
+                                },
+                            )
+                        }
                     }
                     else -> return@onKeyEvent false
                 }
