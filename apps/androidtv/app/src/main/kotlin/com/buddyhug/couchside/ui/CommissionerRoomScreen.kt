@@ -54,7 +54,7 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
     val posts = fantasy.commissionerPosts
     val polls = fantasy.commissionerPolls
     val bets = fantasy.sideBets
-    val postUrl = fantasy.settings.address?.trimEnd('/')?.let { "$it/commissioner" }
+    val postUrl = fantasy.bridge?.let { com.buddyhug.couchside.core.fantasy.BridgeHttp.display(it) + "/commissioner" }
 
     Box(
         modifier = Modifier
