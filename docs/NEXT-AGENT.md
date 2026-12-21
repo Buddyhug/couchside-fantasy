@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 02:30 UTC, by Claude (StreamForge port plan: #122–#124 merged; stream ranking PR open). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 02:35 UTC, by Claude (StreamForge port plan: #122–#125 merged; home market PR open, the last of the five). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -61,12 +61,13 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #122: guide auto-mapper (StreamForge port plan, feature 1). Channels without a usable `tvg-id` get one from the guide's channel names (`bridge/src/epg/automap.ts`): id in other letter case, tidied name, then a close name (0.85 Dice, same numbers and feed). Used live, in replays and `npm run matches`; `npm run check` counts them.
   - #123: event channels (port plan, feature 2). Channels named for a game ("NFL 03: Rams @ Cowboys 1:00 PM ET") match it without listings (`bridge/src/match/events.ts`); a date or time in the name must agree with the kickoff.
   - #124: per-source guide offset (port plan, feature 3): `XTREAM_GUIDE_OFFSET_HOURS` / `M3U_GUIDE_OFFSET_HOURS` (-12 to 12, steps of 0.25) move a source's programs as its guide is read.
+  - #125: stream ranking (port plan, feature 4): `streamRank` orders a game's channels within a source 4K, 1080/FHD, HD/720p, unsaid, SD (50/60 fps a little ahead, "Backup"/"ALT" a little behind). The Shield's Stream Guardian follows that order, skipping unhealthy channels.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #125 | Stream ranking (port plan, feature 4): a game's channels by what their names promise (4K, FHD, HD, unsaid, SD; spare copies behind), which the Shield's Stream Guardian follows. | Claude ("Decide whether to fold in the EPG builder") | Draft |
+| #PRNUM | Home market (port plan, feature 5): `HOME_MARKET` (default `new-york`, the tri-state area) puts that market's stations first among a game's channels from one source. | Claude ("Decide whether to fold in the EPG builder") | Draft |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 

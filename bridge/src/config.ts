@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { espnS2Schema, swidSchema, type EspnCookies } from './espn/cookies.js';
+import { homeMarketProblem } from './match/market.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -70,6 +71,13 @@ export const envSchema = z.object({
   XMLTV_URL: sourceUrl.optional(),
   XTREAM_GUIDE_OFFSET_HOURS: guideOffset,
   M3U_GUIDE_OFFSET_HOURS: guideOffset,
+  HOME_MARKET: z
+    .string()
+    .superRefine((value, ctx) => {
+      const problem = homeMarketProblem(value);
+      if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    })
+    .optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -112,6 +120,8 @@ export type Config = {
     xmltvUrl: string | undefined;
     /** Minutes to move each source's guide by (XTREAM_GUIDE_OFFSET_HOURS, M3U_GUIDE_OFFSET_HOURS): 0 leaves it as it is. */
     offsetMinutes: { xtream: number; m3u: number };
+    /** HOME_MARKET as written: a preset ("new-york"), "none", or words and call signs. Unset means the default market (match/market.ts). */
+    homeMarket: string | undefined;
   };
   sessionSecret: string | undefined;
   apns: {
@@ -178,6 +188,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       m3uUrl: e.M3U_URL,
       xmltvUrl: e.XMLTV_URL,
       offsetMinutes: { xtream: e.XTREAM_GUIDE_OFFSET_HOURS * 60, m3u: e.M3U_GUIDE_OFFSET_HOURS * 60 },
+      homeMarket: e.HOME_MARKET,
     },
     sessionSecret: e.SESSION_SECRET,
     apns: {
