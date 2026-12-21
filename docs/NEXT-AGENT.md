@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 20:30 UTC, by Claude (thread "Review and improve the Sports tab plan"): the Sports tab rebuild is done on main (#131, #133, #135, #136, #137) and the Fantasy page is rearranged like the mockup (PR `feat/fantasy-page-matchup`); none of it is tried on the Shield yet. Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 20:45 UTC, by Claude (thread "Review the Sundayroom IPTV build"): Shield channel filters, live buffer setting and provider-full failover ported from David's SundayRoom repo (PR #141); not yet tried on the Shield. Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -75,6 +75,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #134 (Claude): Shield remote redesign: press, double press and hold on each key (`core/.../RemoteGestures.kt`); double press OK in the Live TV list adds a favorite, double press OK in the player goes to the last channel, double press Back leaves the player. Not yet checked on the Shield.
   - #136 (Claude): Sports tab step 4 of 5, the Shield's Sports tab (`ui/SportsScreen.kt`, between Shows and Fantasy): league buttons, spotlight with Watch and Pick channel, Live now, Coming up, Finals; the hello sends `sports: true`. Not yet tried on the Shield.
   - #137 (Claude): Sports tab step 5 of 5, games picked on the Sports tab (Add to Multiview, or OK twice) open in the existing 2×2 Live Multiview (`Screen.Player(multiview = true)`). Not yet tried on the Shield.
+  - #141 (Claude, from the SundayRoom review): Settings → Sources & TV has **Hide adult channels** (on by default) and **English-language folders only** (keeps folders with no country mark, and US/UK/CA/AU/IE/NZ ones); `AppModel` applies core `ChannelFilter` to every folder and channel list it hands out. Settings → Playback has **Live buffer** (Balanced = the old sizes, Steady, Low latency; core `BufferProfile`). **Provider full:** when the player opens or moves to an Xtream source whose `active_cons` ≥ `max_connections` (core `ProviderCapacity`), or a stream fails while it's full, it plays the same channel on another source (guide id, then name without country/quality tags), else tries anyway / says the provider is full. Settings saved in `couchside_app_prefs` (`data/ViewingPrefs.kt`). Not yet tried on the Shield.
   - #121: Shield claims audit (Claude): HANDOFF's Phase 1 "plays David's own source" box unticked and the Dec 20 Shield results marked unverified until David confirms them. The live 2×2 Multiview keeps its tiles when Android rebuilds the screen (`liveMultiviewSlots` is saved), and closes instead of leaving a black screen when no tile's channel is left.
 
 ## Open PRs and who owns them

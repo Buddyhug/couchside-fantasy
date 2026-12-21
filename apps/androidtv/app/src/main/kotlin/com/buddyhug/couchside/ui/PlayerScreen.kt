@@ -90,6 +90,7 @@ import com.buddyhug.couchside.core.DoublePressDetector
 import com.buddyhug.couchside.core.RemoteGestures
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.channels.ProviderCapacity
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
@@ -182,8 +183,9 @@ fun PlayerScreen(
     }
     val channel = channels[index.coerceIn(channels.indices)]
     val context = LocalContext.current
-    val playback = remember(preferSoftwareDecoders) {
-        LivePlayback(context, http, model.trackPreferences, preferSoftwareDecoders = preferSoftwareDecoders)
+    val bufferProfile = model.bufferProfile
+    val playback = remember(preferSoftwareDecoders, bufferProfile) {
+        LivePlayback(context, http, model.trackPreferences, preferSoftwareDecoders = preferSoftwareDecoders, bufferProfile = bufferProfile)
     }
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
@@ -214,12 +216,52 @@ fun PlayerScreen(
 
     // Holding up or down runs through the channels; only the one it stops on opens.
     var lastLoadedChannel by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var bannerShows by remember { mutableIntStateOf(0) }
+    var bannerVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(bannerShows) {
+        bannerVisible = true
+        delay(4_000)
+        bannerVisible = false
+    }
+
+    // Why the player moved to another source, or is trying a full one, for a few seconds.
+    var capacityNotice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(capacityNotice) {
+        if (capacityNotice != null) {
+            delay(6_000)
+            capacityNotice = null
+        }
+    }
+    // Plays the same channel on another source, when this one's streams are all in use.
+    fun moveToBackup(backup: Pair<SourceConfig, LiveChannel>, why: String) {
+        capacityNotice = "$why · playing on ${backup.first.label}"
+        activeSourceId = backup.first.id
+        activeChannels = listOf(backup.second)
+        index = 0
+        bannerShows += 1
+    }
     LaunchedEffect(playback, source.id, channel.id, preferHls) {
         val currentKey = source.id to channel.id
-        val channelChanged = lastLoadedChannel != null && lastLoadedChannel != currentKey
-        val opened = lastLoadedChannel == null
+        val previous = lastLoadedChannel
+        val channelChanged = previous != null && previous != currentKey
+        val opened = previous == null
         if (channelChanged) delay(400)
         lastLoadedChannel = currentKey
+        // A provider with every stream in use turns the next one away. Ask it first when
+        // the player opens or moves to this source: on the same source, this TV's own
+        // stream stops as the next starts, so flipping channels never waits on it.
+        if (source.kind == SourceKind.XTREAM && previous?.first != source.id) {
+            val account = model.liveAccount(source)
+            if (account != null && ProviderCapacity.isFull(account)) {
+                val usage = ProviderCapacity.usage(account).orEmpty()
+                val backup = model.sameChannelElsewhere(source, channel)
+                if (backup != null) {
+                    moveToBackup(backup, "${source.label} is full ($usage)")
+                    return@LaunchedEffect
+                }
+                capacityNotice = "${source.label} shows $usage · trying anyway"
+            }
+        }
         val primaryUrl: String?
         val fallbackUrl: String?
         if (source.kind == SourceKind.XTREAM && channel.origin is LiveChannel.Origin.Xtream) {
@@ -242,13 +284,21 @@ fun PlayerScreen(
         }
     }
 
-    var bannerShows by remember { mutableIntStateOf(0) }
-    var bannerVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(bannerShows) {
-        bannerVisible = true
-        delay(4_000)
-        bannerVisible = false
+    // A stream turned away: if the provider says it's full, move to the same channel on
+    // another source, or say why it failed.
+    LaunchedEffect(playback.state, source.id, channel.id) {
+        if (playback.state !is LivePlayback.State.Failed || source.kind != SourceKind.XTREAM) return@LaunchedEffect
+        val account = model.liveAccount(source) ?: return@LaunchedEffect
+        if (!ProviderCapacity.isFull(account)) return@LaunchedEffect
+        val usage = ProviderCapacity.usage(account).orEmpty()
+        val backup = model.sameChannelElsewhere(source, channel)
+        if (backup != null) {
+            moveToBackup(backup, "${source.label} is full ($usage)")
+        } else {
+            playback.fail("${source.label} has $usage, so it turned this channel away. Stop a stream on another device, or add a backup source that carries it.")
+        }
     }
+
 
     // The fantasy overlay, when the bridge has a matchup for this TV.
     val rawFantasyState by fantasy.store.state.collectAsState()
@@ -1254,6 +1304,7 @@ fun PlayerScreen(
                 is LivePlayback.State.Failed -> FailedPanel(channel, state.message, Modifier.align(Alignment.Center))
                 LivePlayback.State.Playing -> Unit
             }
+            capacityNotice?.let { CapacityNotice(it, Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) }
         }
         if (overlay && matchup != null) {
             CompositionLocalProvider(
@@ -1979,6 +2030,25 @@ private fun FailedPanel(channel: LiveChannel, message: String, modifier: Modifie
             lineHeight = 18.sp,
         )
     }
+}
+
+/** Why the player moved to another source, or is trying a full one. */
+@Composable
+private fun CapacityNotice(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = Palette.text,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .widthIn(max = 720.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xE60E1420))
+            .border(1.dp, Palette.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    )
 }
 
 /** A short notice from the Teams menu, over the player. */

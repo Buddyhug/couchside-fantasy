@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.model
 
+import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.ChannelKey
 import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannel
@@ -101,6 +102,15 @@ class LoadedChannels(
 
     /** The channels to play for these, with their edits. */
     fun live(edited: List<EditedChannel>): List<LiveChannel> = edited.mapNotNull { channel -> channels[channel.id]?.withEdits(channel) }
+
+    /**
+     * The same channels without the folders and channels [filter] leaves
+     * out. Channels stay findable by key, for one already playing.
+     */
+    fun filtered(filter: ChannelFilter): LoadedChannels {
+        val kept = filter.apply(list)
+        return if (kept === list) this else LoadedChannels(kept, channels, isWhole)
+    }
 
     /** Finds the local channel matching a bridge [ChannelMatch], if this source carries it. */
     fun findMatch(match: ChannelMatch): LiveChannel? {
