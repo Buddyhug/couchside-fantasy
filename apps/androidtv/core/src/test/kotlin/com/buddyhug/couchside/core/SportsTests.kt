@@ -10,6 +10,7 @@ import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.ScoreBar
 import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsDay
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGame
 import com.buddyhug.couchside.core.sports.SportsGamePage
@@ -18,6 +19,7 @@ import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.SportsStatus
+import com.buddyhug.couchside.core.sports.all
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.sports.SportsTeam
 import kotlinx.serialization.json.JsonObject
@@ -440,5 +442,23 @@ class ScoreBarTests {
         assertNull(find(over, channel = "US: MSG 4K"))
         assertEquals(knicks.id, find(over, channel = "US: MSG 4K", current = "nba:${knicks.id}")?.id)
         assertNull(find(SportsFollows.mask(evening, setOf("nba:NY", "nba:NYK")), channel = "US: MSG 4K"))
+    }
+}
+
+class SportsDayTests {
+    @Test
+    fun `yesterday and tomorrow follow the TV's own date`() {
+        val lateEvening = Instant.parse("2026-12-22T03:30:00Z") // 10:30 PM on the 21st in New York
+        val zone = ZoneId.of("America/New_York")
+        assertEquals(listOf("2026-12-20", "2026-12-21", "2026-12-22"), SportsDay.entries.map { it.date(lateEvening, zone) })
+    }
+
+    @Test
+    fun `a day lists games on now, then to come, then over, each once`() {
+        val rows = SportsBoard.view(SportsState(listOf(SportsFixture.ncaaf))).all()
+        assertEquals(SportsFixture.ncaaf.games.map { it.id }.toSet(), rows.map { it.game.id }.toSet())
+        assertEquals(SportsFixture.ncaaf.games.size, rows.size)
+        assertTrue(rows.first().game.isOn)
+        assertTrue(rows.last().game.isDone)
     }
 }

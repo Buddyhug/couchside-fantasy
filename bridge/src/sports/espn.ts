@@ -230,12 +230,13 @@ export class EspnSportsFeed implements SportsFeed {
     this.#onAnswer = options.onAnswer;
   }
 
-  async games(league: SportsLeagueId): Promise<SportsGame[]> {
+  /** The games ESPN's scoreboard shows now, or `date`'s (YYYY-MM-DD). */
+  async games(league: SportsLeagueId, date?: string): Promise<SportsGame[]> {
     const at = this.#now();
     let res: Response;
     let body: unknown;
     try {
-      res = await this.#fetch(scoreboardUrl(league), { signal: AbortSignal.timeout(this.#timeoutMs) });
+      res = await this.#fetch(scoreboardUrl(league, date), { signal: AbortSignal.timeout(this.#timeoutMs) });
       if (!res.ok) throw Object.assign(new Error(`ESPN's ${league} scoreboard answered HTTP ${res.status}`), { status: res.status });
       body = await res.json();
     } catch (err) {

@@ -47,6 +47,7 @@ import { ApnsPusher, ApnsTokenStore, apnsReady } from './push/apns.js';
 import { VERSION } from './version.js';
 import type { SportsBoard } from './sports/board.js';
 import { isSportsLeague } from './sports/leagues.js';
+import { type SportsDays, sportsDayOf } from './sports/days.js';
 import type { StandingsBook } from './sports/standings.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
@@ -111,6 +112,8 @@ export type AppDeps = {
   sports?: SportsBoard;
   /** Each league's standings, for the Sports tab. None, as in a replay: GET /sports/standings answers 404. */
   standings?: StandingsBook;
+  /** Other days' games, for the Sports tab. None, as in a replay: GET /sports/day answers 404. */
+  sportsDays?: SportsDays;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -143,6 +146,7 @@ export async function buildBridge({
   overrides,
   sports,
   standings,
+  sportsDays,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -506,6 +510,23 @@ export async function buildBridge({
     if (picked) sports.want(picked);
     const leagues = (await sports.current()).filter((l) => !picked || l.league === 'nfl' || picked.includes(l.league));
     return reply.send({ leagues: paired ? leagues : leagues.map((l) => ({ ...l, matches: [] })) });
+  });
+
+  // Another day's games, as GET /sports gives today's: for any TV, with channels only for a paired one.
+  app.get('/sports/day', async (req, reply) => {
+    const paired = authenticateDevice(req) !== null;
+    if (!sports || !sportsDays) return reply.code(404).send({ error: 'not_found', message: 'This bridge only has the games on now. A replay never has other days.' });
+    const query = req.query as Record<string, unknown> | undefined;
+    const date = sportsDayOf(query?.date, now());
+    if (!date) return reply.code(400).send({ error: 'bad_request', message: 'date must be YYYY-MM-DD, within a week of today.' });
+    const picked = typeof query?.leagues === 'string' ? query.leagues.split(',').map((id) => id.trim().toLowerCase()).filter(isSportsLeague) : sports.leagues;
+    try {
+      const day = await sportsDays.read(date, [...new Set(['nfl' as const, ...picked])]);
+      return await reply.send(paired ? day : { ...day, leagues: day.leagues.map((l) => ({ ...l, matches: [] })) });
+    } catch (err) {
+      req.log.warn({ date, err: String(err) }, "a day's games couldn't be read");
+      return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving that day's games right now. Try again in a minute." });
+    }
   });
 
   // A league's standings, ESPN's public ones, for any TV. Read when asked and kept 15 minutes.

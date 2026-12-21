@@ -45,17 +45,21 @@ import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.sports.GamePageTeam
 import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsDay
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGame
 import com.buddyhug.couchside.core.sports.SportsGamePage
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsRow
+import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStatus
+import com.buddyhug.couchside.core.sports.all
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.ZoneId
 
 private val OPP = Color(0xFFFF8FA3)
@@ -96,6 +100,10 @@ fun SportsScreen(
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<SportsRow?>(null) }
     var standingsOpen by remember { mutableStateOf(false) }
+    var day by rememberSaveable { mutableStateOf(SportsDay.Today) }
+    /** The other day's games, as the bridge gave them. Null while they're read, or if it couldn't. */
+    var otherDay by remember { mutableStateOf<SportsState?>(null) }
+    var otherDayFailed by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     /** Games picked for Multiview, by row key, in the order picked. At most [MULTIVIEW_MAX]. */
     var picks by remember { mutableStateOf(emptyList<String>()) }
@@ -120,6 +128,17 @@ fun SportsScreen(
     }
     val view = remember(sports, cards, fantasyState.matches, selected, settings.followedTeams) {
         SportsBoard.view(sports, cards, fantasyState.matches, selected, settings.followedTeams)
+    }
+    LaunchedEffect(day, settings.sportsLeagues, bridgeAddress) {
+        otherDay = null
+        otherDayFailed = false
+        if (day == SportsDay.Today) return@LaunchedEffect
+        val read = fantasy.sportsDay(day.date(Instant.now(), zone))
+        otherDay = read
+        otherDayFailed = read == null
+    }
+    val dayRows = remember(otherDay, hidden, cards, fantasyState.matches, selected, settings.followedTeams) {
+        otherDay?.let { SportsBoard.view(SportsFollows.mask(it, hidden), cards, fantasyState.matches, selected, settings.followedTeams).all() }
     }
     /** Every league's games, for Multiview picks made under another league's button. */
     val everything = remember(sports, cards, fantasyState.matches) { SportsBoard.view(sports, cards, fantasyState.matches) }
@@ -198,6 +217,20 @@ fun SportsScreen(
             )
             else -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
+                    items(SportsDay.entries, key = { "day:${it.name}" }) { choice ->
+                        FocusSurface(
+                            onClick = { day = choice },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (choice == day) Palette.accent2.copy(alpha = 0.22f) else Palette.panel,
+                        ) {
+                            Text(
+                                choice.label,
+                                color = Palette.text, fontSize = 14.sp,
+                                fontWeight = if (choice == day) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
                     items(view.pills, key = { it.league ?: "all" }) { pill ->
                         val isOn = pill.league == selected
                         FocusSurface(
@@ -235,7 +268,17 @@ fun SportsScreen(
                         ActionButton("Clear", { picks = emptyList() })
                     }
                 }
-                if (view.isEmpty) {
+                if (day != SportsDay.Today) {
+                    val rows = dayRows
+                    when {
+                        otherDayFailed -> SportsEmpty("No games for ${day.label.lowercase()} yet", "The bridge couldn't get them from ESPN, or it needs an update.")
+                        rows == null -> SportsEmpty("Getting ${day.label.lowercase()}'s games…", "")
+                        rows.isEmpty() -> SportsEmpty("No games ${day.label.lowercase()}", "Nothing in ${view.pills.firstOrNull { it.league == selected }?.takeIf { it.league != null }?.label ?: "these leagues"} that day.")
+                        else -> Panel(day.label, Modifier.fillMaxWidth().weight(1f)) {
+                            items(rows, key = { it.key }) { row -> GameRow(row, zone, picked = false, onWatch = { watch(row) }, onPick = { picking = row }, onMultiview = {}) }
+                        }
+                    }
+                } else if (view.isEmpty) {
                     SportsEmpty("No games today", "Nothing is on or coming up in ${view.pills.firstOrNull { it.league == selected }?.label ?: "these leagues"} today.")
                 } else {
                     Row(Modifier.weight(1.15f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

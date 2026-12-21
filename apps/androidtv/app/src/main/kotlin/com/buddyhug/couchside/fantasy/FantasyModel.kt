@@ -8,6 +8,7 @@ import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsStandings
+import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.TeamSpoilers
@@ -391,6 +392,28 @@ class FantasyModel(
         } ?: return false
         leagues.forEach(sports::apply)
         return true
+    }
+
+    /** Another day's games (YYYY-MM-DD) from the bridge, with channels when this TV is paired. Null when it gave none. */
+    suspend fun sportsDay(date: String): SportsState? {
+        val base = bridge ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "sports/day").newBuilder()
+                    .addQueryParameter("date", date)
+                    .apply { settings.sportsLeagues?.let { addQueryParameter("leagues", it.joinToString(",")) } }
+                    .build()
+                val req = Request.Builder().url(url).apply {
+                    settings.deviceToken?.let { header("Authorization", "Bearer $it") }
+                }.build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@withContext null
+                    Sports.decodeLeagues(res.body.string()).fold(SportsState(), Sports::reduce)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     /** A Sports tab league's standings from the bridge, paired or not. Null when it gave none (an older bridge doesn't have them). */
