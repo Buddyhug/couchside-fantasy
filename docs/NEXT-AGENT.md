@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 00:10 UTC, by Claude (thread "Fix Couchside after Gemini's build"), as David ran out of Claude tokens. Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 00:25 UTC, by Antigravity (Shield live verification of #101/#107–#115 + unified Search PR). Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -23,7 +23,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 - **The bridge runs on David's Windows PC** (`C:\Users\dtrue\couchside-fantasy\bridge`, `npm run dev`, port 8787), since Dec 20. Phones and the Shield reach it over **Tailscale Serve** (`tailscale serve --bg 8787`); its https address is `PUBLIC_URL` in David's `bridge/.env`. Don't write that address, or anything from `.env`, into the repo. David made `.env` himself (`ADMIN_TOKEN`, `COMMISSIONER_PIN`, `TOKEN_ENCRYPTION_KEY`, `ESPN_S2`/`ESPN_SWID`, `PUBLIC_URL`, Yahoo client ID and secret). Never ask for secret values, and never write `.env`.
 - **Port 8787 clash:** a Gemini/Antigravity demo bridge running in WSL once took port 8787 on the PC and hid the real bridge. It's stopped now. Before starting a second bridge, check nothing else listens there (`netstat -ano | findstr :8787` in PowerShell); use another `PORT` for experiments.
 - **Yahoo:** pairing through the Yahoo sign-in works. Reading leagues answers **403 until Yahoo approves Fantasy API access**: David applied on Dec 20 at https://sports.yahoo.com/developer/access/ (Yahoo reviews by hand, with no timeline). Until then, use ESPN and Sleeper leagues, and the demo league for TV tests. When approved, run `npm run check`, then `npm run follow`.
-- **Shield:** the release APK from #98 (`app-release.apk`, R8, signed with the debug key) is installed for testing. Nothing has been confirmed on the Shield yet: playback, AC-3, VOD, the overlay, pairing and the #101/#107–#115 Live TV and guide screens all need a run.
+- **Shield:** latest release APK (`app-release.apk`, R8, signed with David's PC debug key) was verified on the Shield on Dec 20, 2026: top bar OK-to-select + app-exit popup, full-screen 3h TV Guide + Left-click Categories drawer, live playback & AC-3/Dolby audio, TV Insights, Movies/Shows + Cast/Actor Filmography + Search by Actor, and Chillio 4-category Settings all passed with zero crashes. Still to verify on the Shield: bridge pairing (once David enters his Tailscale `PUBLIC_URL`), Fantasy overlay, and 2×2 Multiview count.
 - Recently merged:
   - #66: admin console, Commissioner's Room and standings now locked.
   - #67: HANDOFF 4.10/4.11 design notes.
@@ -55,7 +55,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #102: iPhone Live Activity only pushes updates when displayed state changes; skip redraws on unchanged WebSocket connection state.
   - #103, #104, #105: ESPN `mSettings` scoring rules mapping (`scoringRules`), ESPN native per-player weekly projections wired into `LiveHub` (Sleeper fallback), and ESPN league standings (`fetchEspnStandings` + `readBoxscores`).
   - #106: iPhone ESPN League UI (`apps/ios/CouchsideCompanion/EspnLeaguesView.swift`): add/remove public ESPN leagues by ID or URL, pick team (`mine` highlighted), and set/clear sealed private-league cookies (`espn_s2`/`SWID`) via `/device/espn` and `/device/espn/cookies`.
-  - #107–#115 (Antigravity): Shield full-screen TV guide with a 3-hour timeline, a categories drawer (Recent, Favorites, All, Folders), a reordered top bar with the TV Guide and a Sources gear, 4-category Settings with Fantasy Stats and a Commissioner hub, TV Insights overlay with cast shelves and search by actor, and top-bar pill fixes. Android CI green; none tried on the Shield yet.
+  - #107–#115 (Antigravity): Shield full-screen TV guide with a 3-hour timeline, a categories drawer (Recent, Favorites, All, Folders), a reordered top bar with the TV Guide and a Sources gear, 4-category Settings with Fantasy Stats and a Commissioner hub, TV Insights overlay with cast shelves and search by actor, and top-bar pill fixes. Verified on the Shield Dec 20, 2026 (except bridge pairing/overlay and Multiview).
+  - Unified Search (`fix/unified-search`): `openSearch()` opens `Screen.Search` directly (no stacked second `EnterText` prompt), and duplicate inline search bars removed from Movies/Shows tabs.
 
 ## Open PRs and who owns them
 

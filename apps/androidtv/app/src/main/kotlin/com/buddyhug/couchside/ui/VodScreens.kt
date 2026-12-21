@@ -283,59 +283,6 @@ fun MoviesTab(model: AppModel, navigator: Navigator) {
                 }
             }
 
-            item("vod-search-bar") {
-                Row(
-                    modifier = Modifier.padding(horizontal = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    GlassFilterPill(
-                        label = if (searchQuery.isBlank()) "🔍 Search Movies" else "🔍 \"$searchQuery\"",
-                        selected = searchQuery.isNotBlank(),
-                        onClick = {
-                            navigator.push(
-                                Screen.EnterText(
-                                    TextEntry("Search movies", searchQuery, TextKind.PLAIN, hint = "Title or keyword") { q ->
-                                        searchQuery = q.trim()
-                                    },
-                                ),
-                            )
-                        },
-                    )
-                    if (searchQuery.isNotBlank()) {
-                        GlassFilterPill(
-                            label = "✕ Clear",
-                            selected = false,
-                            onClick = { searchQuery = "" },
-                        )
-                    }
-                }
-            }
-
-            if (searchQuery.isNotBlank()) {
-                val matches = shelves.values.flatten().distinctBy { it.id }
-                    .filter { it.name.contains(searchQuery, ignoreCase = true) }
-                item("search-results-movies") {
-                    if (matches.isEmpty()) {
-                        Text(
-                            "No loaded movies match \"$searchQuery\".",
-                            color = Palette.mute,
-                            fontSize = 15.sp,
-                            modifier = Modifier.padding(horizontal = 48.dp),
-                        )
-                    } else {
-                        PosterShelf(
-                            title = "Search Results (${matches.size})",
-                            items = matches.take(50),
-                            key = { "sr:${it.id}" },
-                            titleOf = { cleanDisplayTitle(it.name) },
-                            imageOf = { it.iconUrl },
-                            onFocus = { heroMovie = it },
-                            onClick = { navigator.push(Screen.MovieDetail(source.id, it)) },
-                        )
-                    }
-                }
-            }
-
             item("primary:${activeCat.id}") {
                 if (primaryMovies == null) {
                     Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
@@ -608,59 +555,6 @@ fun ShowsTab(model: AppModel, navigator: Navigator) {
                             navigator.push(Screen.SeriesDetail(source.id, show))
                         },
                     )
-                }
-            }
-
-            item("shows-search-bar") {
-                Row(
-                    modifier = Modifier.padding(horizontal = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    GlassFilterPill(
-                        label = if (searchQuery.isBlank()) "🔍 Search Shows" else "🔍 \"$searchQuery\"",
-                        selected = searchQuery.isNotBlank(),
-                        onClick = {
-                            navigator.push(
-                                Screen.EnterText(
-                                    TextEntry("Search shows", searchQuery, TextKind.PLAIN, hint = "Title or keyword") { q ->
-                                        searchQuery = q.trim()
-                                    },
-                                ),
-                            )
-                        },
-                    )
-                    if (searchQuery.isNotBlank()) {
-                        GlassFilterPill(
-                            label = "✕ Clear",
-                            selected = false,
-                            onClick = { searchQuery = "" },
-                        )
-                    }
-                }
-            }
-
-            if (searchQuery.isNotBlank()) {
-                val matches = shelves.values.flatten().distinctBy { it.id }
-                    .filter { it.name.contains(searchQuery, ignoreCase = true) }
-                item("search-results-shows") {
-                    if (matches.isEmpty()) {
-                        Text(
-                            "No loaded shows match \"$searchQuery\".",
-                            color = Palette.mute,
-                            fontSize = 15.sp,
-                            modifier = Modifier.padding(horizontal = 48.dp),
-                        )
-                    } else {
-                        PosterShelf(
-                            title = "Search Results (${matches.size})",
-                            items = matches.take(50),
-                            key = { "srs:${it.id}" },
-                            titleOf = { cleanDisplayTitle(it.name) },
-                            imageOf = { it.coverUrl },
-                            onFocus = { heroShow = it },
-                            onClick = { navigator.push(Screen.SeriesDetail(source.id, it)) },
-                        )
-                    }
                 }
             }
 
