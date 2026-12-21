@@ -37,6 +37,8 @@ data class BridgeSettings(
     val showLines: Boolean = false,
     /** A "Catch up" toast with the game's key plays when you tune to a game that's already on ([CatchUp]). */
     val catchUp: Boolean = true,
+    /** Show only the game on screen's chat thread, not the whole league's chat ([ChatThreads]). */
+    val chatThreadOnly: Boolean = false,
     /** Manual stream-delay override in seconds; 0 means use measured HLS delay or per-source default. */
     val delayOverrideSec: Int = 0,
     /** Family-friendly chat filter: masks profanity in Trash Talk and chat toasts on this TV. */

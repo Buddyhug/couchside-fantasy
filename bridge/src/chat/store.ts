@@ -16,6 +16,7 @@ export type SendChatInput = {
   text: string;
   kind?: ChatKind;
   refPlayId?: string;
+  gameId?: string;
 };
 
 export type SendChatResult = { ok: true; message: ChatMessage } | { ok: false; code: 'bad_request' | 'rate_limited'; message: string };
@@ -42,13 +43,13 @@ export class ChatStore {
     const rows = this.db
       .prepare(
         `SELECT id, league_id AS leagueId, user_id AS userId, user_name AS userName,
-                team_name AS teamName, text, wall_time AS wallTime, kind, ref_play_id AS refPlayId
+                team_name AS teamName, text, wall_time AS wallTime, kind, ref_play_id AS refPlayId, game_id AS gameId
          FROM chat_messages
          WHERE league_id = ?
          ORDER BY wall_time DESC
          LIMIT ?`,
       )
-      .all(leagueId, limit) as Array<Omit<ChatMessage, 'reactions' | 'refPlayId'> & { refPlayId: string | null }>;
+      .all(leagueId, limit) as Array<Omit<ChatMessage, 'reactions' | 'refPlayId' | 'gameId'> & { refPlayId: string | null; gameId: string | null }>;
     rows.reverse();
     return rows.map((row) => this.#hydrate(row));
   }
@@ -79,13 +80,14 @@ export class ChatStore {
     const id = randomUUID();
     const wallTime = new Date(nowMs).toISOString();
     const refPlayId = input.refPlayId && input.refPlayId.length <= 256 ? input.refPlayId : undefined;
+    const gameId = input.gameId && input.gameId.length <= 64 ? input.gameId : undefined;
 
     this.db
       .prepare(
-        `INSERT INTO chat_messages (id, league_id, user_id, user_name, team_name, text, wall_time, kind, ref_play_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO chat_messages (id, league_id, user_id, user_name, team_name, text, wall_time, kind, ref_play_id, game_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, input.leagueId, input.userId, input.userName, input.teamName, text, wallTime, kind, refPlayId ?? null);
+      .run(id, input.leagueId, input.userId, input.userName, input.teamName, text, wallTime, kind, refPlayId ?? null, gameId ?? null);
 
     const message: ChatMessage = {
       id,
@@ -97,6 +99,7 @@ export class ChatStore {
       wallTime,
       kind,
       ...(refPlayId ? { refPlayId } : {}),
+      ...(gameId ? { gameId } : {}),
       reactions: {},
     };
     return { ok: true, message };
@@ -131,11 +134,12 @@ export class ChatStore {
     return this.db.prepare('DELETE FROM chat_messages WHERE wall_time < ?').run(cutoff).changes;
   }
 
-  #hydrate(row: Omit<ChatMessage, 'reactions' | 'refPlayId'> & { refPlayId: string | null }): ChatMessage {
-    const { refPlayId, ...rest } = row;
+  #hydrate(row: Omit<ChatMessage, 'reactions' | 'refPlayId' | 'gameId'> & { refPlayId: string | null; gameId: string | null }): ChatMessage {
+    const { refPlayId, gameId, ...rest } = row;
     return {
       ...rest,
       ...(refPlayId ? { refPlayId } : {}),
+      ...(gameId ? { gameId } : {}),
       reactions: this.#reactionsFor(row.id),
     };
   }

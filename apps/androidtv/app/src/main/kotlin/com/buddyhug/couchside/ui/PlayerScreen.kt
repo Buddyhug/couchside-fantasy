@@ -115,6 +115,7 @@ import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.CatchUp
+import com.buddyhug.couchside.core.fantasy.ChatThreads
 import com.buddyhug.couchside.core.fantasy.GameSheet
 import com.buddyhug.couchside.core.fantasy.MultiviewLayout
 import com.buddyhug.couchside.core.fantasy.MultiviewLayouts
@@ -402,8 +403,8 @@ fun PlayerScreen(
     val guideList = remember { LazyListState() }
     val scope = rememberCoroutineScope()
     val side = overlay && settings.layout == OverlayLayout.SideBySide
-    val visibleChat = remember(fantasyState.chat, settings.swearFilter) {
-        SwearFilter.clean(fantasyState.chat, settings.swearFilter)
+    val visibleChat = remember(fantasyState.chat, settings.swearFilter, settings.chatThreadOnly, gameOnScreen) {
+        SwearFilter.clean(ChatThreads.view(fantasyState.chat, gameOnScreen, settings.chatThreadOnly), settings.swearFilter)
     }
     LaunchedEffect(overlay, gameOnScreen, channel.name, effectiveDelaySec) {
         if (overlay) fantasy.sendWatching(gameOnScreen, channel.name, effectiveDelaySec)
@@ -790,6 +791,10 @@ fun PlayerScreen(
                 fantasy.setDelayOverrideSec(0)
                 menus = emptyList()
             },
+            MenuAction(if (settings.chatThreadOnly) "Chat: this game's thread only (show whole league)" else "Chat: whole league (show this game's thread only)") {
+                fantasy.setChatThreadOnly(!settings.chatThreadOnly)
+                menus = emptyList()
+            },
             MenuAction(if (settings.swearFilter) "Swear filter: On (kid-friendly)" else "Swear filter: Off") {
                 fantasy.setSwearFilter(!settings.swearFilter)
                 menus = emptyList()
@@ -1123,7 +1128,7 @@ fun PlayerScreen(
                             } else {
                                 rawLabel
                             }
-                            fantasy.sendChat(text, kind = kind)
+                            fantasy.sendChat(text, kind = kind, gameId = gameOnScreen)
                         }
                         overlay && activeAlert?.watchGameId != null -> {
                             val watchId = activeAlert!!.watchGameId!!
