@@ -72,7 +72,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `docs/gemini-handoff-dec21` | Docs: Gemini (Antigravity) wrap-up and handoff back to Claude (`docs/NEXT-AGENT.md`) | Gemini (Antigravity) | Open, waiting on Claude review and David's OK to merge |
+| #130 (`feat/sports-page`) | Shield: multi-sport Sports tab (`SportsScreen.kt`, `SportsModel.kt`, `SportsMultiviewScreen.kt`, `core/sports/` + `SportsCoreTests`) | Antigravity | Green CI (`Android TV`), ready for David's review & merge |
 
 ## Gemini (Antigravity) wrap-up — Dec 21, 2026
 
