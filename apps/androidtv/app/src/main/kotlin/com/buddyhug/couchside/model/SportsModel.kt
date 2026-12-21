@@ -95,18 +95,9 @@ object SportsRepository {
         channels: List<MatchableChannel>,
         fantasyState: FantasyState,
     ): List<SportsCardModel> {
-        val allTeams = fantasyState.teams.ifEmpty {
-            fantasyState.matchup?.let { m ->
-                listOf(
-                    com.buddyhug.couchside.core.fantasy.FollowedTeam(
-                        teamKey = m.me.teamId,
-                        leagueId = m.leagueId,
-                        teamId = m.me.teamId,
-                        matchup = m,
-                    ),
-                )
-            }.orEmpty()
-        }
+        val allMatchups = fantasyState.teams
+            .mapNotNull { it.matchup }
+            .ifEmpty { listOfNotNull(fantasyState.matchup) }
 
         return games.map { rawGame ->
             val isNfl = rawGame.league == SportLeague.NFL
@@ -117,11 +108,11 @@ object SportsRepository {
                 rawGame
             }
 
-            val myStarters = if (isNfl) {
+            val myStarters: List<FantasyPlayer> = if (isNfl) {
                 val seen = HashSet<String>()
                 val list = ArrayList<FantasyPlayer>()
-                for (team in allTeams) {
-                    val starters = team.matchup?.me?.startersIn(rawGame.id).orEmpty()
+                for (m in allMatchups) {
+                    val starters = m.me.startersIn(rawGame.id)
                     for (p in starters) {
                         val dedupKey = p.pid ?: "${p.name}|${p.nflTeam}"
                         if (seen.add(dedupKey)) list += p
@@ -132,8 +123,8 @@ object SportsRepository {
                 emptyList()
             }
 
-            val oppStarters = if (isNfl) {
-                fantasyState.matchup?.opponent?.startersIn(rawGame.id).orEmpty()
+            val oppStarters: List<FantasyPlayer> = if (isNfl) {
+                fantasyState.matchup?.opp?.startersIn(rawGame.id).orEmpty()
             } else {
                 emptyList()
             }

@@ -271,12 +271,12 @@ fun SportsScreen(
                                 ),
                                 border = ClickableSurfaceDefaults.border(
                                     border = Border(
-                                        BorderStroke(1.dp, if (selected) Palette.accent else Color(0x22FFFFFF)),
-                                        RoundedCornerShape(999.dp),
+                                        border = BorderStroke(1.dp, if (selected) Palette.accent else Color(0x22FFFFFF)),
+                                        shape = RoundedCornerShape(999.dp),
                                     ),
                                     focusedBorder = Border(
-                                        BorderStroke(2.dp, Palette.accent),
-                                        RoundedCornerShape(999.dp),
+                                        border = BorderStroke(2.dp, Palette.accent),
+                                        shape = RoundedCornerShape(999.dp),
                                     ),
                                 ),
                             ) {
@@ -723,8 +723,8 @@ private fun SportsGameCard(
             focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(if (multiviewSlot != null || isRz) 2.dp else 1.dp, borderColor), shape),
-            focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape),
+            border = Border(border = BorderStroke(if (multiviewSlot != null || isRz) 2.dp else 1.dp, borderColor), shape = shape),
+            focusedBorder = Border(border = BorderStroke(2.5.dp, Color.White), shape = shape),
         ),
     ) {
         Column(
@@ -927,8 +927,8 @@ private fun UpcomingGameCard(
             focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape),
+            border = Border(border = BorderStroke(1.dp, Color(0x22FFFFFF)), shape = shape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = shape),
         ),
     ) {
         Column(
@@ -1149,8 +1149,8 @@ private fun SportsActionPill(
             focusedContentColor = Color.Black,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, if (accent) Palette.accent else Color(0x28FFFFFF)), shape),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape),
+            border = Border(border = BorderStroke(1.dp, if (accent) Palette.accent else Color(0x28FFFFFF)), shape = shape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Palette.accent), shape = shape),
         ),
     ) {
         Text(

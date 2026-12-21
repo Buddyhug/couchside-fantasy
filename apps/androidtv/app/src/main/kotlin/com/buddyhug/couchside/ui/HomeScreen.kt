@@ -256,7 +256,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 TabChip(
                     "Sports",
                     selected = tab == SPORTS,
-                    onSelect = { tab = SPORTS },
+                    onClick = { tab = SPORTS },
                     Modifier.focusRequester(sportsTab).remembersFocus(focus, TAB_SPORTS),
                 )
                 TabChip(
