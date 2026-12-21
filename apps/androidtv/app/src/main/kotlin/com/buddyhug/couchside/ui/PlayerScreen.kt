@@ -188,13 +188,22 @@ fun PlayerScreen(
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
     var multiviewOpen by rememberSaveable { mutableStateOf(false) }
-    var liveMultiviewOpen by rememberSaveable { mutableStateOf(false) }
+    var liveMultiviewOpen by rememberSaveable { mutableStateOf(screen.multiview && channels.size >= 2) }
     var liveMultiviewFocus by rememberSaveable { mutableIntStateOf(0) }
     var liveMultiviewAudio by rememberSaveable { mutableIntStateOf(0) }
     // Saved with the open flag, so a rebuilt screen (rotation, low memory) comes back with its tiles.
     var liveMultiviewSlots by rememberSaveable(
         saver = listSaver<MutableState<List<Int>>, Int>(save = { it.value }, restore = { mutableStateOf(it) }),
-    ) { mutableStateOf(emptyList()) }
+    ) {
+        mutableStateOf(
+            if (screen.multiview && channels.size >= 2) {
+                val cap = source.maxStreams?.takeIf { it > 0 }?.coerceAtMost(4) ?: 4
+                List(minOf(cap, channels.size)) { it }
+            } else {
+                emptyList()
+            },
+        )
+    }
     DisposableEffect(playback) {
         onDispose { playback.release() }
     }
