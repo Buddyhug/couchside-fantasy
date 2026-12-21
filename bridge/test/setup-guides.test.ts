@@ -54,7 +54,7 @@ describe('the Guides check', () => {
     expect(texts(section)).toEqual([
       `ok ${DVR}: 6 live channels in 3 groups.`,
       `ok ${DVR}: its guide lists 15 programs, to ${to('2026-12-22T04:15:00Z')}; 10 about the NFL in the next 7 days, such as:`,
-      `note ${DVR}: 1 of those is on a guide channel missing from the channel list (no channel has its tvg-id).`,
+      `note ${DVR}: 1 of those is on a guide channel missing from the channel list (no channel has its tvg-id or its name).`,
       `note ${DVR}: 2 programs in its guide couldn't be read (no start time or title), and were left out.`,
       `note ${DVR}: 4 mistakes in its guide's XML, such as bare & signs, were read past.`,
     ]);
@@ -74,7 +74,7 @@ describe('the Guides check', () => {
       `ok ${IPTV}: the login works (2 streams at a time).`,
       `ok ${IPTV}: 3 live channels in 2 groups.`,
       `ok ${IPTV}: its guide lists 15 programs, to ${to('2026-12-22T04:15:00Z')}; 10 about the NFL in the next 7 days, such as:`,
-      `note ${IPTV}: 10 of those are on guide channels missing from the channel list (no channel has its tvg-id).`,
+      `note ${IPTV}: 10 of those are on guide channels missing from the channel list (no channel has its tvg-id or its name).`,
     ]);
 
     const refused = await check(XTREAM, sources({ account: () => new Response(fixture('xtream-account-rejected.json')) }));
@@ -135,12 +135,23 @@ describe('the Guides check', () => {
     expect(texts(later).at(-1)).toBe(`problem ${IPTV}: its guide lists 15 programs, to ${to('2026-12-22T04:15:00Z')}, all over already: it may have stopped updating.`);
   });
 
-  it("says when no channel points to the guide, since that's how programs are tied to channels", async () => {
-    const playlist = '#EXTM3U url-tvg="http://dvr.example.com:8089/devices/ANY/guide/xmltv"\n#EXTINF:-1,KBBB Sports 4\nhttp://dvr.example.com/4.1\n';
+  it("says when no channel points to the guide or shares a name with it, since that's how programs are tied to channels", async () => {
+    const playlist = '#EXTM3U url-tvg="http://dvr.example.com:8089/devices/ANY/guide/xmltv"\n#EXTINF:-1,Weather Now\nhttp://dvr.example.com/9.1\n';
     const section = await check({ M3U_URL: PLAYLIST_URL }, sources({ playlist: () => new Response(playlist) }));
     expect(texts(section)).toContain(
-      `note ${DVR}: none of its channels names its guide channel (tvg-id), so programs can't be tied to channels by id.`,
+      `note ${DVR}: none of its channels names its guide channel (tvg-id), and none could be tied to it by name, so programs can't be tied to channels.`,
     );
+  });
+
+  it('says how many channels without a tvg-id were tied to the guide by name', async () => {
+    const playlist = '#EXTM3U url-tvg="http://dvr.example.com:8089/devices/ANY/guide/xmltv"\n#EXTINF:-1,US: KBBB Sports 4 HD\nhttp://dvr.example.com/4.1\n';
+    const section = await check({ M3U_URL: PLAYLIST_URL }, sources({ playlist: () => new Response(playlist) }));
+    expect(texts(section)).toContain(`ok ${DVR}: 1 channel without a matching tvg-id was tied to its guide by name.`);
+  });
+
+  it("says when a source's guide is moved by its .env offset", async () => {
+    const section = await check({ M3U_URL: PLAYLIST_URL, M3U_GUIDE_OFFSET_HOURS: '-1.25' });
+    expect(texts(section)).toContain(`note ${DVR}: its guide's times are moved 1 hour 15 minutes earlier by its .env offset.`);
   });
 
   it('prints names and titles without control characters', async () => {

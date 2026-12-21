@@ -6,6 +6,7 @@
  */
 import { count, dateAndTime, dayAndTime, printable } from '../cli/common.js';
 import type { Config } from '../config.js';
+import { automapGuideIds } from '../epg/automap.js';
 import { aboutTheNfl, onBetween } from '../epg/nfl.js';
 import { guideSources, type GuideSource, type ReadOptions } from '../epg/sources.js';
 import { whyItFailed as why, type GuideChannel, type GuideProgram } from '../epg/types.js';
@@ -74,7 +75,17 @@ async function sourceFindings(source: GuideSource, options: ReadOptions, now: nu
     return findings;
   }
   findings.push(...guideFindings(name, guide, channels, now));
+  if (source.offsetMinutes !== 0) findings.push(note(`${name}: its guide's times are moved ${offsetText(source.offsetMinutes)} by its .env offset.`));
   return findings;
+}
+
+/** "1 hour later", "30 minutes earlier", "1 hour 15 minutes later". */
+export function offsetText(minutes: number): string {
+  const size = Math.abs(minutes);
+  const hours = Math.floor(size / 60);
+  const rest = size % 60;
+  const parts = [hours ? count(hours, 'hour') : '', rest ? count(rest, 'minute') : ''].filter(Boolean);
+  return `${parts.join(' ')} ${minutes > 0 ? 'later' : 'earlier'}`;
 }
 
 function guideFindings(name: string, guide: XmltvRead, channels: GuideChannel[] | undefined, now: number): Finding[] {
@@ -96,14 +107,17 @@ function guideFindings(name: string, guide: XmltvRead, channels: GuideChannel[] 
   }
 
   if (channels && channels.length > 0 && nfl.length > 0) {
-    const guideIds = new Set(channels.flatMap((c) => (c.guideId ? [c.guideId] : [])));
+    const automap = automapGuideIds(channels, guide.channels);
+    const byName = automap.tied.filter((t) => t.by !== 'id-case').length;
+    if (byName > 0) findings.push(ok(`${name}: ${count(byName, 'channel')} without a matching tvg-id ${byName === 1 ? 'was' : 'were'} tied to its guide by name.`));
+    const guideIds = new Set(automap.channels.flatMap((c) => (c.guideId ? [c.guideId] : [])));
     if (guideIds.size === 0) {
-      findings.push(note(`${name}: none of its channels names its guide channel (tvg-id), so programs can't be tied to channels by id.`));
+      findings.push(note(`${name}: none of its channels names its guide channel (tvg-id), and none could be tied to it by name, so programs can't be tied to channels.`));
     } else {
       const missing = nfl.filter((p) => !guideIds.has(p.channel)).length;
       if (missing > 0) {
         const where = count(missing, 'of those is on a guide channel', 'of those are on guide channels');
-        findings.push(note(`${name}: ${where} missing from the channel list (no channel has its tvg-id).`));
+        findings.push(note(`${name}: ${where} missing from the channel list (no channel has its tvg-id or its name).`));
       }
     }
   }

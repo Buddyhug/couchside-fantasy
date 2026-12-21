@@ -235,8 +235,8 @@ const fetchFixtures: Fetch = async (input) => {
 const M3U_CONFIG = { M3U_URL: 'http://dvr.example.com:8089/devices/ANY/channels.m3u' };
 
 describe('LiveGuides', () => {
-  function liveGuides(fetch: Fetch, clock = { at: Date.parse('2026-12-20T13:00:00Z') }) {
-    const { sources } = guideSources(loadConfig(M3U_CONFIG));
+  function liveGuides(fetch: Fetch, clock = { at: Date.parse('2026-12-20T13:00:00Z') }, config: Record<string, string> = M3U_CONFIG) {
+    const { sources } = guideSources(loadConfig(config));
     const warnings: object[] = [];
     let changes = 0;
     const book = new LiveGuides({ sources, fetch, now: () => clock.at, log: { warn: (details) => warnings.push(details) }, onChange: () => changes++ });
@@ -254,6 +254,17 @@ describe('LiveGuides', () => {
     expect(guide!.programs.length).toBeGreaterThan(0);
     expect(guide!.programs.every((p) => Date.parse(p.start) < Date.parse('2026-12-21T05:00:00Z'))).toBe(true);
     expect(changes()).toBe(1);
+  });
+
+  it("ties channels without a usable tvg-id to the guide by name, so their games match", async () => {
+    const { book } = liveGuides(async (input) => {
+      const url = new URL(String(input));
+      return new Response(url.pathname.endsWith('.m3u') ? fixture('playlist-no-ids.m3u') : fixture('sunday.xml'));
+    }, undefined, { ...M3U_CONFIG, XMLTV_URL: 'http://dvr.example.com:8089/guide.xml' });
+    await book.wake();
+    book.idle();
+    const kbbb = book.guides()[0]!.channels.find((c) => c.name === 'US: KBBB Sports 4 FHD');
+    expect(kbbb).toMatchObject({ guideId: 'kbbb.example', guideIdBy: 'name' });
   });
 
   it('reads again only once an hour has gone by', async () => {

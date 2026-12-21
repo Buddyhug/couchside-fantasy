@@ -21,6 +21,7 @@ import { LiveHub, type Cadence } from './live/hub.js';
 import { CrosswalkSource } from './match/crosswalk.js';
 import type { YahooPlayer } from './yahoo/matchup.js';
 import type { GuideBook } from './match/guides.js';
+import type { HomeMarket } from './match/market.js';
 import { DbOverrides, type OverrideStore } from './match/overrides.js';
 import type { DemoLeague } from './replay/demo-league.js';
 import type { RecordedLeagues } from './replay/yahoo-answers.js';
@@ -101,6 +102,8 @@ export type AppDeps = {
   demoLeague?: DemoLeague;
   /** Your sources' channels and guides, for matching games to channels: .env's sources live, or a replay's recorded ones. */
   guides?: GuideBook;
+  /** Your market's channels first among a game's channels (HOME_MARKET, match/market.ts). None: no preference. */
+  homeMarket?: HomeMarket;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -129,6 +132,7 @@ export async function buildBridge({
   recordedYahoo,
   demoLeague,
   guides,
+  homeMarket,
   overrides,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
@@ -407,6 +411,7 @@ export async function buildBridge({
     projections,
     feed,
     guides,
+    ...(homeMarket ? { homeMarket } : {}),
     overrides: overrides ?? new DbOverrides(db, now),
     chat,
     ...(lights ? { onPlay: (play, delaySec) => void lights.notify(play, (delaySec ?? 0) * 1000) } : {}),

@@ -9,9 +9,10 @@
  *   npm run matches -- data/recordings/2026-12-20_08-00.jsonl.br --why
  */
 import { parseArgs } from 'node:util';
+import { homeMarket } from '../match/market.js';
 import { matchReport, recordedDay } from '../match/recorded.js';
 import { openRecording, RecordingFormatError } from '../replay/recording.js';
-import { count, fail } from './common.js';
+import { count, fail, readConfig } from './common.js';
 
 const USAGE = 'Usage: npm run matches -- <recording> [--why]   (--why: say what each pick was scored on)';
 
@@ -39,7 +40,8 @@ if (day.guides.length === 0) {
   fail('This recording has no guides. Record a game day with your sources in .env (bridge/README.md, "Your guides in the recording").');
 }
 
-const report = matchReport(day, { why: asked.why });
+const home = homeMarket(readConfig().guides.homeMarket);
+const report = matchReport(day, home ? { why: asked.why, home } : { why: asked.why });
 console.log(`Matching ${count(report.covered, 'game')} to the channels your sources' guides listed (${day.guides.map((g) => g.sourceId).join(', ')}, in that order):\n`);
 for (const line of report.lines) console.log(line);
 console.log('');

@@ -82,12 +82,10 @@ private fun channelKey(sourceId: String, channelId: String) = "channel:$sourceId
 
 private fun folderKey(sourceId: String, folderId: String) = "folder:$sourceId:$folderId"
 
-/** Opens Search with the keyboard up, and starts loading every channel there is to search. */
+/** Opens the unified Search screen, and starts loading every channel there is to search. */
 internal fun openSearch(navigator: Navigator, model: AppModel) {
     model.prefetchWholeLists()
-    val search = Screen.Search()
-    navigator.push(search)
-    navigator.push(Screen.EnterText(searchEntry(search)))
+    navigator.push(Screen.Search())
 }
 
 private enum class SearchScope(val label: String) {

@@ -142,8 +142,8 @@ fun FantasyHubScreen(
             ),
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 86.dp),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
+            modifier = Modifier.fillMaxSize().padding(top = 86.dp),
+            contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item("hero") {
@@ -171,13 +171,17 @@ fun FantasyHubScreen(
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.2.sp,
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             items(quickGames, key = { "qt:${it.id}" }) { g ->
                                 val yours = matchup?.me?.startersIn(g.id)?.size ?: 0
                                 val shape = RoundedCornerShape(14.dp)
                                 Surface(
                                     onClick = { tuneGame(g.id) },
                                     shape = ClickableSurfaceDefaults.shape(shape),
+                                    scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.03f, pressedScale = 0.98f),
                                     colors = ClickableSurfaceDefaults.colors(
                                         containerColor = if (g.redZone) Palette.hot.copy(alpha = 0.22f) else Color(0x99141B29),
                                         focusedContainerColor = Color.White,
@@ -218,14 +222,19 @@ fun FantasyHubScreen(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         items(HubSection.entries, key = { it.name }) { item ->
                             val selected = section == item
                             Surface(
                                 onClick = { section = item },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+                                scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.04f, pressedScale = 0.98f),
                                 colors = ClickableSurfaceDefaults.colors(
                                     containerColor = if (selected) Palette.accent else Color(0x99121826),
                                     focusedContainerColor = Color.White,
@@ -486,6 +495,7 @@ fun FantasyHubScreen(
                                 Surface(
                                     onClick = {},
                                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+                                    scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
                                     colors = ClickableSurfaceDefaults.colors(
                                         containerColor = Palette.panel.copy(alpha = 0.86f),
                                         focusedContainerColor = Palette.panelFocused,
@@ -813,7 +823,10 @@ private fun FantasyHeroScoreboard(
                 )
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 item("qa-commish") {
                     HubToggleChip(
                         label = if (commishCount > 0) "🏛️ Commissioner's Room ($commishCount)" else "🏛️ Commissioner's Room",
@@ -847,6 +860,7 @@ private fun HubToggleChip(label: String, selected: Boolean, onClick: () -> Unit)
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.04f, pressedScale = 0.98f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) Palette.accent else Color(0xB3141B29),
             focusedContainerColor = Color.White,
@@ -898,6 +912,7 @@ private fun HubPlayerRow(
     Surface(
         onClick = { if (canWatch) onWatch() },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.panel.copy(alpha = 0.86f),
             focusedContainerColor = Palette.panelFocused,
@@ -987,6 +1002,7 @@ private fun HubGameCard(
     Surface(
         onClick = { if (canWatch) onWatch() },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.02f, pressedScale = 0.99f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.panel.copy(alpha = 0.88f),
             focusedContainerColor = Palette.panelFocused,

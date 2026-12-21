@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { EspnLeagueStore, MAX_ESPN_LEAGUES } from '../src/espn/accounts.js';
 import { currentPeriod, EspnLeagues, nflSeason } from '../src/espn/adapter.js';
 import { EspnApiError, EspnFantasyApi, type EspnLeague } from '../src/espn/api.js';
-import { leagueSettings, teamName } from '../src/espn/parse.js';
+import { espnScoringRules, leagueSettings, teamName } from '../src/espn/parse.js';
 import { registerEspnRoutes } from '../src/espn/routes.js';
 import { LiveHub } from '../src/live/hub.js';
-import { scoreProjection } from '../src/projections/sleeper.js';
+import { scoreByRules, scoreProjection } from '../src/projections/sleeper.js';
 import { espnProvider, yahooProvider } from '../src/providers/adapters.js';
 import { Providers } from '../src/providers/registry.js';
 import type { Fetch } from '../src/yahoo/oauth.js';
@@ -155,6 +155,67 @@ describe('ESPN league settings and names', () => {
 
     const jsnEspn = scoreProjection(jsn.stats, settings.receptionPoints, settings.scoringRules)!;
     expect(jsnEspn).toBeCloseTo(23.97, 1);
+  });
+
+  it('maps every D/ST tier ESPN scores, turnovers apart from fumbles, and defensive TDs', () => {
+    const rules = leagueSettings(fixture('league-2018')).scoringRules!;
+    // Points-allowed tiers keep ESPN's edges; 18+ used to be dropped.
+    expect(rules).toMatchObject({
+      pts_allow_0: 10,
+      pts_allow_1_6: 9,
+      pts_allow_7_13: 8,
+      pts_allow_14_17: 6,
+      pts_allow_18_21: 4,
+      pts_allow_22_27: 2,
+      pts_allow_28_34: 1,
+      pts_allow_46p: -2,
+      // Yards-allowed tiers have Sleeper's edges.
+      yds_allow_0_100: 5,
+      yds_allow_100_199: 4,
+      yds_allow_200_299: 3,
+      yds_allow_300_349: 2,
+      yds_allow_350_399: 1,
+      yds_allow_400_449: -2,
+      yds_allow_450_499: -4,
+      yds_allow_500_549: -6,
+      yds_allow_550p: -8,
+      // league-2018 scores TDs by kind (93, 103, 104), not with 94.
+      def_td: 6,
+    });
+    expect(rules).not.toHaveProperty('pts_allow_14_20');
+    // league-2018 doesn't score fumbles (68) or turnovers (73).
+    expect(rules).not.toHaveProperty('fum');
+
+    const league = fixture('league-2018');
+    league.settings!.scoringSettings!.scoringItems = [
+      { statId: 68, points: -1 },
+      { statId: 73, points: -3 },
+      { statId: 94, points: 0, pointsOverrides: { '16': 7 } },
+      { statId: 103, points: 0, pointsOverrides: { '16': 6 } },
+    ];
+    expect(espnScoringRules(league)).toEqual({ fum: -1, def_td: 7 });
+  });
+
+  it("puts a D/ST's projected points allowed in the ESPN league's own tier", () => {
+    const rules = leagueSettings(fixture('league-2018')).scoringRules!;
+    const projections = JSON.parse(
+      readFileSync(new URL('./fixtures/sleeper/projections-2026-15.json', import.meta.url), 'utf8'),
+    ) as Array<{ player?: { position?: string }; stats?: Record<string, number> }>;
+    const def = projections.find((p) => p.player?.position === 'DEF')!;
+    // 13.5 allowed is 7–13 (8), 257 yards is 200–299 (3), then 2.87 sacks, 0.8 INT, 0.6 FR, 0.07 blocks, 0.2 TDs.
+    expect(scoreProjection(def.stats, 1, rules)).toBeCloseTo(8 + 3 + 2.87 + 1.6 + 1.2 + 0.14 + 1.2, 2);
+
+    // Sleeper would say 14–20 for 19 allowed; ESPN's tier is 18–21.
+    expect(scoreByRules({ pts_allow: 19, pts_allow_14_20: 1 }, rules)).toBe(4);
+    expect(scoreByRules({ pts_allow: 17.9, pts_allow_14_20: 1 }, rules)).toBe(6);
+    expect(scoreByRules({ pts_allow: 50, pts_allow_35p: 1 }, rules)).toBe(-2);
+    // A tier the league doesn't score (35–45 here) adds nothing.
+    expect(scoreByRules({ pts_allow: 40, pts_allow_35p: 1 }, rules)).toBe(0);
+  });
+
+  it("leaves a Sleeper league's points-allowed tiers as Sleeper sent them", () => {
+    const rules = { pts_allow_14_20: 1, pts_allow_21_27: 0 };
+    expect(scoreByRules({ pts_allow: 19, pts_allow_14_20: 1 }, rules)).toBe(1);
   });
 
   it('uses the one team name ESPN sends since 2024, else location and nickname', () => {

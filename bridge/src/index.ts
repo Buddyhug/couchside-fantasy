@@ -7,6 +7,7 @@ import { openDb } from './db/index.js';
 import { guideSources } from './epg/sources.js';
 import { EspnGameFeed } from './feed/espn.js';
 import { LiveGuides, type GuideBook } from './match/guides.js';
+import { homeMarket } from './match/market.js';
 import { MemoryOverrides } from './match/overrides.js';
 import { SleeperProjectionSource } from './projections/sleeper.js';
 import { DemoLeague } from './replay/demo-league.js';
@@ -83,6 +84,8 @@ async function openReplay(path: string, signal: AbortSignal, demo: DemoLeague | 
 if (values['demo-league'] && !values.replay) fail('--demo-league plays out over a recorded game day: add --replay FILE.');
 
 const config = readConfig();
+/** HOME_MARKET: its channels come first among a game's (match/market.ts). */
+const market = homeMarket(config.guides.homeMarket);
 const stopReplay = new AbortController();
 const demoLeague = values['demo-league'] ? new DemoLeague() : undefined;
 const replay = values.replay ? await openReplay(values.replay, stopReplay.signal, demoLeague) : undefined;
@@ -111,6 +114,7 @@ const bridge = await buildBridge({
   recordedYahoo: replay?.hasYahoo && !demoLeague ? new RecordedLeagues(replay, replay.matchups) : undefined,
   demoLeague,
   guides: guideBook(),
+  ...(market ? { homeMarket: market } : {}),
   overrides: replay ? new MemoryOverrides() : undefined,
 });
 const { app } = bridge;

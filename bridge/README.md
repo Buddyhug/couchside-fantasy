@@ -113,6 +113,10 @@ M3U_URL=
 XMLTV_URL=
 ```
 
+When a provider's listings run early or late, so a 1:00 PM game shows up at 2:00, set `XTREAM_GUIDE_OFFSET_HOURS` or `M3U_GUIDE_OFFSET_HOURS` (here `-1`; steps of 0.25). The bridge moves that source's programs before matching, recording and checking them, and `npm run check` says the offset is on.
+
+When a game is on several cities' CBS or FOX stations, your own market's come first. `HOME_MARKET` picks it: `new-york` (the New York tri-state area, used when it's empty), `none`, or your own places and call signs, such as `Hartford, WFSB, WTNH`. `npm run matches -- <recording> --why` says "your home market" for those.
+
 Then try them with `npm run check`. Its Guides section says whether the Xtream login works, how many live channels each source has, how far ahead its guide runs, and the first few NFL listings of the coming week. It also notes what would trip matching up, such as listings on guide channels that no channel in the list points to. A big guide can take a few minutes to read; `npm run check -- --no-guides` skips it.
 
 On game day, `npm run record` reads each source when the day starts and again 30 minutes before each kickoff, at least an hour apart. Each time it keeps:
@@ -138,6 +142,17 @@ npm run matches -- data/recordings/2026-12-20_08-00.jsonl.br --why   # what each
 ```
 
 It lists each game the guides covered with its channels, best first (HANDOFF 4.3 has the rules), and for a game without one, the listings that came closest and why they fell short. Check each pick against what was really on. It reads only the recording.
+
+Channels the playlist gives no usable `tvg-id` are tied to the guide by their names first, live and in `npm run matches` alike (`src/epg/automap.ts`); `--why` says "tied to the guide by its name" for those, and `npm run check` counts them.
+
+### Save an ESPN league as a test fixture
+
+```
+npm run espn-sample -- 123456            # or the league's link from ESPN's site
+npm run espn-sample -- 123456 --week 15  # another week; --season 2025 for another season
+```
+
+It reads one ESPN fantasy league the way the bridge does and saves the league and one week's boxscore in `data/espn-samples/`, which git ignores. Only the fields the bridge reads are kept, and every league, team and manager name and manager ID is made up; player names and points stay, as public NFL data. It then reads the saved files like the bridge would and prints the week, the matchups, whether each side's starters add up to ESPN's total, and the field names ESPN sent that the bridge leaves out (names only), so a change in ESPN's answers shows up. Public leagues need nothing; for a private one it sends `ESPN_S2` and `ESPN_SWID` from `.env` after ESPN turns the read down without them. Look the files over before copying them to `test/fixtures/espn/` (test/fixtures/README.md).
 
 ## Watch it live
 

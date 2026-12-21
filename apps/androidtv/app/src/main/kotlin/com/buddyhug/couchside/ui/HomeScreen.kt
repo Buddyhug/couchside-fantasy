@@ -244,15 +244,14 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 TabChip(
                     "Live TV",
                     selected = tab == LIVE_TV,
-                    onSelect = { tab = LIVE_TV },
+                    onClick = { tab = LIVE_TV },
                     Modifier.focusRequester(liveTab).remembersFocus(focus, TAB_LIVE),
                 )
                 TabChip(
                     "TV Guide",
                     selected = false,
-                    onSelect = { openTopGuide() },
+                    onClick = { openTopGuide() },
                     Modifier.focusRequester(guideTab).remembersFocus(focus, TAB_GUIDE),
-                    selectOnFocus = false,
                 )
                 TabChip(
                     "Sports",
@@ -263,19 +262,19 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 TabChip(
                     "Movies",
                     selected = tab == MOVIES,
-                    onSelect = { tab = MOVIES },
+                    onClick = { tab = MOVIES },
                     Modifier.focusRequester(moviesTab).remembersFocus(focus, TAB_MOVIES),
                 )
                 TabChip(
                     "Shows",
                     selected = tab == SHOWS,
-                    onSelect = { tab = SHOWS },
+                    onClick = { tab = SHOWS },
                     Modifier.focusRequester(showsTab).remembersFocus(focus, TAB_SHOWS),
                 )
                 TabChip(
                     "Fantasy",
                     selected = tab == FANTASY,
-                    onSelect = { tab = FANTASY },
+                    onClick = { tab = FANTASY },
                     Modifier.focusRequester(fantasyTab).remembersFocus(focus, TAB_FANTASY),
                 )
                 NavSearchButton(
@@ -346,56 +345,46 @@ private fun TopBrandMark() {
     }
 }
 
-/** A tab inside the frosted glass navbar: crisp white pill when active, clear glass when inactive. */
+/**
+ * A tab inside the frosted glass navbar (OK to select):
+ * - Current active tab: solid white pill (stays solid while you slide across other tabs)
+ * - Focused while sliding: crisp glowing outline (white on inactive tabs, neon accent on active tab)
+ */
 @Composable
 private fun TabChip(
     label: String,
     selected: Boolean,
-    onSelect: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    selectOnFocus: Boolean = true,
 ) {
-    var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(999.dp)
-    val container = when {
-        selected -> Color.White
-        focused -> Color(0x30FFFFFF)
-        else -> Color.Transparent
-    }
-    val content = if (selected) Color(0xFF0A0D14) else Color(0xEBFFFFFF)
-    val border = when {
-        focused && selected -> Border(BorderStroke(2.dp, Color(0x993CF0A0)), shape = shape)
-        focused -> Border(BorderStroke(1.5.dp, Color(0xCCFFFFFF)), shape = shape)
-        else -> Border.None
-    }
     Surface(
-        onClick = onSelect,
-        modifier = modifier.onFocusChanged {
-            focused = it.isFocused
-            if (it.isFocused && selectOnFocus) onSelect()
-        },
+        onClick = onClick,
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = container,
-            contentColor = content,
-            focusedContainerColor = container,
-            focusedContentColor = content,
-            pressedContainerColor = container,
-            pressedContentColor = content,
+            containerColor = if (selected) Color.White else Color.Transparent,
+            contentColor = if (selected) Color(0xFF0A0D14) else Color(0xD8FFFFFF),
+            focusedContainerColor = if (selected) Color.White else Color(0x24FFFFFF),
+            focusedContentColor = if (selected) Color(0xFF0A0D14) else Color.White,
+            pressedContainerColor = Color.White,
+            pressedContentColor = Color(0xFF0A0D14),
         ),
         scale = ClickableSurfaceDefaults.scale(
             scale = 1f,
-            focusedScale = 1.03f,
-            pressedScale = 0.99f,
+            focusedScale = 1.04f,
+            pressedScale = 0.98f,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = border,
-            focusedBorder = border,
+            border = Border.None,
+            focusedBorder = Border(
+                BorderStroke(2.dp, if (selected) Palette.accent else Color.White),
+                shape = shape,
+            ),
         ),
     ) {
         Text(
             label,
-            color = content,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
@@ -403,29 +392,27 @@ private fun TabChip(
     }
 }
 
-/** Compact magnifying glass icon button at the right end of the nav capsule. */
+/** Compact magnifying glass icon button at the right end of the nav capsule (outline cursor on focus). */
 @Composable
 private fun NavSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
     val shape = CircleShape
-    val container = if (focused) Color.White else Color.Transparent
-    val iconColor = if (focused) Color(0xFF0A0D14) else Color(0xEBFFFFFF)
+    val iconColor = Color(0xEBFFFFFF)
     Surface(
         onClick = onClick,
-        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = container,
+            containerColor = Color.Transparent,
             contentColor = iconColor,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF0A0D14),
+            focusedContainerColor = Color(0x28FFFFFF),
+            focusedContentColor = Color.White,
             pressedContainerColor = Color.White,
             pressedContentColor = Color(0xFF0A0D14),
         ),
         scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.08f, pressedScale = 0.98f),
         border = ClickableSurfaceDefaults.border(
             border = Border.None,
-            focusedBorder = Border(BorderStroke(2.dp, Color(0x993CF0A0)), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
         ),
     ) {
         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
@@ -442,38 +429,38 @@ private fun NavSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
-/** Chillio-style top-right circular settings/sources button. */
+/** Chillio-style top-right circular settings button (solid white when active, crisp outline when focused). */
 @Composable
-private fun NavSettingsButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
+private fun NavSettingsButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val shape = CircleShape
-    val container = when {
-        selected || focused -> Color.White
-        else -> Color(0x661A202C)
-    }
-    val fg = if (selected || focused) Color(0xFF0A0D14) else Color(0xEBFFFFFF)
     Surface(
         onClick = onClick,
-        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = container,
-            contentColor = fg,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF0A0D14),
+            containerColor = if (selected) Color.White else Color(0x661A202C),
+            contentColor = if (selected) Color(0xFF0A0D14) else Color(0xEBFFFFFF),
+            focusedContainerColor = if (selected) Color.White else Color(0x28FFFFFF),
+            focusedContentColor = if (selected) Color(0xFF0A0D14) else Color.White,
             pressedContainerColor = Color.White,
             pressedContentColor = Color(0xFF0A0D14),
         ),
         scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.08f, pressedScale = 0.98f),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color(0x38FFFFFF)), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color(0x993CF0A0)), shape = shape),
+            focusedBorder = Border(
+                BorderStroke(2.dp, if (selected) Palette.accent else Color.White),
+                shape = shape,
+            ),
         ),
     ) {
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
             Text(
                 "⚙",
-                color = fg,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )

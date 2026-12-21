@@ -13,7 +13,12 @@ export type GuideChannel = {
   group?: string;
   /** The channel's id in the XMLTV guide (tvg-id, or Xtream's epg_channel_id). */
   guideId?: string;
+  /** Set when the bridge found guideId itself, from the guide's channel names (epg/automap.ts), rather than the source giving it. */
+  guideIdBy?: GuideIdBy;
 };
+
+/** How the bridge found a channel's guide id: its id in other letter case, its name, or a close name. */
+export type GuideIdBy = 'id-case' | 'name' | 'similar-name';
 
 export type GuideProgram = {
   /** The channel's id in the XMLTV guide. */

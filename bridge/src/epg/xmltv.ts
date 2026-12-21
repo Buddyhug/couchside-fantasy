@@ -34,9 +34,10 @@ type Draft = {
 /**
  * Reads an XMLTV guide as it arrives, keeping only the programs `keep` wants, so a guide
  * of hundreds of megabytes never has to fit in memory. Bad XML, common in IPTV guides,
- * is read past rather than given up on.
+ * is read past rather than given up on. `offsetMinutes` moves every program by that much,
+ * before `keep` sees it, for a provider whose listings run early or late.
  */
-export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: GuideProgram) => boolean): Promise<XmltvRead> {
+export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: GuideProgram) => boolean, offsetMinutes = 0): Promise<XmltvRead> {
   const parser = new SaxesParser({ position: false });
   let xmlErrors = 0;
   parser.on('error', () => {
@@ -89,7 +90,7 @@ export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: G
       }
     } else if (tag.name === 'programme' && draft && stack.length === 1) {
       seen++;
-      const program = finish(draft);
+      const program = finish(draft, offsetMinutes);
       draft = undefined;
       if (!program) unreadable++;
       else {
@@ -142,15 +143,20 @@ async function* escapeAmpersands(chunks: AsyncIterable<string>, escaped: () => v
   if (held) yield escape(held);
 }
 
-function finish(draft: Draft): GuideProgram | undefined {
+function finish(draft: Draft, offsetMinutes: number): GuideProgram | undefined {
   const channel = tidy(draft.channel);
   if (!channel || !draft.start || !draft.title) return undefined;
-  const program: GuideProgram = { channel, start: draft.start, title: draft.title };
-  if (draft.stop && draft.stop > draft.start) program.stop = draft.stop;
+  const program: GuideProgram = { channel, start: moved(draft.start, offsetMinutes), title: draft.title };
+  if (draft.stop && draft.stop > draft.start) program.stop = moved(draft.stop, offsetMinutes);
   if (draft.subTitle) program.subTitle = draft.subTitle;
   if (draft.desc) program.desc = draft.desc;
   if (draft.categories.length > 0) program.categories = draft.categories;
   return program;
+}
+
+/** An ISO-8601 UTC time moved by some minutes (a source's guide offset). */
+function moved(iso: string, minutes: number): string {
+  return minutes === 0 ? iso : new Date(Date.parse(iso) + minutes * 60_000).toISOString();
 }
 
 const XMLTV_TIME = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*(?:([+-])(\d{2}):?(\d{2})|Z|UTC|GMT)?$/i;

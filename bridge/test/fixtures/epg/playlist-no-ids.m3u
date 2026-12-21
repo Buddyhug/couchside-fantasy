@@ -1,0 +1,19 @@
+#EXTM3U
+
+#EXTINF:-1 tvg-chno="104" group-title="USA | Locals",US: KBBB Sports 4 FHD
+http://iptv.example.com/live/made-up-user/made-up-pass/104.ts
+
+#EXTINF:-1 tvg-chno="102" tvg-id="WAAA.EXAMPLE" group-title="USA | Locals",USA | WAAA Hometown 2 HD
+http://iptv.example.com/live/made-up-user/made-up-pass/102.ts
+
+#EXTINF:-1 tvg-chno="103" group-title="USA | Locals",WAAA Hometown 3 HD
+http://iptv.example.com/live/made-up-user/made-up-pass/103.ts
+
+#EXTINF:-1 tvg-chno="607" tvg-id="biggame.old" group-title="USA | Sports",Big Game Network USA (Backup)
+http://iptv.example.com/live/made-up-user/made-up-pass/607.ts
+
+#EXTINF:-1 tvg-chno="700" group-title="USA | Sports",NFL Red Zone 4K
+http://iptv.example.com/live/made-up-user/made-up-pass/700.ts
+
+#EXTINF:-1 tvg-chno="801" group-title="USA | News",Hometown News 24 West
+http://iptv.example.com/live/made-up-user/made-up-pass/801.ts
