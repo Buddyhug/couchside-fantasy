@@ -1,0 +1,430 @@
+{
+  "t": "sports",
+  "v": 1,
+  "league": "nba",
+  "label": "NBA",
+  "games": [
+    {
+      "id": "401910159",
+      "league": "nba",
+      "start": "2026-12-22T00:00:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 7:00 PM EST",
+      "home": {
+        "id": "30",
+        "abbr": "CHA",
+        "name": "Hornets",
+        "displayName": "Charlotte Hornets",
+        "score": 0,
+        "location": "Charlotte",
+        "record": "9-18",
+        "color": "008ca8"
+      },
+      "away": {
+        "id": "20",
+        "abbr": "PHI",
+        "name": "76ers",
+        "displayName": "Philadelphia 76ers",
+        "score": 0,
+        "location": "Philadelphia",
+        "record": "19-9",
+        "color": "1d428a"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        }
+      ]
+    },
+    {
+      "id": "401910160",
+      "league": "nba",
+      "start": "2026-12-22T00:00:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 7:00 PM EST",
+      "home": {
+        "id": "5",
+        "abbr": "CLE",
+        "name": "Cavaliers",
+        "displayName": "Cleveland Cavaliers",
+        "score": 0,
+        "location": "Cleveland",
+        "record": "12-17",
+        "color": "860038"
+      },
+      "away": {
+        "id": "18",
+        "abbr": "NY",
+        "name": "Knicks",
+        "displayName": "New York Knicks",
+        "score": 0,
+        "location": "New York",
+        "record": "15-13",
+        "color": "1d428a"
+      },
+      "broadcasts": [
+        {
+          "name": "NBCSN",
+          "market": "national"
+        }
+      ]
+    },
+    {
+      "id": "401910161",
+      "league": "nba",
+      "start": "2026-12-22T00:00:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 7:00 PM EST",
+      "home": {
+        "id": "19",
+        "abbr": "ORL",
+        "name": "Magic",
+        "displayName": "Orlando Magic",
+        "score": 0,
+        "location": "Orlando",
+        "record": "14-13",
+        "color": "0150b5"
+      },
+      "away": {
+        "id": "23",
+        "abbr": "SAC",
+        "name": "Kings",
+        "displayName": "Sacramento Kings",
+        "score": 0,
+        "location": "Sacramento",
+        "record": "4-23",
+        "color": "5a2d81"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        }
+      ]
+    },
+    {
+      "id": "401910162",
+      "league": "nba",
+      "start": "2026-12-22T00:30:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 7:30 PM EST",
+      "home": {
+        "id": "17",
+        "abbr": "BKN",
+        "name": "Nets",
+        "displayName": "Brooklyn Nets",
+        "score": 0,
+        "location": "Brooklyn",
+        "record": "10-18",
+        "color": "000000"
+      },
+      "away": {
+        "id": "22",
+        "abbr": "POR",
+        "name": "Trail Blazers",
+        "displayName": "Portland Trail Blazers",
+        "score": 0,
+        "location": "Portland",
+        "record": "17-11",
+        "color": "e03a3e"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        },
+        {
+          "name": "KUNP 16",
+          "market": "away"
+        },
+        {
+          "name": "BlazerVision",
+          "market": "away"
+        },
+        {
+          "name": "DAZN (YES)",
+          "market": "home"
+        }
+      ]
+    },
+    {
+      "id": "401910163",
+      "league": "nba",
+      "start": "2026-12-22T00:30:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 7:30 PM EST",
+      "home": {
+        "id": "14",
+        "abbr": "MIA",
+        "name": "Heat",
+        "displayName": "Miami Heat",
+        "score": 0,
+        "location": "Miami",
+        "record": "19-9",
+        "color": "98002e"
+      },
+      "away": {
+        "id": "4",
+        "abbr": "CHI",
+        "name": "Bulls",
+        "displayName": "Chicago Bulls",
+        "score": 0,
+        "location": "Chicago",
+        "record": "12-16",
+        "color": "ce1141"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        }
+      ]
+    },
+    {
+      "id": "401910164",
+      "league": "nba",
+      "start": "2026-12-22T01:00:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 8:00 PM EST",
+      "home": {
+        "id": "16",
+        "abbr": "MIN",
+        "name": "Timberwolves",
+        "displayName": "Minnesota Timberwolves",
+        "score": 0,
+        "location": "Minnesota",
+        "record": "20-9",
+        "color": "266092"
+      },
+      "away": {
+        "id": "21",
+        "abbr": "PHX",
+        "name": "Suns",
+        "displayName": "Phoenix Suns",
+        "score": 0,
+        "location": "Phoenix",
+        "record": "14-14",
+        "color": "29127a"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        },
+        {
+          "name": "Suns Live",
+          "market": "away"
+        },
+        {
+          "name": "Arizona's Family CBS5",
+          "market": "away"
+        },
+        {
+          "name": "KPHE",
+          "market": "home"
+        },
+        {
+          "name": "KPHO",
+          "market": "home"
+        }
+      ]
+    },
+    {
+      "id": "401910165",
+      "league": "nba",
+      "start": "2026-12-22T01:00:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 8:00 PM EST",
+      "home": {
+        "id": "3",
+        "abbr": "NO",
+        "name": "Pelicans",
+        "displayName": "New Orleans Pelicans",
+        "score": 0,
+        "location": "New Orleans",
+        "record": "8-22",
+        "color": "0a2240"
+      },
+      "away": {
+        "id": "29",
+        "abbr": "MEM",
+        "name": "Grizzlies",
+        "displayName": "Memphis Grizzlies",
+        "score": 0,
+        "location": "Memphis",
+        "record": "19-11",
+        "color": "5d76a9"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        },
+        {
+          "name": "DAZN MEM",
+          "market": "away"
+        },
+        {
+          "name": "GCSEN",
+          "market": "home"
+        },
+        {
+          "name": "Pelicans.com",
+          "market": "home"
+        }
+      ]
+    },
+    {
+      "id": "401910166",
+      "league": "nba",
+      "start": "2026-12-22T01:00:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 8:00 PM EST",
+      "home": {
+        "id": "24",
+        "abbr": "SA",
+        "name": "Spurs",
+        "displayName": "San Antonio Spurs",
+        "score": 0,
+        "location": "San Antonio",
+        "record": "24-6",
+        "color": "000000"
+      },
+      "away": {
+        "id": "15",
+        "abbr": "MIL",
+        "name": "Bucks",
+        "displayName": "Milwaukee Bucks",
+        "score": 0,
+        "location": "Milwaukee",
+        "record": "5-25",
+        "color": "00471b"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        },
+        {
+          "name": "MyMi",
+          "market": "away"
+        },
+        {
+          "name": "Bucks App",
+          "market": "away"
+        },
+        {
+          "name": "DAZN SAS",
+          "market": "home"
+        }
+      ]
+    },
+    {
+      "id": "401910167",
+      "league": "nba",
+      "start": "2026-12-22T03:00:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 10:00 PM EST",
+      "home": {
+        "id": "13",
+        "abbr": "LAL",
+        "name": "Lakers",
+        "displayName": "Los Angeles Lakers",
+        "score": 0,
+        "location": "Los Angeles",
+        "record": "22-6",
+        "color": "552583"
+      },
+      "away": {
+        "id": "11",
+        "abbr": "IND",
+        "name": "Pacers",
+        "displayName": "Indiana Pacers",
+        "score": 0,
+        "location": "Indiana",
+        "record": "12-16",
+        "color": "0c2340"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA TV",
+          "market": "national"
+        },
+        {
+          "name": "Spectrum Sports Net",
+          "market": "home"
+        },
+        {
+          "name": "Spectrum Sports Net +",
+          "market": "home"
+        },
+        {
+          "name": "DAZN IND",
+          "market": "away"
+        }
+      ]
+    },
+    {
+      "id": "401910168",
+      "league": "nba",
+      "start": "2026-12-22T03:30:00.000Z",
+      "status": "pre",
+      "detail": "12/21 - 10:30 PM EST",
+      "home": {
+        "id": "12",
+        "abbr": "LAC",
+        "name": "Clippers",
+        "displayName": "LA Clippers",
+        "score": 0,
+        "location": "LA",
+        "record": "5-22",
+        "color": "12173f"
+      },
+      "away": {
+        "id": "7",
+        "abbr": "DEN",
+        "name": "Nuggets",
+        "displayName": "Denver Nuggets",
+        "score": 0,
+        "location": "Denver",
+        "record": "14-12",
+        "color": "0e2240"
+      },
+      "broadcasts": [
+        {
+          "name": "NBA League Pass",
+          "market": "away"
+        },
+        {
+          "name": "ClipperVision",
+          "market": "home"
+        }
+      ]
+    }
+  ],
+  "updatedAt": "2026-12-21T19:05:00.000Z",
+  "staleSince": null,
+  "matches": [
+    {
+      "gameId": "401910160",
+      "sourceId": "iptv",
+      "channelId": "m",
+      "channelName": "US: MSG 4K",
+      "confidence": 1,
+      "isManual": false,
+      "channelNumber": 210,
+      "quality": "uhd"
+    },
+    {
+      "gameId": "401910160",
+      "sourceId": "iptv",
+      "channelId": "n",
+      "channelName": "US: NBCSN HD",
+      "confidence": 0.35,
+      "isManual": false,
+      "channelNumber": 206,
+      "quality": "hd"
+    }
+  ]
+}

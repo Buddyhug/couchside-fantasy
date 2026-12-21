@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { aboutSports } from '../src/epg/sports.js';
 import type { GuideChannel, GuideProgram } from '../src/epg/types.js';
@@ -11,6 +11,7 @@ import { SportsBoard } from '../src/sports/board.js';
 import { normalizeSportsScoreboard } from '../src/sports/espn.js';
 import type { SportsLeagueId } from '../src/sports/leagues.js';
 import type { SportsGame } from '../src/sports/types.js';
+import { sportsMessage } from '../src/ws/messages.js';
 
 /** Real games from ESPN on Dec 21 2026 (test/fixtures/sports/README.md); channels and guides below are made up. */
 function games(file: string, league: SportsLeagueId): SportsGame[] {
@@ -283,5 +284,29 @@ describe('SportsBoard channel matches', () => {
     expect(board.state().find((s) => s.league === 'nhl')!.matches.map((m) => m.channelName)).toEqual(['One']);
     expect(warned).toEqual(["a league's games couldn't be matched to channels"]);
     board.close();
+  });
+});
+
+/**
+ * The `sports` messages the bridge sends for the real Dec 21 games, with channels from a
+ * made-up guide. The Shield's tests decode the same files (apps/androidtv core), which keeps
+ * both sides of the protocol in step. After a deliberate change, run `UPDATE_FIXTURES=1 npm test`.
+ */
+describe('sports messages the TV apps read', () => {
+  const write = (name: string, body: object) => {
+    const url = new URL(`./fixtures/protocol/${name}`, import.meta.url);
+    if (process.env.UPDATE_FIXTURES) writeFileSync(url, `${JSON.stringify(body, null, 2)}\n`);
+    expect(body).toEqual(JSON.parse(readFileSync(url, 'utf8')));
+  };
+
+  it('writes an NBA evening with channels, and a college football afternoon going stale', () => {
+    const g = guide(
+      [channel('n', 'US: NBCSN HD', { number: '206' }), channel('m', 'US: MSG 4K', { group: 'USA | Sports', number: '210' })],
+      [program('m', 'NBA Basketball', TIP, 2.5, { subTitle: 'New York Knicks at Cleveland Cavaliers', categories: ['Basketball'] })],
+    );
+    const nba = JSON.parse(sportsMessage({ league: 'nba', label: 'NBA', games: NBA, updatedAt: '2026-12-21T19:05:00.000Z', staleSince: null, matches: matchSportsGames(NBA, [g], NEW_YORK) }));
+    expect(nba.matches.map((m: ChannelMatch) => m.channelName)).toEqual(['US: MSG 4K', 'US: NBCSN HD']);
+    write('sports-nba.json', nba);
+    write('sports-ncaaf.json', JSON.parse(sportsMessage({ league: 'ncaaf', label: 'College Football', games: NCAAF, updatedAt: '2026-12-21T19:05:00.000Z', staleSince: '2026-12-21T19:03:30.000Z', matches: [] })));
   });
 });
