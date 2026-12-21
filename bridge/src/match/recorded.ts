@@ -10,6 +10,7 @@ import { ESPN_SCOREBOARD_SOURCE, normalizeEspnScoreboard } from '../feed/espn.js
 import type { Game } from '../feed/types.js';
 import { isAnswer, type RecordingEntry, type RecordingHeader } from '../replay/recording.js';
 import { AFTER_KICKOFF_MS, BEFORE_KICKOFF_MS, candidatesFor, matchChannels, type SourceGuide } from './channels.js';
+import type { HomeMarket } from './market.js';
 
 export type RecordedDay = {
   /** Every game the scoreboard showed, as last seen, by kickoff. */
@@ -103,7 +104,7 @@ const MORE_SHOWN = 3;
  * Each game the guides cover, with its channels, best first; for a game without any, the
  * listings that came closest and why they fell short. Provider text goes through printable().
  */
-export function matchReport(day: RecordedDay, options: { why?: boolean } = {}): MatchReport {
+export function matchReport(day: RecordedDay, options: { why?: boolean; home?: HomeMarket } = {}): MatchReport {
   const lines: string[] = [];
   const { covered } = day;
   // A game is covered when the time the matcher looks at around its kickoff overlaps the guides' time.
@@ -114,8 +115,8 @@ export function matchReport(day: RecordedDay, options: { why?: boolean } = {}): 
   let matched = 0;
   for (const game of inside) {
     lines.push(`${dayAndTime(Date.parse(game.kickoff))}  ${game.away.abbr} @ ${game.home.abbr}`);
-    const matches = matchChannels([game], day.guides);
-    const candidates = candidatesFor(game, day.guides);
+    const matches = matchChannels([game], day.guides, [], options.home);
+    const candidates = candidatesFor(game, day.guides, options.home);
     if (matches.length > 0) {
       matched++;
       matches.slice(0, 1 + MORE_SHOWN).forEach((m, i) => {

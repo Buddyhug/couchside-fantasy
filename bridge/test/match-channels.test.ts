@@ -5,7 +5,7 @@ import { readM3u } from '../src/epg/m3u.js';
 import type { GuideChannel, GuideProgram } from '../src/epg/types.js';
 import { readXmltv } from '../src/epg/xmltv.js';
 import type { Game } from '../src/feed/types.js';
-import { candidatesFor, matchChannels, qualityOf, type SourceGuide } from '../src/match/channels.js';
+import { candidatesFor, matchChannels, qualityOf, streamRank, type SourceGuide } from '../src/match/channels.js';
 import { NFL_TEAMS } from '../src/match/teams.js';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/epg/${name}`, import.meta.url), 'utf8');
@@ -164,8 +164,8 @@ describe('matchChannels', () => {
       1,
     );
     const order = (overrides = []) => matchChannels([BUF_NYJ], [dvr, iptv], overrides).map((m) => `${m.sourceId} ${m.channelName}${m.isManual ? ' (picked)' : ''}`);
-    // Each source's best: higher priority first, then UHD, HD, SD and unsaid.
-    expect(order()).toEqual(['iptv Sports 1 4K', 'iptv Sports 1 SD', 'iptv Sports 1', 'm3u KBBB Sports 4']);
+    // Each source's best: higher priority first, then UHD, HD, unsaid (most providers' are HD) and SD.
+    expect(order()).toEqual(['iptv Sports 1 4K', 'iptv Sports 1', 'iptv Sports 1 SD', 'm3u KBBB Sports 4']);
 
     const picked = matchChannels([BUF_NYJ], [dvr, iptv], [{ gameId: 'g1', sourceId: 'm3u', channelId: 'redzone.example' }]);
     expect(picked[0]).toEqual({ gameId: 'g1', sourceId: 'm3u', channelId: 'redzone.example', channelName: 'NFL RedZone', confidence: 1, isManual: true });
@@ -179,6 +179,26 @@ describe('matchChannels', () => {
     // A pick is for its own game only.
     const two = matchChannels([CIN_PIT, BUF_NYJ], [dvr], [{ gameId: 'g1', sourceId: 'm3u', channelId: '6070' }]);
     expect(two.map((m) => `${m.gameId} ${m.channelName}${m.isManual ? ' (picked)' : ''}`)).toEqual(['g2 WAAA Hometown 2', 'g1 Big Game Network HD (picked)', 'g1 KBBB Sports 4']);
+  });
+
+  it('ranks streams by what their names promise: 4K, FHD, HD, unsaid, SD; 60 fps ahead, spare copies behind', () => {
+    const names = ['Sports 1 SD', 'Sports 1 (Backup) FHD', 'Sports 1', 'Sports 1 HD', 'Sports 1 FHD', 'Sports 1 720p 60fps', 'Sports 1 HD', 'Sports 1 UHD', 'Sports 1 1080p'];
+    const iptv = guide(
+      names.map((name, i) => channel(String(i), name)),
+      [program('NFL Football', { subTitle: 'Bills at Jets', categories: ['Football'] })],
+    );
+    expect(matchChannels([BUF_NYJ], [iptv]).map((m) => m.channelName)).toEqual([
+      'Sports 1 UHD',
+      'Sports 1 1080p',
+      'Sports 1 FHD',
+      'Sports 1 (Backup) FHD',
+      'Sports 1 720p 60fps',
+      'Sports 1 HD',
+      'Sports 1 HD',
+      'Sports 1',
+      'Sports 1 SD',
+    ]);
+    expect(streamRank('Sports 1 UHD')).toBeLessThan(streamRank('Sports 1 FHD'));
   });
 
   it('puts the better score first within a source and quality', () => {

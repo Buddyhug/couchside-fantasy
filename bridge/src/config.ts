@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { espnS2Schema, swidSchema, type EspnCookies } from './espn/cookies.js';
+import { homeMarketProblem } from './match/market.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -21,6 +22,14 @@ const sourceUrl = z.string().refine((value) => {
   const { protocol } = new URL(value);
   return protocol === 'http:' || protocol === 'https:';
 }, 'must be an http:// or https:// link');
+
+/** Hours to move a source's guide by, for providers whose listings run early or late: -12 to 12, in steps of 15 minutes. */
+const guideOffset = z.coerce
+  .number({ message: 'must be a number of hours, such as -1 or 0.5' })
+  .min(-12, 'must be between -12 and 12 hours')
+  .max(12, 'must be between -12 and 12 hours')
+  .refine((hours) => Number.isInteger(hours * 4), 'must be in steps of 15 minutes (0.25 hours)')
+  .default(0);
 
 const encryptionKey = z
   .string()
@@ -60,6 +69,15 @@ export const envSchema = z.object({
   XTREAM_PASSWORD: z.string().optional(),
   M3U_URL: sourceUrl.optional(),
   XMLTV_URL: sourceUrl.optional(),
+  XTREAM_GUIDE_OFFSET_HOURS: guideOffset,
+  M3U_GUIDE_OFFSET_HOURS: guideOffset,
+  HOME_MARKET: z
+    .string()
+    .superRefine((value, ctx) => {
+      const problem = homeMarketProblem(value);
+      if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    })
+    .optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -100,6 +118,10 @@ export type Config = {
     xtream: { server: string | undefined; username: string | undefined; password: string | undefined };
     m3uUrl: string | undefined;
     xmltvUrl: string | undefined;
+    /** Minutes to move each source's guide by (XTREAM_GUIDE_OFFSET_HOURS, M3U_GUIDE_OFFSET_HOURS): 0 leaves it as it is. */
+    offsetMinutes: { xtream: number; m3u: number };
+    /** HOME_MARKET as written: a preset ("new-york"), "none", or words and call signs. Unset means the default market (match/market.ts). */
+    homeMarket: string | undefined;
   };
   sessionSecret: string | undefined;
   apns: {
@@ -165,6 +187,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       xtream: { server: e.XTREAM_SERVER, username: e.XTREAM_USERNAME, password: e.XTREAM_PASSWORD },
       m3uUrl: e.M3U_URL,
       xmltvUrl: e.XMLTV_URL,
+      offsetMinutes: { xtream: e.XTREAM_GUIDE_OFFSET_HOURS * 60, m3u: e.M3U_GUIDE_OFFSET_HOURS * 60 },
+      homeMarket: e.HOME_MARKET,
     },
     sessionSecret: e.SESSION_SECRET,
     apns: {
