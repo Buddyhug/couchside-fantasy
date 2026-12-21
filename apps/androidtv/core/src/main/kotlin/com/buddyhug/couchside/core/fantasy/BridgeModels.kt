@@ -66,6 +66,10 @@ data class Game(
     val redZone: Boolean = false,
     val homeScore: Int = 0,
     val awayScore: Int = 0,
+    /** The betting line before kickoff, like "KC -2.5". Shown only when [BridgeSettings.showLines] is on. */
+    val line: String? = null,
+    /** The over/under total before kickoff. */
+    val overUnder: Double? = null,
     /** Set on this TV, never by the bridge: a team in this game is on the spoiler-hide list ([TeamSpoilers]), so the score reads "–". */
     @kotlinx.serialization.Transient val scoreHidden: Boolean = false,
 ) {

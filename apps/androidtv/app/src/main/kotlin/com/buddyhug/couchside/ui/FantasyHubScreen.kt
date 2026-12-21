@@ -664,6 +664,7 @@ fun FantasyHubScreen(
                                             myStarters = myCount,
                                             oppStarters = oppCount,
                                             canWatch = canWatch,
+                                            showLines = fantasy.settings.showLines,
                                             onWatch = { tuneGame(g.id) },
                                         )
                                     }
@@ -1047,6 +1048,7 @@ private fun HubGameCard(
     myStarters: Int,
     oppStarters: Int,
     canWatch: Boolean,
+    showLines: Boolean,
     onWatch: () -> Unit,
 ) {
     Surface(
@@ -1092,6 +1094,9 @@ private fun HubGameCard(
                 Text("${game.away.abbr}  ${game.awayScoreText}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("@", color = Palette.dim, fontSize = 14.sp)
                 Text("${game.homeScoreText}  ${game.home.abbr}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+            if (showLines) {
+                FantasyText.lineText(game)?.let { Text(it, color = Palette.mute, fontSize = 12.sp) }
             }
             if (myStarters > 0 || oppStarters > 0) {
                 Text(

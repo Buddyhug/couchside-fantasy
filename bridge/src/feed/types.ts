@@ -28,6 +28,10 @@ export type Game = {
   redZone: boolean;
   homeScore: number;
   awayScore: number;
+  /** The betting line before kickoff, as ESPN words it: "KC -2.5" (the favorite and the spread). Pre-game only; shown only if the viewer turns lines on. */
+  line?: string;
+  /** The over/under total before kickoff, like 47.5. */
+  overUnder?: number;
 };
 
 /** A source of live NFL game state (HANDOFF 4.1). ESPN's scoreboard is the first adapter. */

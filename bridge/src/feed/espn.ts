@@ -54,6 +54,11 @@ const event = z.object({
         competitors: z.array(competitor),
         status,
         situation: situation.optional(),
+        // The sportsbook line ESPN shows before kickoff. Every field is optional: it's a bonus, never a reason to skip a game.
+        odds: z
+          .array(z.object({ details: z.string().optional(), overUnder: z.number().optional() }))
+          .optional()
+          .catch(undefined),
       }),
     )
     .min(1),
@@ -108,6 +113,14 @@ function toGame(e: EspnEvent, boardWeek: number | undefined): Game | null {
     homeScore: home.score,
     awayScore: away.score,
   };
+
+  // The line, only while the game hasn't started: once it's on, the score matters.
+  const odds = c.odds?.[0];
+  if (gameStatus === 'pre' && odds) {
+    const line = odds.details?.trim();
+    if (line) game.line = line;
+    if (odds.overUnder !== undefined) game.overUnder = odds.overUnder;
+  }
 
   const period = c.status.period;
   if (gameStatus !== 'pre' && period !== undefined && period >= 1) game.quarter = period;
