@@ -82,11 +82,13 @@ private const val MOVIES = 1
 private const val SHOWS = 2
 private const val FANTASY = 3
 private const val SOURCES = 4
+private const val SPORTS = 5
 private const val TAB_LIVE = "tab:live"
 private const val TAB_GUIDE = "tab:guide"
 private const val TAB_MOVIES = "tab:movies"
 private const val TAB_SHOWS = "tab:shows"
 private const val TAB_FANTASY = "tab:fantasy"
+private const val TAB_SPORTS = "tab:sports"
 private const val TAB_SEARCH = "tab:search"
 private const val TAB_SOURCES = "tab:sources"
 private const val ADD_XTREAM = "add:xtream"
@@ -117,6 +119,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     val moviesTab = remember { FocusRequester() }
     val showsTab = remember { FocusRequester() }
     val fantasyTab = remember { FocusRequester() }
+    val sportsTab = remember { FocusRequester() }
     val sourcesTab = remember { FocusRequester() }
     val fantasyState by fantasy.store.state.collectAsState()
     val liveMatchup = if (fantasy.paired) fantasyState.matchup else null
@@ -144,7 +147,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         }
     }
 
-    val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY
+    val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY || tab == SPORTS
 
     Box(
         Modifier
@@ -161,6 +164,17 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             when (tab) {
                 MOVIES -> MoviesTab(model, navigator)
                 SHOWS -> ShowsTab(model, navigator)
+                SPORTS -> SportsScreen(
+                    model,
+                    fantasy,
+                    navigator,
+                    focus,
+                    TAB_SPORTS,
+                    onOpenSettings = {
+                        settingsCategory = SettingsCategory.FANTASY
+                        tab = SOURCES
+                    },
+                )
                 else -> FantasyHubScreen(
                     model,
                     fantasy,
@@ -182,7 +196,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         navigator,
                         http,
                         focus,
-                        tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
+                        tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_SPORTS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
                         fallbackKey = TAB_LIVE,
                         onSearch = { openSearch(navigator, model) },
                     )
@@ -229,6 +243,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                             MOVIES -> moviesTab
                             SHOWS -> showsTab
                             SOURCES -> sourcesTab
+                            SPORTS -> sportsTab
                             else -> fantasyTab
                         },
                     ),
@@ -258,6 +273,12 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     selected = tab == SHOWS,
                     onClick = { tab = SHOWS },
                     Modifier.focusRequester(showsTab).remembersFocus(focus, TAB_SHOWS),
+                )
+                TabChip(
+                    "Sports",
+                    selected = tab == SPORTS,
+                    onClick = { tab = SPORTS },
+                    Modifier.focusRequester(sportsTab).remembersFocus(focus, TAB_SPORTS),
                 )
                 TabChip(
                     "Fantasy",

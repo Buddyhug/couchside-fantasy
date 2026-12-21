@@ -3,6 +3,7 @@ package com.buddyhug.couchside.fantasy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.BridgeHttp
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.fantasy.BridgeLink
@@ -94,6 +95,9 @@ class FantasyModel(
     private val scope: CoroutineScope,
 ) {
     val store = FantasyStore()
+
+    /** The Sports tab's leagues, from the bridge's `sports` messages. */
+    val sports = SportsStore()
 
     private val _remoteCommands = MutableSharedFlow<ServerMessage.RemoteCommand>(extraBufferCapacity = 16)
     val remoteCommands: SharedFlow<ServerMessage.RemoteCommand> = _remoteCommands.asSharedFlow()
@@ -527,6 +531,7 @@ class FantasyModel(
 
     private fun reconnect() {
         disconnect()
+        sports.clear()
         if (paired) store.clear(BridgeLink.Connecting) else store.clear(BridgeLink.Off)
         connect()
     }
@@ -579,7 +584,8 @@ class FantasyModel(
 
     private inner class DeviceListener(private val id: Int) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            webSocket.send(BridgeProtocol.hello(appVersion))
+            // sports: the Sports tab is in the app, so the bridge sends every league's games.
+            webSocket.send(BridgeProtocol.hello(appVersion, sports = true))
             onMain(id) { failures = 0 }
         }
 
@@ -588,6 +594,8 @@ class FantasyModel(
             onMain(id) {
                 if (message is ServerMessage.RemoteCommand) {
                     _remoteCommands.tryEmit(message)
+                } else if (message is ServerMessage.SportsChanged) {
+                    sports.apply(message)
                 } else {
                     store.apply(message)
                 }
