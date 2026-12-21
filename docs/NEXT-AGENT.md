@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 20, 2026, 22:00 UTC, by Antigravity (all open PRs #97–#106 merged to main). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, 00:10 UTC, by Claude (thread "Fix Couchside after Gemini's build"), as David ran out of Claude tokens. Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
@@ -20,7 +20,10 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).
 - Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). The container can't build Android, because dl.google.com is blocked, so rely on CI.
-- **The bridge is not deployed anywhere yet.** There's no `bridge/.env` on any machine. David creates it himself from `.env.example`, including his own `COMMISSIONER_PIN` and `ADMIN_TOKEN`. Never ask for secret values, and never write `.env`.
+- **The bridge runs on David's Windows PC** (`C:\Users\dtrue\couchside-fantasy\bridge`, `npm run dev`, port 8787), since Dec 20. Phones and the Shield reach it over **Tailscale Serve** (`tailscale serve --bg 8787`); its https address is `PUBLIC_URL` in David's `bridge/.env`. Don't write that address, or anything from `.env`, into the repo. David made `.env` himself (`ADMIN_TOKEN`, `COMMISSIONER_PIN`, `TOKEN_ENCRYPTION_KEY`, `ESPN_S2`/`ESPN_SWID`, `PUBLIC_URL`, Yahoo client ID and secret). Never ask for secret values, and never write `.env`.
+- **Port 8787 clash:** a Gemini/Antigravity demo bridge running in WSL once took port 8787 on the PC and hid the real bridge. It's stopped now. Before starting a second bridge, check nothing else listens there (`netstat -ano | findstr :8787` in PowerShell); use another `PORT` for experiments.
+- **Yahoo:** pairing through the Yahoo sign-in works. Reading leagues answers **403 until Yahoo approves Fantasy API access**: David applied on Dec 20 at https://sports.yahoo.com/developer/access/ (Yahoo reviews by hand, with no timeline). Until then, use ESPN and Sleeper leagues, and the demo league for TV tests. When approved, run `npm run check`, then `npm run follow`.
+- **Shield:** the release APK from #98 (`app-release.apk`, R8, signed with the debug key) is installed for testing. Nothing has been confirmed on the Shield yet: playback, AC-3, VOD, the overlay, pairing and the #101/#107–#115 Live TV and guide screens all need a run.
 - Recently merged:
   - #66: admin console, Commissioner's Room and standings now locked.
   - #67: HANDOFF 4.10/4.11 design notes.
@@ -52,12 +55,13 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #102: iPhone Live Activity only pushes updates when displayed state changes; skip redraws on unchanged WebSocket connection state.
   - #103, #104, #105: ESPN `mSettings` scoring rules mapping (`scoringRules`), ESPN native per-player weekly projections wired into `LiveHub` (Sleeper fallback), and ESPN league standings (`fetchEspnStandings` + `readBoxscores`).
   - #106: iPhone ESPN League UI (`apps/ios/CouchsideCompanion/EspnLeaguesView.swift`): add/remove public ESPN leagues by ID or URL, pick team (`mine` highlighted), and set/clear sealed private-league cookies (`espn_s2`/`SWID`) via `/device/espn` and `/device/espn/cookies`.
+  - #107–#115 (Antigravity): Shield full-screen TV guide with a 3-hour timeline, a categories drawer (Recent, Favorites, All, Folders), a reordered top bar with the TV Guide and a Sources gear, 4-category Settings with Fantasy Stats and a Commissioner hub, TV Insights overlay with cast shelves and search by actor, and top-bar pill fixes. Android CI green; none tried on the Shield yet.
 
 ## Open PRs and who owns them
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| *(none)* | All open PRs (#97–#106) are merged to `main` | — | — |
+| *(none)* | Every PR through #115 is merged to `main` (Dec 21, 00:10 UTC). Main's CI is green: bridge, Android TV and iOS. | — | — |
 
 **Migrations:** 10 is `sleeper_accounts` (#69), 11 is `device_teams` (#73), 12 is `espn_leagues` (#93) and 13 is `espn_cookies` (private ESPN leagues). The next one is 14. Migrations are append-only: never edit one that's already on main, and check main's highest number just before merging.
 
@@ -76,13 +80,22 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Next tasks, in order
 
-1. **Install latest `main` on the Shield** from David's Windows PC (`:app:assembleRelease`) to get #98 + #99 + #101 together on the Windows PC signing key.
-2. **First real run (needs David at home).** He creates `bridge/.env`, then runs `npm run check`, `npm run pair` and `npm run follow` against his Yahoo league, then installs the Shield APK. Then tick Phase 1 boxes with dated notes, only if they pass.
-3. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
-4. **4.11 providers:** done. `bridge/src/providers/` has the `FantasyProvider` interface, Yahoo and Sleeper adapters, and the `Providers` registry, which routes by ID and lists the other sites' leagues when one site is out. The player crosswalk is done too (#88). ESPN's adapter is `espnProvider` in `providers/adapters.ts`. The backup of Claude's earlier provider sketch (a fuller interface with `link`/`fetchMatchups`) is in project files at `couchside/pc-backup-2026-12-20/`.
-5. **ESPN fantasy adapter.** Public leagues are done on the bridge (`bridge/src/espn/`, migration 12): a device adds a league by ID or link and picks its team (`/device/espn` routes in `docs/bridge-api.md`), and its matchup, rosters and points come from ESPN's `mMatchupScore`/`mScoreboard` views. The fixtures are real ESPN answers for a public 2018 league from the MIT espn-api project's test data, with the names replaced (`bridge/test/fixtures/README.md`). The Shield, pairing-page (#94), and iPhone UIs for adding/removing a league are done, ESPN `mSettings` scoring items are mapped to `scoringRules` (#103), ESPN's native per-player weekly projections flow into `LiveHub` (#104, with Sleeper as fallback when missing), and ESPN standings are wired (#105). Still to do: the Apple TV UI; a current 2026 answer as a fixture, captured on David's network (the Claude cloud container can't reach `lm-api-reads.fantasy.espn.com`); David wants both public and private leagues (Dec 20). Private leagues are built on the bridge (migration 13 `espn_cookies`, sealed per device; `/device/espn/cookies`; the pairing page's "Private league?" boxes; iPhone Private League Cookies section; bridge-wide `ESPN_S2`/`ESPN_SWID` in `.env` as the fallback, which is how the Shield gets them, since typing cookies with a remote isn't practical). Not yet tried against a real private league.
-6. **Multi-team:** done on the Shield and iPhone; the Apple TV app still follows one team. Players on two followed teams are matched by the bridge's crosswalk `pid` (#88), or by name and NFL team when one has none. Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82), auto-follow tiers (#84), Guide team chips (#85), two-sided alerts (#86).
-7. **Shield multiview spike**: measure how many streams the Shield decodes at once (HANDOFF 4.7), and record the result with a date.
+1. **Test on the Shield (needs David).** Install latest `main` (`cd apps\androidtv`, then `.\gradlew :app:assembleRelease`, then `adb install -r app\build\outputs\apk\release\app-release.apk`; see `CLAUDE.md` for `JAVA_HOME`/`ANDROID_HOME`). Check that Couchside is in front before sending adb keys. Try playback, AC-3, VOD, the overlay, pairing, and the Live TV/guide screens from #96, #101 and #107–#115. Fix what breaks, one PR each, green CI first.
+2. **Follow ESPN and Sleeper leagues meanwhile.** From the Shield's Teams menu (ESPN league…, Sleeper username…) or the pairing page. Private ESPN leagues use `ESPN_S2`/`ESPN_SWID` from `.env`. This is the first test against real ESPN answers: if a field differs from the 2018 fixtures, capture a current answer on David's network (names replaced, `bridge/test/fixtures/README.md`), add it as a fixture and fix the adapter.
+3. **Yahoo, once Yahoo approves Fantasy API access.** `npm run check`, `npm run follow`, then compare the TV's matchup with Yahoo's app. Tick Phase 1 boxes only with dated notes.
+4. **Record a Sunday** with `npm run record` on David's PC (it waits for kickoff). Then measure channel matching with `npm run matches -- <recording>`. HANDOFF's "90% matching" box needs that measurement.
+5. **4.11 providers:** done. `bridge/src/providers/` has the `FantasyProvider` interface, Yahoo and Sleeper adapters, and the `Providers` registry, which routes by ID and lists the other sites' leagues when one site is out. The player crosswalk is done too (#88). ESPN's adapter is `espnProvider` in `providers/adapters.ts`. The backup of Claude's earlier provider sketch (a fuller interface with `link`/`fetchMatchups`) is in project files at `couchside/pc-backup-2026-12-20/`.
+6. **ESPN fantasy adapter.** Public leagues are done on the bridge (`bridge/src/espn/`, migration 12): a device adds a league by ID or link and picks its team (`/device/espn` routes in `docs/bridge-api.md`), and its matchup, rosters and points come from ESPN's `mMatchupScore`/`mScoreboard` views. The fixtures are real ESPN answers for a public 2018 league from the MIT espn-api project's test data, with the names replaced (`bridge/test/fixtures/README.md`). The Shield, pairing-page (#94), and iPhone UIs for adding/removing a league are done, ESPN `mSettings` scoring items are mapped to `scoringRules` (#103), ESPN's native per-player weekly projections flow into `LiveHub` (#104, with Sleeper as fallback when missing), and ESPN standings are wired (#105). Still to do: the Apple TV UI; a current 2026 answer as a fixture, captured on David's network (the Claude cloud container can't reach `lm-api-reads.fantasy.espn.com`); David wants both public and private leagues (Dec 20). Private leagues are built on the bridge (migration 13 `espn_cookies`, sealed per device; `/device/espn/cookies`; the pairing page's "Private league?" boxes; iPhone Private League Cookies section; bridge-wide `ESPN_S2`/`ESPN_SWID` in `.env` as the fallback, which is how the Shield gets them, since typing cookies with a remote isn't practical). Not yet tried against a real private league.
+7. **Multi-team:** done on the Shield and iPhone; the Apple TV app still follows one team. Players on two followed teams are matched by the bridge's crosswalk `pid` (#88), or by name and NFL team when one has none. Done: island team focus (#80), Cycle teams (#81), iPhone switching (#82), auto-follow tiers (#84), Guide team chips (#85), two-sided alerts (#86).
+8. **Shield multiview spike**: measure how many streams the Shield decodes at once (HANDOFF 4.7), and record the result with a date.
+
+## For Gemini (or any agent) picking this up
+
+- Work on GitHub `Buddyhug/couchside-fantasy`: branch from `main`, one change per PR, squash-merge only when CI is green. Read `CLAUDE.md` first; it wins on rules.
+- David's PC folder falls behind `main` whenever PRs merge. He updates it with `git pull` in `C:\Users\dtrue\couchside-fantasy`, then `cd bridge`, `npm ci --ignore-scripts`, and restarts `npm run dev`.
+- Never commit `.env`, `bridge/data/` (database, device token, recordings) or any value from them, and don't ask David to paste secrets into chat.
+- The bridge only reads Yahoo, ESPN and Sleeper. Never change rosters or lineups.
+- Update this file in the same PR whenever a PR merges or the state above changes.
 
 ## Useful facts
 
