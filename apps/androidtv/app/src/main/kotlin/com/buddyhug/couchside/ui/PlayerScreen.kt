@@ -176,11 +176,15 @@ fun PlayerScreen(
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
     var multiviewOpen by rememberSaveable { mutableStateOf(false) }
+    var liveMultiviewOpen by rememberSaveable { mutableStateOf(false) }
+    var liveMultiviewFocus by rememberSaveable { mutableIntStateOf(0) }
+    var liveMultiviewAudio by rememberSaveable { mutableIntStateOf(0) }
+    var liveMultiviewSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
     DisposableEffect(playback) {
         onDispose { playback.release() }
     }
-    LifecycleStartEffect(playback, multiviewOpen) {
-        if (!multiviewOpen) playback.start()
+    LifecycleStartEffect(playback, multiviewOpen, liveMultiviewOpen) {
+        if (!multiviewOpen && !liveMultiviewOpen) playback.start()
         onStopOrDispose { playback.stop() }
     }
 
@@ -382,6 +386,7 @@ fun PlayerScreen(
     BackHandler(enabled = true) {
         when {
             insightsOpen -> insightsOpen = false
+            liveMultiviewOpen -> liveMultiviewOpen = false
             overlay && moving -> moving = false
             overlay && multiviewOpen -> multiviewOpen = false
             overlay && toastSpotPicker -> toastSpotPicker = false
@@ -402,6 +407,26 @@ fun PlayerScreen(
                 MenuAction("✨ TV Insights: $insightTitle") {
                     menus = emptyList()
                     insightsOpen = true
+                },
+            )
+        }
+        if (channels.size >= 2) {
+            add(
+                MenuAction(if (liveMultiviewOpen) "Exit 2×2 Live Multiview" else "📺 2×2 Live Multiview") {
+                    menus = emptyList()
+                    if (!liveMultiviewOpen) {
+                        val count = minOf(4, channels.size)
+                        liveMultiviewSlots = List(count) { offset -> (index + offset) % channels.size }
+                        liveMultiviewFocus = 0
+                        liveMultiviewAudio = 0
+                        multiviewOpen = false
+                        panelOpen = false
+                        guideOpen = false
+                        chatOpen = false
+                        liveMultiviewOpen = true
+                    } else {
+                        liveMultiviewOpen = false
+                    }
                 },
             )
         }
@@ -841,6 +866,11 @@ fun PlayerScreen(
                     when {
                         okHeld -> okHeld = false
                         moving -> moving = false
+                        liveMultiviewOpen -> {
+                            if (liveMultiviewFocus in liveMultiviewSlots.indices) {
+                                liveMultiviewAudio = liveMultiviewFocus
+                            }
+                        }
                         overlay && multiviewOpen -> {
                             val tile = multiviewTiles.getOrNull(multiviewFocus)
                             if (tile != null && tile.usesStream) {
@@ -894,6 +924,38 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_DPAD_RIGHT -> moveIsland(Move.Right)
                         KeyEvent.KEYCODE_DPAD_UP -> moveIsland(Move.Up)
                         KeyEvent.KEYCODE_DPAD_DOWN -> moveIsland(Move.Down)
+                        else -> return@onKeyEvent false
+                    }
+                    return@onKeyEvent true
+                }
+                if (liveMultiviewOpen) {
+                    val slotCount = liveMultiviewSlots.size
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> if (liveMultiviewFocus % 2 == 1) liveMultiviewFocus -= 1
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (liveMultiviewFocus % 2 == 0 && liveMultiviewFocus + 1 < slotCount) liveMultiviewFocus += 1
+                        KeyEvent.KEYCODE_DPAD_UP -> if (liveMultiviewFocus >= 2) liveMultiviewFocus -= 2
+                        KeyEvent.KEYCODE_DPAD_DOWN -> if (liveMultiviewFocus < 2 && liveMultiviewFocus + 2 < slotCount) liveMultiviewFocus += 2
+                        KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> {
+                            if (liveMultiviewFocus in liveMultiviewSlots.indices && channels.isNotEmpty()) {
+                                val nextIdx = (liveMultiviewSlots[liveMultiviewFocus] + 1) % channels.size
+                                liveMultiviewSlots = liveMultiviewSlots.toMutableList().also { it[liveMultiviewFocus] = nextIdx }
+                            }
+                        }
+                        KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> {
+                            if (liveMultiviewFocus in liveMultiviewSlots.indices && channels.isNotEmpty()) {
+                                val prevIdx = (liveMultiviewSlots[liveMultiviewFocus] - 1 + channels.size) % channels.size
+                                liveMultiviewSlots = liveMultiviewSlots.toMutableList().also { it[liveMultiviewFocus] = prevIdx }
+                            }
+                        }
+                        KeyEvent.KEYCODE_MENU -> {
+                            val pickedChannelIdx = liveMultiviewSlots.getOrNull(liveMultiviewFocus)
+                            liveMultiviewOpen = false
+                            if (pickedChannelIdx != null && pickedChannelIdx in channels.indices) {
+                                index = pickedChannelIdx
+                                screen.onChannel(channels[pickedChannelIdx].id)
+                                bannerShows += 1
+                            }
+                        }
                         else -> return@onKeyEvent false
                     }
                     return@onKeyEvent true
@@ -1103,8 +1165,19 @@ fun PlayerScreen(
                 }
             }
         }
+        if (liveMultiviewOpen) {
+            val tileChs = liveMultiviewSlots.mapNotNull { channels.getOrNull(it) }
+            LiveMultiviewView(
+                tileChannels = tileChs,
+                source = source,
+                activeAudioIndex = liveMultiviewAudio.coerceIn(0, (tileChs.size - 1).coerceAtLeast(0)),
+                focusedIndex = liveMultiviewFocus.coerceIn(0, (tileChs.size - 1).coerceAtLeast(0)),
+                model = model,
+                http = http,
+            )
+        }
         AnimatedVisibility(
-            bannerVisible,
+            bannerVisible && !liveMultiviewOpen,
             Modifier.align(Alignment.BottomCenter),
             enter = fadeIn(),
             exit = fadeOut(),
