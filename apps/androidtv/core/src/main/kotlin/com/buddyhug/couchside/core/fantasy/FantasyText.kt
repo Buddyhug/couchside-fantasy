@@ -80,6 +80,13 @@ object FantasyText {
         return !parts[0].equals(offense, ignoreCase = true) && parts[1].toIntOrNull() == distance
     }
 
+    /** "KC -2.5 · O/U 46.5" for a game that hasn't started, or null when there's no line to show. */
+    fun lineText(game: Game): String? {
+        if (game.status != GameStatus.Pre) return null
+        val total = game.overUnder?.let { "O/U " + (if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()) }
+        return listOfNotNull(game.line?.takeIf { it.isNotBlank() }, total).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
     /** "PHI 14 · DAL 10", away first; "PHI at DAL" before kickoff. */
     fun score(game: Game): String =
         if (game.status == GameStatus.Pre) {

@@ -323,6 +323,12 @@ fun SettingsScreen(
                                     onClick = { fantasy.clearRemindTeams() },
                                 )
                                 SettingsToggleRow(
+                                    title = "Pre-game lines",
+                                    subtitle = "Spread and over/under on games that haven't started",
+                                    checked = settings.showLines,
+                                    onToggle = { fantasy.setShowLines(!settings.showLines) },
+                                )
+                                SettingsToggleRow(
                                     title = "Red-Zone Auto-Follow",
                                     subtitle = "Auto-tune drives featuring your starters",
                                     checked = settings.autoFollow,

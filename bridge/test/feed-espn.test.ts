@@ -96,7 +96,16 @@ describe('normalizeEspnScoreboard on real answers', () => {
       redZone: false,
       homeScore: 0,
       awayScore: 0,
+      line: 'KC -2.5',
+      overUnder: 46.5,
     });
+  });
+
+  it('leaves the line out once a game has started, and when ESPN sends none', () => {
+    const { games } = normalizeEspnScoreboard(fixture('espn-scoreboard-live.json'));
+    expect(games[0]).not.toHaveProperty('line');
+    expect(games[0]).not.toHaveProperty('overUnder');
+    expect(one({ id: '9', kickoff: '2026-12-13T18:00Z', state: 'pre', name: 'STATUS_SCHEDULED' })).not.toHaveProperty('line');
   });
 });
 

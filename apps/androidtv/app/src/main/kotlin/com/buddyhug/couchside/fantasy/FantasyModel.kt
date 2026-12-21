@@ -568,6 +568,8 @@ class FantasyModel(
         update { it.copy(remindTeams = if (code in it.remindTeams) it.remindTeams - code else it.remindTeams + code) }
     }
 
+    fun setShowLines(on: Boolean) = update { it.copy(showLines = on) }
+
     fun clearRemindTeams() = update { it.copy(remindTeams = emptySet()) }
 
     fun setDelayOverrideSec(sec: Int) = update { it.copy(delayOverrideSec = sec.coerceIn(0, 180)) }

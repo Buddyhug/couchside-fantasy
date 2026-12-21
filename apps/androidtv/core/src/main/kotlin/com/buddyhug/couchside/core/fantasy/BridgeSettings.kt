@@ -33,6 +33,8 @@ data class BridgeSettings(
     val hiddenTeams: Set<String> = emptySet(),
     /** NFL team codes that get a Watch toast at kickoff ([GameReminders]). */
     val remindTeams: Set<String> = emptySet(),
+    /** Show the betting line and over/under on games that haven't started. Off: this is a family TV. */
+    val showLines: Boolean = false,
     /** Manual stream-delay override in seconds; 0 means use measured HLS delay or per-source default. */
     val delayOverrideSec: Int = 0,
     /** Family-friendly chat filter: masks profanity in Trash Talk and chat toasts on this TV. */

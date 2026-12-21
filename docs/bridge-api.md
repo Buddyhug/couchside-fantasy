@@ -109,6 +109,8 @@ type Game = {
   down?: number; distance?: number; yardLine?: string; // "BAL 31"
   redZone: boolean;
   homeScore: number; awayScore: number;
+  line?: string;      // before kickoff only: "KC -2.5" (favorite and spread), from ESPN's odds
+  overUnder?: number; // before kickoff only: 46.5
 };
 type TeamRef = { abbr: string; name: string };
 
