@@ -274,6 +274,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             fantasy,
             http,
             onOpenActor = { actor -> navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId)) },
+            onHome = { navigator.popToRoot() },
+            onFullGuide = { sourceId -> navigator.push(Screen.Guide(sourceId, ChannelListContent.Favorites, startAll = true)) },
             onClose = { navigator.pop() },
         )
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })

@@ -484,6 +484,11 @@ internal fun LiveTvHub(
                                         Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}),
                                     )
                                 },
+                                // Double press OK: Favorites on or off.
+                                onDoubleClick = { row ->
+                                    val favorite = row.edited.isFavorite
+                                    editProblem = applyEdit(model, row.source) { it.withFavorite(row.channel.id, !favorite) }
+                                },
                             )
                             RAIL_NFL -> NflList(
                                 quickTune,
@@ -540,6 +545,12 @@ internal fun LiveTvHub(
                                             }
                                         },
                                         onMenu = { menuFor = channelsCategory to it },
+                                        // Double press OK: Favorites on or off.
+                                        onDoubleClick = { channel ->
+                                            val source = channelsCategory.source
+                                            val favorite = channel.id in model.edits(source).favorites
+                                            editProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
+                                        },
                                     )
                                 }
                             }
@@ -761,6 +772,7 @@ private fun ChannelColumn(
     onFocused: (LiveChannel) -> Unit,
     onPlay: (Int) -> Unit,
     onMenu: (LiveChannel) -> Unit,
+    onDoubleClick: (LiveChannel) -> Unit,
 ) {
     val numbered = remember(list) { list.any { !it.number.isNullOrBlank() } }
     val listState = rememberLazyListState()
@@ -788,6 +800,7 @@ private fun ChannelColumn(
                 onFocused = { onFocused(channel) },
                 onClick = { onPlay(index) },
                 onLongClick = { onMenu(channel) },
+                onDoubleClick = { onDoubleClick(channel) },
                 modifier = Modifier.remembersFocus(focus, rowKey(category.key, channel.id)),
             )
         }
@@ -808,6 +821,7 @@ private fun HubChannelRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     val guide by rememberGuide(model, source, channel)
     val now = clock.value
@@ -819,6 +833,7 @@ private fun HubChannelRow(
         shape = RoundedCornerShape(12.dp),
         onFocused = onFocused,
         onLongClick = onLongClick,
+        onDoubleClick = onDoubleClick,
     ) { focused ->
         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             if (numbered) {
@@ -907,6 +922,7 @@ private fun RecentList(
     focus: FocusMemory,
     onFocused: (RecentShown) -> Unit,
     onPlay: (RecentShown) -> Unit,
+    onDoubleClick: ((RecentShown) -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().focusRestorer(),
@@ -925,6 +941,7 @@ private fun RecentList(
                 onFocused = { onFocused(row) },
                 onClick = { onPlay(row) },
                 onLongClick = {},
+                onDoubleClick = onDoubleClick?.let { handler -> { handler(row) } },
                 modifier = Modifier.remembersFocus(focus, rowKey(RAIL_RECENT, row.key)),
             )
         }

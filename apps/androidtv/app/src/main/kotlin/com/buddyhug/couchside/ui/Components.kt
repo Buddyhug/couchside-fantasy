@@ -35,6 +35,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import com.buddyhug.couchside.core.RemoteGestures
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
@@ -78,13 +84,40 @@ fun FocusSurface(
     onFocused: (() -> Unit)? = null,
     /** Holding OK down, which opens a row's menu, as on other TV apps. */
     onLongClick: (() -> Unit)? = null,
+    /**
+     * A second OK right after the first (RemoteGestures). With this set the first press waits
+     * [RemoteGestures.DOUBLE_WINDOW_MS] before [onClick] runs, in case a second one follows.
+     */
+    onDoubleClick: (() -> Unit)? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val border = Border(BorderStroke(1.dp, Palette.line), shape = shape)
     val focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape)
+    val scope = rememberCoroutineScope()
+    val latestClick by rememberUpdatedState(onClick)
+    val latestDouble by rememberUpdatedState(onDoubleClick)
+    val pending = remember { arrayOfNulls<Job>(1) }
+    val clicked: () -> Unit = if (onDoubleClick == null) {
+        onClick
+    } else {
+        {
+            val waiting = pending[0]
+            if (waiting != null && waiting.isActive) {
+                waiting.cancel()
+                pending[0] = null
+                latestDouble?.invoke()
+            } else {
+                pending[0] = scope.launch {
+                    delay(RemoteGestures.DOUBLE_WINDOW_MS)
+                    pending[0] = null
+                    latestClick()
+                }
+            }
+        }
+    }
     Surface(
-        onClick = onClick,
+        onClick = clicked,
         onLongClick = onLongClick,
         modifier = modifier.onFocusChanged {
             focused = it.isFocused
