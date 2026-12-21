@@ -4,6 +4,7 @@
  * (HANDOFF §7, Phase 3: matching right for 90% of a Sunday's games).
  */
 import { dayAndTime, printable } from '../cli/common.js';
+import { automapGuideIds, isGuideChannelNames } from '../epg/automap.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import { ESPN_SCOREBOARD_SOURCE, normalizeEspnScoreboard } from '../feed/espn.js';
 import type { Game } from '../feed/types.js';
@@ -30,6 +31,7 @@ export async function recordedDay(header: RecordingHeader, entries: AsyncIterabl
   const games = new Map<string, Game>();
   const channels = new Map<string, GuideChannel[]>();
   const programs = new Map<string, Map<string, GuideProgram>>();
+  const guideNames = new Map<string, Map<string, Set<string>>>();
   let covered: RecordedDay['covered'];
   let failures = 0;
 
@@ -56,6 +58,13 @@ export async function recordedDay(header: RecordingHeader, entries: AsyncIterabl
       const byKey = programs.get(id) ?? new Map<string, GuideProgram>();
       for (const p of body.programs as GuideProgram[]) byKey.set(`${p.channel}|${p.start}|${p.title}`, p);
       programs.set(id, byKey);
+      const names = guideNames.get(id) ?? new Map<string, Set<string>>();
+      for (const c of (Array.isArray(body.channels) ? (body.channels as unknown[]) : []).filter(isGuideChannelNames)) {
+        const set = names.get(c.id) ?? new Set<string>();
+        for (const n of c.names) set.add(n);
+        names.set(c.id, set);
+      }
+      guideNames.set(id, names);
       const window = isObject(body.window) ? body.window : {};
       const from = Date.parse(String(window.from));
       const to = Date.parse(String(window.to));
@@ -69,7 +78,11 @@ export async function recordedDay(header: RecordingHeader, entries: AsyncIterabl
     const guide = GUIDE_SOURCE.exec(s.id);
     return guide?.[1] && guide[2] === 'channels' ? [guide[1]] : [];
   });
-  const guides = ids.map((id, i) => ({ sourceId: id, priority: i + 1, channels: channels.get(id) ?? [], programs: [...(programs.get(id)?.values() ?? [])] }));
+  const guides = ids.map((id, i) => {
+    // As the live bridge does: channels without a usable guide id get one from the guide's channel names.
+    const named = [...(guideNames.get(id) ?? new Map<string, Set<string>>())].map(([gid, names]) => ({ id: gid, names: [...names] }));
+    return { sourceId: id, priority: i + 1, channels: automapGuideIds(channels.get(id) ?? [], named).channels, programs: [...(programs.get(id)?.values() ?? [])] };
+  });
   const day: RecordedDay = { games: [...games.values()].sort((a, b) => a.kickoff.localeCompare(b.kickoff)), guides, failures };
   if (covered) day.covered = covered;
   return day;

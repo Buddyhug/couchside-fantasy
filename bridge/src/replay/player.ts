@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { automapGuideIds, isGuideChannelNames, type GuideChannelNames } from '../epg/automap.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import { ESPN_SCOREBOARD_SOURCE, normalizeEspnScoreboard } from '../feed/espn.js';
 import type { Game, GameFeed } from '../feed/types.js';
@@ -66,6 +67,8 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
   readonly #yahoo = new Map<string, JsonObject>();
   readonly #channels = new Map<string, GuideChannel[]>();
   readonly #programs = new Map<string, GuideProgram[]>();
+  /** Each source's guide channels with their names, from its latest recorded guide read. */
+  readonly #guideChannels = new Map<string, GuideChannelNames[]>();
   #clock: { recorded: number; wall: number } | undefined;
   /**
    * Settles once playback starts: at the first entry, or with `from` once the entries
@@ -130,7 +133,8 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
   guides(): SourceGuide[] {
     return this.#guideIds().flatMap((id, i) => {
       const channels = this.#channels.get(id);
-      return channels ? [{ sourceId: id, priority: i + 1, channels, programs: this.#programs.get(id) ?? [] }] : [];
+      // As the live bridge does: channels without a usable guide id get one from the guide's channel names.
+      return channels ? [{ sourceId: id, priority: i + 1, channels: automapGuideIds(channels, this.#guideChannels.get(id) ?? []).channels, programs: this.#programs.get(id) ?? [] }] : [];
     });
   }
 
@@ -149,6 +153,7 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
     if (!isObject(body)) return true;
     if (kind === 'channels' && Array.isArray(body.channels)) this.#channels.set(id, body.channels as GuideChannel[]);
     if (kind === 'programs' && Array.isArray(body.programs)) this.#programs.set(id, body.programs as GuideProgram[]);
+    if (kind === 'programs' && Array.isArray(body.channels)) this.#guideChannels.set(id, (body.channels as unknown[]).filter(isGuideChannelNames));
     return true;
   }
 
