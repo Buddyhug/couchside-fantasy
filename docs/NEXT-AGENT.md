@@ -1,6 +1,6 @@
 # Next agent: start here
 
-*Last updated: Dec 21, 2026, 20:50 UTC. Claude (thread "Review the Sundayroom IPTV build"): Shield channel filters, live buffer setting and provider-full failover (PR #141), not yet tried on the Shield. Claude (thread "Review and improve the Sports tab plan"): Sports tab (#131–#137) and the rearranged Fantasy page (#140) are on main; David's Shield isn't paired, so the Sports tab shows scores without pairing (#142). Update this file in the same PR whenever a PR merges or a thread's state changes.*
+*Last updated: Dec 21, 2026, by Claude (thread "Build features borrowed from similar apps"): ten features from the similar-apps research, eight merged as #143–#150 (spoiler mode per team, kickoff reminders, pre-game lines, Multiview layouts and RedZone tile, Game stats sheet, catch-up toast, pause and rewind live TV, game chat threads); drive chart and recording are not built yet. None is tried on the Shield. Update this file in the same PR whenever a PR merges or a thread's state changes.*
 
 This is a cold-start handoff for any AI agent (Claude, Gemini or another) that picks up Couchside without the earlier conversations. Read it first. Then read `CLAUDE.md` (the working rules), `HANDOFF.md` (the design) and `docs/bridge-api.md` (the protocol). Where they differ, `CLAUDE.md` wins on rules and `docs/bridge-api.md` wins on the protocol.
 
