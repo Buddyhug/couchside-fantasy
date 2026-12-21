@@ -74,7 +74,10 @@ const SPORTS_GROUP = /\b(?:sports?|NFL)\b/i;
 const UHD = /\b(?:4K|UHD)\b/i;
 const HD = /\b(?:FHD|HD|1080[pi]?|720p)\b/i;
 const SD = /\bSD\b/i;
-const QUALITY_RANK = { uhd: 0, hd: 1, sd: 2 } as const;
+const FULL_HD = /\b(?:FHD|1080[pi]?)\b/i;
+const HIGH_FRAME_RATE = /\b(?:60|50)\s?FPS\b/i;
+/** A provider's spare copy of a channel: "(Backup)", "ALT", "Feed 2". */
+const SPARE = /\b(?:backup|alt(?:ernate)?|feed\s?2|secondary)\b/i;
 const NEVER = /(?!)/;
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -299,14 +302,10 @@ export function findRedZoneMatches(guides: readonly SourceGuide[]): ChannelMatch
       }
     }
   }
-  const rankQ = (name: string) => {
-    const q = qualityOf(name);
-    return q === undefined ? 3 : QUALITY_RANK[q];
-  };
   found.sort(
     (a, b) =>
       a.priority - b.priority ||
-      rankQ(a.channel.name) - rankQ(b.channel.name) ||
+      streamRank(a.channel.name) - streamRank(b.channel.name) ||
       a.channel.name.localeCompare(b.channel.name),
   );
   const seen = new Set<string>();
@@ -333,15 +332,23 @@ export function findRedZoneMatches(guides: readonly SourceGuide[]): ChannelMatch
   return out;
 }
 
+/**
+ * How good a stream a channel's name promises, lower first (port plan feature 4, after
+ * StreamForge's quality ranking): 4K, then 1080 or FHD, then HD or 720p, then a name that
+ * says nothing (most providers' are HD), then SD. A 50 or 60 fps tag comes a little
+ * ahead within its quality, and a provider's spare copy ("Backup", "ALT") a little behind.
+ */
+export function streamRank(name: string): number {
+  const quality = qualityOf(name);
+  const base = quality === 'uhd' ? 0 : quality === 'hd' ? (FULL_HD.test(name) ? 10 : 20) : quality === 'sd' ? 40 : 30;
+  return base - (HIGH_FRAME_RATE.test(name) ? 1 : 0) + (SPARE.test(name) ? 5 : 0);
+}
+
 /** Source priority, then quality, then score, then channel number and name, so the order never wobbles. */
 function order(a: Candidate, b: Candidate): number {
-  const rank = (c: Candidate) => {
-    const q = qualityOf(c.channel.name);
-    return q === undefined ? 3 : QUALITY_RANK[q];
-  };
   const number = (c: Candidate) => {
     const n = c.channel.number === undefined ? NaN : Number(c.channel.number);
     return Number.isFinite(n) ? n : Infinity;
   };
-  return a.priority - b.priority || rank(a) - rank(b) || b.score - a.score || number(a) - number(b) || a.channel.name.localeCompare(b.channel.name);
+  return a.priority - b.priority || streamRank(a.channel.name) - streamRank(b.channel.name) || b.score - a.score || number(a) - number(b) || a.channel.name.localeCompare(b.channel.name);
 }
