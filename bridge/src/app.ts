@@ -47,6 +47,7 @@ import { ApnsPusher, ApnsTokenStore, apnsReady } from './push/apns.js';
 import { VERSION } from './version.js';
 import type { SportsBoard } from './sports/board.js';
 import { isSportsLeague } from './sports/leagues.js';
+import type { StandingsBook } from './sports/standings.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
 import type { Fetch } from './yahoo/oauth.js';
@@ -108,6 +109,8 @@ export type AppDeps = {
   homeMarket?: HomeMarket;
   /** Every league's games for the Sports tab (src/sports/). None: no `sports` messages, and GET /sports answers 404. */
   sports?: SportsBoard;
+  /** Each league's standings, for the Sports tab. None, as in a replay: GET /sports/standings answers 404. */
+  standings?: StandingsBook;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -139,6 +142,7 @@ export async function buildBridge({
   homeMarket,
   overrides,
   sports,
+  standings,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -502,6 +506,19 @@ export async function buildBridge({
     if (picked) sports.want(picked);
     const leagues = (await sports.current()).filter((l) => !picked || l.league === 'nfl' || picked.includes(l.league));
     return reply.send({ leagues: paired ? leagues : leagues.map((l) => ({ ...l, matches: [] })) });
+  });
+
+  // A league's standings, ESPN's public ones, for any TV. Read when asked and kept 15 minutes.
+  app.get('/sports/standings', async (req, reply) => {
+    if (!standings) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no standings. A replay never does.' });
+    const league = (req.query as Record<string, unknown> | undefined)?.league;
+    if (typeof league !== 'string' || !isSportsLeague(league)) return reply.code(400).send({ error: 'bad_request', message: 'league must be one of the Sports tab leagues.' });
+    try {
+      return await reply.send(await standings.read(league));
+    } catch (err) {
+      req.log.warn({ league, err: String(err) }, "a league's standings couldn't be read");
+      return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving standings right now. Try again in a minute." });
+    }
   });
 
   registerStandingsRoutes(app, {

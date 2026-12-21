@@ -91,7 +91,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| #154 | Sports upgrade 3 of 6 (1 and 2 merged as #152, #153): a page for every league's games | Claude ("Review and improve the Sports tab plan") | CI, merges on green |
+| #154, #155 | Sports upgrades 3 and 4 of 6 (1 and 2 merged as #152, #153): a page for every league's games; standings | Claude ("Review and improve the Sports tab plan") | CI, merges on green |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge, now done (#131, #133, #135, #136, #137): 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 
@@ -135,7 +135,7 @@ Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-pa
     1. Choose leagues on the TV: Settings → Fantasy → "Sports tab leagues"; `hello` `sportsLeagues`, `sports.leagues`, `GET /sports?leagues=`, core `SportsLeagueChoices`. Merged (#152).
     2. Follow teams in any league: hold OK on a game (or More on the spotlight) → Follow / Hide scores. Core `SportsFollows` (keys like `nba:NYK`), `BridgeSettings.followedTeams` and `hiddenSportsTeams`; the start toast works in the player without a fantasy matchup. Hidden NFL teams are now hidden on the Sports tab too. Merged (#153).
     3. Game page for every league: records, score by period, top performers, line (only with lines on), network, venue. Hold OK on a game. Bridge `src/sports/extras.ts`, core `SportsGamePage`. Built (#154). ESPN's live NBA and NHL leaders are an assumption: capture a live evening with `npm run record-sports -- --once`.
-    4. Standings for each league. Not started.
+    4. Standings for each league: Standings button after the league buttons; `GET /sports/standings?league=`, `bridge/src/sports/standings.ts` (columns per sport), core `SportsStandings`, `ui/SportsStandingsScreen.kt`. Parsed against real answers for all nine leagues, but the bridge hasn't asked ESPN itself yet. Built.
     5. Score bar while watching any sport (match the channel on screen to a game). Not started.
     6. Yesterday and tomorrow date strip. Not started.
 

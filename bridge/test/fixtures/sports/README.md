@@ -15,6 +15,7 @@ league, account or source is in them.
 | `soccer-eng1-20261011.json` | Premier League full time (`STATUS_FULL_TIME`) | Real answer, Oct 11, 2026, trimmed |
 | `soccer-uefachampions-20220412.json` | Champions League after extra time (`STATUS_FINAL_AET`) | Real answer, trimmed |
 | `soccer-uefachampions-20240417.json` | Champions League on penalties (`STATUS_FINAL_PEN`) | Real answer, trimmed |
+| `standings.json` | Each league's standings (`/apis/v2/sports/…/standings`), one key per league. The NBA's is whole, the others are 3 teams a table and up to 4 tables a level | Real answers from the 2026-27 season (MLB and MLS: 2026), kept by public test projects (sportsdataverse/hoopR-nba-raw for the NBA, WillLuffey/homeplate for the rest), trimmed |
 | `nba-live-edited.json` | The Mar 31 answer with one game in the 3rd, one at halftime, one to come, and one broken event | **Hand-edited** from the real one: statuses and scores changed |
 | `football-live-edited.json` | A ranked team in the red zone (3rd & 7), a kickoff (down -1, must not count as red zone), a postponed game | **Hand-edited** from the real football answer |
 
