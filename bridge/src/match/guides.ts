@@ -4,6 +4,7 @@
  * connected, at most hourly, or played back from a recording.
  */
 import { aboutTheNfl, onBetween } from '../epg/nfl.js';
+import { automapGuideIds, type GuideChannelNames } from '../epg/automap.js';
 import type { GuideSource } from '../epg/sources.js';
 import { whyItFailed, type GuideChannel, type GuideProgram } from '../epg/types.js';
 import type { Fetch } from '../yahoo/oauth.js';
@@ -48,7 +49,7 @@ export type LiveGuidesOptions = {
 export class LiveGuides implements GuideBook {
   readonly #options: LiveGuidesOptions;
   readonly #now: () => number;
-  readonly #held = new Map<string, { channels: GuideChannel[]; programs: GuideProgram[] }>();
+  readonly #held = new Map<string, { channels: GuideChannel[]; programs: GuideProgram[]; guideChannels: GuideChannelNames[] }>();
   #readAt: number | undefined;
   #nextDelay = GUIDE_READ_MS;
   #reading: Promise<void> | undefined;
@@ -139,17 +140,23 @@ export class LiveGuides implements GuideBook {
         continue;
       }
       let programs: GuideProgram[];
+      let guideChannels: GuideChannelNames[];
       try {
-        programs = (await source.guide(keep, reading, playlistGuide)).programs;
+        const guide = await source.guide(keep, reading, playlistGuide);
+        programs = guide.programs;
+        guideChannels = guide.channels;
       } catch (err) {
         if (signal.aborted) return ok;
         ok = false;
         this.#options.log.warn({ source: source.label, why: whyItFailed(err) }, "a source's guide couldn't be read");
         // The channels are new, but the programs are the last ones read.
         programs = this.#held.get(source.id)?.programs ?? [];
+        guideChannels = this.#held.get(source.id)?.guideChannels ?? [];
       }
+      // Channels the playlist gives no usable guide id get one from the guide's channel names.
+      channels = automapGuideIds(channels, guideChannels).channels;
       const before = this.#held.get(source.id);
-      const next = { channels, programs };
+      const next = { channels, programs, guideChannels };
       if (!before || JSON.stringify(before) !== JSON.stringify(next)) {
         this.#held.set(source.id, next);
         changed = true;

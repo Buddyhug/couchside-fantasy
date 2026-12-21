@@ -178,6 +178,7 @@ export function candidatesFor(game: Game, guides: readonly SourceGuide[]): Candi
           score += 1;
           reasons.push('a UHD channel');
         }
+        if (channel.guideIdBy) reasons.push(channel.guideIdBy === 'similar-name' ? "tied to the guide by a close name" : 'tied to the guide by its name');
         const before = best.get(channel.id);
         if (!before || score > before.score) {
           best.set(channel.id, { sourceId: guide.sourceId, priority: guide.priority, channel, program, score, reasons, accepted: score >= ACCEPT_AT });

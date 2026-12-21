@@ -139,6 +139,8 @@ npm run matches -- data/recordings/2026-12-20_08-00.jsonl.br --why   # what each
 
 It lists each game the guides covered with its channels, best first (HANDOFF 4.3 has the rules), and for a game without one, the listings that came closest and why they fell short. Check each pick against what was really on. It reads only the recording.
 
+Channels the playlist gives no usable `tvg-id` are tied to the guide by their names first, live and in `npm run matches` alike (`src/epg/automap.ts`); `--why` says "tied to the guide by its name" for those, and `npm run check` counts them.
+
 ## Watch it live
 
 A paired device that connects to `/ws` gets a `snapshot`: the matchup it follows and this week's games. After that it gets a `game` for every game that changes and the whole `matchup` whenever anything in it does (docs/bridge-api.md). The bridge reads ESPN's scoreboard and Yahoo only while a device is connected, at the pace HANDOFF 4.1 sets.
