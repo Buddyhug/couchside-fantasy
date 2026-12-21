@@ -1,0 +1,1026 @@
+{
+  "events": [
+    {
+      "id": "401910159",
+      "date": "2026-12-22T00:00Z",
+      "name": "Philadelphia 76ers at Charlotte Hornets",
+      "shortName": "PHI @ CHA",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 7:00 PM EST",
+              "shortDetail": "12/21 - 7:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "30",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "9-18"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "7-9"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "2-9"
+                }
+              ],
+              "team": {
+                "id": "30",
+                "location": "Charlotte",
+                "name": "Hornets",
+                "abbreviation": "CHA",
+                "displayName": "Charlotte Hornets",
+                "shortDisplayName": "Hornets",
+                "color": "008ca8"
+              }
+            },
+            {
+              "id": "20",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "19-9"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "11-5"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "8-4"
+                }
+              ],
+              "team": {
+                "id": "20",
+                "location": "Philadelphia",
+                "name": "76ers",
+                "abbreviation": "PHI",
+                "displayName": "Philadelphia 76ers",
+                "shortDisplayName": "76ers",
+                "color": "1d428a"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910160",
+      "date": "2026-12-22T00:00Z",
+      "name": "New York Knicks at Cleveland Cavaliers",
+      "shortName": "NY @ CLE",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 7:00 PM EST",
+              "shortDetail": "12/21 - 7:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NBCSN"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "5",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "12-17"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "8-8"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "4-9"
+                }
+              ],
+              "team": {
+                "id": "5",
+                "location": "Cleveland",
+                "name": "Cavaliers",
+                "abbreviation": "CLE",
+                "displayName": "Cleveland Cavaliers",
+                "shortDisplayName": "Cavaliers",
+                "color": "860038"
+              }
+            },
+            {
+              "id": "18",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "15-13"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "7-6"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "8-7"
+                }
+              ],
+              "team": {
+                "id": "18",
+                "location": "New York",
+                "name": "Knicks",
+                "abbreviation": "NY",
+                "displayName": "New York Knicks",
+                "shortDisplayName": "Knicks",
+                "color": "1d428a"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910161",
+      "date": "2026-12-22T00:00Z",
+      "name": "Sacramento Kings at Orlando Magic",
+      "shortName": "SAC @ ORL",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 7:00 PM EST",
+              "shortDetail": "12/21 - 7:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "19",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "14-13"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "2-8"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "12-5"
+                }
+              ],
+              "team": {
+                "id": "19",
+                "location": "Orlando",
+                "name": "Magic",
+                "abbreviation": "ORL",
+                "displayName": "Orlando Magic",
+                "shortDisplayName": "Magic",
+                "color": "0150b5"
+              }
+            },
+            {
+              "id": "23",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "4-23"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "2-13"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "2-10"
+                }
+              ],
+              "team": {
+                "id": "23",
+                "location": "Sacramento",
+                "name": "Kings",
+                "abbreviation": "SAC",
+                "displayName": "Sacramento Kings",
+                "shortDisplayName": "Kings",
+                "color": "5a2d81"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910162",
+      "date": "2026-12-22T00:30Z",
+      "name": "Portland Trail Blazers at Brooklyn Nets",
+      "shortName": "POR @ BKN",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 7:30 PM EST",
+              "shortDetail": "12/21 - 7:30 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass",
+                "KUNP 16",
+                "BlazerVision"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "DAZN (YES)"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "17",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "10-18"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "3-10"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "7-8"
+                }
+              ],
+              "team": {
+                "id": "17",
+                "location": "Brooklyn",
+                "name": "Nets",
+                "abbreviation": "BKN",
+                "displayName": "Brooklyn Nets",
+                "shortDisplayName": "Nets",
+                "color": "000000"
+              }
+            },
+            {
+              "id": "22",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "17-11"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "7-6"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "10-5"
+                }
+              ],
+              "team": {
+                "id": "22",
+                "location": "Portland",
+                "name": "Trail Blazers",
+                "abbreviation": "POR",
+                "displayName": "Portland Trail Blazers",
+                "shortDisplayName": "Trail Blazers",
+                "color": "e03a3e"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910163",
+      "date": "2026-12-22T00:30Z",
+      "name": "Chicago Bulls at Miami Heat",
+      "shortName": "CHI @ MIA",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 7:30 PM EST",
+              "shortDetail": "12/21 - 7:30 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "14",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "19-9"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "12-3"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "7-6"
+                }
+              ],
+              "team": {
+                "id": "14",
+                "location": "Miami",
+                "name": "Heat",
+                "abbreviation": "MIA",
+                "displayName": "Miami Heat",
+                "shortDisplayName": "Heat",
+                "color": "98002e"
+              }
+            },
+            {
+              "id": "4",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "12-16"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "6-9"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "6-7"
+                }
+              ],
+              "team": {
+                "id": "4",
+                "location": "Chicago",
+                "name": "Bulls",
+                "abbreviation": "CHI",
+                "displayName": "Chicago Bulls",
+                "shortDisplayName": "Bulls",
+                "color": "ce1141"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910164",
+      "date": "2026-12-22T01:00Z",
+      "name": "Phoenix Suns at Minnesota Timberwolves",
+      "shortName": "PHX @ MIN",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 8:00 PM EST",
+              "shortDetail": "12/21 - 8:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass",
+                "Suns Live",
+                "Arizona's Family CBS5"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "KPHE",
+                "KPHO"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "16",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "20-9"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "10-6"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "10-3"
+                }
+              ],
+              "team": {
+                "id": "16",
+                "location": "Minnesota",
+                "name": "Timberwolves",
+                "abbreviation": "MIN",
+                "displayName": "Minnesota Timberwolves",
+                "shortDisplayName": "Timberwolves",
+                "color": "266092"
+              }
+            },
+            {
+              "id": "21",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "14-14"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "7-8"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "7-6"
+                }
+              ],
+              "team": {
+                "id": "21",
+                "location": "Phoenix",
+                "name": "Suns",
+                "abbreviation": "PHX",
+                "displayName": "Phoenix Suns",
+                "shortDisplayName": "Suns",
+                "color": "29127a"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910165",
+      "date": "2026-12-22T01:00Z",
+      "name": "Memphis Grizzlies at New Orleans Pelicans",
+      "shortName": "MEM @ NO",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 8:00 PM EST",
+              "shortDetail": "12/21 - 8:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass",
+                "DAZN MEM"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "GCSEN",
+                "Pelicans.com"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "3",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "8-22"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "4-13"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "4-9"
+                }
+              ],
+              "team": {
+                "id": "3",
+                "location": "New Orleans",
+                "name": "Pelicans",
+                "abbreviation": "NO",
+                "displayName": "New Orleans Pelicans",
+                "shortDisplayName": "Pelicans",
+                "color": "0a2240"
+              }
+            },
+            {
+              "id": "29",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "19-11"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "8-8"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "11-3"
+                }
+              ],
+              "team": {
+                "id": "29",
+                "location": "Memphis",
+                "name": "Grizzlies",
+                "abbreviation": "MEM",
+                "displayName": "Memphis Grizzlies",
+                "shortDisplayName": "Grizzlies",
+                "color": "5d76a9"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910166",
+      "date": "2026-12-22T01:00Z",
+      "name": "Milwaukee Bucks at San Antonio Spurs",
+      "shortName": "MIL @ SA",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 8:00 PM EST",
+              "shortDetail": "12/21 - 8:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass",
+                "MyMi",
+                "Bucks App"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "DAZN SAS"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "24",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "24-6"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "11-4"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "13-2"
+                }
+              ],
+              "team": {
+                "id": "24",
+                "location": "San Antonio",
+                "name": "Spurs",
+                "abbreviation": "SA",
+                "displayName": "San Antonio Spurs",
+                "shortDisplayName": "Spurs",
+                "color": "000000"
+              }
+            },
+            {
+              "id": "15",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "5-25"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "4-12"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-13"
+                }
+              ],
+              "team": {
+                "id": "15",
+                "location": "Milwaukee",
+                "name": "Bucks",
+                "abbreviation": "MIL",
+                "displayName": "Milwaukee Bucks",
+                "shortDisplayName": "Bucks",
+                "color": "00471b"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910167",
+      "date": "2026-12-22T03:00Z",
+      "name": "Indiana Pacers at Los Angeles Lakers",
+      "shortName": "IND @ LAL",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 10:00 PM EST",
+              "shortDetail": "12/21 - 10:00 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NBA TV"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Spectrum Sports Net",
+                "Spectrum Sports Net +"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "DAZN IND"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "13",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "22-6"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "9-3"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "13-3"
+                }
+              ],
+              "team": {
+                "id": "13",
+                "location": "Los Angeles",
+                "name": "Lakers",
+                "abbreviation": "LAL",
+                "displayName": "Los Angeles Lakers",
+                "shortDisplayName": "Lakers",
+                "color": "552583"
+              }
+            },
+            {
+              "id": "11",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "12-16"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "6-7"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "6-8"
+                }
+              ],
+              "team": {
+                "id": "11",
+                "location": "Indiana",
+                "name": "Pacers",
+                "abbreviation": "IND",
+                "displayName": "Indiana Pacers",
+                "shortDisplayName": "Pacers",
+                "color": "0c2340"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401910168",
+      "date": "2026-12-22T03:30Z",
+      "name": "Denver Nuggets at LA Clippers",
+      "shortName": "DEN @ LAC",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "status": {
+            "clock": 0,
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Mon, December 21st at 10:30 PM EST",
+              "shortDetail": "12/21 - 10:30 PM EST"
+            }
+          },
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "NBA League Pass"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "ClipperVision"
+              ]
+            }
+          ],
+          "competitors": [
+            {
+              "id": "12",
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "5-22"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "4-8"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "1-14"
+                }
+              ],
+              "team": {
+                "id": "12",
+                "location": "LA",
+                "name": "Clippers",
+                "abbreviation": "LAC",
+                "displayName": "LA Clippers",
+                "shortDisplayName": "Clippers",
+                "color": "12173f"
+              }
+            },
+            {
+              "id": "7",
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "name": "overall",
+                  "type": "total",
+                  "summary": "14-12"
+                },
+                {
+                  "name": "Home",
+                  "type": "home",
+                  "summary": "5-6"
+                },
+                {
+                  "name": "Road",
+                  "type": "road",
+                  "summary": "8-6"
+                }
+              ],
+              "team": {
+                "id": "7",
+                "location": "Denver",
+                "name": "Nuggets",
+                "abbreviation": "DEN",
+                "displayName": "Denver Nuggets",
+                "shortDisplayName": "Nuggets",
+                "color": "0e2240"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

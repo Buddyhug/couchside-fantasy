@@ -308,7 +308,7 @@ describe('the Sports board', () => {
 
 describe('when a recording of the Sports tab can stop', () => {
   const now = Date.parse('2026-12-22T04:00:00Z');
-  const state = (games: SportsGame[]): SportsLeagueState[] => [{ league: 'nba', label: 'NBA', games, updatedAt: null, staleSince: null }];
+  const state = (games: SportsGame[]): SportsLeagueState[] => [{ league: 'nba', label: 'NBA', games, updatedAt: null, staleSince: null, matches: [] }];
   it('waits for games to start, and for every game to end', () => {
     expect(sportsDayOver(state([game('1', 'final')]), now, false)).toBe(false);
     expect(sportsDayOver(state([game('1', 'live')]), now, true)).toBe(false);

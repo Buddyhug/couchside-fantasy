@@ -186,6 +186,7 @@ type SportsLeague = {
   games: SportsGame[];      // ESPN's today, in ESPN's order
   updatedAt: string | null; // when last read or pushed
   staleSince: string | null; // scores may be behind since then: say so
+  matches: ChannelMatch[];  // channels for this league's games, best first per game; [] for the NFL (its are in `matches`)
 };
 
 type SportsGame = {
@@ -205,7 +206,15 @@ type SportsGame = {
 type SportsTeam = { id: string; abbr: string; name: string; displayName: string; location?: string; score: number; rank?: number; record?: string; color?: string };
 ```
 
-NFL games carry the game feed's ids (the `Game` ids), no broadcasts and no ranks; their channels are in `matches`, as always. Channels for other leagues aren't matched yet.
+NFL games carry the game feed's ids (the `Game` ids), no broadcasts and no ranks; their channels are in `matches`, as always.
+
+Every other league's channels come in its own `matches`, the same `ChannelMatch` as the NFL's, `gameId` being the `SportsGame` id (unique within the league). They come from the same guides, worked out when a league's games, start times or networks change (not for a score) and whenever the guides change. A game that's final or postponed has none, and each game keeps at most 10. A channel is a match three ways (bridge/src/match/sports.ts):
+
+1. A listing on between 30 minutes before the start and the sport's usual length after it (NBA and NHL 3 hours, MLB 4, college football 4½, college basketball and soccer 2½) that names both teams and says the sport somewhere. Scored as the NFL's: +3 both teams in the title (+2 when one is only in the description), +1 the sport's category, +1 a sports group, +1 UHD, −5 pregame, postgame, highlights, replay, classic and the like. Another level of the sport in the title or a category ("College Basketball" for an NBA game, "NFL" for college football) rules it out. A club name everyone shares ("United", "City") doesn't settle which team it is.
+2. An event channel named for the game ("NBA 04: Knicks @ Cavaliers 7:00 PM ET"), with the sport in its name or group and any date or time in it agreeing with the start.
+3. ESPN's networks for the game, by a channel's name with no country tag or quality words ("US: NHL Network HD" for "NHL Net", "MNMT" for a team's local channel). Streaming services (ESPN+, League Pass, DAZN, Peacock, any "+") are left out. For ABC, CBS, FOX and NBC only a channel named for the network alone, or your `HOME_MARKET`'s station ("FOX 5 New York"), counts. A network channel whose own listing at the start shows something else is skipped. These come after every listing and event match, with confidence 0.35.
+
+A match needs 3, as for the NFL. Confidence for listings and event channels is the score over 6. The NFL's matcher now also turns down programs that say another sport (NHL, NBA, MLB, soccer and the like), so a hockey "Panthers at Jets" isn't taken for football. Live guides keep listings about any Sports tab league besides the NFL's (a day of sports listings, not the whole guide).
 
 `npm run record-sports` records these scoreboards for replay (`npm run dev -- --replay FILE` serves them, on the recording's clock), and `--once` saves each league's answer as a fixture.
 
@@ -240,7 +249,7 @@ The bridge pings every socket each 30 seconds and closes one that has sent nothi
 | `react` | `{messageId, reactions}` | |
 | `presence` | `{presence: Presence[]}` | Whole list; it's small. |
 | `remote` | `{action, gameId?, delayDeltaSec?, delaySec?}` | Relayed from a paired phone/web companion (`remote.command`) to connected `tv` peers authenticated as the same device. |
-| `sports` | `SportsLeague` (`{league, label, games, updatedAt, staleSince}`) | Only to a client that sent `hello` `{sports:true}`: each league once after the hello (or after the snapshot, if it comes first), then a league whole whenever any of its games or its `staleSince` changes ([Sports tab](#sports-tab)). |
+| `sports` | `SportsLeague` (`{league, label, games, updatedAt, staleSince, matches}`) | Only to a client that sent `hello` `{sports:true}`: each league once after the hello (or after the snapshot, if it comes first), then a league whole whenever any of its games, its `staleSince` or its channel `matches` change ([Sports tab](#sports-tab)). |
 | `paired` | `{deviceToken}` | Pairing finished. Only on a pairing socket, which then closes. |
 | `error` | `{code, message, teamKey?}` | `yahoo_reauth_required`: Yahoo signed this device out; it gets no more league data, so pair again. `yahoo_unavailable`: Yahoo can't be reached, isn't set up, or asked the bridge to slow down; the matchup catches up on its own. `yahoo_error`: Yahoo refused or answered strangely; show the message. For a Sleeper league: `sleeper_unavailable` when Sleeper can't be reached or asked the bridge to slow down (retried within a minute), and `sleeper_error` when the bridge couldn't read Sleeper's answer. Sleeper has no sign-in, so it never sends a reauth code. For an ESPN league: `espn_unavailable` when ESPN can't be reached or asked the bridge to slow down (retried within a minute), `espn_private` when the league is private and the device has no ESPN cookies, `espn_denied` when ESPN turned the cookies down (expired, or that account isn't in the league), and `espn_error` otherwise. New cookies read again at once. Each is sent once, not on every failed read. `bad_request`: a message from the device the bridge turned down, such as a `match.override` for a channel it doesn't have; the message names the field, never its value. `unknown_team`: a `team.select` for a team the device doesn't follow. `teamKey`, for a client that reads it, says which followed team a Yahoo problem is about. While pairing: `pairing_failed`, `pairing_expired`. |
 

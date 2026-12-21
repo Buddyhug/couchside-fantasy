@@ -16,6 +16,9 @@ import { openRecording, RecordingFormatError } from './replay/recording.js';
 import { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SportsBoard } from './sports/board.js';
 import { EspnSportsFeed } from './sports/espn.js';
+import type { SportsLeagueId } from './sports/leagues.js';
+import type { SportsGame } from './sports/types.js';
+import { matchSportsGames } from './match/sports.js';
 
 const HELP = `Runs the bridge.
 
@@ -111,9 +114,12 @@ function guideBook(): GuideBook | undefined {
  * The Sports tab's leagues: ESPN's scoreboards for SPORTS_LEAGUES, read while a TV shows
  * the tab, or a replay's recorded ones. The NFL is the game feed's either way.
  */
+const guides = guideBook();
+/** Each league's channels, from the same guides as the NFL's (match/sports.ts). */
+const matcher = guides ? (_league: SportsLeagueId, games: readonly SportsGame[]) => matchSportsGames(games, guides.guides(), market) : undefined;
 const sports = replay
-  ? new SportsBoard({ leagues: replay.sportsLeagues, now: () => replay.now() })
-  : new SportsBoard({ leagues: config.sportsLeagues, feed: new EspnSportsFeed({ log: { warn: (details, message) => console.warn(message, details) } }) });
+  ? new SportsBoard({ leagues: replay.sportsLeagues, now: () => replay.now(), ...(matcher ? { matcher } : {}) })
+  : new SportsBoard({ leagues: config.sportsLeagues, feed: new EspnSportsFeed({ log: { warn: (details, message) => console.warn(message, details) } }), ...(matcher ? { matcher } : {}) });
 
 const bridge = await buildBridge({
   config,
@@ -123,7 +129,7 @@ const bridge = await buildBridge({
   liveNow: replay ? () => replay.now() : undefined,
   recordedYahoo: replay?.hasYahoo && !demoLeague ? new RecordedLeagues(replay, replay.matchups) : undefined,
   demoLeague,
-  guides: guideBook(),
+  guides,
   ...(market ? { homeMarket: market } : {}),
   overrides: replay ? new MemoryOverrides() : undefined,
   sports,

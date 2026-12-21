@@ -6,6 +6,9 @@ league, account or source is in them.
 
 | File | What | Where it came from |
 |---|---|---|
+| `nba-2026-12-21.json` | Tonight's 10 NBA games, all to come, with national (NBCSN) and local broadcasts | **Real capture from David's PC** (`npm run record-sports -- --once`, Dec 21, 2026, 2:03 PM ET), trimmed |
+| `nhl-2026-12-21.json` | 5 NHL games to come; NHL Net, ESPN+ and teams' local channels | Real capture, same run, trimmed |
+| `ncaaf-2026-12-21.json` | A college game in the 4th quarter (4th & 1, not the red zone), 6 finals (one in 2OT, ranked teams), 5 to come | Real capture, same run: the live game, the first 6 finals and the first 5 to come of 51 |
 | `nba-2026-03-31-final.json` | 3 NBA finals, with home/away local broadcasts | A real answer of `basketball/nba/scoreboard` (Mar 31, 2026), captured by a public test project, trimmed |
 | `basketball-nba-20261011.json` | One NBA final, national broadcast (NBA TV) | Real answer, Oct 11, 2026, trimmed |
 | `football-2026-10-11-final.json` | One football final at a neutral site | Real answer, Oct 11, 2026 (NFL scoreboard, same format as college football), trimmed |
@@ -16,6 +19,7 @@ league, account or source is in them.
 | `football-live-edited.json` | A ranked team in the red zone (3rd & 7), a kickoff (down -1, must not count as red zone), a postponed game | **Hand-edited** from the real football answer |
 
 The hand-edited ones follow ESPN's live shapes as the NFL adapter (src/feed/espn.ts) has
-seen them on real Sundays. Replace them with real captures when there are some:
+seen them on real Sundays. The Dec 21 captures confirmed the shapes (every event parsed).
+Replace the hand-edited ones with real captures of halftime and a red-zone drive when there are some:
 `npm run record-sports -- --once` on an evening with games on saves each league's
 scoreboard to `DATA_DIR/sports-samples/`.
