@@ -185,6 +185,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         settingsCategory = SettingsCategory.FANTASY
                         tab = SOURCES
                     },
+                    onOpenSports = { tab = SPORTS },
                 )
             }
         } else {
