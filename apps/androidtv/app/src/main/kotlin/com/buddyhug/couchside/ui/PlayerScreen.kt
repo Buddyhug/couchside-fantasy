@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -48,6 +49,7 @@ import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -179,7 +181,10 @@ fun PlayerScreen(
     var liveMultiviewOpen by rememberSaveable { mutableStateOf(false) }
     var liveMultiviewFocus by rememberSaveable { mutableIntStateOf(0) }
     var liveMultiviewAudio by rememberSaveable { mutableIntStateOf(0) }
-    var liveMultiviewSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
+    // Saved with the open flag, so a rebuilt screen (rotation, low memory) comes back with its tiles.
+    var liveMultiviewSlots by rememberSaveable(
+        saver = listSaver<MutableState<List<Int>>, Int>(save = { it.value }, restore = { mutableStateOf(it) }),
+    ) { mutableStateOf(emptyList()) }
     DisposableEffect(playback) {
         onDispose { playback.release() }
     }
@@ -1168,6 +1173,11 @@ fun PlayerScreen(
         }
         if (liveMultiviewOpen) {
             val tileChs = liveMultiviewSlots.mapNotNull { channels.getOrNull(it) }
+            // No tile left to show (the channel list changed under it): close, so the main player
+            // starts again instead of leaving a black screen.
+            if (tileChs.isEmpty()) {
+                LaunchedEffect(Unit) { liveMultiviewOpen = false }
+            }
             LiveMultiviewView(
                 tileChannels = tileChs,
                 source = source,
