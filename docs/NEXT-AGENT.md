@@ -70,6 +70,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
   - #131 (Claude): Sports tab step 1 of 5, the bridge's multi-league scoreboard (`bridge/src/sports/`, `sports` WebSocket message, `GET /sports`, `SPORTS_LEAGUES`, `npm run record-sports`, replay). Real Dec 21 NBA, NHL and college scoreboards from David's PC are fixtures since step 2.
   - #133 (Claude): Sports tab step 2 of 5, channels for every league's games (`bridge/src/match/sports.ts`: listings, event channels, then ESPN's network names with HOME_MARKET for ABC/CBS/FOX/NBC), `matches` on each `sports` league; the NFL matcher turns down other sports' programs. Not yet tried against David's real guides.
   - #135 (Claude): Sports tab step 3 of 5, the Shield core reads `sports` messages (`core/.../sports/`: `SportsModels`, `SportsStore`, `SportsBoard` ranking by fantasy stakes from `FantasyGuide.cards`); the bridge writes `protocol/sports-*.json` for the Shield's tests.
+  - #132 (Claude): Shield Settings restyled as grouped rows (Chillio/AnyTV style). Not yet checked on the Shield.
+  - #134 (Claude): Shield remote redesign: press, double press and hold on each key (`core/.../RemoteGestures.kt`); double press OK in the Live TV list adds a favorite, double press OK in the player goes to the last channel, double press Back leaves the player. Not yet checked on the Shield.
   - #121: Shield claims audit (Claude): HANDOFF's Phase 1 "plays David's own source" box unticked and the Dec 20 Shield results marked unverified until David confirms them. The live 2×2 Multiview keeps its tiles when Android rebuilds the screen (`liveMultiviewSlots` is saved), and closes instead of leaving a black screen when no tile's channel is left.
 
 ## Open PRs and who owns them
