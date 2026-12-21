@@ -492,28 +492,6 @@ private fun GamePage(
                         }
                     }
                 }
-                for (team in listOf(row.game.away, row.game.home)) {
-                    val key = SportsFollows.key(row.game.league, team.abbr)
-                    val name = team.name.ifBlank { team.abbr }
-                    item("follow:$key") {
-                        val on = key in followed
-                        ListRow(
-                            title = if (on) "★ Following $name" else "☆ Follow $name",
-                            subtitle = if (on) "OK to stop" else "First on this tab, and a toast when their games start",
-                            trailing = null,
-                            onClick = { onFollow(key) },
-                        )
-                    }
-                    item("hide:$key") {
-                        val on = key in hidden
-                        ListRow(
-                            title = if (on) "Show $name scores" else "Hide $name scores",
-                            subtitle = if (on) "Hidden until you turn it back on" else "For games you haven't watched yet",
-                            trailing = null,
-                            onClick = { onHide(key) },
-                        )
-                    }
-                }
             }
         }
     }
