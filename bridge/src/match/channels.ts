@@ -19,6 +19,7 @@ import { onBetween } from '../epg/nfl.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import type { Game, TeamRef } from '../feed/types.js';
 import { EVENT_SHAPE, eventTiming } from './events.js';
+import type { HomeMarket } from './market.js';
 import { NFL_TEAMS } from './teams.js';
 
 /** docs/bridge-api.md's ChannelMatch. */
@@ -152,7 +153,7 @@ export function qualityOf(name: string): ChannelMatch['quality'] {
  * each channel that carries it, and every event channel named for the game: one
  * candidate per channel, its best. Accepted ones first.
  */
-export function candidatesFor(game: Game, guides: readonly SourceGuide[]): Candidate[] {
+export function candidatesFor(game: Game, guides: readonly SourceGuide[], market?: HomeMarket): Candidate[] {
   const kickoff = Date.parse(game.kickoff);
   const home = teamWords(game.home);
   const away = teamWords(game.away);
@@ -198,7 +199,10 @@ export function candidatesFor(game: Game, guides: readonly SourceGuide[]): Candi
     }
     found.push(...best.values());
   }
-  return found.sort((a, b) => Number(b.accepted) - Number(a.accepted) || order(a, b));
+  if (market) {
+    for (const c of found) if (fromHome(c.channel, market)) c.reasons.push(`your home market (${market.label})`);
+  }
+  return found.sort((a, b) => Number(b.accepted) - Number(a.accepted) || order(a, b, market));
 }
 
 /**
@@ -248,14 +252,14 @@ function eventCandidate(channel: GuideChannel, game: Game, kickoff: number, home
  * Each game's channels, best first (HANDOFF 4.3, step 5): a manual pick, then by source
  * priority, quality and confidence. Games no source shows have no matches.
  */
-export function matchChannels(games: readonly Game[], guides: readonly SourceGuide[], overrides: readonly ChannelOverride[] = []): ChannelMatch[] {
+export function matchChannels(games: readonly Game[], guides: readonly SourceGuide[], overrides: readonly ChannelOverride[] = [], home?: HomeMarket): ChannelMatch[] {
   const matches: ChannelMatch[] = [];
   for (const game of games) {
     const picked = overrides.find((o) => o.gameId === game.id);
     const pickedChannel = picked ? guides.find((g) => g.sourceId === picked.sourceId)?.channels.find((c) => c.id === picked.channelId) : undefined;
     const forGame: ChannelMatch[] = [];
     if (picked && pickedChannel) forGame.push(toMatch(game, picked.sourceId, pickedChannel, 1, true));
-    for (const candidate of candidatesFor(game, guides)) {
+    for (const candidate of candidatesFor(game, guides, home)) {
       if (!candidate.accepted || forGame.length >= MAX_PER_GAME) continue;
       if (picked && candidate.sourceId === picked.sourceId && candidate.channel.id === picked.channelId) continue;
       forGame.push(toMatch(game, candidate.sourceId, candidate.channel, Math.min(1, candidate.score / TOP_SCORE), false));
@@ -344,11 +348,20 @@ export function streamRank(name: string): number {
   return base - (HIGH_FRAME_RATE.test(name) ? 1 : 0) + (SPARE.test(name) ? 5 : 0);
 }
 
-/** Source priority, then quality, then score, then channel number and name, so the order never wobbles. */
-function order(a: Candidate, b: Candidate): number {
+/** Whether a channel's name or group says it's from the home market. */
+function fromHome(channel: GuideChannel, home: HomeMarket): boolean {
+  return home.test(channel.name) || (channel.group !== undefined && home.test(channel.group));
+}
+
+/**
+ * Source priority, then the home market's channels (match/market.ts), then quality, then
+ * score, then channel number and name, so the order never wobbles.
+ */
+function order(a: Candidate, b: Candidate, home?: HomeMarket): number {
+  const away = (c: Candidate) => (home && fromHome(c.channel, home) ? 0 : 1);
   const number = (c: Candidate) => {
     const n = c.channel.number === undefined ? NaN : Number(c.channel.number);
     return Number.isFinite(n) ? n : Infinity;
   };
-  return a.priority - b.priority || streamRank(a.channel.name) - streamRank(b.channel.name) || b.score - a.score || number(a) - number(b) || a.channel.name.localeCompare(b.channel.name);
+  return a.priority - b.priority || away(a) - away(b) || streamRank(a.channel.name) - streamRank(b.channel.name) || b.score - a.score || number(a) - number(b) || a.channel.name.localeCompare(b.channel.name);
 }

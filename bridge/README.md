@@ -115,6 +115,8 @@ XMLTV_URL=
 
 When a provider's listings run early or late, so a 1:00 PM game shows up at 2:00, set `XTREAM_GUIDE_OFFSET_HOURS` or `M3U_GUIDE_OFFSET_HOURS` (here `-1`; steps of 0.25). The bridge moves that source's programs before matching, recording and checking them, and `npm run check` says the offset is on.
 
+When a game is on several cities' CBS or FOX stations, your own market's come first. `HOME_MARKET` picks it: `new-york` (the New York tri-state area, used when it's empty), `none`, or your own places and call signs, such as `Hartford, WFSB, WTNH`. `npm run matches -- <recording> --why` says "your home market" for those.
+
 Then try them with `npm run check`. Its Guides section says whether the Xtream login works, how many live channels each source has, how far ahead its guide runs, and the first few NFL listings of the coming week. It also notes what would trip matching up, such as listings on guide channels that no channel in the list points to. A big guide can take a few minutes to read; `npm run check -- --no-guides` skips it.
 
 On game day, `npm run record` reads each source when the day starts and again 30 minutes before each kickoff, at least an hour apart. Each time it keeps:
