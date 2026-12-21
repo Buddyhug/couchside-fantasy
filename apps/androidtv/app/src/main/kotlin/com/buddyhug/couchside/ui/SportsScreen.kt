@@ -140,8 +140,8 @@ fun SportsScreen(
     val dayRows = remember(otherDay, hidden, cards, fantasyState.matches, selected, settings.followedTeams) {
         otherDay?.let { SportsBoard.view(SportsFollows.mask(it, hidden), cards, fantasyState.matches, selected, settings.followedTeams).all() }
     }
-    /** Every league's games, for Multiview picks made under another league's button. */
-    val everything = remember(sports, cards, fantasyState.matches) { SportsBoard.view(sports, cards, fantasyState.matches) }
+    /** Every league's games, for Multiview picks made under another league's button and an open game page. Worked out only when one asks. */
+    val everything = remember(sports, cards, fantasyState.matches) { lazy(LazyThreadSafetyMode.NONE) { SportsBoard.view(sports, cards, fantasyState.matches) } }
 
     /** Plays [row]'s channel, [first] when given, with its other channels on the same source a press of up or down away. */
     fun watch(row: SportsRow, first: ChannelMatch? = null) {
@@ -180,7 +180,7 @@ fun SportsScreen(
 
     /** Opens the 2×2 Live Multiview with each picked game's best channel on one source. */
     fun openMultiview() {
-        val rows = picks.mapNotNull { key -> everything.rowByKey(key) }
+        val rows = picks.mapNotNull { key -> everything.value.rowByKey(key) }
         if (rows.isEmpty()) return
         scope.launch {
             val found = rows.mapNotNull { row -> row.channels.firstNotNullOfOrNull { model.resolveMatch(it) } }
@@ -319,7 +319,7 @@ fun SportsScreen(
 
     picking?.let { opened ->
         // The game as it is now, so the page keeps up while it's open.
-        val row = everything.rowByKey(opened.key) ?: opened
+        val row = everything.value.rowByKey(opened.key) ?: opened
         val page = remember(row.game, settings.showLines) { SportsGamePage.build(row.game, zone, settings.showLines) }
         GamePage(
             row,
