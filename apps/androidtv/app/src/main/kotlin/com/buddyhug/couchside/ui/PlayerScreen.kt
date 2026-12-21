@@ -130,6 +130,9 @@ import com.buddyhug.couchside.core.fantasy.SwearFilter
 import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.guide.NowNext
+import com.buddyhug.couchside.core.sports.SportsFollows
+import com.buddyhug.couchside.core.sports.SportsKickoff
+import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.home.MatchupHomeChannel
 import com.buddyhug.couchside.model.AppModel
@@ -457,6 +460,25 @@ fun PlayerScreen(
         val current = activeAlert ?: return@LaunchedEffect
         delay(current.durationMs)
         if (activeAlert?.id == current.id) activeAlert = null
+    }
+    // A followed team's game starting, in any league. The Sports tab's own store, so it works
+    // without a fantasy matchup; then the NFL's kickoff reminders come this way too.
+    // Collected rather than read here, so other games' scores don't recompose the player.
+    var sportsKickoff by remember { mutableStateOf<SportsKickoff?>(null) }
+    val overlayNow by rememberUpdatedState(overlay)
+    LaunchedEffect(fantasy) {
+        var previous: SportsState? = null
+        fantasy.sports.state.collect { state ->
+            val reminders = SportsFollows.nfl(fantasy.settings.remindTeams)
+            val followed = if (overlayNow) fantasy.settings.followedTeams - reminders else fantasy.settings.followedTeams + reminders
+            SportsFollows.kickoff(previous, state, followed, fantasy.store.state.value.matches, Instant.now())?.let { sportsKickoff = it }
+            previous = state
+        }
+    }
+    LaunchedEffect(sportsKickoff?.alert?.id) {
+        val current = sportsKickoff ?: return@LaunchedEffect
+        delay(current.alert.durationMs)
+        if (sportsKickoff?.alert?.id == current.alert.id) sportsKickoff = null
     }
     val streamCap = remember(model.sources) { Multiview.streamLimit(model.sources) }
     val multiviewTiles = remember(fantasyState.games, matchup, fantasyState.matches, streamCap) {
@@ -1141,6 +1163,11 @@ fun PlayerScreen(
                                 tuneGameById(watchId)
                             }
                         }
+                        !multiviewOpen && sportsKickoff?.alert?.watchGameId != null -> {
+                            val kickoff = sportsKickoff!!
+                            sportsKickoff = null
+                            tuneMatchList(kickoff.channels, kickoff.alert.title)
+                        }
                         playback.state is LivePlayback.State.Failed -> playback.retry()
                         else -> singleOrDouble(
                             code,
@@ -1500,6 +1527,12 @@ fun PlayerScreen(
                 model = model,
                 http = http,
             )
+        }
+        val sportsToast = sportsKickoff?.alert
+        if (sportsToast != null && activeAlert == null && !liveMultiviewOpen && !multiviewOpen) {
+            CompositionLocalProvider(LocalFantasyColors provides fantasyColors, LocalOverlayUnits provides units) {
+                AlertToast(sportsToast, Modifier.align(Alignment.TopCenter).padding(top = units.dp(FantasyLayout.MARGIN)))
+            }
         }
         AnimatedVisibility(
             bannerVisible && !liveMultiviewOpen,

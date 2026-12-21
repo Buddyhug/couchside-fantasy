@@ -70,6 +70,8 @@ data class SportsGame(
     val redZone: Boolean = false,
     /** Football, while it's on: "4th & 1 at MTSU 14". */
     val downDistance: String? = null,
+    /** Set on this TV, never by the bridge: a team's scores are hidden ([SportsFollows.mask]). */
+    val scoreHidden: Boolean = false,
 ) {
     val startTime: Instant?
         get() = start?.let {

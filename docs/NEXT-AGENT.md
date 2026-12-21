@@ -91,7 +91,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `feat/sports-leagues-on-tv` | Sports upgrades 1 of 6: pick the Sports tab's leagues on the TV | Claude ("Review and improve the Sports tab plan") | CI, merges on green |
+| #153 | Sports upgrade 2 of 6 (1 merged as #152): follow teams in any league | Claude ("Review and improve the Sports tab plan") | CI, merges on green |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge, now done (#131, #133, #135, #136, #137): 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 
@@ -132,8 +132,8 @@ Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-pa
 8. **Shield multiview spike:** not measured. Gemini's Dec 20 report of 3 smooth streams is unconfirmed by David, and 3 is his provider's connection limit, not the Shield's decode limit. Measuring the Shield's own limit needs a source that allows more streams. Audio-follows-red-zone still needs a live Sunday or replay try.
 
 10. **Sports tab upgrades (David approved all six, Dec 21), one PR each, in this order:**
-    1. Choose leagues on the TV: Settings → Fantasy → "Sports tab leagues"; `hello` `sportsLeagues`, `sports.leagues`, `GET /sports?leagues=`, core `SportsLeagueChoices`. Built.
-    2. Follow teams in any league: pinned on the Sports tab, kickoff reminders, hidden scores. Not started.
+    1. Choose leagues on the TV: Settings → Fantasy → "Sports tab leagues"; `hello` `sportsLeagues`, `sports.leagues`, `GET /sports?leagues=`, core `SportsLeagueChoices`. Merged (#152).
+    2. Follow teams in any league: hold OK on a game (or More on the spotlight) → Follow / Hide scores. Core `SportsFollows` (keys like `nba:NYK`), `BridgeSettings.followedTeams` and `hiddenSportsTeams`; the start toast works in the player without a fantasy matchup. Hidden NFL teams are now hidden on the Sports tab too. Built.
     3. Game page for every league: records, top performers, line, network. Not started.
     4. Standings for each league. Not started.
     5. Score bar while watching any sport (match the channel on screen to a game). Not started.

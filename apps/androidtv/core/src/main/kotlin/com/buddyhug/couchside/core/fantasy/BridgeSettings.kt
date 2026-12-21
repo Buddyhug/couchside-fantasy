@@ -38,6 +38,10 @@ data class BridgeSettings(
      * for whatever the bridge reads by default (its SPORTS_LEAGUES).
      */
     val sportsLeagues: List<String>? = null,
+    /** Teams followed on the Sports tab in any league, as "nba:NYK" ([SportsFollows]): first on the tab, and a toast when their games start. */
+    val followedTeams: Set<String> = emptySet(),
+    /** Teams outside the NFL whose scores are hidden, as "nba:NYK". The NFL's are [hiddenTeams]. */
+    val hiddenSportsTeams: Set<String> = emptySet(),
     /** Show the betting line and over/under on games that haven't started. Off: this is a family TV. */
     val showLines: Boolean = false,
     /** A "Catch up" toast with the game's key plays when you tune to a game that's already on ([CatchUp]). */

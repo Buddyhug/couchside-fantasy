@@ -41,6 +41,8 @@ import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsFollows
+import com.buddyhug.couchside.core.sports.SportsGame
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsRow
 import com.buddyhug.couchside.core.sports.SportsStatus
@@ -78,7 +80,11 @@ fun SportsScreen(
 ) {
     val allSports by fantasy.sports.state.collectAsState()
     // The NFL and the leagues picked in Settings; the bridge may still hold others another TV picked.
-    val sports = remember(allSports, fantasy.settings.sportsLeagues) { SportsLeagueChoices.shown(allSports, fantasy.settings.sportsLeagues) }
+    val settings = fantasy.settings
+    val hidden = fantasy.hiddenSportsKeys
+    val sports = remember(allSports, settings.sportsLeagues, hidden) {
+        SportsFollows.mask(SportsLeagueChoices.shown(allSports, settings.sportsLeagues), hidden)
+    }
     val fantasyState by fantasy.store.state.collectAsState()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<SportsRow?>(null) }
@@ -104,8 +110,8 @@ fun SportsScreen(
     val cards = remember(fantasyState.games, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey) {
         FantasyGuide.cards(fantasyState.games.values, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey)
     }
-    val view = remember(sports, cards, fantasyState.matches, selected) {
-        SportsBoard.view(sports, cards, fantasyState.matches, selected)
+    val view = remember(sports, cards, fantasyState.matches, selected, settings.followedTeams) {
+        SportsBoard.view(sports, cards, fantasyState.matches, selected, settings.followedTeams)
     }
     /** Every league's games, for Multiview picks made under another league's button. */
     val everything = remember(sports, cards, fantasyState.matches) { SportsBoard.view(sports, cards, fantasyState.matches) }
@@ -244,8 +250,12 @@ fun SportsScreen(
     }
 
     picking?.let { row ->
-        ChannelPicker(
+        GameMenu(
             row,
+            followed = settings.followedTeams,
+            hidden = hidden,
+            onFollow = fantasy::toggleFollowedTeam,
+            onHide = fantasy::toggleHiddenSportsTeam,
             onPick = { match ->
                 picking = null
                 watch(row, match)
@@ -297,6 +307,7 @@ private fun Panel(title: String, modifier: Modifier, content: LazyListScope.() -
 @Composable
 private fun Tags(row: SportsRow) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (row.followed) Tag("★", Palette.gold)
         if (row.redZone) Tag("RED ZONE", Palette.hot)
         if (row.yours.isNotEmpty()) Tag("${row.yours.size} YOURS", Palette.accent)
         if (row.theirs.isNotEmpty()) Tag("${row.theirs.size} OPP", OPP)
@@ -314,6 +325,8 @@ private fun Tag(text: String, color: Color) {
     )
 }
 
+private fun showsScore(game: SportsGame): Boolean = game.status != SportsStatus.Pre && !game.scoreHidden
+
 @Composable
 private fun Spotlight(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
     val game = row.game
@@ -328,13 +341,13 @@ private fun Spotlight(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: ()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                (if (row.hasStakes) "SPOTLIGHT · MOST AT STAKE FOR YOU" else if (game.isOn) "SPOTLIGHT · ON NOW" else "SPOTLIGHT · UP NEXT"),
+                (if (row.followed) "SPOTLIGHT · A TEAM YOU FOLLOW" else if (row.hasStakes) "SPOTLIGHT · MOST AT STAKE FOR YOU" else if (game.isOn) "SPOTLIGHT · ON NOW" else "SPOTLIGHT · UP NEXT"),
                 color = SECTION, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f),
             )
             Tags(row)
         }
-        TeamLine(row.leagueLabel, game.away.displayName.ifBlank { game.away.abbr }, game.away.rank, game.away.score, showScore = game.status != SportsStatus.Pre, strong = true)
-        TeamLine("", "@ " + game.home.displayName.ifBlank { game.home.abbr }, game.home.rank, game.home.score, showScore = game.status != SportsStatus.Pre, strong = false)
+        TeamLine(row.leagueLabel, game.away.displayName.ifBlank { game.away.abbr }, game.away.rank, game.away.score, showScore = showsScore(game), strong = true)
+        TeamLine("", "@ " + game.home.displayName.ifBlank { game.home.abbr }, game.home.rank, game.home.score, showScore = showsScore(game), strong = false)
         Text(SportsBoard.statusLine(game, zone), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         if (row.yours.isNotEmpty()) PlayersLine("Yours: ", row.yours.map { FantasyGuide.shortName(it.player.name) }, Palette.accent)
         if (row.theirs.isNotEmpty()) PlayersLine("Opponent: ", row.theirs.map { FantasyGuide.shortName(it.player.name) }, OPP)
@@ -348,7 +361,7 @@ private fun Spotlight(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: ()
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionButton("▶ Watch", onWatch, primary = true, enabled = row.channels.isNotEmpty())
-            ActionButton("Pick channel", onPick, enabled = row.channels.isNotEmpty())
+            ActionButton("More", onPick)
             ActionButton(if (picked) "✓ In Multiview" else "Add to Multiview", onMultiview, enabled = row.channels.isNotEmpty())
         }
     }
@@ -377,7 +390,7 @@ private fun PlayersLine(prefix: String, names: List<String>, color: Color) {
     )
 }
 
-/** One game: OK plays it, holding OK picks its channel, pressing OK twice adds it to Multiview or takes it off. */
+/** One game: OK plays it, holding OK opens its menu (channels, follow, hide scores), pressing OK twice adds it to Multiview or takes it off. */
 @Composable
 private fun GameRow(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -> Unit, onPick: () -> Unit, onMultiview: () -> Unit) {
     val game = row.game
@@ -407,8 +420,17 @@ private fun GameRow(row: SportsRow, zone: ZoneId, picked: Boolean, onWatch: () -
     }
 }
 
+/** A game's menu: its channels, then following either team or hiding their scores. */
 @Composable
-private fun ChannelPicker(row: SportsRow, onPick: (ChannelMatch) -> Unit, onDismiss: () -> Unit) {
+private fun GameMenu(
+    row: SportsRow,
+    followed: Set<String>,
+    hidden: Set<String>,
+    onFollow: (String) -> Unit,
+    onHide: (String) -> Unit,
+    onPick: (ChannelMatch) -> Unit,
+    onDismiss: () -> Unit,
+) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -420,12 +442,11 @@ private fun ChannelPicker(row: SportsRow, onPick: (ChannelMatch) -> Unit, onDism
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(SportsBoard.scoreLine(row.game), color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Pick a channel", color = Palette.mute, fontSize = 13.sp)
+            Text(
+                if (row.channels.isEmpty()) "No channel on your sources shows this game." else "Pick a channel",
+                color = Palette.mute, fontSize = 13.sp,
+            )
             Spacer(Modifier.height(4.dp))
-            if (row.channels.isEmpty()) {
-                Text("No channel on your sources shows this game.", color = Palette.mute, fontSize = 14.sp)
-                ActionButton("Close", onDismiss)
-            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(row.channels, key = { "${it.sourceId}:${it.channelId}" }) { match ->
                     ListRow(
@@ -436,6 +457,28 @@ private fun ChannelPicker(row: SportsRow, onPick: (ChannelMatch) -> Unit, onDism
                         ).joinToString(" · "),
                         onClick = { onPick(match) },
                     )
+                }
+                for (team in listOf(row.game.away, row.game.home)) {
+                    val key = SportsFollows.key(row.game.league, team.abbr)
+                    val name = team.name.ifBlank { team.abbr }
+                    item("follow:$key") {
+                        val on = key in followed
+                        ListRow(
+                            title = if (on) "★ Following $name" else "☆ Follow $name",
+                            subtitle = if (on) "OK to stop" else "First on this tab, and a toast when their games start",
+                            trailing = null,
+                            onClick = { onFollow(key) },
+                        )
+                    }
+                    item("hide:$key") {
+                        val on = key in hidden
+                        ListRow(
+                            title = if (on) "Show $name scores" else "Hide $name scores",
+                            subtitle = if (on) "Hidden until you turn it back on" else "For games you haven't watched yet",
+                            trailing = null,
+                            onClick = { onHide(key) },
+                        )
+                    }
                 }
             }
         }

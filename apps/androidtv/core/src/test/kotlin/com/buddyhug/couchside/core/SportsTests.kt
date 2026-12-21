@@ -9,6 +9,7 @@ import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGame
 import com.buddyhug.couchside.core.sports.SportsLeague
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
@@ -265,5 +266,59 @@ class SportsLeagueChoicesTests {
         assertTrue(hello.contains("\"sportsLeagues\":[\"nba\",\"epl\"]"))
         assertFalse(BridgeProtocol.hello("1.0", sports = true).contains("sportsLeagues"))
         assertEquals("""{"t":"sports.leagues","v":1,"leagues":["mlb"]}""", BridgeProtocol.sportsLeagues(listOf("mlb")))
+    }
+}
+
+class SportsFollowsTests {
+    private val now = Instant.parse("2026-12-22T00:05:00Z")
+    private val state = SportsState(listOf(SportsFixture.nba, SportsFixture.ncaaf))
+    private val pre = SportsFixture.nba.games.first { it.status == SportsStatus.Pre }
+    private val cha = SportsFollows.key("nba", pre.home.abbr)
+
+    private fun with(league: SportsLeague, id: String, change: (SportsGame) -> SportsGame) =
+        SportsState(listOf(league.copy(games = league.games.map { if (it.id == id) change(it) else it })))
+
+    @Test
+    fun `a followed team's game comes first and takes the spotlight when nothing is on`() {
+        val last = SportsFixture.nba.games.filter { it.status == SportsStatus.Pre }.maxBy { it.startTime!! }
+        val key = SportsFollows.key("nba", last.away.abbr)
+        val quiet = SportsState(listOf(SportsFixture.nba.copy(games = SportsFixture.nba.games.filter { !it.isOn })))
+        val view = SportsBoard.view(quiet, followed = setOf(key))
+        assertEquals(last.id, view.spotlight?.game?.id)
+        assertTrue(view.spotlight!!.followed)
+        assertTrue(view.upcoming.none { it.followed })
+    }
+
+    @Test
+    fun `the same abbreviation in another league isn't followed`() {
+        assertTrue(SportsFollows.has(pre, setOf(cha)))
+        assertFalse(SportsFollows.has(pre, setOf(cha.replace("nba", "nhl"))))
+        assertEquals(setOf("nfl:KC"), SportsFollows.nfl(setOf("kc")))
+        assertEquals("NYK (NBA)", SportsFollows.label("nba:NYK"))
+    }
+
+    @Test
+    fun `hidden teams lose their score everywhere, other games keep theirs`() {
+        val final = with(SportsFixture.nba, pre.id) {
+            it.copy(status = SportsStatus.Final, detail = "Final/OT", home = it.home.copy(score = 101), away = it.away.copy(score = 99))
+        }
+        val masked = SportsFollows.mask(final, setOf(cha)).game("nba", pre.id)!!
+        assertEquals("${pre.away.abbr} @ ${pre.home.abbr}", SportsBoard.scoreLine(masked))
+        assertEquals("Final · score hidden", SportsBoard.statusLine(masked, ZoneId.of("America/New_York")))
+        assertEquals(0, masked.home.score)
+        assertEquals(final, SportsFollows.mask(final, setOf("nba:ZZZ")))
+    }
+
+    @Test
+    fun `a followed team's game starting gives one toast with its channels`() {
+        val started = with(SportsFixture.nba, pre.id) { it.copy(status = SportsStatus.Live) }
+        val before = SportsState(listOf(SportsFixture.nba))
+        val kickoff = SportsFollows.kickoff(before, started, setOf(cha), emptyList(), now)!!
+        assertEquals("${pre.home.name} game starting", kickoff.alert.title)
+        assertEquals(SportsFixture.nba.matches.filter { it.gameId == pre.id }, kickoff.channels)
+        assertEquals(kickoff.channels.isNotEmpty(), kickoff.alert.watchGameId != null)
+        assertNull(SportsFollows.kickoff(started, started, setOf(cha), emptyList(), now))
+        assertNull(SportsFollows.kickoff(null, started, setOf(cha), emptyList(), now))
+        assertNull(SportsFollows.kickoff(before, started, setOf("nba:ZZZ"), emptyList(), now))
     }
 }
