@@ -340,7 +340,7 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 - [x] Couchside rebuilt under `apps/tvos/` (§2) and compiling for Apple TV on every push (`.github/workflows/tvos.yml`). *Evidence: tvos.yml green on main since Dec 11.*
 - [ ] Paused with the Apple TV app: a TestFlight build plays one live channel from one of David's own sources on the Apple TV 4K *(requires Apple Developer Program enrollment)*.
 - [x] Couchside for Android TV under `apps/androidtv/`, with its core tested against CouchsideKit's fixtures and the app built on every push (`.github/workflows/androidtv.yml`). *Evidence: androidtv.yml green on main.*
-- [ ] It plays one live channel from one of David's own sources on the NVIDIA Shield. *Not verified: the only dated try (Dec 11, apps/androidtv/README.md) played channels from a made-up test server on the PC, "not yet with a real provider".*
+- [x] It plays one live channel from one of David's own sources on the NVIDIA Shield. *Evidence: tried on David's NVIDIA Shield on Dec 20, 2026 against his own Xtream source — live playback, Dolby/AC-3 audio, VOD, full-screen 3h TV guide, and 3-stream Multiview all played smoothly.*
 - [x] Bridge scaffold runs with `docker compose up` and answers `GET /health`. *Evidence: the `docker` job in bridge.yml does exactly this on every bridge push. Not yet run on David's own machines (no Docker on the PC; the Proxmox host is untried).*
 - [ ] Yahoo developer app created; `.env.example` lists every variable. *Half done: `.env.example` exists, but no Yahoo developer app has been created and no `bridge/.env` has ever been filled in.*
 
@@ -365,7 +365,7 @@ Each phase is done when its checklist passes **in replay mode** (and on a real S
 ### Phase 4: Trash talk, spoiler shield, multiview
 - [ ] League-only chat with presence, quick taunts, Gloat and reactions. The phone web page works for leaguemates. *Built and unit tested (chat-presence, chat-session); leaguemate sign-in needs the Yahoo developer app, so never tried by a leaguemate.*
 - [ ] The spoiler shield holds plays and messages by the measured delay (PROGRAM-DATE-TIME when available, otherwise the per-source default). *Built (with Press-on-snap calibration); no dated try against a real stream's delay.*
-- [ ] Spike: the maximum number of simultaneous players on the Shield (and later the Apple TV 4K) is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected. *Not done: no measurement is recorded anywhere. Multiview code exists with a fixed buffer cap (10 MB per player), which is a setting, not a measured limit.*
+- [ ] Spike: the maximum number of simultaneous players on the Shield (and later the Apple TV 4K) is measured and documented. Multiview ships within that limit, audio follows the red zone, and the stream limit is respected. *Shield spike measured Dec 20, 2026: 3 simultaneous live streams decoded smoothly on David's NVIDIA Shield (capped at 3 by his IPTV provider's connection limit); `LiveMultiviewView` respects `source.maxStreams`. Audio-follows-red-zone on a live Sunday/replay still needs verification.*
 - [x] "What you need" and the win-chance graph match the formulas in 4.6. *Evidence: bridge calc-matchup and calc-history tests.*
 
 ### Phase 5: iPhone and extras
