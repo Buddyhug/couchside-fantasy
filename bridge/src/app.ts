@@ -489,11 +489,14 @@ export async function buildBridge({
     return device?.deviceId ?? null;
   };
 
-  // The Sports tab's games, every league, for a paired device (docs/bridge-api.md). The WebSocket's `sports` messages carry the same.
+  // The Sports tab's games, every league (docs/bridge-api.md). The WebSocket's `sports` messages carry the same.
+  // Scores are ESPN's public scoreboards, so a TV that isn't paired yet gets them too; only a paired device
+  // gets `matches`, which name channels on the user's own sources.
   app.get('/sports', async (req, reply) => {
-    if (!authenticateDevice(req)) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device with the bridge first.' });
+    const paired = authenticateDevice(req) !== null;
     if (!sports) return reply.code(404).send({ error: 'not_found', message: "This bridge doesn't serve the Sports tab." });
-    return reply.send({ leagues: await sports.current() });
+    const leagues = await sports.current();
+    return reply.send({ leagues: paired ? leagues : leagues.map((l) => ({ ...l, matches: [] })) });
   });
 
   registerStandingsRoutes(app, {

@@ -227,4 +227,16 @@ class SportsBoardTests {
         assertFalse(SportsBoard.isStale(ncaaf, Instant.parse("2026-12-21T19:03:00Z")))
         assertFalse(SportsBoard.isStale(SportsFixture.nba, Instant.parse("2026-12-21T19:05:00Z")))
     }
+
+    @Test
+    fun `decodes a GET sports answer into one message per league`() {
+        val nba = Fixture.text("protocol/sports-nba.json")
+        val ncaaf = Fixture.text("protocol/sports-ncaaf.json")
+        val messages = Sports.decodeLeagues("""{"leagues":[$nba,$ncaaf]}""")
+        assertEquals(listOf("nba", "ncaaf"), messages.map { it.league.league })
+        val state = messages.fold(SportsState()) { acc, m -> Sports.reduce(acc, m) }
+        assertEquals(SportsFixture.nba, state.league("nba"))
+        assertEquals(emptyList<Any>(), Sports.decodeLeagues("not json"))
+        assertEquals(emptyList<Any>(), Sports.decodeLeagues("""{"error":"unauthorized"}"""))
+    }
 }

@@ -191,12 +191,17 @@ fun FantasyHubScreen(
             if (matchup == null) {
                 item("no-matchup") {
                     HubGlassCard {
-                        Text("No live matchup loaded yet", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("No matchup loaded yet", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            if (fantasy.paired) "Waiting for your bridge snapshot, or switch leagues above."
-                            else "Open Settings to connect and pair your Fantasy Bridge.",
+                            if (fantasy.paired) "Waiting for your bridge to send this week's matchup. If your league doesn't load, switch leagues above or check the bridge with npm run check."
+                            else "Pair this TV with your bridge in Fantasy Settings, then pick the team to follow.",
                             color = Palette.mute,
                             fontSize = 14.sp,
+                        )
+                        Text(
+                            "Once it loads, this page shows the games that matter now with Watch and Multiview, your starters, heads-up alerts and what's still to play.",
+                            color = Palette.mute,
+                            fontSize = 13.sp,
                         )
                     }
                 }

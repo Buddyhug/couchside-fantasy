@@ -1,6 +1,10 @@
 package com.buddyhug.couchside.core.sports
 
+import com.buddyhug.couchside.core.fantasy.BridgeProtocol
 import com.buddyhug.couchside.core.fantasy.ServerMessage
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +24,28 @@ data class SportsState(val leagues: List<SportsLeague> = emptyList()) {
 }
 
 object Sports {
+    /**
+     * The leagues in a `GET /sports` answer, `{leagues: [...]}`, each as a [ServerMessage.SportsChanged]
+     * for [reduce]. A TV that isn't paired yet reads its scores this way, with no channels (docs/bridge-api.md).
+     * Empty when the answer doesn't parse.
+     */
+    fun decodeLeagues(body: String): List<ServerMessage.SportsChanged> = try {
+        val root = BridgeProtocol.json.parseToJsonElement(body).jsonObject
+        root["leagues"]?.jsonArray.orEmpty().mapNotNull { element ->
+            try {
+                ServerMessage.SportsChanged(BridgeProtocol.json.decodeFromJsonElement(SportsLeague.serializer(), element))
+            } catch (_: SerializationException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
+    } catch (_: SerializationException) {
+        emptyList()
+    } catch (_: IllegalArgumentException) {
+        emptyList()
+    }
+
     fun reduce(state: SportsState, message: ServerMessage): SportsState {
         if (message !is ServerMessage.SportsChanged) return state
         val league = message.league
