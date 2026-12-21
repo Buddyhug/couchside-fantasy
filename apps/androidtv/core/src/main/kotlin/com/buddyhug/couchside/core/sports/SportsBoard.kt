@@ -21,6 +21,8 @@ data class SportsRow(
     val theirs: List<GuidePlayer> = emptyList(),
     /** Its channels on the bridge's sources, best first. */
     val channels: List<ChannelMatch> = emptyList(),
+    /** A team followed on this TV plays in it. */
+    val followed: Boolean = false,
 ) {
     /** A key unique across leagues, for lists and focus. */
     val key: String get() = "${game.league}:${game.id}"
@@ -29,7 +31,7 @@ data class SportsRow(
 
     /** Inside the 20 now, by the scoreboard or a followed player's state. */
     val redZone: Boolean
-        get() = game.isOn && (game.redZone || (yours + theirs).any { it.player.state == PlayerState.RedZone })
+        get() = game.isOn && !game.scoreHidden && (game.redZone || (yours + theirs).any { it.player.state == PlayerState.RedZone })
 
     /** Someone's starters are in it. */
     val hasStakes: Boolean get() = yours.isNotEmpty() || theirs.isNotEmpty()
@@ -60,11 +62,11 @@ data class SportsView(
     val pills: List<SportsPill>,
     /** The game that matters most now: the top live game, else the next one to start. */
     val spotlight: SportsRow?,
-    /** Games on now, spotlight left out, most at stake first. */
+    /** Games on now, spotlight left out: followed teams' first, then most at stake. */
     val live: List<SportsRow>,
-    /** Not started yet, soonest first. */
+    /** Not started yet: followed teams' first, then soonest. */
     val upcoming: List<SportsRow>,
-    /** Over or postponed, most recent first. */
+    /** Over or postponed: followed teams' first, then most recent. */
     val finals: List<SportsRow>,
     /** Labels of the shown leagues whose scores may be behind. */
     val stale: List<String>,
@@ -83,13 +85,14 @@ object SportsBoard {
     /**
      * [state]'s games as the tab shows them, for [selected] league (null: all). [cards] are
      * FantasyGuide.cards for the NFL week; [nflMatches] the snapshot's `matches`, for NFL
-     * games no card covers.
+     * games no card covers. [followed] are the teams followed on this TV ([SportsFollows]).
      */
     fun view(
         state: SportsState,
         cards: List<FantasyGuideCard> = emptyList(),
         nflMatches: List<ChannelMatch> = emptyList(),
         selected: String? = null,
+        followed: Set<String> = emptySet(),
     ): SportsView {
         val cardsById = cards.associateBy { it.game.id }
         val nflByGame = nflMatches.groupBy { it.gameId }
@@ -106,32 +109,36 @@ object SportsBoard {
                         yours = card?.yours.orEmpty(),
                         theirs = card?.theirs.orEmpty(),
                         channels = card?.matches?.takeIf { it.isNotEmpty() } ?: nflByGame[game.id].orEmpty(),
+                        followed = SportsFollows.has(game, followed),
                     )
                 } else {
-                    SportsRow(game, league.label, channels = byGame[game.id].orEmpty())
+                    SportsRow(game, league.label, channels = byGame[game.id].orEmpty(), followed = SportsFollows.has(game, followed))
                 }
             }
         }
         val leagueOrder = compareBy<SportsRow> { order[it.game.league] ?: Int.MAX_VALUE }
         val live = rows.filter { it.game.isOn }.sortedWith(
-            compareByDescending<SportsRow> { it.stakes }
+            compareByDescending<SportsRow> { it.followed }
+                .thenByDescending { it.stakes }
                 .then(compareByDescending { it.redZone })
                 .then(leagueOrder)
                 .thenBy { it.game.startTime ?: Instant.MAX }
                 .thenBy { it.game.id },
         )
         val upcoming = rows.filter { !it.game.isOn && !it.game.isDone }.sortedWith(
-            compareBy<SportsRow> { it.game.startTime ?: Instant.MAX }
+            compareByDescending<SportsRow> { it.followed }
+                .thenBy { it.game.startTime ?: Instant.MAX }
                 .thenByDescending { it.stakes }
                 .then(leagueOrder)
                 .thenBy { it.game.id },
         )
         val finals = rows.filter { it.game.isDone }.sortedWith(
-            compareByDescending<SportsRow> { it.game.startTime ?: Instant.MIN }
+            compareByDescending<SportsRow> { it.followed }
+                .thenByDescending { it.game.startTime ?: Instant.MIN }
                 .then(leagueOrder)
                 .thenBy { it.game.id },
         )
-        val spotlight = live.firstOrNull() ?: upcoming.firstOrNull { it.hasStakes } ?: upcoming.firstOrNull()
+        val spotlight = live.firstOrNull() ?: upcoming.firstOrNull { it.followed } ?: upcoming.firstOrNull { it.hasStakes } ?: upcoming.firstOrNull()
 
         val pills = buildList {
             add(SportsPill(null, "All", state.leagues.sumOf { l -> l.games.count { it.isOn } }))
@@ -151,7 +158,7 @@ object SportsBoard {
     fun scoreLine(game: SportsGame): String {
         val away = game.away.rankedAbbr()
         val home = game.home.rankedAbbr()
-        return if (game.status == SportsStatus.Pre || game.status == SportsStatus.Unknown) "$away @ $home"
+        return if (game.status == SportsStatus.Pre || game.status == SportsStatus.Unknown || game.scoreHidden) "$away @ $home"
         else "$away ${game.away.score} @ $home ${game.home.score}"
     }
 
@@ -164,7 +171,7 @@ object SportsBoard {
     fun statusLine(game: SportsGame, zone: ZoneId): String {
         if (game.status == SportsStatus.Pre) game.startTime?.let { return startTime(it, zone) }
         val down = game.downDistance?.takeIf { game.isOn && it.isNotBlank() }
-        return listOfNotNull(game.detail.takeIf { it.isNotBlank() }, down).joinToString(" · ")
+        return listOfNotNull(game.detail.takeIf { it.isNotBlank() }, down, "score hidden".takeIf { game.scoreHidden && game.status != SportsStatus.Unknown }).joinToString(" · ")
     }
 
     private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)

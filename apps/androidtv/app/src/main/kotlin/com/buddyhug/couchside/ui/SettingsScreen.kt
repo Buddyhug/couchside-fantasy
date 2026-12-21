@@ -48,6 +48,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
+import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
@@ -305,13 +306,23 @@ fun SettingsScreen(
                                 )
                                 SettingsActionRow(
                                     title = "Hidden teams (spoiler mode)",
-                                    subtitle = if (settings.hiddenTeams.isEmpty()) {
+                                    subtitle = if (fantasy.hiddenSportsKeys.isEmpty()) {
                                         "None. Pick a game's OK menu → Hide scores. Your own players' points still show."
                                     } else {
-                                        settings.hiddenTeams.sorted().joinToString(", ") + " · scores, plays and alerts hidden"
+                                        fantasy.hiddenSportsKeys.sorted().joinToString(", ") { SportsFollows.label(it) } + " · scores, plays and alerts hidden"
                                     },
-                                    trailing = if (settings.hiddenTeams.isEmpty()) "Off" else "Clear",
+                                    trailing = if (fantasy.hiddenSportsKeys.isEmpty()) "Off" else "Clear",
                                     onClick = { fantasy.clearHiddenTeams() },
+                                )
+                                SettingsActionRow(
+                                    title = "Followed teams (Sports tab)",
+                                    subtitle = if (settings.followedTeams.isEmpty()) {
+                                        "None. Hold OK on a game in the Sports tab → Follow."
+                                    } else {
+                                        settings.followedTeams.sorted().joinToString(", ") { SportsFollows.label(it) } + " · first on the tab, and a toast when they start"
+                                    },
+                                    trailing = if (settings.followedTeams.isEmpty()) "Off" else "Clear",
+                                    onClick = { fantasy.clearFollowedTeams() },
                                 )
                                 SettingsActionRow(
                                     title = "Kickoff reminders",

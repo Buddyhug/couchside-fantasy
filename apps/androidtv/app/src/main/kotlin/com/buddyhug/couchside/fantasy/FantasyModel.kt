@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.sports.Sports
+import com.buddyhug.couchside.core.sports.SportsBoard
+import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
@@ -563,7 +565,21 @@ class FantasyModel(
         update { it.copy(hiddenTeams = if (code in it.hiddenTeams) it.hiddenTeams - code else it.hiddenTeams + code) }
     }
 
-    fun clearHiddenTeams() = update { it.copy(hiddenTeams = emptySet()) }
+    fun clearHiddenTeams() = update { it.copy(hiddenTeams = emptySet(), hiddenSportsTeams = emptySet()) }
+
+    /** Every team whose scores are hidden, any league, as the Sports tab's keys ([SportsFollows]). */
+    val hiddenSportsKeys: Set<String> get() = SportsFollows.nfl(settings.hiddenTeams) + settings.hiddenSportsTeams
+
+    /** Follows a team on the Sports tab, or stops ("nba:NYK"). */
+    fun toggleFollowedTeam(key: String) = update { it.copy(followedTeams = SportsFollows.toggle(it.followedTeams, key)) }
+
+    fun clearFollowedTeams() = update { it.copy(followedTeams = emptySet()) }
+
+    /** Hides a team's scores, or shows them again. An NFL team goes with the player's own spoiler mode. */
+    fun toggleHiddenSportsTeam(key: String) {
+        if (key.startsWith("${SportsBoard.NFL}:")) toggleHiddenTeam(key.substringAfter(':'))
+        else update { it.copy(hiddenSportsTeams = SportsFollows.toggle(it.hiddenSportsTeams, key)) }
+    }
 
     /** Adds [team] to, or takes it off, the teams that get a kickoff toast with Watch. */
     fun toggleRemindTeam(team: String) {
