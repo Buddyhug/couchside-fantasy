@@ -1,7 +1,6 @@
 package com.buddyhug.couchside.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -199,9 +197,8 @@ private fun initials(name: String): String =
     name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "?" }
 
 /**
- * AnyTV / X-Ray style frosted-glass TV Insights overlay shown over a playing
- * live channel, movie, or episode. Displays title summary, director, and the
- * full cast with portraits & character names; clicking an actor opens [Screen.Actor].
+ * Who's in what's playing, over a live channel, a movie or an episode: a
+ * line about it, its director, and its cast. OK on an actor opens [Screen.Actor].
  */
 @Composable
 internal fun TvInsightsOverlay(
@@ -232,6 +229,8 @@ internal fun TvInsightsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // The press that opened this isn't also a press on Close.
+            .ignoresHeldOk()
             .background(Color(0x99030508)),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -239,13 +238,8 @@ internal fun TvInsightsOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 36.dp, vertical = 28.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xF0101724), Color(0xF5070B12)),
-                    ),
-                )
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xF0262730))
                 .padding(horizontal = 28.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -255,36 +249,14 @@ internal fun TvInsightsOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            "✨  TV INSIGHTS",
-                            color = Color.Black,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Palette.accent)
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        )
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(
-                                subtitle,
-                                color = Palette.mute,
-                                fontSize = 12.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(subtitle, color = Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(
                         MediaInsights.stripTitleNoise(title),
-                        color = Color.White,
+                        color = Palette.text,
                         fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -299,8 +271,8 @@ internal fun TvInsightsOverlay(
             insights?.summary?.takeIf { it.isNotBlank() }?.let { bio ->
                 Text(
                     bio,
-                    color = Color(0xFFCCD6E6),
-                    fontSize = 13.5.sp,
+                    color = Palette.mute,
+                    fontSize = 13.sp,
                     lineHeight = 19.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -316,18 +288,18 @@ internal fun TvInsightsOverlay(
                     modifier = Modifier.padding(vertical = 12.dp),
                 ) {
                     Spinner(Modifier.size(22.dp))
-                    Text("Looking up cast & insights…", color = Palette.mute, fontSize = 14.sp)
+                    Text("Looking up the cast…", color = Palette.mute, fontSize = 14.sp)
                 }
             } else if (castCount == 0 && rawCount == 0) {
                 Text(
-                    "No cast metadata found for this program yet.",
+                    "Couldn't find a cast list for this one.",
                     color = Palette.mute,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             } else {
                 CastShelf(
-                    title = "Cast — Select an actor to see all their work",
+                    title = "Cast",
                     showTitle = title,
                     rawCast = rawCast,
                     director = director,
