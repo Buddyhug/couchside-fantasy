@@ -41,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -655,7 +657,7 @@ private fun ChannelColumn(
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().focusRestorer(),
+        modifier = Modifier.fillMaxSize().stopsRight().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -675,6 +677,11 @@ private fun ChannelColumn(
         }
     }
 }
+
+/** Nothing right of the channels takes focus, so Right stays put rather than jumping up to the tabs. */
+@kotlin.OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.stopsRight(): Modifier =
+    focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }
 
 /** A channel in the middle list: its logo on a tile, then what's on now, how far in it is, and the channel's name. */
 @Composable
@@ -808,7 +815,7 @@ private fun LiveProgress(progress: Float, modifier: Modifier = Modifier) {
                 .fillMaxHeight()
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .clip(RoundedCornerShape(999.dp))
-                .background(RowInk.accent),
+                .background(RowInk.text),
         )
     }
 }
@@ -825,7 +832,7 @@ private fun RecentList(
     onDoubleClick: ((RecentShown) -> Unit)? = null,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().focusRestorer(),
+        modifier = Modifier.fillMaxSize().stopsRight().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -857,7 +864,7 @@ private fun NflList(
     onPlay: (FantasyGuideCard) -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().focusRestorer(),
+        modifier = Modifier.fillMaxSize().stopsRight().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
