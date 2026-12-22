@@ -606,7 +606,7 @@ private fun GuideGridView(
                 LazyColumn(
                     state = listState,
                     userScrollEnabled = false,
-                    contentPadding = PaddingValues(top = 4.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(ROW_GAP),
                 ) {
                     itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
