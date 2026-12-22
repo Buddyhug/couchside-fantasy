@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import android.view.SurfaceView
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -10,14 +11,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -47,9 +48,10 @@ import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyText
+import com.buddyhug.couchside.core.fantasy.LiveMultiview
 import com.buddyhug.couchside.core.fantasy.MultiviewLayout
-import com.buddyhug.couchside.core.fantasy.MultiviewLayouts
 import com.buddyhug.couchside.core.fantasy.MultiviewTile
+import com.buddyhug.couchside.core.fantasy.TileRect
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.playback.LivePlayback
@@ -295,6 +297,8 @@ private fun TileVideo(
     hasAudio: Boolean,
     model: AppModel,
     http: OkHttpClient,
+    /** Over another tile's picture, as the picture-in-picture window is. */
+    onTop: Boolean = false,
 ) {
     val context = LocalContext.current
     val preferHls = model.trackPreferences.preferHls
@@ -336,152 +340,201 @@ private fun TileVideo(
     LaunchedEffect(hasAudio, playback) {
         playback.setMuted(!hasAudio)
     }
-    AndroidView(
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                useController = false
-                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                setShutterBackgroundColor(android.graphics.Color.BLACK)
-                isFocusable = false
-                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                player = playback.player
-            }
-        },
-        update = { if (it.player !== playback.player) it.player = playback.player },
-        onRelease = { it.player = null },
-        modifier = Modifier.fillMaxSize(),
-    )
+    // Which picture is in front is settled when the video view is made, so a tile that becomes the
+    // small window, or stops being it, gets a new view. The player, and its stream, carry on.
+    key(onTop) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    isFocusable = false
+                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    if (onTop) (videoSurfaceView as? SurfaceView)?.setZOrderMediaOverlay(true)
+                    player = playback.player
+                }
+            },
+            update = { if (it.player !== playback.player) it.player = playback.player },
+            onRelease = { it.player = null },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+    if (playback.state is LivePlayback.State.Failed) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Couldn't play this channel", color = Palette.mute, fontSize = 13.sp, maxLines = 2)
+        }
+    }
 }
 
+/** What the arrows do in the Live Multiview: move between tiles, or one of the jobs its menu starts. */
+enum class MultiviewMode { Browse, Resize, MoveWindow, Channel }
+
 /**
- * Standalone 2×2 Live TV Multiview (works any day of the week without needing a live NFL matchup).
- * Arrows move between tiles, OK switches audio, CH± swaps the focused tile's channel,
- * Menu opens the focused tile full-screen, and Back exits Multiview.
+ * The Live TV Multiview, any day of the week: picture-in-picture, side by side, the grid, or one big
+ * tile with small ones ([LiveMultiview]). The hint line and, in a picture-in-picture, the names show
+ * while [chrome] does, so a full-screen picture is left alone the rest of the time.
  */
 @Composable
 fun LiveMultiviewView(
-    tileChannels: List<LiveChannel>,
+    state: LiveMultiview,
+    channels: List<LiveChannel>,
     source: SourceConfig,
-    activeAudioIndex: Int,
-    focusedIndex: Int,
+    mode: MultiviewMode,
+    /** The channel being flipped to in the focused tile, before it opens. */
+    pending: LiveChannel?,
+    chrome: Boolean,
     model: AppModel,
     http: OkHttpClient,
     modifier: Modifier = Modifier,
-    layout: MultiviewLayout = MultiviewLayout.Grid,
 ) {
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                "📺 LIVE MULTIVIEW (${layout.label})  ·  ${tileChannels.size} streams",
-                color = Color.White,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Text(
-                "Arrows move  ·  OK audio  ·  CH± swap channel  ·  Menu full screen  ·  Back exit",
-                color = Palette.mute,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val gap = 8.dp
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val rects = MultiviewLayouts.rects(layout)
-            for (idx in 0 until 4) {
-                val ch = tileChannels.getOrNull(idx)
-                val r = rects[idx]
-                // Each tile takes its share of the area, less half a gap on every side it shares with another tile.
-                val xOff = maxWidth * r.x + (if (r.x > 0f) gap / 2 else 0.dp)
-                val yOff = maxHeight * r.y + (if (r.y > 0f) gap / 2 else 0.dp)
-                val tileW = maxWidth * r.w - (if (r.x > 0f) gap / 2 else 0.dp) - (if (r.x + r.w < 0.999f) gap / 2 else 0.dp)
-                val tileH = maxHeight * r.h - (if (r.y > 0f) gap / 2 else 0.dp) - (if (r.y + r.h < 0.999f) gap / 2 else 0.dp)
-                val slotModifier = Modifier.offset(x = xOff, y = yOff).size(width = tileW, height = tileH)
-                val focused = idx == focusedIndex
-                val hasAudio = idx == activeAudioIndex
-                val shape = RoundedCornerShape(10.dp)
-                val borderColor = when {
-                    focused -> Color.White
-                    hasAudio -> Palette.accent
-                    else -> Color(0x28FFFFFF)
+    val pip = state.layout == MultiviewLayout.PictureInPicture
+    val inset = if (pip) 0.dp else 8.dp
+    Box(modifier.fillMaxSize().background(Color.Black)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(inset)) {
+            val rects = state.rects()
+            val half = if (pip) 0.dp else 4.dp
+            // A tile takes its share of the area, less half a gap on every side it shares with another.
+            fun place(r: TileRect): Modifier {
+                val left = if (r.x > 0.001f) half else 0.dp
+                val top = if (r.y > 0.001f) half else 0.dp
+                val right = if (r.x + r.w < 0.999f) half else 0.dp
+                val bottom = if (r.y + r.h < 0.999f) half else 0.dp
+                return Modifier
+                    .offset(x = maxWidth * r.x + left, y = maxHeight * r.y + top)
+                    .size(width = maxWidth * r.w - left - right, height = maxHeight * r.h - top - bottom)
+            }
+            // In the channel list's order and keyed by channel, so swapping two tiles moves
+            // pictures that are already playing instead of opening them again.
+            val tiles = state.visible.withIndex()
+                .mapNotNull { (slot, at) -> channels.getOrNull(at)?.let { Triple(slot, at, it) } }
+                .sortedBy { it.second }
+            for ((slot, _, channel) in tiles) {
+                val rect = rects.getOrNull(slot) ?: continue
+                key("${source.id}:${channel.id}") {
+                    val window = pip && slot == 1
+                    LiveTile(
+                        channel = channel,
+                        source = source,
+                        focused = slot == state.focus,
+                        hasAudio = slot == state.audio,
+                        window = window,
+                        labeled = !pip || chrome,
+                        outlined = !pip || chrome,
+                        model = model,
+                        http = http,
+                        modifier = place(rect).zIndex(if (window) 1f else 0f),
+                    )
                 }
-                if (ch != null) {
-                    key("${source.id}:${ch.id}:$idx") {
-                        Box(
-                            slotModifier
-                                .clip(shape)
-                                .background(Color(0xFF0A0D14))
-                                .border(if (focused || hasAudio) 2.5.dp else 1.dp, borderColor, shape),
-                        ) {
-                            TileVideo(
-                                source = source,
-                                channel = ch,
-                                hasAudio = hasAudio,
-                                model = model,
-                                http = http,
-                            )
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.BottomCenter)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color.Transparent, Color(0xCC04060A)),
-                                        ),
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        listOfNotNull(ch.number, ch.name).joinToString(" · "),
-                                        color = Color.White,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (hasAudio) {
-                                        Text(
-                                            "🔊 AUDIO",
-                                            color = Color.Black,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(Palette.accent)
-                                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Box(
-                        slotModifier
-                            .clip(shape)
-                            .background(Color(0x55121826))
-                            .border(1.dp, Color(0x22FFFFFF), shape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("No additional channel", color = Palette.mute, fontSize = 13.sp)
-                    }
+            }
+            for (slot in state.visible.size until rects.size) {
+                val shape = RoundedCornerShape(10.dp)
+                Box(
+                    place(rects[slot]).clip(shape).background(Color(0x55121826)).border(1.dp, Color(0x22FFFFFF), shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Hold OK to add a channel", color = Palette.mute, fontSize = 13.sp)
+                }
+            }
+        }
+        if (chrome || mode != MultiviewMode.Browse || pending != null) {
+            MultiviewHint(state, mode, pending, Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp))
+        }
+    }
+}
+
+/** What the keys do right now, and the channel being flipped to. */
+@Composable
+private fun MultiviewHint(state: LiveMultiview, mode: MultiviewMode, pending: LiveChannel?, modifier: Modifier = Modifier) {
+    val title = when {
+        pending != null -> listOfNotNull(pending.number, pending.name).joinToString(" · ")
+        mode == MultiviewMode.Resize -> "Resize"
+        mode == MultiviewMode.MoveWindow -> "Move the small window"
+        mode == MultiviewMode.Channel -> "Change channel"
+        else -> state.layout.label
+    }
+    val keys = when (mode) {
+        MultiviewMode.Resize -> "→ bigger  ·  ← smaller  ·  OK done"
+        MultiviewMode.MoveWindow -> "Arrows pick a corner  ·  OK done"
+        MultiviewMode.Channel -> "Up and Down flip  ·  OK done"
+        MultiviewMode.Browse -> "OK sound  ·  OK twice ${if (state.layout == MultiviewLayout.PictureInPicture) "swap" else "make big"}  ·  Hold OK menu  ·  Back exit"
+    }
+    Row(
+        modifier
+            .zIndex(2f)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xE60E1420))
+            .border(1.dp, if (mode == MultiviewMode.Browse) Color(0x33FFFFFF) else Palette.accent, RoundedCornerShape(999.dp))
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 320.dp))
+        Text(keys, color = Palette.mute, fontSize = 12.5.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun LiveTile(
+    channel: LiveChannel,
+    source: SourceConfig,
+    focused: Boolean,
+    hasAudio: Boolean,
+    window: Boolean,
+    labeled: Boolean,
+    outlined: Boolean,
+    model: AppModel,
+    http: OkHttpClient,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val borderColor = when {
+        outlined && focused -> Color.White
+        outlined && hasAudio -> Palette.accent
+        else -> Color(0x28FFFFFF)
+    }
+    val borderWidth = when {
+        outlined && (focused || hasAudio) -> 2.5.dp
+        outlined || window -> 1.dp
+        else -> 0.dp
+    }
+    Box(
+        modifier
+            .background(Color(0xFF0A0D14))
+            .then(if (borderWidth > 0.dp) Modifier.clip(shape).border(borderWidth, borderColor, shape) else Modifier),
+    ) {
+        TileVideo(source, channel, hasAudio, model, http, onTop = window)
+        if (labeled) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC04060A))))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    listOfNotNull(channel.number, channel.name).joinToString(" · "),
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (hasAudio) {
+                    Text(
+                        "🔊 AUDIO",
+                        color = Color.Black,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Palette.accent)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
                 }
             }
         }

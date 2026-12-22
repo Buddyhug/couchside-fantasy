@@ -107,6 +107,7 @@ import com.buddyhug.couchside.core.fantasy.HomeChannelText
 import com.buddyhug.couchside.core.fantasy.IslandColumn
 import com.buddyhug.couchside.core.fantasy.LeagueInfo
 import com.buddyhug.couchside.core.fantasy.Lineup
+import com.buddyhug.couchside.core.fantasy.LiveMultiview
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.Move
 import com.buddyhug.couchside.core.fantasy.Multiview
@@ -118,7 +119,6 @@ import com.buddyhug.couchside.core.fantasy.CatchUp
 import com.buddyhug.couchside.core.fantasy.ChatThreads
 import com.buddyhug.couchside.core.fantasy.GameSheet
 import com.buddyhug.couchside.core.fantasy.MultiviewLayout
-import com.buddyhug.couchside.core.fantasy.MultiviewLayouts
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
 import com.buddyhug.couchside.core.fantasy.TileMove
 import com.buddyhug.couchside.core.fantasy.ServerMessage
@@ -203,23 +203,47 @@ fun PlayerScreen(
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
     var multiviewOpen by rememberSaveable { mutableStateOf(false) }
-    var liveMultiviewOpen by rememberSaveable { mutableStateOf(screen.multiview && channels.size >= 2) }
-    var liveMultiviewFocus by rememberSaveable { mutableIntStateOf(0) }
-    var liveMultiviewAudio by rememberSaveable { mutableIntStateOf(0) }
-    var liveMultiviewLayoutName by rememberSaveable { mutableStateOf(MultiviewLayout.Grid.name) }
-    val liveMultiviewLayout = MultiviewLayout.valueOf(liveMultiviewLayoutName)
-    // Saved with the open flag, so a rebuilt screen (rotation, low memory) comes back with its tiles.
-    var liveMultiviewSlots by rememberSaveable(
-        saver = listSaver<MutableState<List<Int>>, Int>(save = { it.value }, restore = { mutableStateOf(it) }),
+    val streamsAllowed = LiveMultiview.cap(source.maxStreams)
+    // Null while it's closed. Saved, so a rebuilt screen (low memory) comes back with its tiles.
+    var liveMultiview by rememberSaveable(
+        saver = listSaver<MutableState<LiveMultiview?>, Int>(
+            // An empty list isn't kept, and a closed one would open again: say it's closed.
+            save = { it.value?.save() ?: listOf(-1) },
+            restore = { mutableStateOf(LiveMultiview.restore(it)) },
+        ),
     ) {
-        mutableStateOf(
-            if (screen.multiview && channels.size >= 2) {
-                val cap = source.maxStreams?.takeIf { it > 0 }?.coerceAtMost(4) ?: 4
-                List(minOf(cap, channels.size)) { it }
-            } else {
-                emptyList()
-            },
-        )
+        val count = minOf(streamsAllowed, channels.size)
+        mutableStateOf(if (screen.multiview && count >= 2) LiveMultiview.ofFirst(count) else null)
+    }
+    val liveMultiviewOpen = liveMultiview != null
+    var multiviewMenu by remember { mutableStateOf(false) }
+    var multiviewLayoutPicker by remember { mutableStateOf(false) }
+    var multiviewMode by remember { mutableStateOf(MultiviewMode.Browse) }
+    // The channel the focused tile is being flipped to: it opens once the flipping rests.
+    var multiviewFlip by remember { mutableStateOf<Int?>(null) }
+    var multiviewKeys by remember { mutableIntStateOf(0) }
+    var multiviewChrome by remember { mutableStateOf(true) }
+    LaunchedEffect(multiviewKeys, liveMultiviewOpen) {
+        multiviewChrome = true
+        delay(5_000)
+        multiviewChrome = false
+    }
+    fun openFlip() {
+        val to = multiviewFlip ?: return
+        multiviewFlip = null
+        liveMultiview = liveMultiview?.withFocusedChannel(to)
+    }
+    LaunchedEffect(multiviewFlip) {
+        if (multiviewFlip != null) {
+            delay(700)
+            openFlip()
+        }
+    }
+    fun closeLiveMultiview() {
+        liveMultiview = null
+        multiviewFlip = null
+        multiviewMode = MultiviewMode.Browse
+        multiviewMenu = false
     }
     DisposableEffect(playback) {
         onDispose { playback.release() }
@@ -240,7 +264,9 @@ fun PlayerScreen(
     }
 
     // Why the player moved to another source, or is trying a full one, for a few seconds.
-    var capacityNotice by remember { mutableStateOf<String?>(null) }
+    var capacityNotice by remember {
+        mutableStateOf(if (screen.multiview && streamsAllowed < 2) "${source.label} allows one stream at a time, so Multiview can't open" else null)
+    }
     LaunchedEffect(capacityNotice) {
         if (capacityNotice != null) {
             delay(6_000)
@@ -522,7 +548,11 @@ fun PlayerScreen(
         when {
             gameSheetOpen -> gameSheetOpen = false
             insightsOpen -> insightsOpen = false
-            liveMultiviewOpen -> liveMultiviewOpen = false
+            liveMultiviewOpen && multiviewMode != MultiviewMode.Browse -> {
+                openFlip()
+                multiviewMode = MultiviewMode.Browse
+            }
+            liveMultiviewOpen -> closeLiveMultiview()
             overlay && moving -> moving = false
             overlay && multiviewOpen -> multiviewOpen = false
             overlay && toastSpotPicker -> toastSpotPicker = false
@@ -538,6 +568,15 @@ fun PlayerScreen(
     }
     // Found once per list: it reads every channel's name, and this screen is redrawn with each score.
     val redZoneIdx = remember(channels) { channels.indexOfFirst { FantasyGuide.isRedZoneChannel(it.name) } }
+    fun showLiveMultiview(next: LiveMultiview) {
+        multiviewMode = MultiviewMode.Browse
+        multiviewFlip = null
+        multiviewOpen = false
+        panelOpen = false
+        guideOpen = false
+        chatOpen = false
+        liveMultiview = next
+    }
     val streamActions = buildList {
         add(
             MenuAction(if (playback.timeShift.isPaused) "▶ Resume live TV" else "⏸ Pause live TV") {
@@ -575,50 +614,22 @@ fun PlayerScreen(
         }
         if (channels.size >= 2) {
             add(
-                MenuAction(if (liveMultiviewOpen) "Exit 2×2 Live Multiview" else "📺 2×2 Live Multiview") {
+                MenuAction("📺 Multiview…") {
                     menus = emptyList()
-                    if (!liveMultiviewOpen) {
-                        val cap = source.maxStreams?.takeIf { it > 0 }?.coerceAtMost(4) ?: 4
-                        val count = minOf(cap, channels.size)
-                        liveMultiviewSlots = List(count) { offset -> (index + offset) % channels.size }
-                        liveMultiviewFocus = 0
-                        liveMultiviewAudio = 0
-                        multiviewOpen = false
-                        panelOpen = false
-                        guideOpen = false
-                        chatOpen = false
-                        liveMultiviewOpen = true
+                    if (streamsAllowed >= 2) {
+                        multiviewLayoutPicker = true
                     } else {
-                        liveMultiviewOpen = false
+                        capacityNotice = "${source.label} allows one stream at a time, so Multiview can't open"
                     }
-                },
-            )
-        }
-        if (liveMultiviewOpen) {
-            add(
-                MenuAction("Multiview layout: ${liveMultiviewLayout.label} (switch)") {
-                    liveMultiviewLayoutName = liveMultiviewLayout.next().name
-                    menus = emptyList()
                 },
             )
         }
         // RedZone as one more tile: found in this source's channel list, the way the "Tune NFL RedZone" action finds it.
-        if (redZoneIdx >= 0 && redZoneIdx != index) {
+        if (redZoneIdx >= 0 && redZoneIdx != index && streamsAllowed >= 2) {
             add(
-                MenuAction(if (liveMultiviewOpen && redZoneIdx in liveMultiviewSlots) "RedZone is in the Multiview" else "🔴 Add NFL RedZone to Multiview") {
+                MenuAction("🔴 Add NFL RedZone to Multiview") {
                     menus = emptyList()
-                    val cap = source.maxStreams?.takeIf { it > 0 }?.coerceAtMost(4) ?: 4
-                    val base = if (liveMultiviewOpen) liveMultiviewSlots else listOf(index)
-                    liveMultiviewSlots = MultiviewLayouts.withChannel(base, redZoneIdx, cap)
-                    if (!liveMultiviewOpen) {
-                        liveMultiviewFocus = 0
-                        liveMultiviewAudio = 0
-                        multiviewOpen = false
-                        panelOpen = false
-                        guideOpen = false
-                        chatOpen = false
-                        liveMultiviewOpen = true
-                    }
+                    showLiveMultiview(LiveMultiview(listOf(index, redZoneIdx), MultiviewLayout.SideBySide))
                 },
             )
         }
@@ -871,6 +882,18 @@ fun PlayerScreen(
         index = Math.floorMod(index + by, channels.size)
         if (activeSourceId == screen.sourceId) screen.onChannel(channels[index].id)
         bannerShows += 1
+    }
+
+    /** Leaves the multiview for its focused channel, full screen. */
+    fun watchFocusedFull() {
+        openFlip()
+        val at = liveMultiview?.focusedChannel
+        closeLiveMultiview()
+        if (at != null && at in channels.indices) {
+            index = at
+            if (activeSourceId == screen.sourceId) screen.onChannel(channels[at].id)
+            bannerShows += 1
+        }
     }
 
     // Held Up or Down: one step, then ten channels at a time.
@@ -1143,8 +1166,14 @@ fun PlayerScreen(
                         okHeld -> okHeld = false
                         moving -> moving = false
                         liveMultiviewOpen -> {
-                            if (liveMultiviewFocus in liveMultiviewSlots.indices) {
-                                liveMultiviewAudio = liveMultiviewFocus
+                            multiviewKeys += 1
+                            if (multiviewMode != MultiviewMode.Browse) {
+                                openFlip()
+                                multiviewMode = MultiviewMode.Browse
+                            } else {
+                                // The press gives this tile the sound at once: a double press does too, so it needn't wait.
+                                val twice = doublePress.press(code, event.nativeKeyEvent.eventTime)
+                                liveMultiview = liveMultiview?.let { if (twice) it.emphasized() else it.listenToFocus() }
                             }
                         }
                         overlay && multiviewOpen -> {
@@ -1191,8 +1220,15 @@ fun PlayerScreen(
                 }
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 if (ok) {
+                    // A hold that opened a menu was let go there, not here: a new press starts afresh.
+                    if (event.nativeKeyEvent.repeatCount == 0) okHeld = false
                     if (event.nativeKeyEvent.repeatCount > 0 && !okHeld && !moving) {
-                        if (guideOpen) {
+                        if (liveMultiviewOpen) {
+                            openFlip()
+                            multiviewMode = MultiviewMode.Browse
+                            multiviewMenu = true
+                            okHeld = true
+                        } else if (guideOpen) {
                             val card = guideCards.getOrNull(guideSelected)
                             if (card != null && card.matches.isNotEmpty()) overrideCard = card
                             okHeld = true
@@ -1217,36 +1253,44 @@ fun PlayerScreen(
                     }
                     return@onKeyEvent true
                 }
-                if (liveMultiviewOpen) {
-                    val slotCount = liveMultiviewSlots.size
-                    when (code) {
-                        KeyEvent.KEYCODE_DPAD_LEFT -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Left, slotCount)
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Right, slotCount)
-                        KeyEvent.KEYCODE_DPAD_UP -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Up, slotCount)
-                        KeyEvent.KEYCODE_DPAD_DOWN -> liveMultiviewFocus = MultiviewLayouts.move(liveMultiviewLayout, liveMultiviewFocus, TileMove.Down, slotCount)
-                        KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> {
-                            if (liveMultiviewFocus in liveMultiviewSlots.indices && channels.isNotEmpty()) {
-                                val nextIdx = (liveMultiviewSlots[liveMultiviewFocus] + 1) % channels.size
-                                liveMultiviewSlots = liveMultiviewSlots.toMutableList().also { it[liveMultiviewFocus] = nextIdx }
-                            }
+                val mv = liveMultiview
+                if (mv != null) {
+                    val repeat = event.nativeKeyEvent.repeatCount
+                    val arrow = when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> TileMove.Left
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> TileMove.Right
+                        KeyEvent.KEYCODE_DPAD_UP -> TileMove.Up
+                        KeyEvent.KEYCODE_DPAD_DOWN -> TileMove.Down
+                        else -> null
+                    }
+                    // As in the player: one channel, then ten at a time while it's held.
+                    fun flip(delta: Int) {
+                        val from = multiviewFlip ?: mv.focusedChannel ?: return
+                        val by = if (repeat == 0) delta else delta * RemoteGestures.holdJump(repeat, up = true)
+                        if (by != 0) multiviewFlip = mv.channelAfter(from, by, channels.size)
+                    }
+                    when {
+                        arrow != null && multiviewMode == MultiviewMode.Channel -> when (arrow) {
+                            TileMove.Up -> flip(-1)
+                            TileMove.Down -> flip(1)
+                            else -> Unit
                         }
-                        KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> {
-                            if (liveMultiviewFocus in liveMultiviewSlots.indices && channels.isNotEmpty()) {
-                                val prevIdx = (liveMultiviewSlots[liveMultiviewFocus] - 1 + channels.size) % channels.size
-                                liveMultiviewSlots = liveMultiviewSlots.toMutableList().also { it[liveMultiviewFocus] = prevIdx }
-                            }
+                        // A held arrow keeps resizing, at a pace the eye can follow.
+                        arrow != null && multiviewMode == MultiviewMode.Resize ->
+                            if (repeat % 4 == 0) liveMultiview = mv.resized(bigger = arrow == TileMove.Right || arrow == TileMove.Up)
+                        arrow != null && multiviewMode == MultiviewMode.MoveWindow -> liveMultiview = mv.cornerMoved(arrow)
+                        arrow != null -> {
+                            openFlip()
+                            liveMultiview = liveMultiview?.moved(arrow)
                         }
-                        KeyEvent.KEYCODE_MENU -> {
-                            val pickedChannelIdx = liveMultiviewSlots.getOrNull(liveMultiviewFocus)
-                            liveMultiviewOpen = false
-                            if (pickedChannelIdx != null && pickedChannelIdx in channels.indices) {
-                                index = pickedChannelIdx
-                                screen.onChannel(channels[pickedChannelIdx].id)
-                                bannerShows += 1
-                            }
-                        }
+                        code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_PAGE_UP -> flip(1)
+                        code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_PAGE_DOWN -> flip(-1)
+                        code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (repeat % 4 == 0) liveMultiview = mv.resized(bigger = true)
+                        code == KeyEvent.KEYCODE_MEDIA_REWIND -> if (repeat % 4 == 0) liveMultiview = mv.resized(bigger = false)
+                        code == KeyEvent.KEYCODE_MENU -> if (repeat == 0) watchFocusedFull()
                         else -> return@onKeyEvent false
                     }
+                    multiviewKeys += 1
                     return@onKeyEvent true
                 }
                 if (overlay && multiviewOpen) {
@@ -1522,19 +1566,19 @@ fun PlayerScreen(
                 }
             }
         }
-        if (liveMultiviewOpen) {
-            val tileChs = liveMultiviewSlots.mapNotNull { channels.getOrNull(it) }
+        liveMultiview?.let { mv ->
             // No tile left to show (the channel list changed under it): close, so the main player
             // starts again instead of leaving a black screen.
-            if (tileChs.isEmpty()) {
-                LaunchedEffect(Unit) { liveMultiviewOpen = false }
+            if (mv.slots.none { it in channels.indices }) {
+                LaunchedEffect(Unit) { closeLiveMultiview() }
             }
             LiveMultiviewView(
-                layout = liveMultiviewLayout,
-                tileChannels = tileChs,
+                state = mv,
+                channels = channels,
                 source = source,
-                activeAudioIndex = liveMultiviewAudio.coerceIn(0, (tileChs.size - 1).coerceAtLeast(0)),
-                focusedIndex = liveMultiviewFocus.coerceIn(0, (tileChs.size - 1).coerceAtLeast(0)),
+                mode = multiviewMode,
+                pending = multiviewFlip?.let { channels.getOrNull(it) },
+                chrome = multiviewChrome,
                 model = model,
                 http = http,
             )
@@ -1575,6 +1619,38 @@ fun PlayerScreen(
     }
 
     PlayerMenus(menus, channel, playback, fantasyActions, onMenus = { menus = it })
+
+    if (multiviewLayoutPicker) {
+        ActionMenu(
+            title = "Multiview",
+            actions = MultiviewLayout.entries.filter { it != MultiviewLayout.Featured && it != MultiviewLayout.Grid || streamsAllowed >= 3 && channels.size >= 3 }.map { layout ->
+                MenuAction(layout.label) {
+                    val before = recall.previous?.takeIf { it.first == activeSourceId }?.second
+                    val previous = channels.indexOfFirst { it.id == before }.takeIf { before != null && it >= 0 }
+                    showLiveMultiview(LiveMultiview.open(layout, index, previous, channels.size, streamsAllowed))
+                }
+            },
+            onDismiss = { multiviewLayoutPicker = false },
+        )
+    }
+    if (multiviewMenu) {
+        liveMultiview?.let { mv ->
+            LiveMultiviewMenu(
+                mv,
+                channels,
+                cap = minOf(streamsAllowed, channels.size),
+                redZone = redZoneIdx.takeIf { it >= 0 && it !in mv.slots },
+                onChange = { liveMultiview = it },
+                onMode = { multiviewMode = it },
+                onFull = ::watchFocusedFull,
+                onExit = ::closeLiveMultiview,
+                onDismiss = {
+                    multiviewMenu = false
+                    multiviewKeys += 1
+                },
+            )
+        }
+    }
 
     overrideCard?.let { card ->
         val actions = buildList {
@@ -2127,6 +2203,56 @@ private fun PlayerMenus(
 
 /** A menu line, ticked when it's the one in use. */
 private fun picked(label: String, selected: Boolean) = if (selected) "✓  $label" else label
+
+/** Holding OK in the Live Multiview: how the tiles sit, and what the focused one shows. */
+@Composable
+private fun LiveMultiviewMenu(
+    mv: LiveMultiview,
+    channels: List<LiveChannel>,
+    cap: Int,
+    redZone: Int?,
+    onChange: (LiveMultiview) -> Unit,
+    onMode: (MultiviewMode) -> Unit,
+    onFull: () -> Unit,
+    onExit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val name = mv.focusedChannel?.let { channels.getOrNull(it)?.name } ?: "this channel"
+    val layouts = MultiviewLayout.entries
+    ActionMenu(
+        title = "Multiview · $name",
+        actions = buildList {
+            for (layout in layouts) {
+                add(MenuAction(picked(layout.label, layout == mv.layout)) { if (layout != mv.layout) onChange(mv.withLayout(layout)) })
+            }
+            add(MenuAction("Resize…") { onMode(MultiviewMode.Resize) })
+            if (mv.isResized) add(MenuAction("Back to the usual sizes") { onChange(mv.resetSizes()) })
+            if (mv.layout == MultiviewLayout.PictureInPicture) {
+                add(MenuAction("Move the small window…") { onMode(MultiviewMode.MoveWindow) })
+                add(MenuAction("Swap the two pictures") { onChange(mv.emphasized()) })
+            }
+            add(MenuAction("Change this channel…") { onMode(MultiviewMode.Channel) })
+            if (mv.slots.size < cap) {
+                add(
+                    MenuAction("Add a channel…") {
+                        val last = mv.slots.last()
+                        val next = (1..channels.size).map { (last + it) % channels.size }.firstOrNull { it !in mv.slots }
+                        if (next != null) {
+                            onChange(mv.plus(next, cap))
+                            onMode(MultiviewMode.Channel)
+                        }
+                    },
+                )
+            }
+            if (redZone != null) add(MenuAction("🔴 Add NFL RedZone") { onChange(mv.plus(redZone, cap)) })
+            mv.withoutFocused()?.let { left -> add(MenuAction("Remove this channel") { onChange(left) }) }
+            add(MenuAction("Watch full screen", onClick = onFull))
+            add(MenuAction("Exit Multiview", onClick = onExit))
+        },
+        onDismiss = onDismiss,
+        focused = layouts.indexOf(mv.layout),
+    )
+}
 
 /** The video, with no controls of its own: the remote's keys go to the screen around it. */
 @OptIn(UnstableApi::class)

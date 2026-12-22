@@ -92,7 +92,7 @@ sealed interface Screen {
 
     /**
      * Plays [channels] from [index]. Up and down move through them; [onChannel] hears each one.
-     * [multiview]: opens straight into the 2×2 Live Multiview with the first channels as its tiles,
+     * [multiview]: opens straight into the Live Multiview (two side by side, more in the grid) with the first channels as its tiles,
      * as the Sports tab does for the games picked on it.
      */
     class Player(
