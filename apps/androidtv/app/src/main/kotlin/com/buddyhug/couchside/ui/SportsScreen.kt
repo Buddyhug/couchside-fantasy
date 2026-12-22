@@ -54,12 +54,13 @@ import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsRow
 import com.buddyhug.couchside.core.sports.SportsShelf
 import com.buddyhug.couchside.core.sports.SportsState
+import com.buddyhug.couchside.core.sports.rightNow
 import com.buddyhug.couchside.core.sports.shelves
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 /** The 2×2 Live Multiview's tiles. A source's own stream limit can lower it when it opens. */
 private const val MULTIVIEW_MAX = 4
@@ -113,6 +114,8 @@ fun SportsScreen(
     /** Whether the last `GET /sports` worked, for a TV with a bridge address that isn't paired. */
     val openRead = readScoresUnpaired(fantasy)
     val shelves = remember(view) { view.shelves() }
+    /** The game the hero is about: the first one on now, else the next one. */
+    val top = remember(view) { view.rightNow(1).firstOrNull() }
     LaunchedEffect(day, settings.sportsLeagues, bridgeAddress) {
         otherDay = null
         otherDayFailed = false
@@ -246,19 +249,35 @@ fun SportsScreen(
                     }
                     items(hints, key = { it }) { Box(Modifier.padding(horizontal = 48.dp)) { Banner(it) } }
 
-                    val shownShelves = if (day.isToday) shelves else dayShelves
+                    // A row that holds only the game in the hero would show it twice in a row.
+                    val shownShelves = if (day.isToday) shelves.filterNot { it.isForYou && it.rows.singleOrNull()?.key == top?.key } else dayShelves
                     val name = day.label(now, zone).let { if (day.offset in -1..1) it.lowercase() else it }
                     when {
                         !day.isToday && otherDayFailed -> item("failed") { SportsEmpty("No games for $name yet", "The bridge couldn't get them from ESPN, or it needs an update.") }
                         shownShelves == null -> item("loading") { SportsEmpty("Getting games for $name…", "") }
-                        shownShelves.isEmpty() -> item("empty") { SportsEmpty("No games $name", "Nothing in your leagues that day. Pick more under Leagues.") }
-                        else -> items(shownShelves, key = { "${day.offset}:${it.key}" }) { shelf ->
-                            Shelf(
-                                shelf, now, zone, finding, picks,
-                                onOpen = ::open,
-                                onPage = { picking = it },
-                                onMultiview = if (day.isToday) ::togglePick else null,
-                            )
+                        shownShelves.isEmpty() && (top == null || !day.isToday) -> item("empty") { SportsEmpty("No games $name", "Nothing in your leagues that day. Pick more under Leagues.") }
+                        else -> {
+                            if (day.isToday && top != null) {
+                                item("top") {
+                                    TopGameCard(
+                                        top,
+                                        GameCard.of(top, now, zone, finding),
+                                        picked = top.key in picks,
+                                        onOpen = { open(top) },
+                                        onPage = { picking = top },
+                                        onMultiview = { togglePick(top) },
+                                        modifier = Modifier.padding(horizontal = 48.dp),
+                                    )
+                                }
+                            }
+                            items(shownShelves, key = { "${day.offset}:${it.key}" }) { shelf ->
+                                Shelf(
+                                    shelf, now, zone, finding, picks,
+                                    onOpen = ::open,
+                                    onPage = { picking = it },
+                                    onMultiview = if (day.isToday) ::togglePick else null,
+                                )
+                            }
                         }
                     }
                 }

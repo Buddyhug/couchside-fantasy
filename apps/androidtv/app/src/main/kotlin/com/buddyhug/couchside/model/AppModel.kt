@@ -136,6 +136,15 @@ class AppModel(
         viewingPrefs?.viewerName = viewerName
     }
 
+    /** Whether titles are written under posters. Off is artwork alone. */
+    var posterTitles: Boolean by mutableStateOf(viewingPrefs?.posterTitles ?: true)
+        private set
+
+    fun changePosterTitles(on: Boolean) {
+        posterTitles = on
+        viewingPrefs?.posterTitles = on
+    }
+
     /**
      * Each loaded list with the [channelFilter] applied, kept while the loaded list is. Null when
      * the filter leaves nothing out: holding the list itself here would keep it in memory for good.

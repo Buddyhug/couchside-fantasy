@@ -3,6 +3,7 @@ package com.buddyhug.couchside.ui
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,11 +37,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -54,6 +57,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.xtream.VodPicks
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamEpisode
 import com.buddyhug.couchside.core.xtream.XtreamSeries
@@ -63,9 +67,10 @@ import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.model.AppModel
+import java.time.Instant
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /** The two kinds of title an Xtream source has besides channels. */
 enum class VodKind(val label: String, val one: String) {
@@ -74,37 +79,55 @@ enum class VodKind(val label: String, val one: String) {
 }
 
 /** A movie or show as its poster shows it, and the screen the poster opens. */
-internal class PosterItem(val id: Int, val title: String, val imageUrl: String?, val rating: String?, val screen: Screen)
+internal class PosterItem(
+    val id: Int,
+    val title: String,
+    val imageUrl: String?,
+    val rating: String?,
+    val screen: Screen,
+    /** The source added it, or added to it, in the last two weeks. */
+    val isNew: Boolean = false,
+)
 
-private fun moviePoster(source: SourceConfig, movie: XtreamVodStream) =
-    PosterItem(movie.id, cleanDisplayTitle(movie.name), movie.iconUrl, movie.rating, Screen.MovieDetail(source.id, movie))
+private fun moviePoster(source: SourceConfig, movie: XtreamVodStream, isNew: Boolean = false) =
+    PosterItem(movie.id, cleanDisplayTitle(movie.name), movie.iconUrl, movie.rating, Screen.MovieDetail(source.id, movie), isNew)
 
-private fun showPoster(source: SourceConfig, show: XtreamSeries) =
-    PosterItem(show.id, cleanDisplayTitle(show.name), show.coverUrl, show.rating, Screen.SeriesDetail(source.id, show))
+private fun showPoster(source: SourceConfig, show: XtreamSeries, isNew: Boolean = false) =
+    PosterItem(show.id, cleanDisplayTitle(show.name), show.coverUrl, show.rating, Screen.SeriesDetail(source.id, show), isNew)
 
-private fun AppModel.cachedCategories(kind: VodKind, source: SourceConfig): List<XtreamCategory>? = when (kind) {
+// Sources sometimes list a title twice in a category, and a list can't show two rows with one key.
+private fun moviePosters(source: SourceConfig, movies: List<XtreamVodStream>): List<PosterItem> {
+    val new = VodPicks.newIds(movies.map { it.id to it.added }, Instant.now())
+    return movies.distinctBy { it.id }.map { moviePoster(source, it, it.id in new) }
+}
+
+private fun showPosters(source: SourceConfig, shows: List<XtreamSeries>): List<PosterItem> {
+    val new = VodPicks.newIds(shows.map { it.id to it.updated }, Instant.now())
+    return shows.distinctBy { it.id }.map { showPoster(source, it, it.id in new) }
+}
+
+internal fun AppModel.cachedCategories(kind: VodKind, source: SourceConfig): List<XtreamCategory>? = when (kind) {
     VodKind.MOVIES -> cachedVodCategories(source)
     VodKind.SHOWS -> cachedSeriesCategories(source)
 }
 
-private suspend fun AppModel.categories(kind: VodKind, source: SourceConfig): List<XtreamCategory> = when (kind) {
+internal suspend fun AppModel.categories(kind: VodKind, source: SourceConfig): List<XtreamCategory> = when (kind) {
     VodKind.MOVIES -> vodCategories(source)
     VodKind.SHOWS -> seriesCategories(source)
 }
 
-// Sources sometimes list a title twice in a category, and a list can't show two rows with one key.
-private fun AppModel.cachedPosters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem>? = when (kind) {
-    VodKind.MOVIES -> cachedVodStreams(source, categoryId)?.map { moviePoster(source, it) }
-    VodKind.SHOWS -> cachedSeries(source, categoryId)?.map { showPoster(source, it) }
-}?.distinctBy { it.id }
+internal fun AppModel.cachedPosters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem>? = when (kind) {
+    VodKind.MOVIES -> cachedVodStreams(source, categoryId)?.let { moviePosters(source, it) }
+    VodKind.SHOWS -> cachedSeries(source, categoryId)?.let { showPosters(source, it) }
+}
 
-private suspend fun AppModel.posters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem> = when (kind) {
-    VodKind.MOVIES -> vodStreams(source, categoryId).map { moviePoster(source, it) }
-    VodKind.SHOWS -> series(source, categoryId).map { showPoster(source, it) }
-}.distinctBy { it.id }
+internal suspend fun AppModel.posters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem> = when (kind) {
+    VodKind.MOVIES -> moviePosters(source, vodStreams(source, categoryId))
+    VodKind.SHOWS -> showPosters(source, series(source, categoryId))
+}
 
 /** What [load] gives, or null when the source can't be reached or answers with something else. */
-private suspend fun <T> orNull(load: suspend () -> T): T? = try {
+internal suspend fun <T> orNull(load: suspend () -> T): T? = try {
     load()
 } catch (e: CancellationException) {
     throw e
@@ -118,12 +141,12 @@ private const val SHELVES = 6
 /** How many posters a shelf shows before its See all. */
 private const val SHELF_LENGTH = 30
 
-private val SIDE = 48.dp
+internal val SIDE = 48.dp
 
 /**
- * The Movies or Shows tab: what's being watched, the watchlist, and a shelf
- * for each of the source's first categories. The category buttons, and See
- * all at a shelf's end, open the whole category ([BrowseScreen]).
+ * The Movies or Shows tab: the top ten in a hero, what's being watched, the
+ * watchlist, the categories, and a shelf for each of the first ones. A
+ * category's tile, and See all at a shelf's end, open all of it ([BrowseScreen]).
  *
  * What had focus is remembered in the home screen's [focus], so Back from a
  * movie lands on its poster.
@@ -195,7 +218,8 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
             add(seeAllKey(category.id))
         }
     }
-    FocusFallback(focus, keys, tabKey, settled = shelved.all { shelves.containsKey(it.id) })
+    val top = rememberTopTen(kind, model, source)
+    FocusFallback(focus, keys + VOD_HERO, tabKey, settled = shelved.all { shelves.containsKey(it.id) } && top != null)
 
     LazyColumn(
         // It starts under the top bar, so Down from a tab goes into it.
@@ -203,6 +227,9 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        if (top == null || top.isNotEmpty()) {
+            item("hero") { VodHero(top, model, focus) { navigator.push(it.item.screen) } }
+        }
         if (watching.isNotEmpty()) {
             item("watching") {
                 TileShelf("Continue watching", watching, ::watchingKey, focus) { item, modifier ->
@@ -217,7 +244,17 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
                 }
             }
         }
-        shelved.forEachIndexed { index, category ->
+        // Right over the shelves they name, the first few of which follow.
+        if (shown.size > 1) {
+            item("categories") {
+                TileShelf("Categories", shown.withIndex().toList(), { categoryKey(it.value.id) }, focus, spacing = 10.dp) { (index, item), modifier ->
+                    CategoryTile(item.name, index, shelves[item.id]?.firstOrNull { it.imageUrl != null }?.imageUrl, modifier) {
+                        navigator.push(Screen.Browse(source.id, kind, item.id))
+                    }
+                }
+            }
+        }
+        for (category in shelved) {
             val posters = shelves[category.id]
             if (posters == null) {
                 item("shelf:${category.id}") {
@@ -240,14 +277,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
                             }
                         },
                     ) { item, modifier ->
-                        PosterTile(item.title, item.imageUrl, modifier) { navigator.push(item.screen) }
-                    }
-                }
-            }
-            if (index == 0 && shown.size > 1) {
-                item("categories") {
-                    TileShelf("Categories", shown, { categoryKey(it.id) }, focus, spacing = 8.dp) { item, modifier ->
-                        Pill(item.name, onClick = { navigator.push(Screen.Browse(source.id, kind, item.id)) }, modifier)
+                        PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew) { navigator.push(item.screen) }
                     }
                 }
             }
@@ -366,6 +396,7 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
                             item.imageUrl,
                             Modifier.remembersFocus(focus, posterKey(categoryId, item)),
                             badge = formatRating(item.rating)?.let { "★ $it" },
+                            isNew = item.isNew,
                             width = null,
                         ) { navigator.push(item.screen) }
                     }
@@ -828,9 +859,13 @@ internal fun <T> TileShelf(
     }
 }
 
+/** Whether titles are written under posters ([AppModel.posterTitles]). */
+internal val LocalPosterTitles = staticCompositionLocalOf { true }
+
 /**
- * A 2:3 poster. Its title is behind the picture, so it shows when there's no
- * picture or it doesn't load. A null [width] fills the grid's column.
+ * A 2:3 poster, with its title under it unless that's turned off
+ * ([LocalPosterTitles]). The title is behind the picture too, so it shows when
+ * there's no picture or it doesn't load. A null [width] fills the grid's column.
  */
 @Composable
 internal fun PosterTile(
@@ -838,52 +873,113 @@ internal fun PosterTile(
     imageUrl: String?,
     modifier: Modifier = Modifier,
     badge: String? = null,
+    isNew: Boolean = false,
     width: Dp? = 108.dp,
     onClick: () -> Unit,
 ) {
-    FocusSurface(
-        onClick = onClick,
-        modifier = modifier.then(if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)).aspectRatio(2f / 3f),
-        shape = RoundedCornerShape(10.dp),
-        color = TILE,
-        focusedColor = TILE,
-        grow = 1.06f,
-    ) {
-        Text(
-            title,
-            color = Palette.mute,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 5,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.Center).padding(10.dp),
-        )
-        if (imageUrl != null) {
-            AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
-        if (badge != null) {
+    var focused by remember { mutableStateOf(false) }
+    Column(if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)) {
+        FocusSurface(
+            onClick = onClick,
+            modifier = modifier.onFocusChanged { focused = it.isFocused }.fillMaxWidth().aspectRatio(2f / 3f),
+            shape = RoundedCornerShape(10.dp),
+            color = TILE,
+            focusedColor = TILE,
+            grow = 1.06f,
+        ) {
             Text(
-                badge,
-                color = Color.White,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
-                fontWeight = FontWeight.Bold,
+                title,
+                color = Palette.mute,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.Center).padding(10.dp),
+            )
+            if (imageUrl != null) {
+                AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            if (isNew) {
+                PosterBadge("NEW", Palette.accent, Color(0xFF06140E), Modifier.align(Alignment.TopStart))
+            }
+            if (badge != null) {
+                PosterBadge(badge, Color(0xCC14161C), Color.White, Modifier.align(Alignment.BottomEnd))
+            }
+        }
+        if (LocalPosterTitles.current) {
+            // A long title is cut off, and runs along while the remote is on its poster.
+            Text(
+                title,
+                color = if (focused) Palette.text else Palette.mute,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(5.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xCC14161C))
-                    .padding(horizontal = 7.dp, vertical = 1.dp),
+                    .padding(top = 8.dp)
+                    .then(if (focused) Modifier.basicMarquee(initialDelayMillis = 600) else Modifier),
             )
         }
     }
 }
 
+@Composable
+private fun PosterBadge(text: String, ground: Color, ink: Color, modifier: Modifier) {
+    Text(
+        text,
+        color = ink,
+        fontSize = 10.sp,
+        lineHeight = 13.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = modifier.padding(5.dp).clip(CircleShape).background(ground).padding(horizontal = 7.dp, vertical = 1.dp),
+    )
+}
+
+/** Grounds for the category tiles, dark enough for white words, and in an order that keeps neighbors apart. */
+private val CATEGORY_COLORS = listOf(
+    Color(0xFF7A2E3A), Color(0xFF1F5B66), Color(0xFF5A3A86), Color(0xFF7A5522), Color(0xFF2C6146), Color(0xFF34508C), Color(0xFF85405F),
+)
+
+/** A category: its name on a color, with a poster from it at the side once its titles are loaded. */
+@Composable
+private fun CategoryTile(name: String, index: Int, imageUrl: String?, modifier: Modifier, onClick: () -> Unit) {
+    val color = CATEGORY_COLORS[index % CATEGORY_COLORS.size]
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier.width(158.dp).height(68.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = color,
+        focusedColor = color,
+        grow = 1.05f,
+    ) {
+        if (imageUrl != null) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.align(Alignment.CenterEnd).width(84.dp).fillMaxHeight(),
+            )
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.45f to color, 1f to color.copy(alpha = 0.15f))))
+        Text(
+            name,
+            color = Color.White,
+            fontSize = 14.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 13.dp).width(98.dp),
+        )
+    }
+}
+
 /** The ground of a picture that hasn't loaded. */
-private val TILE = Color(0xFF2C303B)
+internal val TILE = Color(0xFF2C303B)
 
 /** At the end of a shelf, the way to the rest of its category. */
 @Composable
@@ -987,11 +1083,11 @@ private fun EmptyState(message: String) {
     }
 }
 
-private fun year(date: String?): String? = date?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) }
+internal fun year(date: String?): String? = date?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) }
 
-private fun firstGenre(genres: String?): String? = genres?.split(",", "/")?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+internal fun firstGenre(genres: String?): String? = genres?.split(",", "/")?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
-private fun formatRating(raw: String?): String? {
+internal fun formatRating(raw: String?): String? {
     val num = raw?.trim()?.toDoubleOrNull() ?: return raw?.trim()?.takeIf { it.isNotBlank() }
     if (num <= 0.0) return null
     return String.format(Locale.US, "%.1f", num)
@@ -1008,7 +1104,7 @@ private fun hoursAndMinutes(minutes: Int): String? = when {
 private fun minutesLeft(progress: WatchProgress): String = "${hoursAndMinutes(progress.minutesLeft) ?: "1 min"} left"
 
 /** A source's "01:54:00" as hours and minutes. Anything else shows as the source wrote it. */
-private fun formatDuration(raw: String?): String? {
+internal fun formatDuration(raw: String?): String? {
     val text = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
     val parts = text.split(":").map { it.toIntOrNull() ?: return text }
     return if (parts.size == 3) hoursAndMinutes(parts[0] * 60 + parts[1]) else text
@@ -1017,7 +1113,7 @@ private fun formatDuration(raw: String?): String? {
 private val YEAR_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
 private val EP_REGEX = Regex("""S(\d+)\s*[·•\-\s]*E(\d+)""", RegexOption.IGNORE_CASE)
 
-private fun extractYearFromTitle(name: String): String? =
+internal fun extractYearFromTitle(name: String): String? =
     YEAR_REGEX.find(name)?.groupValues?.getOrNull(1)
 
 private fun extractSeasonEpisodeBadge(subtitle: String?): String? {

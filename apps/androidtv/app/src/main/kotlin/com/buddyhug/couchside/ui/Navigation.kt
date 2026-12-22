@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -25,8 +26,8 @@ import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
-import okhttp3.OkHttpClient
 import java.time.Instant
+import okhttp3.OkHttpClient
 
 /** A place in the app. Back goes to the one before. */
 sealed interface Screen {
@@ -220,7 +221,9 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     Box(Modifier.fillMaxSize().then(if (playing) Modifier.background(Color.Black) else Modifier.colorWash())) {
         key(entry.id) {
             states.SaveableStateProvider(entry.id) {
-                ScreenContent(entry.screen, model, fantasy, http, navigator)
+                CompositionLocalProvider(LocalPosterTitles provides model.posterTitles) {
+                    ScreenContent(entry.screen, model, fantasy, http, navigator)
+                }
             }
         }
         if (confirmExitApp) {

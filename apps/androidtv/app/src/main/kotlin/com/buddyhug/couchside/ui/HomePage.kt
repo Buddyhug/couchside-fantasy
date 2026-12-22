@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.fantasy.FantasyTeam
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Matchup
@@ -45,6 +46,9 @@ private const val GAMES = 8
 /** Home reads whole channel lists to find the games' channels, so it lets what's on screen load first. */
 private const val FIND_AFTER_MS = 4_000L
 
+/** How many of the top movies, and of the top shows, are in Home's hero. */
+private const val SPOTLIGHT_EACH = 5
+
 private const val MATCHUP = "home:matchup"
 private const val START_LIVE = "home:live"
 private const val START_MOVIES = "home:movies"
@@ -56,7 +60,7 @@ private fun savedKey(item: WatchlistItem) = "home:saved:${item.key}"
 
 /**
  * The first screen (design: the Home page of https://claude.ai/artifact/MSHaJQYPYqTviiUEDUj1GX):
- * the fantasy matchup and today's games, then what was being watched, the last channels, and the
+ * what's popular on the first source, in a hero, then the fantasy matchup and today's games, then what was being watched, the last channels, and the
  * watchlist, from every source. A row with nothing in it is left out.
  */
 @Composable
@@ -89,8 +93,16 @@ internal fun HomePage(
     val saved = remember(model.watchlist, sources) {
         model.watchlist.mapNotNull { item -> sources.firstOrNull { it.id == item.sourceId }?.let { item to savedPoster(it, item) } }
     }
+    // What's popular on the first source with movies: five of each, turn about.
+    val library = sources.firstOrNull { it.kind == SourceKind.XTREAM }
+    val movies = rememberTopTen(VodKind.MOVIES, model, library)
+    val shows = rememberTopTen(VodKind.SHOWS, model, library)
+    val spotlight = remember(movies, shows) {
+        if (movies == null || shows == null) null else (0 until SPOTLIGHT_EACH).flatMap { listOfNotNull(movies.getOrNull(it), shows.getOrNull(it)) }
+    }
     val keys = buildSet {
         addAll(tabKeys)
+        add(VOD_HERO)
         if (matchup != null) add(MATCHUP)
         games.forEach { add(gameKey(it)) }
         watching.forEach { add(watchingKey(it)) }
@@ -98,7 +110,7 @@ internal fun HomePage(
         saved.forEach { add(savedKey(it.first)) }
         addAll(listOf(START_LIVE, START_MOVIES, START_FANTASY))
     }
-    FocusFallback(focus, keys, tabKey, settled = recent.settled)
+    FocusFallback(focus, keys, tabKey, settled = recent.settled && spotlight != null)
 
     LazyColumn(
         // It starts under the top bar, so Down from a tab goes into it.
@@ -107,6 +119,9 @@ internal fun HomePage(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         notice?.let { text -> item("notice") { Box(Modifier.padding(horizontal = 48.dp)) { ProblemText(text) } } }
+        if (spotlight == null || spotlight.isNotEmpty()) {
+            item("hero") { VodHero(spotlight, model, focus) { navigator.push(it.item.screen) } }
+        }
         if (matchup != null || games.isNotEmpty()) {
             item("now") {
                 // The matchup is the null one, first.
@@ -170,13 +185,13 @@ internal fun HomePage(
     }
 }
 
-private val CARD_HEIGHT = 125.dp
+private val CARD_HEIGHT = 114.dp
 
 /** This week's matchup: both scores, the win chance, and who's playing now. */
 @Composable
 private fun MatchupCard(matchup: Matchup, modifier: Modifier, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, shape = RoundedCornerShape(13.dp), modifier = modifier.width(336.dp).height(CARD_HEIGHT)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 11.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(13.dp), modifier = modifier.width(304.dp).height(CARD_HEIGHT)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row {
                 Text(
                     "${matchup.leagueName.ifBlank { "Your league" }} · Week ${matchup.week}",
@@ -218,15 +233,15 @@ private fun MatchupSide(team: FantasyTeam, color: Color, side: Alignment.Horizon
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(FantasyText.points(team.points), color = color, fontSize = 30.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold)
+        Text(FantasyText.points(team.points), color = color, fontSize = 26.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 /** A game, with its channel and how many of the person's starters are in it. */
 @Composable
 private fun HomeGameCard(row: SportsRow, card: GameCard, modifier: Modifier, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, shape = RoundedCornerShape(13.dp), modifier = modifier.width(250.dp).height(CARD_HEIGHT)) { focused ->
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(13.dp), modifier = modifier.width(226.dp).height(CARD_HEIGHT)) { focused ->
         val yours = if (row.yours.isEmpty()) null else "${row.yours.size} of yours"
-        GameCardFace(row, card, focused, note = listOfNotNull(row.bestChannel?.channelName, yours).joinToString(" · "), crest = 46.dp)
+        GameCardFace(row, card, focused, note = listOfNotNull(row.bestChannel?.channelName, yours).joinToString(" · "), crest = 40.dp)
     }
 }
