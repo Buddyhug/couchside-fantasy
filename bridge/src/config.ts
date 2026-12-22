@@ -87,6 +87,8 @@ export const envSchema = z.object({
       if ('problem' in parsed) ctx.addIssue({ code: 'custom', message: parsed.problem });
     })
     .optional(),
+  // TMDB's API Read Access Token (the long one), for trailers and ratings on movie and show pages
+  TMDB_READ_TOKEN: z.string().min(20, 'must be the long API Read Access Token, not the short API key').optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -134,6 +136,8 @@ export type Config = {
   };
   /** SPORTS_LEAGUES: the leagues besides the NFL the Sports tab polls (src/sports/). */
   sportsLeagues: SportsLeagueId[];
+  /** TMDB_READ_TOKEN: for GET /vod/extras. Secret. */
+  tmdbToken: string | undefined;
   sessionSecret: string | undefined;
   apns: {
     teamId: string | undefined;
@@ -205,6 +209,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       const parsed = parseSportsLeagues(e.SPORTS_LEAGUES);
       return 'leagues' in parsed ? parsed.leagues : [];
     })(),
+    tmdbToken: e.TMDB_READ_TOKEN,
     sessionSecret: e.SESSION_SECRET,
     apns: {
       teamId: e.APNS_TEAM_ID,

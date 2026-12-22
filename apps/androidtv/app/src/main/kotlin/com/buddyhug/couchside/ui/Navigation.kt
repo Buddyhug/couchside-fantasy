@@ -368,8 +368,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
-        is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)
-        is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, navigator)
+        is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)
+        is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, fantasy, navigator)
         is Screen.Actor -> ActorScreen(screen, model, navigator)
         is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, navigator, onClose = { navigator.pop() })
     }

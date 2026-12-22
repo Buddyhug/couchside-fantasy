@@ -8,6 +8,7 @@ import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsStandings
+import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
@@ -409,6 +410,29 @@ class FantasyModel(
                 http.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) return@withContext null
                     Sports.decodeLeagues(res.body.string()).fold(SportsState(), Sports::reduce)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /**
+     * A movie's or show's TMDB score, age rating and trailer, through the bridge (it keeps the TMDB token).
+     * Null with no paired bridge, no TMDB token on it, no match, or any failure: the page then shows none of it.
+     */
+    suspend fun vodExtras(tv: Boolean, title: String, year: String?): VodExtras? {
+        val base = bridge ?: return null
+        val token = settings.deviceToken ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "vod/extras").newBuilder()
+                    .addQueryParameter("kind", if (tv) "tv" else "movie")
+                    .addQueryParameter("title", title)
+                    .apply { year?.let { addQueryParameter("year", it) } }
+                    .build()
+                http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { res ->
+                    if (res.isSuccessful) VodExtras.decode(res.body.string()) else null
                 }
             } catch (_: Exception) {
                 null
