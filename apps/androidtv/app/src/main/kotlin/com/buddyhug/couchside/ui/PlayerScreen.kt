@@ -117,6 +117,7 @@ import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.CatchUp
 import com.buddyhug.couchside.core.fantasy.ChatThreads
 import com.buddyhug.couchside.core.fantasy.GameSheet
+import com.buddyhug.couchside.core.fantasy.InstantReplay
 import com.buddyhug.couchside.core.fantasy.MultiviewLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
 import com.buddyhug.couchside.core.fantasy.TileMove
@@ -145,6 +146,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -184,6 +186,8 @@ fun PlayerScreen(
     onFullGuide: (sourceId: String) -> Unit = {},
     /** The past shows of a channel whose source keeps them. */
     onCatchup: (sourceId: String, channel: LiveChannel) -> Unit = { _, _ -> },
+    /** Opens an instant replay clip over this player; closing it comes back here. */
+    onReplay: (Screen.VodPlayer) -> Unit = {},
     onClose: () -> Unit,
 ) {
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
@@ -205,6 +209,7 @@ fun PlayerScreen(
     }
     FrameRateMatch(playback.player, model.frameRateMatching == FrameRateMatching.ALL)
     var sleepMenu by remember { mutableStateOf(false) }
+    var replayMenu by remember { mutableStateOf(false) }
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
     var multiviewOpen by rememberSaveable { mutableStateOf(false) }
@@ -442,6 +447,24 @@ fun PlayerScreen(
     val chatList = remember { LazyListState() }
     val guideList = remember { LazyListState() }
     val scope = rememberCoroutineScope()
+    // Opens the archive at a play, or rewinds the live picture when the archive hasn't got it yet.
+    fun startReplay(at: Instant, label: String) {
+        scope.launch {
+            when (val outcome = model.openReplay(source, channel, at, label)) {
+                is ReplayOutcome.Clip -> onReplay(outcome.screen)
+                is ReplayOutcome.TooRecent -> {
+                    val back = (Duration.between(at, Instant.now()).toMillis() + InstantReplay.LEAD_SECONDS * 1000 - effectiveDelaySec * 1000L)
+                        .coerceAtLeast(5_000L)
+                    capacityNotice = if (playback.instantReplay(back)) {
+                        "Too fresh for the archive · rewound live to the play"
+                    } else {
+                        "Too fresh for the archive, and this stream can't rewind"
+                    }
+                }
+                ReplayOutcome.NoArchive -> capacityNotice = "No replay: this channel's archive doesn't reach that play"
+            }
+        }
+    }
     val side = overlay && settings.layout == OverlayLayout.SideBySide
     val visibleChat = remember(fantasyState.chat, settings.swearFilter, settings.chatThreadOnly, gameOnScreen) {
         SwearFilter.clean(ChatThreads.view(fantasyState.chat, gameOnScreen, settings.chatThreadOnly), settings.swearFilter)
@@ -648,6 +671,14 @@ fun PlayerScreen(
                 MenuAction("Catch-up: start over or earlier shows") {
                     menus = emptyList()
                     onCatchup(activeSourceId, channel)
+                },
+            )
+        }
+        if (channel.archiveDays > 0 && gameOnScreen != null && fantasyState.plays.any { it.gameId == gameOnScreen }) {
+            add(
+                MenuAction("Instant replay of a play…") {
+                    menus = emptyList()
+                    replayMenu = true
                 },
             )
         }
@@ -1166,7 +1197,11 @@ fun PlayerScreen(
         val kickoff = if (decision.alert == null) GameReminders.kickoff(previousFantasy, fantasyState, settings.remindTeams, nowInstant) else null
         val otherTeam = if (decision.alert == null && kickoff == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant, stakes) else null
         previousFantasy = fantasyState
-        (decision.alert ?: kickoff ?: otherTeam)?.let { activeAlert = it }
+        (decision.alert ?: kickoff ?: otherTeam)?.let { alert ->
+            // A score on the game you're watching, on a channel with an archive: Rewind replays it.
+            val offer = alert.replayAt != null && alert.replayGameId == gameOnScreen && channel.archiveDays > 0
+            activeAlert = if (offer) alert.copy(subtitle = "${alert.subtitle} · Rewind = replay".trimStart(' ', '·'), durationMs = 10_000L) else alert
+        }
         decision.autoTuneGameId?.let { target ->
             lastAutoTuneAt = nowInstant
             tuneGameById(target)
@@ -1479,7 +1514,16 @@ fun PlayerScreen(
                             val paused = playback.timeShift.isPaused
                             if (code != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && paused == (code == KeyEvent.KEYCODE_MEDIA_PAUSE)) Unit else playback.togglePause()
                         }
-                    KeyEvent.KEYCODE_MEDIA_REWIND -> if (event.nativeKeyEvent.repeatCount == 0) playback.instantReplay(TimeShift.SKIP_MS)
+                    KeyEvent.KEYCODE_MEDIA_REWIND -> if (event.nativeKeyEvent.repeatCount == 0) {
+                        // While a score alert offers a replay, Rewind takes it.
+                        val offer = activeAlert?.takeIf { it.replayAt != null && it.replayGameId == gameOnScreen && channel.archiveDays > 0 }
+                        if (offer != null) {
+                            activeAlert = null
+                            startReplay(offer.replayAt!!, offer.title)
+                        } else {
+                            playback.instantReplay(TimeShift.SKIP_MS)
+                        }
+                    }
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (event.nativeKeyEvent.repeatCount == 0) {
                         if (!playback.skipForward(TimeShift.SKIP_MS)) playback.goLive()
                     }
@@ -1712,6 +1756,21 @@ fun PlayerScreen(
 
     PlayerMenus(menus, channel, playback, fantasyActions, onMenus = { menus = it })
     if (sleepMenu) SleepMenu(model, onDismiss = { sleepMenu = false })
+    if (replayMenu) {
+        val game = gameOnScreen
+        val recent = fantasyState.plays
+            .filter { it.gameId == game }
+            .mapNotNull { play -> runCatching { Instant.parse(play.wallTime) }.getOrNull()?.let { play to it } }
+            .sortedByDescending { it.second }
+            .take(6)
+        ActionMenu(
+            title = "Instant replay",
+            actions = recent.map { (play, at) ->
+                MenuAction(play.text.ifBlank { "Play" }.take(80)) { startReplay(at, play.text) }
+            } + listOf(MenuAction("Close") {}),
+            onDismiss = { replayMenu = false },
+        )
+    }
 
     if (multiviewLayoutPicker) {
         ActionMenu(

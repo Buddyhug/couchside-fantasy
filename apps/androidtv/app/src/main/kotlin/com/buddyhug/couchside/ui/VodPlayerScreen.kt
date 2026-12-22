@@ -48,6 +48,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.fantasy.InstantReplay
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.core.FrameRateMatching
@@ -218,6 +219,17 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     }
 
     val remainingMs = if (durationMs > 0L) (durationMs - positionMs).coerceAtLeast(0L) else Long.MAX_VALUE
+    // An instant replay ends by itself and goes back to what was playing. OK keeps watching.
+    val replayClip = screen.replayClipMs
+    var replayKept by remember { mutableStateOf(false) }
+    val backToLive = if (replayClip != null && !replayKept) {
+        InstantReplay.backToLiveIn(positionMs, screen.startPositionMs, replayClip)
+    } else {
+        null
+    }
+    LaunchedEffect(replayClip, replayKept, positionMs) {
+        if (replayClip != null && !replayKept && InstantReplay.isOver(positionMs, screen.startPositionMs, replayClip)) onClose()
+    }
     val showUpNext = hasNext && !upNextDismissed && remainingMs in 1_000L..25_000L
 
     BackHandler(enabled = true) {
@@ -275,7 +287,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                         // Held, it's one press.
                         if (ev.nativeKeyEvent.repeatCount == 0) {
-                            if (at == null) togglePlay() else buttons.getOrNull(at)?.onClick?.invoke()
+                            if (backToLive != null) replayKept = true else if (at == null) togglePlay() else buttons.getOrNull(at)?.onClick?.invoke()
                         }
                         true
                     }
@@ -364,6 +376,21 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                     .background(Color(0xD9262730))
                     .padding(horizontal = 13.dp, vertical = 6.dp),
             )
+        }
+
+        AnimatedVisibility(backToLive != null, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
+            Column(
+                modifier = Modifier
+                    .padding(end = 48.dp, bottom = 168.dp)
+                    .widthIn(max = 320.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xE6262730))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text("Back to live in ${backToLive ?: 0}", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("OK keeps watching · Back goes now", color = Palette.mute, fontSize = 12.sp)
+            }
         }
 
         AnimatedVisibility(showUpNext, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {

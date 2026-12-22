@@ -18,6 +18,9 @@ data class OverlayAlert(
     val watchGameId: String? = null,
     val createdAt: Instant,
     val durationMs: Long = 7_500L,
+    /** Set on a scoring play of a game: when it happened, so a Replay button can open the archive there. */
+    val replayAt: Instant? = null,
+    val replayGameId: String? = null,
 )
 
 /** Result of evaluating a state update: an optional toast and an optional auto-follow tune target. */
@@ -229,6 +232,8 @@ object AlertCenter {
                     watchGameId = null,
                     createdAt = now,
                     durationMs = 6_000L,
+                    replayGameId = player?.gameId,
+                    replayAt = player?.gameId?.let { InstantReplay.playTime(after, it, afterTop.at) },
                 ),
             )
         }
