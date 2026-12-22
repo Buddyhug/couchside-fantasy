@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,15 @@ import kotlinx.coroutines.launch
 /** The League row's tiles (mockup's Fantasy page): each opens its section under the row. */
 private enum class LeagueTile { STANDINGS, AROUND, RECAPS, CHAT, ROSTERS, SCOREBOARD }
 
+/** The page's rows, as [FocusMemory] keeps them, so Back from a game or a tile's screen comes back to it. */
+private const val HUB = "hub:"
+private const val HERO = "${HUB}matchup"
+private val TILE_KEYS = listOf("standings", "around", "recaps", "chat", "rosters", "scores", "commish", "leagues", "themes", "settings").map { "${HUB}tile:$it" }
+
+private fun gameKey(id: String) = "${HUB}game:$id"
+
+private fun starterKey(id: String) = "${HUB}starter:$id"
+
 private enum class RosterViewMode(val label: String) {
     HEAD_TO_HEAD("You vs Opp"),
     MY_TEAM("My Lineup"),
@@ -86,7 +96,7 @@ fun FantasyHubScreen(
 ) {
     val scope = rememberCoroutineScope()
     val state by fantasy.store.state.collectAsState()
-    var section by remember { mutableStateOf<LeagueTile?>(null) }
+    var section by rememberSaveable { mutableStateOf<LeagueTile?>(null) }
     var rosterMode by remember { mutableStateOf(RosterViewMode.HEAD_TO_HEAD) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -142,6 +152,16 @@ fun FantasyHubScreen(
     }
 
     val list = rememberLazyListState()
+    // What's gone since, such as a game that ended, sends focus to the tab.
+    val keys = remember(matchup, page) {
+        buildSet {
+            addAll(TILE_KEYS)
+            if (matchup != null) add(HERO)
+            page.focus.forEach { add(gameKey(it.game.id)) }
+            page.starters.forEach { add(starterKey(it.player.id)) }
+        }
+    }
+    FocusFallback(focus, keys + setOfNotNull(focus.key?.takeUnless { it.startsWith(HUB) }), tabKey, settled = matchup != null || !fantasy.paired)
     // A section opens under the League row, which is often at the bottom of the screen: bring the row to the top.
     LaunchedEffect(section) {
         if (section != null) list.animateScrollToItem(1 + (if (notice != null) 1 else 0) + (if (matchup != null) 1 else 0))
@@ -162,7 +182,7 @@ fun FantasyHubScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (matchup != null) {
-                item("hero") { MatchupHero(matchup, page.margin, state.link, onClick = { navigator.push(Screen.Leagues) }) }
+                item("hero") { MatchupHero(matchup, page.margin, state.link, Modifier.remembersFocus(focus, HERO), onClick = { navigator.push(Screen.Leagues) }) }
             } else {
                 item("no-matchup") {
                     HubGlassCard {
@@ -208,7 +228,7 @@ fun FantasyHubScreen(
                                 }
                             }
                             page.focus.forEach { card ->
-                                FocusGameCard(card, onWatch = { tuneGame(card.game.id) })
+                                FocusGameCard(card, Modifier.remembersFocus(focus, gameKey(card.game.id)), onWatch = { tuneGame(card.game.id) })
                             }
                             PillButton("All games", onOpenSports)
                         }
@@ -219,6 +239,7 @@ fun FantasyHubScreen(
                                 StarterRow(
                                     line = line,
                                     canWatch = gameId != null && state.matchesFor(gameId).isNotEmpty() && state.game(gameId)?.isOn == true,
+                                    modifier = Modifier.remembersFocus(focus, starterKey(line.player.id)),
                                     onWatch = { gameId?.let(::tuneGame) },
                                 )
                             }
@@ -265,6 +286,7 @@ fun FantasyHubScreen(
                     ) {
                         item("t-standings") {
                             LeagueTileCard(
+                                Modifier.remembersFocus(focus, "${HUB}tile:standings"),
                                 "Standings",
                                 myStanding?.let {
                                     val record = if (it.ties > 0) "${it.wins}–${it.losses}–${it.ties}" else "${it.wins}–${it.losses}"
@@ -276,43 +298,45 @@ fun FantasyHubScreen(
                         item("t-around") {
                             val n = standingsData?.matchups?.size ?: 0
                             LeagueTileCard(
+                                Modifier.remembersFocus(focus, "${HUB}tile:around"),
                                 "Around the league",
                                 if (n > 0) "$n matchup${if (n == 1) "" else "s"} this week" else "Other matchups",
                                 selected = section == LeagueTile.AROUND,
                             ) { toggle(LeagueTile.AROUND) }
                         }
                         item("t-recaps") {
-                            LeagueTileCard("Recaps", "Live and Monday", selected = section == LeagueTile.RECAPS) { toggle(LeagueTile.RECAPS) }
+                            LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:recaps"), "Recaps", "Live and Monday", selected = section == LeagueTile.RECAPS) { toggle(LeagueTile.RECAPS) }
                         }
                         item("t-chat") {
                             LeagueTileCard(
+                                Modifier.remembersFocus(focus, "${HUB}tile:chat"),
                                 "League chat",
                                 if (state.unreadChat > 0) "${state.unreadChat} new" else "Chat and scoring plays",
                                 selected = section == LeagueTile.CHAT,
                             ) { toggle(LeagueTile.CHAT) }
                         }
                         item("t-rosters") {
-                            LeagueTileCard("Rosters, bench & IR", "You vs opponent", selected = section == LeagueTile.ROSTERS) { toggle(LeagueTile.ROSTERS) }
+                            LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:rosters"), "Rosters, bench & IR", "You vs opponent", selected = section == LeagueTile.ROSTERS) { toggle(LeagueTile.ROSTERS) }
                         }
                         item("t-scores") {
-                            LeagueTileCard("NFL scoreboard", "Every game this week", selected = section == LeagueTile.SCOREBOARD) { toggle(LeagueTile.SCOREBOARD) }
+                            LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:scores"), "NFL scoreboard", "Every game this week", selected = section == LeagueTile.SCOREBOARD) { toggle(LeagueTile.SCOREBOARD) }
                         }
                         item("t-commish") {
                             val n = fantasy.commissionerPosts.size
-                            LeagueTileCard("Commissioner", if (n > 0) "$n update${if (n == 1) "" else "s"}" else "Commissioner's Room", selected = false) {
+                            LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:commish"), "Commissioner", if (n > 0) "$n update${if (n == 1) "" else "s"}" else "Commissioner's Room", selected = false) {
                                 navigator.push(Screen.CommissionerRoom)
                             }
                         }
                         if (fantasy.paired) {
                             item("t-leagues") {
-                                LeagueTileCard("Switch leagues", "Pick the team to follow", selected = false) { navigator.push(Screen.Leagues) }
+                                LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:leagues"), "Switch leagues", "Pick the team to follow", selected = false) { navigator.push(Screen.Leagues) }
                             }
                         }
                         item("t-themes") {
-                            LeagueTileCard("Team colors", activeTeam.fullName, selected = false) { navigator.push(Screen.NflThemes) }
+                            LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:themes"), "Team colors", activeTeam.fullName, selected = false) { navigator.push(Screen.NflThemes) }
                         }
                         item("t-settings") {
-                            LeagueTileCard("Fantasy settings", "Overlay, alerts, chat", selected = false, onClick = onOpenFantasySettings)
+                            LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:settings"), "Fantasy settings", "Overlay, alerts, chat", selected = false, onClick = onOpenFantasySettings)
                         }
                     }
                 }
@@ -659,8 +683,8 @@ fun FantasyHubScreen(
 
 /** The matchup on top of the page. OK switches leagues; being a button also lets the remote come back up to it. */
 @Composable
-private fun MatchupHero(matchup: Matchup, margin: String?, link: BridgeLink, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(), grow = 1.01f) { focused ->
+private fun MatchupHero(matchup: Matchup, margin: String?, link: BridgeLink, modifier: Modifier, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(18.dp), modifier = modifier.fillMaxWidth(), grow = 1.01f) { focused ->
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
@@ -773,8 +797,8 @@ private fun HubPlayerRow(
 
 /** A player as a row: their slot, name, how it's going, and points. The note is red in the red zone. */
 @Composable
-private fun PlayerLine(slot: String, name: String, note: String, points: String, hot: Boolean, mine: Boolean, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(9.dp)) {
+private fun PlayerLine(slot: String, name: String, note: String, points: String, hot: Boolean, mine: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(9.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -876,9 +900,9 @@ private fun HubColumn(
 
 /** One of the games that matter now: score, clock, red zone, Watch on its best channel, and the players in it. */
 @Composable
-private fun FocusGameCard(card: FantasyGuideCard, onWatch: () -> Unit) {
+private fun FocusGameCard(card: FantasyGuideCard, modifier: Modifier, onWatch: () -> Unit) {
     val best = card.bestMatch
-    FocusSurface(onClick = { if (best != null) onWatch() }, modifier = Modifier.fillMaxWidth()) {
+    FocusSurface(onClick = { if (best != null) onWatch() }, modifier = modifier.fillMaxWidth()) {
         Column {
             GameLine(card.game, note = stakes(card.mine.size, card.opp.size).orEmpty())
             Column(Modifier.padding(start = 47.dp, end = 12.dp, bottom = 9.dp)) {
@@ -920,7 +944,7 @@ private fun GamePlayerLine(player: FantasyPlayer, opponent: Boolean) {
 
 /** A row of "Your starters". OK watches a game that's on. */
 @Composable
-private fun StarterRow(line: StarterLine, canWatch: Boolean, onWatch: () -> Unit) {
+private fun StarterRow(line: StarterLine, canWatch: Boolean, modifier: Modifier, onWatch: () -> Unit) {
     val player = line.player
     val tag = when (line.tag) {
         StarterTag.Live -> "Live"
@@ -938,16 +962,17 @@ private fun StarterRow(line: StarterLine, canWatch: Boolean, onWatch: () -> Unit
         points = if (line.tag == StarterTag.Later || line.tag == StarterTag.None) "–" else FantasyText.points(player.points),
         hot = line.tag == StarterTag.RedZone || line.tag == StarterTag.Out,
         mine = true,
+        modifier = modifier,
         onClick = { if (canWatch) onWatch() },
     )
 }
 
 /** A tile in the League row. [selected] while its section is open under the row. */
 @Composable
-private fun LeagueTileCard(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+private fun LeagueTileCard(modifier: Modifier, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.width(164.dp),
+        modifier = modifier.width(164.dp),
         shape = RoundedCornerShape(12.dp),
         color = if (selected) Palette.selected else Palette.card,
     ) {

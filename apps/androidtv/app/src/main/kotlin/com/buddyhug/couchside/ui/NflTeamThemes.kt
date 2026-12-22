@@ -1,6 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.fantasy.FantasyModel
 
@@ -129,10 +125,12 @@ object NflTeamThemes {
     }
 }
 
-/** Chillio-style frosted-glass NFL Team Theme Picker for all 32 teams + Couchside Dark. */
+/** Picks an NFL team's colors for the highlights, or Couchside's own. */
 @Composable
 fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
     val active = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
+    // Starts on the colors in use, or at the top when they're further down the list.
+    val focus = rememberFocusMemory(if (active.code == NflTeamThemes.Default.code) active.code else DONE)
     var selectedDiv by remember { mutableStateOf("All") }
     var previewTeam by remember(active.code) { mutableStateOf(active) }
 
@@ -147,7 +145,7 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        previewTeam.surfaceTint.copy(alpha = 0.72f),
+                        previewTeam.primary.copy(alpha = 0.14f),
                         Color.Transparent,
                     ),
                 ),
@@ -166,34 +164,18 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "NFL Team Themes",
-                            color = Color.White,
+                            "Team colors",
+                            color = Palette.text,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "Pick any of the 32 NFL teams to re-skin highlights, glass panels, and Fantasy accents.",
+                            "Pick a team, and Couchside's highlights take its colors.",
                             color = Palette.mute,
                             fontSize = 14.sp,
                         )
                     }
-                    Surface(
-                        onClick = onBack,
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color(0x99121826),
-                            focusedContainerColor = Color.White,
-                            contentColor = Color.White,
-                            focusedContentColor = Color.Black,
-                        ),
-                    ) {
-                        Text(
-                            "Done",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                        )
-                    }
+                    PillButton("Done", onBack, Modifier.remembersFocus(focus, DONE))
                 }
             }
 
@@ -201,13 +183,13 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.horizontalGradient(
                                 listOf(
                                     previewTeam.primary.copy(alpha = 0.28f),
                                     previewTeam.secondary.copy(alpha = 0.16f),
-                                    Color(0xCC0D121C),
+                                    Palette.card,
                                 ),
                             ),
                         )
@@ -233,20 +215,20 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                                     if (previewTeam.code == "DEFAULT") "CS" else previewTeam.code,
                                     color = Color.Black,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     previewTeam.fullName,
-                                    color = Color.White,
+                                    color = Palette.text,
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    if (previewTeam.code == active.code) "Active theme · ${previewTeam.division}"
-                                    else "Press OK to apply · ${previewTeam.division}",
-                                    color = previewTeam.secondary,
+                                    if (previewTeam.code == active.code) "In use · ${previewTeam.division}"
+                                    else "OK to use it · ${previewTeam.division}",
+                                    color = Palette.mute,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                 )
@@ -264,23 +246,7 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(NflTeamThemes.divisions, key = { it }) { div ->
                         val selected = div == selectedDiv
-                        Surface(
-                            onClick = { selectedDiv = div },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (selected) previewTeam.primary else Color(0x99121826),
-                                focusedContainerColor = Color.White,
-                                contentColor = if (selected) Color.Black else Color.White,
-                                focusedContentColor = Color.Black,
-                            ),
-                        ) {
-                            Text(
-                                div,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
+                        PillButton(div, { selectedDiv = div }, selected = selected)
                     }
                 }
             }
@@ -294,30 +260,17 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                 ) {
                     for (team in chunk) {
                         val isActive = team.code == active.code
-                        Surface(
+                        FocusSurface(
                             onClick = {
                                 fantasy.setNflTeamTheme(if (team.code == "DEFAULT") null else team.code)
                                 previewTeam = team
                             },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = team.surfaceTint.copy(alpha = 0.88f),
-                                focusedContainerColor = team.focusedTint,
-                                contentColor = Color.White,
-                                focusedContentColor = Color.White,
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                border = Border(
-                                    BorderStroke(
-                                        if (isActive) 2.dp else 1.dp,
-                                        if (isActive) team.primary else Color(0x26FFFFFF),
-                                    ),
-                                ),
-                                focusedBorder = Border(BorderStroke(2.5.dp, team.primary)),
-                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isActive) Palette.selected else Palette.card,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(86.dp)
+                                .height(66.dp)
+                                .remembersFocus(focus, team.code)
                                 .onFocusChanged { if (it.isFocused) previewTeam = team },
                         ) {
                             Row(
@@ -338,7 +291,7 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                                         if (team.code == "DEFAULT") "CS" else team.code,
                                         color = Color.Black,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontWeight = FontWeight.Bold,
                                     )
                                 }
                                 Column(
@@ -347,15 +300,15 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                                 ) {
                                     Text(
                                         team.name,
-                                        color = Color.White,
+                                        color = RowInk.text,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        if (isActive) "✓ Active" else team.city.ifEmpty { "Default" },
-                                        color = if (isActive) team.primary else Palette.mute,
+                                        if (isActive) "In use" else team.city.ifEmpty { "Default" },
+                                        color = RowInk.mute,
                                         fontSize = 12.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -372,3 +325,5 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
         }
     }
 }
+
+private const val DONE = "done"
