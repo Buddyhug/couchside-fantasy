@@ -97,7 +97,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 |---|---|---|---|
 | #169 | Restyle 2: Live TV and guide | Claude ("Restyle whole app like Chillio") | merges on green |
 | #170 | Restyle 3: Movies, Shows, actors, Search, stacked on #169 | Claude ("Restyle whole app like Chillio") | after #169 |
-| `feat/shield-players-look` | Restyle 4: the live and movie players, stacked on #170 | Claude ("Restyle whole app like Chillio") | after #170 |
+| #171 | Restyle 4: the live and movie players, stacked on #170 | Claude ("Restyle whole app like Chillio") | after #170 |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge, now done (#131, #133, #135, #136, #137): 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 
