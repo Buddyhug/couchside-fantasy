@@ -391,6 +391,15 @@ class AppModel(
     var pipEnabled: Boolean by mutableStateOf(viewingPrefs?.pictureInPicture ?: true)
         private set
 
+    /** Whether an instant replay keeps the live channel in a small corner window. Off unless the provider allows two streams. */
+    var replayPip: Boolean by mutableStateOf(viewingPrefs?.replayPip ?: false)
+        private set
+
+    fun changeReplayPip(on: Boolean) {
+        replayPip = on
+        viewingPrefs?.replayPip = on
+    }
+
     fun changePipEnabled(on: Boolean) {
         pipEnabled = on
         viewingPrefs?.pictureInPicture = on
