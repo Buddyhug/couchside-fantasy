@@ -91,13 +91,13 @@ internal fun rememberTopTen(kind: VodKind, model: AppModel, source: SourceConfig
     var top by remember(source?.id, kind, filter) {
         val category = source?.let { model.cachedCategories(kind, it) }?.let { VodPicks.topCategory(it, filter) }
         val posters = category?.let { model.cachedPosters(kind, source, it.id) }
-        mutableStateOf(if (source == null) emptyList() else posters?.let { picks(category.name, VodPicks.isRanked(category), it) })
+        mutableStateOf(if (source == null) emptyList() else posters?.let { picks(category.label, VodPicks.isRanked(category), it) })
     }
     LaunchedEffect(source?.id, kind, filter) {
         if (top != null || source == null) return@LaunchedEffect
         top = orNull {
             VodPicks.topCategory(model.categories(kind, source), filter)?.let { category ->
-                picks(category.name, VodPicks.isRanked(category), model.posters(kind, source, category.id))
+                picks(category.label, VodPicks.isRanked(category), model.posters(kind, source, category.id))
             }
         }.orEmpty()
     }

@@ -37,6 +37,18 @@ class VodPicksTest {
     }
 
     @Test
+    fun `a category's label drops the marks in front of it`() {
+        fun label(name: String) = XtreamCategory("1", name).label
+        assertEquals("Our Movie Of The Week", label("| Our Movie Of The Week"))
+        assertEquals("Top 100", label("★ Top 100"))
+        assertEquals("Trending Right Now", label(" - Trending Right Now"))
+        assertEquals("4K UHD", label("▎4K UHD"))
+        assertEquals("2026", label("|2026"))
+        assertEquals("Action | Thriller", label("Action | Thriller"))
+        assertEquals("|||", label("|||"))
+    }
+
+    @Test
     fun `only a ranking's own order counts as one`() {
         assertTrue(VodPicks.isRanked(XtreamCategory("1", "Trending right now")))
         assertFalse(VodPicks.isRanked(XtreamCategory("1", "Top Gear")))
