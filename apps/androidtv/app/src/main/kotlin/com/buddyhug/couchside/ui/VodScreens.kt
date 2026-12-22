@@ -199,7 +199,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
 
     LazyColumn(
         // It starts under the top bar, so Down from a tab goes into it.
-        modifier = Modifier.fillMaxSize().padding(top = 72.dp),
+        modifier = Modifier.fillMaxSize().padding(top = 72.dp).sidewaysStaysInside(),
         contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -355,7 +355,7 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(7),
                     state = rememberLazyGridState(),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().sidewaysStaysInside(),
                     contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 8.dp, bottom = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
