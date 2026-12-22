@@ -87,7 +87,15 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_PIP, value).apply()
         }
 
+    /** Whether an instant replay keeps the live channel in a small window (needs a source that allows two streams). */
+    var replayPip: Boolean
+        get() = prefs.getBoolean(KEY_REPLAY_PIP, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_REPLAY_PIP, value).apply()
+        }
+
     private companion object {
+        const val KEY_REPLAY_PIP = "replay_pip"
         const val KEY_HIDE_ADULT = "hide_adult_channels"
         const val KEY_ENGLISH_ONLY = "english_folders_only"
         const val KEY_BUFFER = "buffer_profile"

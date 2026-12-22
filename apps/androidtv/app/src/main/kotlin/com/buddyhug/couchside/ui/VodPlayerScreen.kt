@@ -378,6 +378,10 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             )
         }
 
+        screen.replayLive?.let { live ->
+            ReplayLiveWindow(live, model, http, Modifier.align(Alignment.TopStart).padding(top = 24.dp, start = 48.dp))
+        }
+
         AnimatedVisibility(backToLive != null, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
             Column(
                 modifier = Modifier

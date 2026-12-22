@@ -184,6 +184,8 @@ sealed interface Screen {
         val director: String? = null,
         /** Set for an instant replay: how long to watch from [startPositionMs] before going back. */
         val replayClipMs: Long? = null,
+        /** The live channel to keep in a corner window during a replay, when the viewer turned that on. */
+        val replayLive: Tuned? = null,
     ) : Screen
 }
 
@@ -413,7 +415,7 @@ private fun Screen.again(): Screen = when (this) {
     is Screen.Player -> Screen.Player(sourceId, channels, index, onChannel)
     is Screen.VodPlayer -> Screen.VodPlayer(
         sourceId, progressKey, kind, itemId, title, subtitle, imageUrl, extension, streamUrl, startPositionMs,
-        nextEpisodeTitle, nextEpisodeUrl, nextEpisodeId, nextEpisodeExt, upNextQueue, cast, director, replayClipMs,
+        nextEpisodeTitle, nextEpisodeUrl, nextEpisodeId, nextEpisodeExt, upNextQueue, cast, director, replayClipMs, replayLive,
     )
     else -> this
 }
