@@ -147,6 +147,8 @@ fun GuideScreen(
     onSearch: () -> Unit,
     onTab: (HomeTab) -> Unit,
     onClose: () -> Unit,
+    /** A channel's past shows. */
+    onCatchup: (sourceId: String, channel: LiveChannel) -> Unit = { _, _ -> },
 ) {
     val fantasyState by fantasy.store.state.collectAsState()
     val source = model.source(screen.sourceId)
@@ -336,6 +338,7 @@ fun GuideScreen(
                     onLeftAtStart = { drawerOpen = true },
                     onUpAtTop = { barFocus.moveTo(HomeTab.GUIDE.key) },
                     onClose = onClose,
+                    onCatchup = { onCatchup(source.id, it) },
                 )
             }
         }
@@ -461,7 +464,12 @@ private fun GuideGridView(
     onLeftAtStart: (() -> Unit)? = null,
     onUpAtTop: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
+    onCatchup: (LiveChannel) -> Unit = {},
 ) {
+    // The program whose menu is open, from holding OK.
+    var menuFor by remember { mutableStateOf<Pair<LiveChannel, GuideProgram?>?>(null) }
+    // OK went down here and hasn't opened the menu: letting go plays.
+    val okDown = remember { booleanArrayOf(false) }
     val span = SPAN
     val zone = remember { ZoneId.systemDefault() }
     val times = rememberTimeFormatter()
@@ -529,8 +537,20 @@ private fun GuideGridView(
                 }
             }
             Key.DirectionDown -> if (down) move(GuideGrid.vertical(focus(), 1, channels.size), sideways = false)
-            // On release, as a click is, so the player doesn't see the press end.
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (event.type == KeyEventType.KeyUp) onPlay(focus().row)
+            // On release, as a click is, so the player doesn't see the press end. Held, it opens the menu.
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (down) {
+                if (event.nativeKeyEvent.repeatCount == 0) {
+                    okDown[0] = true
+                } else if (okDown[0]) {
+                    okDown[0] = false
+                    val at = focus()
+                    val cells = cellsOf(at.row)
+                    menuFor = channels[at.row] to cells.getOrNull(GuideGrid.cellAt(cells, at.time))?.program
+                }
+            } else if (okDown[0]) {
+                okDown[0] = false
+                onPlay(focus().row)
+            }
             Key.Guide -> if (event.type == KeyEventType.KeyUp && onClose != null) onClose() else return false
             else -> return false
         }
@@ -587,6 +607,19 @@ private fun GuideGridView(
         ?.let { GuideStakes.gameFor(it, stakesByGame.values.map(GameStakes::game)) }
         ?.let { stakesByGame[it.id] }
         ?: channelStakes(channels[focus.row])
+
+    menuFor?.let { (channel, program) ->
+        ProgramMenu(
+            model,
+            source,
+            channel,
+            program,
+            now,
+            onWatch = { channels.indexOfFirst { it.id == channel.id }.takeIf { it >= 0 }?.let(onPlay) },
+            onCatchup = { onCatchup(channel) },
+            onDismiss = { menuFor = null },
+        )
+    }
 
     Column(Modifier.fillMaxSize().focusRequester(requester).onFocusChanged { hasFocus = it.isFocused }.focusable().onKeyEvent(::handle)) {
         ProgramDetails(

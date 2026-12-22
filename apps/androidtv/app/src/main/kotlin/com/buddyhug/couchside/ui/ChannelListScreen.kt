@@ -66,6 +66,7 @@ fun ChannelListScreen(
     onEdit: (SourceChannel) -> Unit,
     onGuide: () -> Unit,
     onClose: () -> Unit,
+    onCatchup: (LiveChannel) -> Unit = {},
 ) {
     val source = model.source(screen.sourceId)
     if (source == null) {
@@ -221,6 +222,7 @@ fun ChannelListScreen(
                     if (favorite && content == ChannelListContent.Favorites) neighbor?.let { focus.moveTo(it.id) }
                     playProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
                 },
+                MenuAction("Catch-up: earlier shows") { onCatchup(channel) }.takeIf { channel.archiveDays > 0 },
                 MenuAction("Hide this channel") {
                     neighbor?.let { focus.moveTo(it.id) }
                     playProblem = applyEdit(model, source) { it.withChannelHidden(channel.id, true) }

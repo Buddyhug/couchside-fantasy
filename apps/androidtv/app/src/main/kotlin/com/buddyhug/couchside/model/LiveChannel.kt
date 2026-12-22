@@ -57,6 +57,10 @@ data class LiveChannel(
             is Origin.M3U -> origin.channel.group.orEmpty()
         }
 
+    /** How many days of past shows the source keeps for this channel. 0 for none. Xtream only. */
+    val archiveDays: Int
+        get() = (origin as? Origin.Xtream)?.stream?.archiveDays ?: 0
+
     val iconUrl: String?
         get() = when (origin) {
             is Origin.Xtream -> origin.stream.iconUrl

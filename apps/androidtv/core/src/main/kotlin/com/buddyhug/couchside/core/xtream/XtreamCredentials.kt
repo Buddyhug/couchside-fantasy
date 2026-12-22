@@ -44,6 +44,16 @@ class XtreamCredentials private constructor(
         return "$server/series/${percentEncode(username)}/${percentEncode(password)}/${percentEncode(episodeId)}.$ext"
     }
 
+    /**
+     * A past show from the server's archive: [minutes] from [stamp] ([com.buddyhug.couchside.core.guide.Catchup.stamp]).
+     * Carries the login: never log it.
+     */
+    fun timeshiftUrl(streamId: Int, stamp: String, minutes: Int, format: XtreamStreamFormat): String =
+        "$server/timeshift/${percentEncode(username)}/${percentEncode(password)}/$minutes/$stamp/$streamId.${format.extension}"
+
+    /** The whole guide as XMLTV. It carries the login: don't log it. */
+    internal fun guideUrl(): String = "$server/xmltv.php?username=${percentEncode(username)}&password=${percentEncode(password)}"
+
     /** `player_api.php` with the login and the given query. It carries the login: don't log it. */
     internal fun apiUrl(query: List<Pair<String, String>>): String {
         val items = listOf("username" to username, "password" to password) + query

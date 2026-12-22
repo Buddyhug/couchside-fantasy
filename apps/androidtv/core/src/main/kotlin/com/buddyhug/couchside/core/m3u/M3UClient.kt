@@ -6,6 +6,7 @@ import com.buddyhug.couchside.core.ResponseTooLargeException
 import com.buddyhug.couchside.core.TimeWindow
 import com.buddyhug.couchside.core.askAsPlayers
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,6 +49,17 @@ class M3UClient(val address: M3UAddress, private val http: HttpGetting) {
         } finally {
             download.file.delete()
         }
+    }
+
+    /** The guide as the server sends it, saved to a file the caller deletes, to read with a filter. */
+    suspend fun downloadGuide(): File {
+        val url = address.guide ?: throw M3UException.NoGuide
+        val download = http.download(url)
+        if (download.status !in 200..299) {
+            download.file.delete()
+            throw M3UException.GuideHttpStatus(download.status)
+        }
+        return download.file
     }
 
     /**

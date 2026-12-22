@@ -4,6 +4,7 @@ import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.LossyListSerializer
 import com.buddyhug.couchside.core.PlayerAnswer
 import com.buddyhug.couchside.core.askAsPlayers
+import com.buddyhug.couchside.core.guide.CatchupShow
 import com.buddyhug.couchside.core.guide.GuideProgram
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -130,6 +131,25 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
         )
         val root = parse(body) ?: throw XtreamException.UnexpectedResponse
         return XtreamShortEpg.programs(root) ?: throw XtreamException.UnexpectedResponse
+    }
+
+    /** Every show a channel's guide has, past ones too, from `get_simple_data_table`. */
+    suspend fun dayEpg(streamId: Int): List<CatchupShow> {
+        val body = get(listOf("action" to "get_simple_data_table", "stream_id" to streamId.toString()))
+        val root = parse(body) ?: throw XtreamException.UnexpectedResponse
+        return XtreamShortEpg.shows(root) ?: throw XtreamException.UnexpectedResponse
+    }
+
+    /** The server's whole XMLTV guide, saved to a file the caller deletes. It can run to tens of megabytes. */
+    suspend fun downloadGuide(): File {
+        val download = http.download(credentials.guideUrl())
+        try {
+            checkStatus(download.status)
+        } catch (e: XtreamException) {
+            download.file.delete()
+            throw e
+        }
+        return download.file
     }
 
     @OptIn(ExperimentalSerializationApi::class)
