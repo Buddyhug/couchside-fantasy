@@ -185,8 +185,9 @@ fun BackgroundHost(
     SideEffect { if (inPlayer) background.stop() }
 
     // Leaving a live player: the same channel goes on in the small window.
-    LaunchedEffect(inPlayer, pipOn) {
-        if (!inPlayer && pipOn && !watching.lastIsVod && background.tuned == null) {
+    // Not while a screen's own preview is up: that one decides when its video starts.
+    LaunchedEffect(inPlayer, pipOn, previewShown) {
+        if (!inPlayer && pipOn && !previewShown && !watching.lastIsVod && background.tuned == null) {
             watching.liveTuned(model)?.let(background::tune)
         }
     }
