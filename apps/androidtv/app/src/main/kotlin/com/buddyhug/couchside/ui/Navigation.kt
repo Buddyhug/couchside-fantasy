@@ -111,6 +111,9 @@ sealed interface Screen {
     /** The leagues to follow. */
     data object Leagues : Screen
 
+    /** One category of settings. */
+    class Settings(val category: SettingsCategory) : Screen
+
     /** NFL 32-team color theme picker. */
     data object NflThemes : Screen
 
@@ -291,6 +294,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.GuidePicker -> GuidePickerScreen(screen, model, navigator)
         Screen.Pair -> PairScreen(fantasy, onClose = { navigator.pop() })
         Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
+        is Screen.Settings -> SettingsPageScreen(screen.category, model, fantasy, navigator)
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)
