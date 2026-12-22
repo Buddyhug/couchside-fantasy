@@ -25,6 +25,7 @@ import com.buddyhug.couchside.core.channels.RecentChannels
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
+import com.buddyhug.couchside.core.fantasy.InstantReplay
 import com.buddyhug.couchside.core.guide.ChannelGuide
 import com.buddyhug.couchside.core.guide.GuideCache
 import com.buddyhug.couchside.core.guide.GuideProgram
@@ -240,6 +241,22 @@ class AppModel(
             Catchup.minutes(show.program),
             source.liveFormat ?: XtreamStreamFormat.MPEG_TS,
         )
+    }
+
+    /** An instant replay ready to play: [url] carries the login, so don't log it. */
+    class ReplayClip(val url: String, val offsetMs: Long, val clipMs: Long)
+
+    /**
+     * The archive clip of a play at [playAt] on [channel]: opens ~20 s before the play and runs
+     * ~45 s. Null when the channel has no archive; a play too recent for the archive is reported
+     * through [onWait] with the seconds to wait.
+     */
+    suspend fun replayClip(source: SourceConfig, channel: LiveChannel, playAt: Instant, onWait: (Long) -> Unit): ReplayClip? {
+        val plan = InstantReplay.plan(playAt, Instant.now(), channel.archiveDays)
+        if (plan is InstantReplay.Plan.TooRecent) onWait(plan.seconds)
+        if (plan !is InstantReplay.Plan.Clip) return null
+        val url = catchupUrl(source, channel, plan.show) ?: return null
+        return ReplayClip(url, plan.offsetMs, plan.clipMs)
     }
 
     /** Each source's guide file, kept a while so typing another search doesn't download it again. */

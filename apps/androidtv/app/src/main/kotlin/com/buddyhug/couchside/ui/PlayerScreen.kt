@@ -117,6 +117,7 @@ import com.buddyhug.couchside.core.fantasy.GameReminders
 import com.buddyhug.couchside.core.fantasy.CatchUp
 import com.buddyhug.couchside.core.fantasy.ChatThreads
 import com.buddyhug.couchside.core.fantasy.GameSheet
+import com.buddyhug.couchside.core.fantasy.InstantReplay
 import com.buddyhug.couchside.core.fantasy.MultiviewLayout
 import com.buddyhug.couchside.core.fantasy.SpoilerBuffer
 import com.buddyhug.couchside.core.fantasy.TileMove
@@ -145,6 +146,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -184,6 +186,8 @@ fun PlayerScreen(
     onFullGuide: (sourceId: String) -> Unit = {},
     /** The past shows of a channel whose source keeps them. */
     onCatchup: (sourceId: String, channel: LiveChannel) -> Unit = { _, _ -> },
+    /** Opens an instant replay clip over this player; closing it comes back here. */
+    onReplay: (Screen.VodPlayer) -> Unit = {},
     onClose: () -> Unit,
 ) {
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
@@ -205,6 +209,7 @@ fun PlayerScreen(
     }
     FrameRateMatch(playback.player, model.frameRateMatching == FrameRateMatching.ALL)
     var sleepMenu by remember { mutableStateOf(false) }
+    var replayMenu by remember { mutableStateOf(false) }
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
     var multiviewOpen by rememberSaveable { mutableStateOf(false) }
@@ -648,6 +653,14 @@ fun PlayerScreen(
                 MenuAction("Catch-up: start over or earlier shows") {
                     menus = emptyList()
                     onCatchup(activeSourceId, channel)
+                },
+            )
+        }
+        if (channel.archiveDays > 0 && gameOnScreen != null && fantasyState.plays.any { it.gameId == gameOnScreen }) {
+            add(
+                MenuAction("Instant replay of a play…") {
+                    menus = emptyList()
+                    replayMenu = true
                 },
             )
         }
@@ -1712,6 +1725,52 @@ fun PlayerScreen(
 
     PlayerMenus(menus, channel, playback, fantasyActions, onMenus = { menus = it })
     if (sleepMenu) SleepMenu(model, onDismiss = { sleepMenu = false })
+    if (replayMenu) {
+        val game = gameOnScreen
+        val recent = fantasyState.plays
+            .filter { it.gameId == game }
+            .mapNotNull { play -> runCatching { Instant.parse(play.wallTime) }.getOrNull()?.let { play to it } }
+            .sortedByDescending { it.second }
+            .take(6)
+        ActionMenu(
+            title = "Instant replay",
+            actions = recent.map { (play, at) ->
+                MenuAction(play.text.ifBlank { "Play" }.take(80)) {
+                    scope.launch {
+                        var waitSec: Long? = null
+                        val clip = model.replayClip(source, channel, at) { waitSec = it }
+                        when {
+                            clip != null -> onReplay(
+                                Screen.VodPlayer(
+                                    sourceId = source.id,
+                                    progressKey = "replay:${source.id}:${channel.id}:${at.epochSecond}",
+                                    kind = CATCHUP_KIND,
+                                    itemId = channel.id,
+                                    title = "Instant replay",
+                                    subtitle = "${play.text.take(60)} · ${channel.name}",
+                                    streamUrl = clip.url,
+                                    startPositionMs = clip.offsetMs,
+                                    replayClipMs = clip.clipMs,
+                                ),
+                            )
+                            waitSec != null -> {
+                                // The archive trails live: rewind the live picture instead.
+                                val back = (Duration.between(at, Instant.now()).toMillis() + InstantReplay.LEAD_SECONDS * 1000 - effectiveDelaySec * 1000L)
+                                    .coerceAtLeast(5_000L)
+                                capacityNotice = if (playback.instantReplay(back)) {
+                                    "Too fresh for the archive · rewound live to the play"
+                                } else {
+                                    "Too fresh for the archive, and this stream can't rewind"
+                                }
+                            }
+                            else -> capacityNotice = "No replay: this channel's archive doesn't reach that play"
+                        }
+                    }
+                }
+            } + listOf(MenuAction("Close") {}),
+            onDismiss = { replayMenu = false },
+        )
+    }
 
     if (multiviewLayoutPicker) {
         ActionMenu(

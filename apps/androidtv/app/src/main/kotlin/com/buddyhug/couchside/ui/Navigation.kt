@@ -182,6 +182,8 @@ sealed interface Screen {
         val upNextQueue: List<VodEpisode> = emptyList(),
         val cast: String? = null,
         val director: String? = null,
+        /** Set for an instant replay: how long to watch from [startPositionMs] before going back. */
+        val replayClipMs: Long? = null,
     ) : Screen
 }
 
@@ -380,6 +382,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             onHome = { navigator.popToRoot() },
             onFullGuide = { sourceId -> navigator.push(Screen.Guide(sourceId, ChannelListContent.Favorites, startAll = true)) },
             onCatchup = { source, channel -> navigator.push(Screen.Catchup(source, channel)) },
+            onReplay = { navigator.push(it) },
             onClose = { navigator.pop() },
         )
         is Screen.Catchup -> CatchupScreen(screen, model, navigator)
@@ -409,7 +412,7 @@ private fun Screen.again(): Screen = when (this) {
     is Screen.Player -> Screen.Player(sourceId, channels, index, onChannel)
     is Screen.VodPlayer -> Screen.VodPlayer(
         sourceId, progressKey, kind, itemId, title, subtitle, imageUrl, extension, streamUrl, startPositionMs,
-        nextEpisodeTitle, nextEpisodeUrl, nextEpisodeId, nextEpisodeExt, upNextQueue, cast, director,
+        nextEpisodeTitle, nextEpisodeUrl, nextEpisodeId, nextEpisodeExt, upNextQueue, cast, director, replayClipMs,
     )
     else -> this
 }
