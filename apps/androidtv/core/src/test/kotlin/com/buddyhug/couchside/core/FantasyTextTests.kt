@@ -96,6 +96,13 @@ class FantasyTextTest {
         assertNull(FantasyText.pace(final))
         assertEquals("3 playing · 1 yet to play", FantasyText.progress(matchup.me))
         assertEquals("4 playing · 0 yet to play", FantasyText.progress(matchup.opp))
+
+        val on = matchup.me.starters.filter { it.isPlaying }.sortedByDescending { it.points }
+        fun line(count: Int) = FantasyText.playingNow(matchup.me.copy(roster = on.take(count)))
+        assertEquals("${on[0].name}, ${on[1].name} and 1 more are playing now", line(3))
+        assertEquals("${on[0].name} and ${on[1].name} are playing now", line(2))
+        assertEquals("${on[0].name} is playing now", line(1))
+        assertEquals("All played", line(0))
         assertEquals("1 of yours · 1 of your opponent's on screen", FantasyText.onScreen(1, 1))
         assertEquals("2 of yours on screen", FantasyText.onScreen(2, 0))
     }

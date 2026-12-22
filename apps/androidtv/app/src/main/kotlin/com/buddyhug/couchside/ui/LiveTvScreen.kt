@@ -375,12 +375,7 @@ internal fun LiveTvHub(
                                 selected = RAIL_RECENT
                                 preview = Tuned(it.source, it.channel)
                             },
-                            onPlay = { row ->
-                                val rows = recent.rows.filter { it.source.id == row.source.id }
-                                navigator.push(
-                                    Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}),
-                                )
-                            },
+                            onPlay = { row -> playRecent(row, recent.rows, navigator) },
                             // Double press OK: Favorites on or off.
                             onDoubleClick = { row ->
                                 val favorite = row.edited.isFavorite

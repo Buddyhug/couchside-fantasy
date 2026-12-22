@@ -183,7 +183,7 @@ private fun CardTeam(team: SportsTeam) {
 }
 
 @Composable
-private fun CardMiddle(card: GameCard) {
+internal fun CardMiddle(card: GameCard) {
     val score = card.score
     if (score == null) {
         Text(card.middle, color = Palette.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)

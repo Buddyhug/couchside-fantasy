@@ -8,6 +8,7 @@ import com.buddyhug.couchside.core.sports.SportsRow
 import com.buddyhug.couchside.core.sports.SportsShelf
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStatus
+import com.buddyhug.couchside.core.sports.rightNow
 import com.buddyhug.couchside.core.sports.shelves
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -56,6 +57,16 @@ class SportsShelvesTests {
         assertTrue(mine.rows.isNotEmpty() && mine.rows.all { it.hasStakes })
         val card = GameCard.of(mine.rows.first { it.yours.isNotEmpty() }, now, zone, forYou = true)
         assertTrue(card.yours!!.isNotBlank())
+    }
+
+    @Test
+    fun `Home gets the games on now, then those to come, a followed team's first, and none that are over`() {
+        val view = SportsBoard.view(SportsState(listOf(SportsFixture.nba, SportsFixture.ncaaf)), followed = setOf("ncaaf:APP"))
+        val every = view.rightNow(100).map { it.game }
+        assertTrue(every.none { it.isDone })
+        assertTrue(every.dropWhile { it.isOn }.none { it.isOn })
+        assertEquals("401874407", every.first().id)
+        assertEquals(every.take(2), view.rightNow(2).map { it.game })
     }
 
     @Test

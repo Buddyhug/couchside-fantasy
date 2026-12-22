@@ -71,6 +71,7 @@ internal const val SETTINGS_ICON =
 private val Soft = Color(0xFFC9C7D0)
 
 enum class StartupDestination(val key: String, val label: String) {
+    HOME("home", "Home"),
     LIVE_TV("live_tv", "Live TV"),
     TV_GUIDE("tv_guide", "Full-Screen TV Guide"),
     MOVIES("movies", "Movies"),
@@ -83,7 +84,7 @@ enum class StartupDestination(val key: String, val label: String) {
 
         fun load(context: Context): StartupDestination {
             val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STARTUP, null)
-            return entries.firstOrNull { it.key == saved } ?: LIVE_TV
+            return entries.firstOrNull { it.key == saved } ?: HOME
         }
 
         fun save(context: Context, dest: StartupDestination) {

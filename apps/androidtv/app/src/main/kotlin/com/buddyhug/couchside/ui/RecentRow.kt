@@ -1,9 +1,8 @@
 package com.buddyhug.couchside.ui
 
-import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -22,14 +20,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -38,14 +30,12 @@ import com.buddyhug.couchside.core.channels.EditedChannel
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.EditedFolder
 import com.buddyhug.couchside.core.channels.RecentChannel
-import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.model.AppModel
-import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.LoadedChannels
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 /** The focus key of a channel in Recent. */
 internal fun recentKey(entry: RecentChannel) = "recent:${entry.sourceId}:${entry.channelId}"
@@ -123,150 +113,48 @@ internal fun rememberRecent(model: AppModel): RecentState {
     return remember { RecentState(rows, settled) }
 }
 
-/**
- * Recent, as a row of cards, the latest first. Left and right move along
- * it, and coming up or down to it lands on the first card.
- */
+/** A channel in Recent as a small card, on Home: its logo and name, and what's on now. */
 @Composable
-internal fun RecentCards(
-    rows: List<RecentShown>,
-    model: AppModel,
-    focus: FocusMemory,
-    clock: State<Instant>,
-    onPlay: (RecentShown) -> Unit,
-    onMenu: (RecentShown) -> Unit,
-) {
-    val first = remember { FocusRequester() }
-    val several = model.sources.size > 1
-    LazyRow(
-        modifier = Modifier
-            .bleed(CARD_ROOM)
-            // Only for the D-pad: a card that focus is sent back to, by name, still gets it.
-            .focusProperties {
-                onEnter = {
-                    if (requestedFocusDirection == FocusDirection.Down || requestedFocusDirection == FocusDirection.Up) {
-                        first.requestFocus()
-                    }
+internal fun RecentCard(row: RecentShown, model: AppModel, clock: State<Instant>, modifier: Modifier, onClick: () -> Unit) {
+    val guide by rememberGuide(model, row.source, row.channel)
+    FocusSurface(onClick = onClick, modifier = modifier.width(205.dp)) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            LogoTile(row.channel.iconUrl, focused = false, Modifier.size(width = 62.dp, height = 42.dp).background(Palette.background, RoundedCornerShape(10.dp)))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    row.channel.name,
+                    color = RowInk.text,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val now = clock.value
+                val program = guide?.nowNext(now)?.now
+                Text(
+                    // The same lines on every card, so they line up when one has no guide.
+                    program?.title ?: if (guide == null) " " else "No guide for now",
+                    color = RowInk.mute,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (program != null) {
+                    ProgressBar(program.progress(now).toFloat(), Modifier.fillMaxWidth().padding(top = 4.dp))
+                } else {
+                    Spacer(Modifier.height(8.dp))
                 }
             }
-            .focusGroup(),
-        // A row clips its cards at its sides, and a card grows when it has focus: room for that,
-        // with the first card still lined up with the rows above and below.
-        contentPadding = PaddingValues(horizontal = CARD_ROOM),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
-            ChannelCard(
-                row.channel,
-                row.source,
-                model,
-                clock,
-                place = channelPlace(row.folder, row.edited.isFavorite, row.source, several),
-                onClick = { onPlay(row) },
-                onLongClick = { onMenu(row) },
-                modifier = Modifier
-                    .then(if (index == 0) Modifier.focusRequester(first) else Modifier)
-                    .remembersFocus(focus, row.key),
-            )
         }
     }
 }
 
-/** What holding OK on a card in Recent offers. */
-internal fun recentMenu(
-    row: RecentShown,
-    model: AppModel,
-    navigator: Navigator,
-    onProblem: (String?) -> Unit,
-    onForget: () -> Unit,
-): List<MenuAction> {
-    val source = row.source
-    val channel = row.edited
-    val folder = row.folder
-    return listOf(
-        MenuAction(if (channel.isFavorite) "Remove from Favorites" else "Add to Favorites") {
-            onProblem(applyEdit(model, source) { it.withFavorite(channel.id, !channel.isFavorite) })
-        },
-        if (folder == null || folder.isHidden) {
-            MenuAction("Go to Favorites") {
-                navigator.push(Screen.Channels(source.id, ChannelListContent.Favorites).focusOn(channel.id))
-            }
-        } else {
-            MenuAction("Go to ${folder.name}") {
-                val content = ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName))
-                navigator.push(Screen.Channels(source.id, content).focusOn(channel.id))
-            }
-        },
-        MenuAction("Remove from Recent") {
-            onForget()
-            model.forgetRecent(row.entry)
-        },
-    )
-}
-
-/** Room at a card row's sides for a card with focus, which grows. */
-private val CARD_ROOM = 12.dp
-
-/** Lays this out [by] wider on each side than it's given, so it reaches past its parent's edges. */
-private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
-    val extra = by.roundToPx()
-    val wider = constraints.copy(
-        minWidth = constraints.minWidth + 2 * extra,
-        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * extra else constraints.maxWidth,
-    )
-    val placeable = measurable.measure(wider)
-    layout((placeable.width - 2 * extra).coerceAtLeast(0), placeable.height) { placeable.place(-extra, 0) }
-}
-
-/** A channel as a card: its logo and number, its name, what's on now, and where it is. */
-@Composable
-internal fun ChannelCard(
-    channel: LiveChannel,
-    source: SourceConfig,
-    model: AppModel,
-    clock: State<Instant>,
-    place: String,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val guide by rememberGuide(model, source, channel)
-    FocusSurface(onClick = onClick, onLongClick = onLongClick, modifier = modifier.width(240.dp)) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ChannelLogo(channel.iconUrl, Modifier.size(width = 60.dp, height = 40.dp))
-                Spacer(Modifier.weight(1f))
-                Text(channel.number.orEmpty(), color = RowInk.mute, fontSize = 15.sp, maxLines = 1)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                channel.name,
-                color = RowInk.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // The same lines on every card, so they line up when one has no guide.
-            val now = clock.value
-            val program = guide?.nowNext(now)?.now
-            Text(
-                program?.title.orEmpty(),
-                color = RowInk.mute,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            if (program != null) {
-                ProgressBar(program.progress(now).toFloat(), Modifier.fillMaxWidth())
-            } else {
-                Spacer(Modifier.height(4.dp))
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(place, color = RowInk.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+/** Plays [row], with the rest of Recent on its source a press of up or down away. */
+internal fun playRecent(row: RecentShown, all: List<RecentShown>, navigator: Navigator) {
+    val rows = all.filter { it.source.id == row.source.id }
+    navigator.push(Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}))
 }
 
 /**

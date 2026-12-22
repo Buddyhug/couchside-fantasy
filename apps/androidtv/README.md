@@ -104,6 +104,16 @@ Each field opens a typing screen. The Shield's keyboard works with the remote, b
 
 **Big playlists.** An answer Couchside holds in memory stops at 16 MB (`MAX_RESPONSE_BYTES` and `readAtMost` in `Http.kt`). A provider's playlist that lists every movie and series too can run to 100 MB, and a 91 MB one once made the Shield run out of memory and close Couchside. A playlist over the limit is now a problem that says so, and when its link carries an Xtream login, Couchside adds that login instead, the same way as above, since an Xtream login loads its channels a folder at a time. Guides go to a file and are read from there, so the limit doesn't apply to them.
 
+## Home
+
+The first tab, and the screen Couchside opens on unless Settings → Sources & TV → Startup Screen says otherwise (`HomePage.kt`, from the approved whole-app mockup). A row with nothing in it is left out:
+
+- **Right now:** the fantasy matchup (OK opens Fantasy), then up to 8 of today's games, on now first and followed teams' first (`SportsView.rightNow` in the core). OK plays a game that's on; one that hasn't started, or has no channel here, opens its page on the Sports tab.
+- **Continue watching:** movies and episodes partway through, from every source. OK carries on.
+- **Recent channels** and **My watchlist**, from every source too.
+
+What the Sports tab and Home share (today's games, reading scores without pairing, finding and playing a game's channel) is in `SportsToday.kt`. Home waits 4 seconds before it looks for channels, since that reads whole channel lists.
+
 ## Live TV
 
 Live TV is one screen, laid out like the guides of IPTV apps such as AnyTV and TiviMate (`LiveTvScreen.kt`, Dec 20, 2026):
@@ -187,7 +197,7 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 | Menu | Options | Teams | Flip Overlay / Side by side |
 | Guide | Fantasy Guide strip | Full TV guide | |
 | Y (yellow) | Next team | Previous team | Cycle teams on or off |
-| Back | Close the top layer | Leave the player to Live TV | |
+| Back | Close the top layer | Leave the player to where it was opened | |
 | Play/Pause, Rewind, Fast-forward (remotes that have them) | Pause or resume live TV; back 15 s; forward 15 s (or to live) | | |
 
 **The banner's buttons.** OK shows the banner, and OK again goes to the buttons on it: pause, back 15 seconds, Favorites, captions when the stream has them, Fantasy and Trash Talk when the overlay is on, the TV guide and the menu. Left and Right move along them and OK presses one. Up, Down or Back leaves them without changing the channel, and so do 8 seconds without a press.

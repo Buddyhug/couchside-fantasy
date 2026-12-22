@@ -179,6 +179,17 @@ object FantasyText {
         return "Need ${points(matchup.need)} · your remaining players project $remaining"
     }
 
+    /** Home's line under the matchup: "Josh Allen and James Cook are playing now", else how far along the team is. */
+    fun playingNow(team: FantasyTeam): String {
+        val names = Lineup.playing(team).map { it.name }
+        return when (names.size) {
+            0 -> progress(team)
+            1 -> "${names[0]} is playing now"
+            2 -> "${names[0]} and ${names[1]} are playing now"
+            else -> "${names[0]}, ${names[1]} and ${names.size - 2} more are playing now"
+        }
+    }
+
     /** "2 playing · 1 yet to play" for a team's starters. */
     fun progress(team: FantasyTeam): String {
         val playing = team.starters.count { it.isPlaying }
