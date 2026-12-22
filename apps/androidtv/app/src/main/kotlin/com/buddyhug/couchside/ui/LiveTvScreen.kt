@@ -131,9 +131,11 @@ internal fun LiveTvHub(
     val background = LocalBackground.current ?: error("No background player")
     val watching = LocalWatching.current
     PreviewHost(background)
+    // Sliding across the top bar shows this page without starting any video: that waits for focus to come down into it.
+    val inPage = focus.key !in tabKeys
     // The preview starts on the channel being watched, and stays there until another is picked.
-    LaunchedEffect(Unit) {
-        if (background.tuned == null) watching?.liveTuned(model)?.let(background::tune)
+    LaunchedEffect(inPage) {
+        if (inPage && background.tuned == null) watching?.liveTuned(model)?.let(background::tune)
     }
     val folders = remember {
         mutableStateMapOf<String, List<SourceFolder>>().apply {
