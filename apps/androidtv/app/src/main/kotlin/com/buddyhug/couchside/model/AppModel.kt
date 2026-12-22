@@ -28,6 +28,13 @@ import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.guide.ChannelGuide
 import com.buddyhug.couchside.core.guide.GuideCache
 import com.buddyhug.couchside.core.guide.GuideProgram
+import com.buddyhug.couchside.core.guide.Catchup
+import com.buddyhug.couchside.core.guide.CatchupShow
+import com.buddyhug.couchside.core.guide.ProgramReminder
+import com.buddyhug.couchside.core.guide.ProgramReminders
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.ZoneId
 import com.buddyhug.couchside.core.guide.SharedValue
 import com.buddyhug.couchside.core.m3u.M3UAddress
 import com.buddyhug.couchside.core.m3u.M3UClient
@@ -74,6 +81,11 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+
+/** A show found in a guide, and the channel it's on. */
+class ProgramHit(val source: SourceConfig, val channel: LiveChannel, val program: GuideProgram)
+
+private const val MOST_PROGRAM_HITS = 60
 
 /**
  * The app's state: the saved sources, and the calls that load from them. Use
@@ -158,6 +170,122 @@ class AppModel(
     fun changePin(pin: String?) {
         sealedPin = pin?.let { PinLock.seal(it) }
         viewingPrefs?.pin = sealedPin
+    }
+
+    /** The shows to be told about when they start, the soonest first. */
+    var reminders: List<ProgramReminder> by mutableStateOf(
+        ProgramReminders.prune(viewingPrefs?.reminders.orEmpty(), Instant.now()),
+    )
+        private set
+
+    fun changeReminders(updated: List<ProgramReminder>) {
+        reminders = updated
+        viewingPrefs?.reminders = updated
+    }
+
+    /** The reminder for [program] on [channel], whether it's set or not. */
+    fun reminderFor(source: SourceConfig, channel: LiveChannel, program: GuideProgram) = ProgramReminder(
+        source.id,
+        channel.id,
+        channel.name,
+        program.title,
+        program.start.epochSecond,
+        program.end.epochSecond,
+    )
+
+    fun hasReminder(reminder: ProgramReminder) = ProgramReminders.isSet(reminders, reminder)
+
+    fun toggleReminder(reminder: ProgramReminder) = changeReminders(ProgramReminders.toggle(reminders, reminder))
+
+    /** The channel a reminder or a search result is on, with its edits, if its source still has it. */
+    suspend fun findChannel(sourceId: String, channelId: String): Pair<SourceConfig, LiveChannel>? {
+        val source = source(sourceId) ?: return null
+        val loaded = wholeList(source)
+        val channel = loaded.channel(channelId) ?: return null
+        val edited = EditedChannelList(loaded.list, edits(source)).channel(channelId)
+        return source to (edited?.let { channel.withEdits(it) } ?: channel)
+    }
+
+    /** The past shows the source still keeps for [channel], newest first. */
+    suspend fun catchupShows(source: SourceConfig, channel: LiveChannel): List<CatchupShow> {
+        val stream = (channel.origin as? LiveChannel.Origin.Xtream)?.stream ?: return emptyList()
+        return Catchup.playable(xtreamClient(source).dayEpg(stream.id), Instant.now(), channel.archiveDays)
+    }
+
+    /** Where to play a past show from. It carries the login: don't log it. */
+    suspend fun catchupUrl(source: SourceConfig, channel: LiveChannel, show: CatchupShow): String? {
+        val stream = (channel.origin as? LiveChannel.Origin.Xtream)?.stream ?: return null
+        val credentials = source.xtream ?: return null
+        // Only needed for a server that doesn't write its own start times.
+        val zone = if (show.serverStart != null) {
+            ZoneId.systemDefault()
+        } else {
+            liveAccount(source)?.serverTimeZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+        }
+        return credentials.timeshiftUrl(
+            stream.id,
+            Catchup.stamp(show, zone),
+            Catchup.minutes(show.program),
+            source.liveFormat ?: XtreamStreamFormat.MPEG_TS,
+        )
+    }
+
+    /** Each source's guide file, kept a while so typing another search doesn't download it again. */
+    private val guideFiles = HashMap<String, Pair<java.io.File, Instant>>()
+    private val guideFileLock = Mutex()
+
+    private suspend fun guideFile(source: SourceConfig): java.io.File? = guideFileLock.withLock {
+        guideFiles[source.id]?.let { (file, at) ->
+            if (file.exists() && Duration.between(at, Instant.now()) < Duration.ofHours(2)) return@withLock file
+            file.delete()
+            guideFiles.remove(source.id)
+        }
+        val file = when (source.kind) {
+            SourceKind.XTREAM -> xtreamClient(source).downloadGuide()
+            SourceKind.M3U -> source.m3u?.takeIf { it.guide != null }?.let { M3UClient(it, http.askingAs(source.player)).downloadGuide() }
+            SourceKind.APP -> null
+        } ?: return@withLock null
+        guideFiles[source.id] = file to Instant.now()
+        file
+    }
+
+    /**
+     * Shows on [source]'s channels whose title has [text], on now or in the next two days,
+     * soonest first. Reads the source's whole guide, which can take a while.
+     */
+    suspend fun searchPrograms(source: SourceConfig, text: String): List<ProgramHit> {
+        val file = guideFile(source) ?: return emptyList()
+        val loaded = wholeList(source)
+        val edited = EditedChannelList(loaded.list, edits(source))
+        return withContext(Dispatchers.Default) {
+            val now = Instant.now()
+            val guide = file.inputStream().use {
+                XMLTVGuide.parse(it, TimeWindow.starting(now, 48.hours)) { title -> title.contains(text, ignoreCase = true) }
+            }
+            // Which guide id each shown channel reads: the one picked by hand, else its own.
+            val channelsById = HashMap<String, MutableList<LiveChannel>>()
+            val shown = edited.shownFolders.flatMap { edited.shownChannels(it.id) }.distinctBy { it.id }
+            for (channel in loaded.live(shown)) {
+                val id = when (val origin = channel.origin) {
+                    is LiveChannel.Origin.Xtream -> origin.stream.epgChannelId?.lowercase()
+                    is LiveChannel.Origin.M3U -> when (val choice = channel.guide) {
+                        is GuideChoice.GuideChannel -> choice.id.lowercase()
+                        else -> guide.channelId(origin.channel)?.lowercase()
+                    }
+                }
+                if (channel.guide != GuideChoice.NoGuide && !id.isNullOrEmpty()) channelsById.getOrPut(id) { ArrayList(1) } += channel
+            }
+            val hits = ArrayList<ProgramHit>()
+            for (id in guide.programIds) {
+                val channels = channelsById[id.lowercase()] ?: continue
+                for (program in guide.programs(id)) {
+                    if (program.end > now) hits += ProgramHit(source, channels.first(), program)
+                }
+            }
+            // Soonest first, and in the channel list's order at the same time.
+            val order = shown.withIndex().associate { it.value.id to it.index }
+            hits.sortedWith(compareBy<ProgramHit>({ it.program.start }, { order[it.channel.id] })).take(MOST_PROGRAM_HITS)
+        }
     }
 
     /** When live TV or a movie stops by itself, if a sleep timer is set. */
@@ -806,6 +934,8 @@ class AppModel(
         seriesListCache.clear()
         seriesInfoCache.clear()
         xmltvGuides.clear()
+        guideFiles.values.forEach { it.first.delete() }
+        guideFiles.clear()
         folders.forget { true }
         xtreamFolders.forget { true }
         xtreamLists.forget { true }

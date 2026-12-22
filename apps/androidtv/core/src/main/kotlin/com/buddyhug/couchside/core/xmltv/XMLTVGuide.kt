@@ -88,6 +88,9 @@ class XMLTVGuide private constructor(
     /** A playlist channel's programs, in start order. Empty when the guide doesn't list the channel. */
     fun programs(channel: M3UChannel): List<GuideProgram> = channelId(channel)?.let(::programs) ?: emptyList()
 
+    /** The guide ids that have programs. */
+    val programIds: Set<String> get() = programsByChannel.keys
+
     /** The programs for a guide channel id, in start order. */
     fun programs(channelId: String): List<GuideProgram> = programsByChannel[channelId] ?: emptyList()
 
@@ -99,8 +102,8 @@ class XMLTVGuide private constructor(
          * guide cut off partway keeps what came before the break. Throws
          * [M3UException.NotAGuide] unless the data has a `<tv>` element.
          */
-        fun parse(input: InputStream, window: TimeWindow? = null): XMLTVGuide {
-            val reader = Reader(window)
+        fun parse(input: InputStream, window: TimeWindow? = null, titleFilter: ((String) -> Boolean)? = null): XMLTVGuide {
+            val reader = Reader(window, titleFilter)
             try {
                 val buffered = BufferedInputStream(input)
                 buffered.mark(2)
@@ -165,8 +168,8 @@ class XMLTVGuide private constructor(
     }
 
     /** Collects channels and programs as the SAX parser reads a guide. */
-    private class Reader(private val window: TimeWindow?) : DefaultHandler() {
-        class Program(val start: Instant, val stop: Instant?) {
+    private class Reader(private val window: TimeWindow?, private val titleFilter: ((String) -> Boolean)?) : DefaultHandler() {
+        class Program(val start: Instant, var stop: Instant?) {
             var title: String? = null
             var summary: String? = null
         }
@@ -174,6 +177,9 @@ class XMLTVGuide private constructor(
         /** One channel's programs in the window, and what's known of the ones left out. */
         class ChannelPrograms {
             val kept = mutableListOf<Program>()
+
+            /** With a filter, a kept program still waiting for the next start to say when it ends. */
+            var open: Program? = null
 
             /** The latest start among programs left out for ending before the window. */
             var lastStartBefore: Instant? = null
@@ -270,6 +276,14 @@ class XMLTVGuide private constructor(
          */
         private fun add(id: String, program: Program) {
             val channel = programs.getOrPut(id) { ChannelPrograms() }
+            val filter = titleFilter
+            if (filter != null) {
+                // The programs left out still say when an open one before them ends.
+                channel.open?.let { if (program.start > it.start) { it.stop = program.start; channel.open = null } }
+                val title = program.title
+                if (title == null || !filter(title)) return
+                if (program.stop == null) channel.open = program
+            }
             val window = window
             val stop = program.stop
             when {

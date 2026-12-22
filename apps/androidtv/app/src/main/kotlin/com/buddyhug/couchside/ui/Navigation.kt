@@ -105,6 +105,9 @@ sealed interface Screen {
         val multiview: Boolean = false,
     ) : Screen
 
+    /** A channel's past shows, from its source's archive. */
+    class Catchup(val sourceId: String, val channel: LiveChannel) : Screen
+
     class EnterText(val entry: TextEntry) : Screen
 
     /** Pairing this TV with the fantasy bridge. */
@@ -226,6 +229,10 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
                 }
             }
         }
+        ReminderWatch(model) { source, channel ->
+            navigator.popToRoot()
+            navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
+        }
         SleepTimerWatch(model) {
             confirmExitApp = false
             navigator.popToRoot()
@@ -289,6 +296,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             onEdit = { navigator.push(Screen.ChannelEditor(screen.sourceId, it)) },
             onGuide = { navigator.push(Screen.Guide(screen.sourceId, screen.content)) },
             onClose = { navigator.pop() },
+            onCatchup = { navigator.push(Screen.Catchup(screen.sourceId, it)) },
         )
         is Screen.Guide -> GuideScreen(
             screen,
@@ -301,6 +309,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             },
             onSearch = { openSearch(navigator, model) },
             onTab = navigator::openTab,
+            onCatchup = { source, channel -> navigator.push(Screen.Catchup(source, channel)) },
             onClose = { navigator.pop() },
         )
         is Screen.Search -> SearchScreen(screen, model, fantasy, navigator)
@@ -312,8 +321,10 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             onOpenActor = { actor -> navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId)) },
             onHome = { navigator.popToRoot() },
             onFullGuide = { sourceId -> navigator.push(Screen.Guide(sourceId, ChannelListContent.Favorites, startAll = true)) },
+            onCatchup = { source, channel -> navigator.push(Screen.Catchup(source, channel)) },
             onClose = { navigator.pop() },
         )
+        is Screen.Catchup -> CatchupScreen(screen, model, navigator)
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
         is Screen.SourceEditor -> SourceEditorScreen(screen.sourceId, model, navigator)
         is Screen.FolderEditor -> FolderEditorScreen(screen, model, navigator)

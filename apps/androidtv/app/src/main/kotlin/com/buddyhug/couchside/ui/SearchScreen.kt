@@ -55,6 +55,10 @@ import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.LoadedChannels
+import com.buddyhug.couchside.model.ProgramHit
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +76,8 @@ private const val FIRST_RESULT = "first"
 
 private const val RETRY = "retry"
 
+private fun programKey(hit: ProgramHit) = "program:${hit.source.id}:${hit.channel.id}:${hit.program.start.epochSecond}"
+
 /** The most rows shown at once, which keeps a long list quick. Typing more of a name finds the others. */
 private const val LIMIT = 200
 
@@ -88,6 +94,7 @@ internal fun openSearch(navigator: Navigator, model: AppModel) {
 private enum class SearchScope(val label: String) {
     ALL("All"),
     LIVE("Live TV"),
+    ON_TV("Shows on TV"),
     MOVIES("Movies"),
     SHOWS("Shows"),
     ACTORS("Actors"),
@@ -156,6 +163,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val focus = remember { FocusMemory(screen.focusKey) }
     val listState = rememberLazyListState()
     val clock = rememberMinuteClock()
+    val times = rememberTimeFormatter()
 
     LaunchedEffect(sources, attempt) {
         for (source in sources) {
@@ -229,12 +237,42 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val titleKeys = remember(movieMatches, showMatches) {
         movieMatches.map { (src, movie) -> foundMovie(src, movie).key } + showMatches.map { (src, show) -> foundShow(src, show).key }
     }
-    val keys = remember(rows, titleKeys, problems.isEmpty()) {
+    // Shows in the sources' guides with this in their titles. It waits for typing to stop:
+    // a source's guide can take a while to come the first time.
+    var programHits by remember { mutableStateOf<List<ProgramHit>>(emptyList()) }
+    var searchingGuide by remember { mutableStateOf(false) }
+    var guideProblem by remember { mutableStateOf<String?>(null) }
+    var programMenu by remember { mutableStateOf<ProgramHit?>(null) }
+    val wantsPrograms = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.ON_TV
+    LaunchedEffect(query, sources, wantsPrograms) {
+        programHits = emptyList()
+        searchingGuide = false
+        guideProblem = null
+        if (query.length < 3 || !wantsPrograms) return@LaunchedEffect
+        delay(400)
+        searchingGuide = true
+        for (source in sources) {
+            val found = try {
+                model.searchPrograms(source, query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A source whose guide doesn't load is left out of this part of the search, and said so.
+                guideProblem = "Couldn't search ${source.label}'s guide for shows."
+                continue
+            }
+            programHits = (programHits + found).sortedBy { it.program.start }
+        }
+        searchingGuide = false
+    }
+
+    val keys = remember(rows, titleKeys, programHits, problems.isEmpty()) {
         buildSet {
             add(SEARCH_FIELD)
             if (problems.isNotEmpty()) add(RETRY)
             rows.forEach { add(it.key) }
             addAll(titleKeys)
+            programHits.forEach { add(programKey(it)) }
         }
     }
     FocusFallback(
@@ -276,7 +314,8 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val showShows = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.SHOWS
     val showActors = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.ACTORS
     val showFantasy = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.FANTASY
-    val hasAnyResults = (showLive && rows.isNotEmpty()) ||
+    val hasAnyResults = (wantsPrograms && (programHits.isNotEmpty() || searchingGuide)) ||
+        (showLive && rows.isNotEmpty()) ||
         (showMovies && movieMatches.isNotEmpty()) ||
         (showShows && showMatches.isNotEmpty()) ||
         (showActors && actorMatches.isNotEmpty()) ||
@@ -322,7 +361,8 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
         }
         // Titles, people and players on the left and channels on the right, or one of them over the whole width.
         val showsTitles = (showMovies && movieMatches.isNotEmpty()) || (showShows && showMatches.isNotEmpty()) ||
-            (showActors && actorMatches.isNotEmpty()) || (showFantasy && fantasyMatches.isNotEmpty())
+            (showActors && actorMatches.isNotEmpty()) || (showFantasy && fantasyMatches.isNotEmpty()) ||
+            (wantsPrograms && (programHits.isNotEmpty() || searchingGuide))
         val showsChannels = showLive && rows.isNotEmpty()
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
             if (showsTitles) {
@@ -371,6 +411,33 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                                 }
                             }
                         }
+                    }
+                    if (wantsPrograms && (programHits.isNotEmpty() || searchingGuide)) {
+                        item(key = "hdr:programs") { ShelfLabel("Shows on TV") }
+                        items(programHits, key = { programKey(it) }) { hit ->
+                            val onNow = hit.program.start <= clock.value
+                            val day = hit.program.start.atZone(ZoneId.systemDefault()).toLocalDate()
+                            val today = clock.value.atZone(ZoneId.systemDefault()).toLocalDate()
+                            val whenText = when {
+                                onNow -> "On now"
+                                day == today -> times.format(hit.program.start)
+                                else -> "${day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${times.format(hit.program.start)}"
+                            }
+                            val set = model.hasReminder(model.reminderFor(hit.source, hit.channel, hit.program))
+                            ListRow(
+                                hit.program.title,
+                                onClick = {
+                                    if (onNow) {
+                                        navigator.push(Screen.Player(hit.source.id, listOf(hit.channel), 0, onChannel = {}))
+                                    } else {
+                                        programMenu = hit
+                                    }
+                                },
+                                subtitle = listOfNotNull(whenText, hit.channel.name, "Reminder set".takeIf { set }).joinToString(" · "),
+                                modifier = Modifier.remembersFocus(focus, programKey(hit)),
+                            )
+                        }
+                        if (searchingGuide) item(key = "programs:loading") { Loading("Reading the guide…") }
                     }
                     if (showFantasy && fantasyMatches.isNotEmpty()) {
                         item(key = "hdr:fantasy") { ShelfLabel("Fantasy players") }
@@ -449,6 +516,19 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 }
             }
         }
+    }
+
+    programMenu?.let { hit ->
+        ProgramMenu(
+            model,
+            hit.source,
+            hit.channel,
+            hit.program,
+            clock.value,
+            onWatch = { navigator.push(Screen.Player(hit.source.id, listOf(hit.channel), 0, onChannel = {})) },
+            onCatchup = { navigator.push(Screen.Catchup(hit.source.id, hit.channel)) },
+            onDismiss = { programMenu = null },
+        )
     }
 
     menuFor?.let { row ->

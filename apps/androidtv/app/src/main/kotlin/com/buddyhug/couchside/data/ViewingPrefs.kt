@@ -5,6 +5,8 @@ import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.FrameRateMatching
 import com.buddyhug.couchside.core.PictureSize
 import com.buddyhug.couchside.core.channels.ChannelFilter
+import com.buddyhug.couchside.core.guide.ProgramReminder
+import kotlinx.serialization.json.Json
 
 /**
  * Settings for what Live TV lists, how live video buffers, who to greet and how posters look, kept on this
@@ -51,6 +53,19 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putString(KEY_PIN, value).apply()
         }
 
+    /** The shows to be told about when they start. */
+    var reminders: List<ProgramReminder>
+        get() = prefs.getString(KEY_REMINDERS, null)?.let {
+            try {
+                Json.decodeFromString<List<ProgramReminder>>(it)
+            } catch (e: IllegalArgumentException) {
+                null
+            }
+        }.orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_REMINDERS, Json.encodeToString(value)).apply()
+        }
+
     /** Who the top bar greets. */
     var viewerName: String
         get() = prefs.getString(KEY_NAME, null).orEmpty()
@@ -73,6 +88,7 @@ class ViewingPrefs(context: Context) {
         const val KEY_PICTURE = "picture_size"
         const val KEY_FRAME_RATE = "frame_rate_matching"
         const val KEY_PIN = "parental_pin"
+        const val KEY_REMINDERS = "program_reminders"
         const val KEY_POSTER_TITLES = "poster_titles"
     }
 }

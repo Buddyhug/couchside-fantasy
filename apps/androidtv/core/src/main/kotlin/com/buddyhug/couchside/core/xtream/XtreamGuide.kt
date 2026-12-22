@@ -1,6 +1,8 @@
 package com.buddyhug.couchside.core.xtream
 
+import com.buddyhug.couchside.core.guide.CatchupShow
 import com.buddyhug.couchside.core.guide.GuideProgram
+import com.buddyhug.couchside.core.lenientBool
 import com.buddyhug.couchside.core.lenientDate
 import com.buddyhug.couchside.core.lenientString
 import kotlinx.serialization.json.JsonArray
@@ -24,7 +26,13 @@ internal object XtreamShortEpg {
      * The listings as programs, in start order. Listings without a title or
      * usable times are dropped. Null when the answer isn't a guide at all.
      */
-    fun programs(root: JsonElement): List<GuideProgram>? {
+    fun programs(root: JsonElement): List<GuideProgram>? = read(root)?.map { it.first }
+
+    /** The listings as shows that may be in the archive, from `get_simple_data_table`. */
+    fun shows(root: JsonElement): List<CatchupShow>? =
+        read(root)?.map { (program, listing) -> CatchupShow(program, listing.startText, listing.hasArchive) }
+
+    private fun read(root: JsonElement): List<Pair<GuideProgram, Listing>>? {
         val listings = when (root) {
             // A channel without a guide comes back with an empty list, null,
             // false or no list at all.
@@ -47,9 +55,9 @@ internal object XtreamShortEpg {
                 val start = listing.start ?: return@mapNotNull null
                 val end = listing.end(start) ?: return@mapNotNull null
                 if (end <= start) return@mapNotNull null
-                GuideProgram(title, readable(listing.summary), start, end)
+                GuideProgram(title, readable(listing.summary), start, end) to listing
             }
-            .sortedBy { it.start }
+            .sortedBy { it.first.start }
     }
 
     /** One entry in `epg_listings`, as the server sends it. */
@@ -65,6 +73,9 @@ internal object XtreamShortEpg {
         /** `start` and `end`: wall-clock times in the server's time zone, such as "2026-12-13 13:00:00". */
         val startText = json.lenientString("start")
         val endText = json.lenientString("end")
+
+        /** `has_archive`. A list that doesn't say is taken to have it: the channel's flag decides. */
+        val hasArchive = json.lenientBool("has_archive") ?: true
 
         /**
          * When the program ends: `stop_timestamp`, or, from a panel that leaves

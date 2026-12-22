@@ -182,6 +182,8 @@ fun PlayerScreen(
     onHome: () -> Unit = {},
     /** Double-press Guide: the full TV guide for a source. */
     onFullGuide: (sourceId: String) -> Unit = {},
+    /** The past shows of a channel whose source keeps them. */
+    onCatchup: (sourceId: String, channel: LiveChannel) -> Unit = { _, _ -> },
     onClose: () -> Unit,
 ) {
     var activeSourceId by rememberSaveable { mutableStateOf(screen.sourceId) }
@@ -638,6 +640,14 @@ fun PlayerScreen(
                 MenuAction("Add NFL RedZone to Multiview") {
                     menus = emptyList()
                     showLiveMultiview(LiveMultiview(listOf(index, redZoneIdx), MultiviewLayout.SideBySide))
+                },
+            )
+        }
+        if (channel.archiveDays > 0) {
+            add(
+                MenuAction("Catch-up: start over or earlier shows") {
+                    menus = emptyList()
+                    onCatchup(activeSourceId, channel)
                 },
             )
         }

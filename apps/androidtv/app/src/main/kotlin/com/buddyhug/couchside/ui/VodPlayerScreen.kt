@@ -111,6 +111,8 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     val hasNext = nextEpisode != null
 
     fun persistProgress() {
+        // A past show isn't kept in Continue watching: it leaves the archive in a few days.
+        if (screen.kind == CATCHUP_KIND) return
         val pos = player.currentPosition.coerceAtLeast(0L)
         val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: durationMs
         model.saveWatchProgress(
@@ -237,7 +239,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         add(BarButton("Audio & subtitles", BarIcon.CAPTIONS, wide = true) { trackMenuOpen = true })
         add(BarButton("Picture: ${model.pictureSize.label}", BarIcon.SLIDERS, wide = true) { model.changePictureSize(model.pictureSize.next()) })
         add(BarButton("Speed & sleep", BarIcon.SLIDERS, wide = true) { speedMenuOpen = true })
-        add(BarButton("Cast", BarIcon.LIST, wide = true) { insightsOpen = true })
+        if (screen.kind != CATCHUP_KIND) add(BarButton("Cast", BarIcon.LIST, wide = true) { insightsOpen = true })
     }
 
     val focus = remember { FocusRequester() }
@@ -465,6 +467,8 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         )
     }
 }
+
+internal const val CATCHUP_KIND = "catchup"
 
 private val SPEEDS = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
 

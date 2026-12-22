@@ -96,6 +96,8 @@ data class XtreamLiveStream(
     /** `epg_channel_id`: the channel's id in the XMLTV guide. */
     val epgChannelId: String? = null,
     val categoryId: String? = null,
+    /** `tv_archive_duration`, when `tv_archive` says the server keeps past shows; else 0. */
+    val archiveDays: Int = 0,
 ) {
     companion object {
         /** Null for a stream without a stream id. */
@@ -108,6 +110,11 @@ data class XtreamLiveStream(
                 iconUrl = json.lenientString("stream_icon")?.toHttpUrlOrNull()?.toString(),
                 epgChannelId = json.lenientString("epg_channel_id"),
                 categoryId = json.lenientString("category_id"),
+                archiveDays = if (json.lenientBool("tv_archive") == true) {
+                    json.lenientInt("tv_archive_duration")?.takeIf { it > 0 } ?: 1
+                } else {
+                    0
+                },
             )
         }
     }
