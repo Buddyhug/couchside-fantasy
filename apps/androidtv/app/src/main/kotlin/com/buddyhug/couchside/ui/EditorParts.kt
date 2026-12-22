@@ -95,7 +95,7 @@ fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit, 
  * rest of that press lands on the menu's first action, and letting go picks it.
  */
 @Composable
-private fun Modifier.ignoresHeldOk(): Modifier {
+internal fun Modifier.ignoresHeldOk(): Modifier {
     val pressedHere = remember { booleanArrayOf(false) }
     return onPreviewKeyEvent { event ->
         val ok = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter

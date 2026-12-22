@@ -62,7 +62,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
@@ -129,7 +128,6 @@ import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.SwearFilter
 import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
-import com.buddyhug.couchside.core.guide.NowNext
 import com.buddyhug.couchside.core.sports.ScoreBarMode
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsKickoff
@@ -158,9 +156,10 @@ private const val WATCHED_AFTER_MS = 5_000L
 /**
  * A live channel, full screen. Up and down change the channel within the
  * list it came from; OK shows what's on, or tries again after a problem, and
- * OK again while that shows opens the menu, for a stream's audio and
- * captions and the fantasy overlay's layout and look. So does the remote's
- * menu button. Back goes back to the list.
+ * OK again while that shows goes to the buttons under it (pause, skip back,
+ * favorite, captions, the fantasy panel, chat, the guide and the menu). The
+ * remote's menu button opens the menu too, for a stream's audio and captions
+ * and the fantasy overlay's layout and look. Back goes back to the list.
  *
  * With a matchup from the fantasy bridge, the overlay sits over the picture
  * (HANDOFF 4.4): right opens the panel, where up and down scroll and left
@@ -257,10 +256,14 @@ fun PlayerScreen(
     var lastLoadedChannel by remember { mutableStateOf<Pair<String, String>?>(null) }
     var bannerShows by remember { mutableIntStateOf(0) }
     var bannerVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(bannerShows) {
+    // The button on the banner the remote is on, once OK has gone to them. Null leaves the keys to the player.
+    var barAt by remember { mutableStateOf<Int?>(null) }
+    var barKeys by remember { mutableIntStateOf(0) }
+    LaunchedEffect(bannerShows, barKeys) {
         bannerVisible = true
-        delay(4_000)
+        delay(if (barAt == null) 4_000 else 8_000)
         bannerVisible = false
+        barAt = null
     }
 
     // Why the player moved to another source, or is trying a full one, for a few seconds.
@@ -553,6 +556,7 @@ fun PlayerScreen(
                 multiviewMode = MultiviewMode.Browse
             }
             liveMultiviewOpen -> closeLiveMultiview()
+            barAt != null -> barAt = null
             overlay && moving -> moving = false
             overlay && multiviewOpen -> multiviewOpen = false
             overlay && toastSpotPicker -> toastSpotPicker = false
@@ -579,13 +583,13 @@ fun PlayerScreen(
     }
     val streamActions = buildList {
         add(
-            MenuAction(if (playback.timeShift.isPaused) "▶ Resume live TV" else "⏸ Pause live TV") {
+            MenuAction(if (playback.timeShift.isPaused) "Resume live TV" else "Pause live TV") {
                 menus = emptyList()
                 playback.togglePause()
             },
         )
         add(
-            MenuAction("⏪ Back 15s") {
+            MenuAction("Back 15s") {
                 menus = emptyList()
                 if (!playback.instantReplay(TimeShift.SKIP_MS)) {
                     activeAlert = OverlayAlert(
@@ -600,13 +604,13 @@ fun PlayerScreen(
             },
         )
         if (playback.timeShift.behindMs(SystemClock.elapsedRealtime()) > 0L) {
-            add(MenuAction("⏩ Forward 15s") { menus = emptyList(); playback.skipForward() })
-            add(MenuAction("⏭ Back to live") { menus = emptyList(); playback.goLive() })
+            add(MenuAction("Forward 15s") { menus = emptyList(); playback.skipForward() })
+            add(MenuAction("Back to live") { menus = emptyList(); playback.goLive() })
         }
         val insightTitle = program?.title?.takeIf { it.isNotBlank() }
         if (insightTitle != null) {
             add(
-                MenuAction("✨ TV Insights: $insightTitle") {
+                MenuAction("About $insightTitle") {
                     menus = emptyList()
                     insightsOpen = true
                 },
@@ -614,7 +618,7 @@ fun PlayerScreen(
         }
         if (channels.size >= 2) {
             add(
-                MenuAction("📺 Multiview…") {
+                MenuAction("Multiview…") {
                     menus = emptyList()
                     if (streamsAllowed >= 2) {
                         multiviewLayoutPicker = true
@@ -627,7 +631,7 @@ fun PlayerScreen(
         // RedZone as one more tile: found in this source's channel list, the way the "Tune NFL RedZone" action finds it.
         if (redZoneIdx >= 0 && redZoneIdx != index && streamsAllowed >= 2) {
             add(
-                MenuAction("🔴 Add NFL RedZone to Multiview") {
+                MenuAction("Add NFL RedZone to Multiview") {
                     menus = emptyList()
                     showLiveMultiview(LiveMultiview(listOf(index, redZoneIdx), MultiviewLayout.SideBySide))
                 },
@@ -705,7 +709,7 @@ fun PlayerScreen(
         emptyList()
     } else {
         listOf(
-            MenuAction("🔴 Tune NFL RedZone") {
+            MenuAction("Tune NFL RedZone") {
                 menus = emptyList()
                 tuneRedZone()
             },
@@ -784,13 +788,13 @@ fun PlayerScreen(
             } ?: emptyList()).toTypedArray(),
             *(gameOnScreen?.let {
                 listOf(
-                    MenuAction("📊 Game stats (score, key plays, your players)") {
+                    MenuAction("Game stats (score, key plays, your players)") {
                         menus = emptyList()
                         gameSheetOpen = true
                     },
                 )
             } ?: emptyList()).toTypedArray(),
-            MenuAction("⏪ Instant replay (−15s)") {
+            MenuAction("Instant replay (−15s)") {
                 menus = emptyList()
                 val ok = playback.instantReplay(15_000L)
                 activeAlert = OverlayAlert(
@@ -863,6 +867,43 @@ fun PlayerScreen(
     }
     // The menu has something in it: more than one sound, captions, or the overlay's layout and look.
     val hasOptions = playback.audioTracks.size > 1 || playback.captionTracks.isNotEmpty() || fantasyActions.isNotEmpty()
+
+    val barButtons = buildList {
+        val paused = playback.timeShift.isPaused
+        add(BarButton(if (paused) "Play" else "Pause", if (paused) BarIcon.PLAY else BarIcon.PAUSE, filled = paused) { playback.togglePause() })
+        add(
+            BarButton("Back 15 seconds", BarIcon.BACK) {
+                if (!playback.instantReplay(TimeShift.SKIP_MS)) capacityNotice = "This channel's stream can't skip back"
+            },
+        )
+        val favorite = channel.id in model.edits(source).favorites
+        add(
+            BarButton(if (favorite) "Remove from Favorites" else "Add to Favorites", BarIcon.STAR, filled = favorite) {
+                applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }?.let { capacityNotice = it }
+            },
+        )
+        if (playback.captionTracks.isNotEmpty()) {
+            add(BarButton("Captions", BarIcon.CAPTIONS) { menus = listOf(PlayerMenu.CAPTIONS) })
+        }
+        if (overlay) {
+            add(BarButton("Fantasy", BarIcon.TROPHY, wide = true) { panelOpen = !panelOpen })
+            add(BarButton("Trash Talk", BarIcon.CHAT, wide = true) { chatOpen = !chatOpen })
+        }
+        add(BarButton("TV guide", BarIcon.LIST, wide = true) { onFullGuide(activeSourceId) })
+        if (hasOptions) add(BarButton("Menu", BarIcon.SLIDERS, wide = true) { menus = listOf(PlayerMenu.OPTIONS) })
+    }
+
+    /** OK on a banner button. Ones that open something leave the bar; the rest stay on it. */
+    fun pressBar() {
+        val button = barButtons.getOrNull(barAt ?: return) ?: return
+        if (button.wide || button.icon == BarIcon.CAPTIONS) {
+            barAt = null
+            bannerVisible = false
+        } else {
+            barKeys += 1
+        }
+        button.onClick()
+    }
 
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -1165,6 +1206,7 @@ fun PlayerScreen(
                     when {
                         okHeld -> okHeld = false
                         moving -> moving = false
+                        barAt != null -> pressBar()
                         liveMultiviewOpen -> {
                             multiviewKeys += 1
                             if (multiviewMode != MultiviewMode.Browse) {
@@ -1212,7 +1254,14 @@ fun PlayerScreen(
                         else -> singleOrDouble(
                             code,
                             event.nativeKeyEvent.eventTime,
-                            single = { if (bannerVisible && hasOptions) menus = listOf(PlayerMenu.OPTIONS) else bannerShows += 1 },
+                            single = {
+                                if (bannerVisible) {
+                                    barAt = 0
+                                    barKeys += 1
+                                } else {
+                                    bannerShows += 1
+                                }
+                            },
                             double = ::lastChannel,
                         )
                     }
@@ -1223,6 +1272,7 @@ fun PlayerScreen(
                     // A hold that opened a menu was let go there, not here: a new press starts afresh.
                     if (event.nativeKeyEvent.repeatCount == 0) okHeld = false
                     if (event.nativeKeyEvent.repeatCount > 0 && !okHeld && !moving) {
+                        barAt = null
                         if (liveMultiviewOpen) {
                             openFlip()
                             multiviewMode = MultiviewMode.Browse
@@ -1242,6 +1292,18 @@ fun PlayerScreen(
                         }
                     }
                     return@onKeyEvent true
+                }
+                val bar = barAt
+                if (bar != null) {
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> barAt = (bar - 1).coerceAtLeast(0)
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> barAt = (bar + 1).coerceAtMost(barButtons.lastIndex)
+                        // Up or Down leaves the buttons, and the next press changes the channel again.
+                        // Any other key leaves them too, and does what it always does.
+                        else -> barAt = null
+                    }
+                    barKeys += 1
+                    if (code in PANEL_KEYS) return@onKeyEvent true
                 }
                 if (overlay && moving) {
                     when (code) {
@@ -1612,8 +1674,9 @@ fun PlayerScreen(
                 source,
                 model,
                 "${index + 1} of ${channels.size}",
-                optionsHint(playback, overlay),
                 playback.diagnostics.summary(),
+                barButtons,
+                barAt,
             )
         }
     }
@@ -1692,7 +1755,7 @@ fun PlayerScreen(
             actions = buildList {
                 for (team in teams) {
                     val unread = TeamSwitcher.unread(fantasyState, team)
-                    val label = TeamSwitcher.menuLabel(team) + if (unread > 0) "  💬 $unread" else ""
+                    val label = TeamSwitcher.menuLabel(team) + if (unread > 0) "  ·  $unread unread" else ""
                     add(MenuAction(picked(label, team.teamKey == active)) {
                         teamPicker = false
                         if (fantasy.selectTeam(team.teamKey)) announceTeam(team.teamKey)
@@ -1874,8 +1937,8 @@ fun PlayerScreen(
             val ts = playback.timeShift
             val now = SystemClock.elapsedRealtime()
             when {
-                ts.isPaused -> "⏸ Paused · ${ts.behindSec(now)}s behind live"
-                ts.isBehind(now) -> "⏪ ${ts.behindSec(now)}s behind live"
+                ts.isPaused -> "Paused · ${ts.behindSec(now)}s behind live"
+                ts.isBehind(now) -> "${ts.behindSec(now)}s behind live"
                 else -> null
             }
         }
@@ -1883,11 +1946,11 @@ fun PlayerScreen(
     shiftLabel?.let { label ->
         Box(Modifier.fillMaxSize().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
             Text(
-                label + "  ·  Menu → Back to live",
+                "$label  ·  Back to live is in the menu",
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xCC000000)).padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xE6262730)).padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
     }
@@ -2123,19 +2186,6 @@ private fun FantasyLayer(
     }
 }
 
-/** What OK opens while the banner shows, if anything: "OK for audio and captions". */
-private fun optionsHint(playback: LivePlayback, overlay: Boolean): String? {
-    val audio = playback.audioTracks.size > 1
-    val captions = playback.captionTracks.isNotEmpty()
-    return when {
-        overlay -> "→ Fantasy · ← Island · OK for the menu"
-        audio && captions -> "OK for audio and captions"
-        audio -> "OK for audio"
-        captions -> "OK for captions"
-        else -> null
-    }
-}
-
 /**
  * The info panel's menu, then the audio tracks or the captions to pick from.
  * The menu also switches the fantasy overlay's layout and look ([extra]).
@@ -2202,7 +2252,7 @@ private fun PlayerMenus(
 }
 
 /** A menu line, ticked when it's the one in use. */
-private fun picked(label: String, selected: Boolean) = if (selected) "✓  $label" else label
+internal fun picked(label: String, selected: Boolean) = if (selected) "✓  $label" else label
 
 /** Holding OK in the Live Multiview: how the tiles sit, and what the focused one shows. */
 @Composable
@@ -2244,7 +2294,7 @@ private fun LiveMultiviewMenu(
                     },
                 )
             }
-            if (redZone != null) add(MenuAction("🔴 Add NFL RedZone") { onChange(mv.plus(redZone, cap)) })
+            if (redZone != null) add(MenuAction("Add NFL RedZone") { onChange(mv.plus(redZone, cap)) })
             mv.withoutFocused()?.let { left -> add(MenuAction("Remove this channel") { onChange(left) }) }
             add(MenuAction("Watch full screen", onClick = onFull))
             add(MenuAction("Exit Multiview", onClick = onExit))
@@ -2266,98 +2316,78 @@ private fun playerView(context: Context, playback: LivePlayback) = PlayerView(co
     player = playback.player
 }
 
-/** The channel and what's on, along the bottom, for a few seconds after a change. */
+/** What's on, on which channel, with the player's buttons, along the bottom for a few seconds after a change. */
 @Composable
 private fun ChannelBanner(
     channel: LiveChannel,
     source: SourceConfig,
     model: AppModel,
     position: String,
-    optionsHint: String?,
     streamSummary: String?,
+    buttons: List<BarButton>,
+    at: Int?,
 ) {
     val guide by rememberGuide(model, source, channel)
-    val clock = rememberMinuteClock()
-    Box(
-        Modifier
-            .fillMaxWidth()
-            // Dark well before the first line of text, so the banner reads over a bright picture.
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.3f to Color.Black.copy(alpha = 0.65f),
-                    1f to Color.Black.copy(alpha = 0.9f),
-                ),
-            ),
-    ) {
-        Row(
-            Modifier.padding(start = 48.dp, end = 48.dp, top = 72.dp, bottom = 27.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ChannelLogo(channel.iconUrl, Modifier.size(width = 108.dp, height = 72.dp))
-            Spacer(Modifier.width(24.dp))
+    val now = rememberMinuteClock().value
+    val times = rememberTimeFormatter()
+    val nowNext = guide?.nowNext(now)
+    val program = nowNext?.now
+    PlayerShade {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LogoTile(channel.iconUrl, focused = false, Modifier.size(width = 70.dp, height = 42.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    channel.number?.let {
-                        Text(it, color = Palette.accent, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Spacer(Modifier.width(14.dp))
-                    }
+                Text(
+                    listOfNotNull(
+                        channel.number?.ifBlank { null },
+                        // The channel's name is the title when nothing says what's on.
+                        channel.name.takeIf { program != null },
+                        source.label,
+                        position,
+                        streamSummary,
+                    ).joinToString(" · "),
+                    color = Palette.mute,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    program?.title ?: channel.name,
+                    color = Palette.text,
+                    fontSize = 25.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            nowNext?.next?.let { next ->
+                Spacer(Modifier.width(24.dp))
+                Column(Modifier.widthIn(max = 220.dp), horizontalAlignment = Alignment.End) {
+                    Text("Next at ${times.format(next.start)}", color = Palette.mute, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
                     Text(
-                        channel.name,
+                        next.title,
                         color = Palette.text,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                guide?.let {
-                    val now = clock.value
-                    BannerGuide(it.nowNext(now), now)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    listOfNotNull(source.label, position, streamSummary, "Up and down change the channel", optionsHint).joinToString(" · "),
-                    color = Palette.dim,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
-    }
-}
-
-/** Now, with its times and how far along it is, and next. */
-@Composable
-private fun BannerGuide(nowNext: NowNext, now: Instant) {
-    val times = rememberTimeFormatter()
-    Column {
-        nowNext.now?.let { program ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    program.title,
-                    color = Palette.text,
-                    fontSize = 17.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Spacer(Modifier.width(14.dp))
-                Text("${times.format(program.start)} – ${times.format(program.end)}", color = Palette.mute, fontSize = 14.sp, maxLines = 1)
-            }
-            ProgressBar(program.progress(now).toFloat(), Modifier.width(420.dp).padding(vertical = 6.dp))
+        if (program != null) {
+            PlayerTimeline(
+                times.format(program.start),
+                times.format(program.end),
+                program.progress(now).toFloat(),
+                Palette.accent,
+                Modifier.padding(top = 12.dp),
+            )
         }
-        nowNext.next?.let { program ->
-            Row {
-                Text("Next", color = Palette.dim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(8.dp))
-                Text(times.format(program.start), color = Palette.dim, fontSize = 14.sp)
-                Spacer(Modifier.width(8.dp))
-                Text(program.title, color = Palette.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
+        PlayerButtons(buttons, at, Modifier.padding(top = 12.dp))
     }
 }
 
@@ -2388,8 +2418,7 @@ private fun CapacityNotice(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .widthIn(max = 720.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xE60E1420))
-            .border(1.dp, Palette.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+            .background(Color(0xE6262730))
             .padding(horizontal = 18.dp, vertical = 10.dp),
     )
 }

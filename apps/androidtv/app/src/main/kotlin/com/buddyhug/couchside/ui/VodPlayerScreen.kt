@@ -8,19 +8,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
@@ -49,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -61,8 +55,9 @@ import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
 /**
- * VOD Movie & Episode player with Play/Pause, Rewind 15s / Forward 30s,
- * timeline bar, Continue Watching progress persistence, Next Episode, and Back confirmation.
+ * A movie or an episode, full screen. OK pauses, and Left and Right skip back
+ * 15 seconds or ahead 30. Down goes to the buttons under the timeline, and Up
+ * comes back from them. Where it's stopped is kept for Continue watching.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -76,7 +71,10 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var isPlaying by remember { mutableStateOf(true) }
     var positionMs by remember { mutableLongStateOf(screen.startPositionMs) }
     var durationMs by remember { mutableLongStateOf(0L) }
+    // The button the remote is on. Null while Left and Right move through the timeline.
+    var barAt by remember { mutableStateOf<Int?>(null) }
     var trackMenuOpen by remember { mutableStateOf(false) }
+    var speedMenuOpen by remember { mutableStateOf(false) }
     var insightsOpen by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1.0f) }
     var sleepRemainingSec by remember { mutableStateOf<Int?>(null) }
@@ -197,8 +195,9 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     LaunchedEffect(controlsTick, isPlaying) {
         controlsVisible = true
         if (isPlaying) {
-            delay(4_500)
+            delay(if (barAt == null) 4_500 else 8_000)
             controlsVisible = false
+            barAt = null
         }
     }
 
@@ -209,11 +208,32 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         when {
             insightsOpen -> insightsOpen = false
             showUpNext -> upNextDismissed = true
+            barAt != null -> barAt = null
             else -> {
                 persistProgress()
                 onClose()
             }
         }
+    }
+
+    fun togglePlay() {
+        if (playback.state is LivePlayback.State.Failed) {
+            playback.retry()
+        } else if (player.isPlaying) {
+            player.pause()
+        } else {
+            player.play()
+        }
+    }
+
+    val buttons = buildList {
+        add(BarButton(if (isPlaying) "Pause" else "Play", if (isPlaying) BarIcon.PAUSE else BarIcon.PLAY, filled = !isPlaying) { togglePlay() })
+        add(BarButton("Back 15 seconds", BarIcon.BACK) { player.seekTo((player.currentPosition - 15_000L).coerceAtLeast(0L)) })
+        add(BarButton("Start over", BarIcon.RESTART) { player.seekTo(0L) })
+        if (hasNext) add(BarButton("Next episode", BarIcon.NEXT) { playNextEpisode() })
+        add(BarButton("Audio & subtitles", BarIcon.CAPTIONS, wide = true) { trackMenuOpen = true })
+        add(BarButton("Speed & sleep", BarIcon.SLIDERS, wide = true) { speedMenuOpen = true })
+        add(BarButton("Cast", BarIcon.LIST, wide = true) { insightsOpen = true })
     }
 
     val focus = remember { FocusRequester() }
@@ -233,15 +253,25 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             .onKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown) return@onKeyEvent false
                 controlsTick += 1
+                val at = barAt
                 when (ev.nativeKeyEvent.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                        if (playback.state is LivePlayback.State.Failed) {
-                            playback.retry()
-                        } else if (player.isPlaying) {
-                            player.pause()
-                        } else {
-                            player.play()
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                        // Held, it's one press.
+                        if (ev.nativeKeyEvent.repeatCount == 0) {
+                            if (at == null) togglePlay() else buttons.getOrNull(at)?.onClick?.invoke()
                         }
+                        true
+                    }
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                        if (ev.nativeKeyEvent.repeatCount == 0) togglePlay()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_LEFT if at != null -> {
+                        barAt = (at - 1).coerceAtLeast(0)
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT if at != null -> {
+                        barAt = (at + 1).coerceAtMost(buttons.lastIndex)
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
@@ -253,8 +283,12 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                         player.seekTo(if (durationMs > 0L) target.coerceAtMost(durationMs) else target)
                         true
                     }
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        trackMenuOpen = true
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (at == null) barAt = 0
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        barAt = null
                         true
                     }
                     KeyEvent.KEYCODE_MENU -> {
@@ -286,165 +320,127 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         when (val st = playback.state) {
             LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
             is LivePlayback.State.Failed -> {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xE60E121A))
-                        .border(1.dp, Color(0x44FF4D6D), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 28.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Playback Error", color = Color(0xFFFF6B81), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(st.message, color = Color.White, fontSize = 14.sp)
-                    Text("Press OK to retry  ·  Back to exit", color = Color(0xFFB8C2D4), fontSize = 12.sp)
+                Panel(Modifier.align(Alignment.Center).widthIn(max = 600.dp)) {
+                    Text(cleanDisplayTitle(currentTitle), color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(st.message, color = Palette.mute, fontSize = 16.sp, lineHeight = 22.sp)
+                    Text("Press OK to try again, or Back to leave.", color = Palette.dim, fontSize = 13.sp)
                 }
             }
             LivePlayback.State.Playing -> Unit
         }
 
-        if (sleepRemainingSec != null || playbackSpeed != 1.0f) {
-            Row(
+        val status = listOfNotNull(
+            speedLabel(playbackSpeed).takeIf { playbackSpeed != 1.0f },
+            sleepRemainingSec?.let { "Sleep in ${(it + 59) / 60} min" },
+        )
+        if (status.isNotEmpty()) {
+            Text(
+                status.joinToString(" · "),
+                color = Palette.text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 24.dp, end = 36.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xB30E121A))
-                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (playbackSpeed != 1.0f) {
-                    Text("⚡ ${playbackSpeed}x", color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                sleepRemainingSec?.let { sec ->
-                    val mins = (sec + 59) / 60
-                    Text("🌙 Sleep ${mins}m", color = Palette.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+                    .padding(top = 24.dp, end = 48.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xD9262730))
+                    .padding(horizontal = 13.dp, vertical = 6.dp),
+            )
         }
 
         AnimatedVisibility(showUpNext, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
             Column(
                 modifier = Modifier
-                    .padding(end = 44.dp, bottom = 112.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xDC0E121A))
-                    .border(1.5.dp, Palette.accent, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(end = 48.dp, bottom = 168.dp)
+                    .widthIn(max = 320.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xE6262730))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 val secsLeft = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
-                Text("⏭ UP NEXT IN ${secsLeft}s", color = Palette.accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Next episode in ${secsLeft}s", color = Palette.mute, fontSize = 12.sp)
                 Text(
                     nextEpisode?.title ?: "Next Episode",
-                    color = Color.White,
-                    fontSize = 16.sp,
+                    color = Palette.text,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text("Menu Play Now  ·  Back Cancel", color = Color(0xFFB8C2D4), fontSize = 12.sp)
+                Text("Menu plays it now · Back cancels", color = Palette.mute, fontSize = 12.sp)
             }
         }
 
         AnimatedVisibility(controlsVisible, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE606080D))))
-                    .padding(horizontal = 48.dp, vertical = 28.dp),
-            ) {
-                Text(currentTitle, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                currentSubtitle?.let { Text(it, color = Color(0xFFB8C2D4), fontSize = 14.sp, maxLines = 1) }
-                Spacer(Modifier.height(14.dp))
-                val frac = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x33FFFFFF))) {
-                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Palette.accent))
+            PlayerShade {
+                val times = rememberTimeFormatter()
+                val left = (durationMs - positionMs).coerceAtLeast(0L)
+                // To the minute, so the clock time doesn't flicker between two while it plays.
+                val endsAt = if (durationMs > 0L && isPlaying) {
+                    times.format(rememberMinuteClock().value.plusMillis((left / playbackSpeed).toLong()))
+                } else {
+                    null
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${formatTime(positionMs)} / ${formatTime(durationMs)}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    val nextHint = if (hasNext) " · Menu Next Ep" else ""
-                    Text(
-                        "${if (isPlaying) "OK Pause" else "OK Play"} · ← -15s · → +30s · ↓ Insights & Audio$nextHint",
-                        color = Color(0xFFB8C2D4),
-                        fontSize = 13.sp,
-                    )
-                }
+                Text(
+                    listOfNotNull(currentSubtitle, endsAt?.let { "Ends at $it" }).joinToString(" · "),
+                    color = Palette.mute,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    cleanDisplayTitle(currentTitle),
+                    color = Palette.text,
+                    fontSize = 25.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                PlayerTimeline(
+                    formatTime(positionMs),
+                    if (durationMs > 0L) "−${formatTime(left)}" else "",
+                    if (durationMs > 0L) positionMs.toFloat() / durationMs else 0f,
+                    Palette.text,
+                    Modifier.padding(top = 12.dp),
+                    lit = barAt == null,
+                )
+                PlayerButtons(buttons, barAt, Modifier.padding(top = 12.dp))
             }
         }
     }
 
     if (trackMenuOpen) {
-        val actions = buildList {
-            add(
-                MenuAction("✨ TV Insights (Cast & Actors)") {
-                    trackMenuOpen = false
-                    insightsOpen = true
-                },
-            )
-            if (playback.audioTracks.isNotEmpty()) {
-                playback.audioTracks.forEach { choice ->
-                    add(
-                        MenuAction("🔊 Audio: ${choice.label}${if (choice.isSelected) "  ✓" else ""}") {
-                            playback.pickAudio(choice)
-                            trackMenuOpen = false
-                        },
-                    )
-                }
-            }
-            val captionsSelected = playback.captionTracks.any { it.isSelected }
-            add(
-                MenuAction("💬 Subtitles: Off${if (!captionsSelected) "  ✓" else ""}") {
-                    playback.pickCaptions(null)
-                    trackMenuOpen = false
-                },
-            )
-            playback.captionTracks.forEach { choice ->
-                add(
-                    MenuAction("💬 Subtitles: ${choice.label}${if (choice.isSelected) "  ✓" else ""}") {
-                        playback.pickCaptions(choice)
-                        trackMenuOpen = false
-                    },
-                )
-            }
-            if (nextEpisode != null) {
-                add(
-                    MenuAction("⏭ Next Episode: ${nextEpisode.title}") {
-                        playNextEpisode()
-                        trackMenuOpen = false
-                    },
-                )
-            }
-            val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-            val nextSpeed = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.size]
-            add(
-                MenuAction("⚡ Playback Speed: ${playbackSpeed}x  →  ${nextSpeed}x") {
-                    playbackSpeed = nextSpeed
-                    player.setPlaybackSpeed(nextSpeed)
-                    trackMenuOpen = false
-                },
-            )
-            val sleepLabel = sleepRemainingSec?.let { "${(it + 59) / 60}m left" } ?: "Off"
-            add(
-                MenuAction("🌙 Sleep Timer: $sleepLabel") {
-                    sleepRemainingSec = when {
-                        sleepRemainingSec == null -> 15 * 60
-                        sleepRemainingSec!! <= 15 * 60 -> 30 * 60
-                        sleepRemainingSec!! <= 30 * 60 -> 60 * 60
-                        else -> null
-                    }
-                    trackMenuOpen = false
-                },
-            )
-        }
+        val captionsOn = playback.captionTracks.any { it.isSelected }
         ActionMenu(
-            title = "Audio, Subtitles & Playback",
-            actions = actions,
+            title = "Audio & subtitles",
+            actions = playback.audioTracks.map { track ->
+                MenuAction(picked("Audio: ${track.label}", track.isSelected)) { playback.pickAudio(track) }
+            } + MenuAction(picked("Subtitles: Off", !captionsOn)) { playback.pickCaptions(null) } +
+                playback.captionTracks.map { track ->
+                    MenuAction(picked("Subtitles: ${track.label}", track.isSelected)) { playback.pickCaptions(track) }
+                },
             onDismiss = { trackMenuOpen = false },
-            focused = 0,
+        )
+    }
+
+    if (speedMenuOpen) {
+        ActionMenu(
+            title = "Speed & sleep",
+            actions = SPEEDS.map { speed ->
+                MenuAction(picked(speedLabel(speed), speed == playbackSpeed)) {
+                    playbackSpeed = speed
+                    player.setPlaybackSpeed(speed)
+                }
+            } + SLEEP_MINUTES.map { minutes ->
+                MenuAction("Sleep in $minutes minutes") { sleepRemainingSec = minutes * 60 }
+            } + listOfNotNull(
+                sleepRemainingSec?.let { MenuAction("Turn off the sleep timer (${(it + 59) / 60} min left)") { sleepRemainingSec = null } },
+            ),
+            onDismiss = { speedMenuOpen = false },
+            focused = SPEEDS.indexOf(playbackSpeed),
         )
     }
 
@@ -464,6 +460,12 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         )
     }
 }
+
+private val SPEEDS = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+
+private val SLEEP_MINUTES = listOf(15, 30, 60)
+
+private fun speedLabel(speed: Float) = if (speed == 1.0f) "Normal speed" else "${speed.toString().removeSuffix(".0")}× speed"
 
 private fun formatTime(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)

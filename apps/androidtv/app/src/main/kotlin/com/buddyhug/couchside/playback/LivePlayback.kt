@@ -790,22 +790,22 @@ private fun channelLabel(count: Int): String? = when (count) {
     else -> "${count}ch"
 }
 
-/** What went wrong, for the person at the TV. Never the exception's own message: it can hold the address. */
+/** What went wrong with a channel, movie or episode, for the person at the TV. Never the exception's own message: it can hold the address. */
 private fun problemText(error: PlaybackException): String {
     val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
     return when {
         status == 401 || status == 403 ->
-            "The server turned this channel down. The login may have run out, or all its streams may be in use."
-        status == 404 -> "The server doesn't have this channel right now. Try another one."
-        status != null -> "The channel's server answered with an error (HTTP $status). Try again in a minute."
+            "The server turned this down. The login may have run out, or all its streams may be in use."
+        status == 404 -> "The server doesn't have this right now. Try something else."
+        status != null -> "The server answered with an error (HTTP $status). Try again in a minute."
         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ->
-            "Couldn't connect to the channel's server. Check that the Shield is online and the server is up."
+            "Couldn't connect to the server. Check that the Shield is online and the server is up."
         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
             error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ->
-            "The channel's server took too long to answer. Try again in a minute."
-        error.errorCode in 3000..3999 -> "This channel sends its stream in a form the Shield can't play."
-        error.errorCode in 4000..5999 -> "The Shield couldn't decode this channel's picture or sound."
-        else -> "This channel didn't play. Try again, or pick another channel."
+            "The server took too long to answer. Try again in a minute."
+        error.errorCode in 3000..3999 -> "This stream comes in a form the Shield can't play."
+        error.errorCode in 4000..5999 -> "The Shield couldn't decode this stream's picture or sound."
+        else -> "This didn't play. Try again, or pick something else."
     }
 }
 

@@ -181,7 +181,7 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 
 | Player | Press | Double press | Hold |
 |---|---|---|---|
-| OK | Banner, then the menu | Last channel (`ChannelRecall`, same channel list) | Move the island; with no overlay, the Options menu |
+| OK | Banner, then its buttons | Last channel (`ChannelRecall`, same channel list) | Move the island; with no overlay, the Options menu |
 | Up / Down (and Channel +/−) | Channel ±1 | | Then 10 channels at a time |
 | Left | Island open, focus, close | | Close the island |
 | Menu | Options | Teams | Flip Overlay / Side by side |
@@ -190,9 +190,17 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 | Back | Close the top layer | Leave the player to Live TV | |
 | Play/Pause, Rewind, Fast-forward (remotes that have them) | Pause or resume live TV; back 15 s; forward 15 s (or to live) | | |
 
+**The banner's buttons.** OK shows the banner, and OK again goes to the buttons on it: pause, back 15 seconds, Favorites, captions when the stream has them, Fantasy and Trash Talk when the overlay is on, the TV guide and the menu. Left and Right move along them and OK presses one. Up, Down or Back leaves them without changing the channel, and so do 8 seconds without a press.
+
+| Movie or episode | On the timeline | On the buttons (Down goes to them, Up or Back leaves) |
+|---|---|---|
+| OK | Pause or play | Press: pause, back 15 seconds, start over, next episode, Audio & subtitles, Speed & sleep, Cast |
+| Left / Right | Back 15 s / ahead 30 s | Move along the buttons |
+| Menu | Next episode | Next episode |
+
 ### Multiview
 
-The player's OK menu has **Multiview…**: Picture-in-picture, Side by side, 2×2 grid, or One big, three small. It starts with the channel on screen, then the one watched before it. Two games picked on the Sports tab open side by side, three or four in the grid. A source's own stream limit caps the tiles, and the two layouts for two play only two streams. The logic is in the core (`LiveMultiview`, tested).
+The player's menu has **Multiview…**: Picture-in-picture, Side by side, 2×2 grid, or One big, three small. It starts with the channel on screen, then the one watched before it. Two games picked on the Sports tab open side by side, three or four in the grid. A source's own stream limit caps the tiles, and the two layouts for two play only two streams. The logic is in the core (`LiveMultiview`, tested).
 
 | Multiview | Press | Double press | Hold |
 |---|---|---|---|
