@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
@@ -87,13 +88,13 @@ fun Modifier.colorWash(): Modifier = drawWithCache {
     }
 }
 
-/** An icon drawn from stroke path data on a 24×24 grid. */
+/** An icon drawn from path data on a 24×24 grid, as lines or [filled]. */
 @Composable
-fun LineIcon(pathData: String, size: Dp, color: Color, modifier: Modifier = Modifier) {
+fun LineIcon(pathData: String, size: Dp, color: Color, modifier: Modifier = Modifier, filled: Boolean = false) {
     val path = remember(pathData) { PathParser().parsePathString(pathData).toPath() }
     Canvas(modifier.size(size)) {
         scale(this.size.width / 24f, pivot = Offset.Zero) {
-            drawPath(path, color, style = Stroke(width = 1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, color, style = if (filled) Fill else Stroke(width = 1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }

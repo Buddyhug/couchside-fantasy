@@ -1,6 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -45,9 +42,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceConfig
@@ -55,7 +49,6 @@ import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.xtream.CastParser
 import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
-import com.buddyhug.couchside.data.ActorCredit
 import com.buddyhug.couchside.data.ActorProfile
 import com.buddyhug.couchside.data.ActorSummary
 import com.buddyhug.couchside.data.MediaInsights
@@ -76,6 +69,8 @@ internal fun CastShelf(
     director: String? = null,
     preloaded: List<ActorSummary> = emptyList(),
     horizontalPadding: Int = 0,
+    /** The screen's, so Back from an actor lands on them again. */
+    focus: FocusMemory? = null,
     onSelectActor: (ActorSummary) -> Unit,
 ) {
     val parsedNames = remember(rawCast) { CastParser.parse(rawCast, limit = 16) }
@@ -127,27 +122,15 @@ internal fun CastShelf(
 
     if (actors.isEmpty() && director.isNullOrBlank()) return
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             modifier = Modifier.padding(horizontal = horizontalPadding.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                title.uppercase(),
-                color = Color(0xFFB8C4D8),
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-            )
+            ShelfLabel(title)
             if (!director.isNullOrBlank()) {
-                Text(
-                    "Directed by $director",
-                    color = Color(0xFF8A96AC),
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text("Directed by $director", color = Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (actors.isNotEmpty()) {
@@ -157,105 +140,63 @@ internal fun CastShelf(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(actors, key = { it.name.lowercase() }) { actor ->
-                    ActorPortraitCard(actor = actor, onClick = { onSelectActor(actor) })
+                    ActorPortraitCard(
+                        actor = actor,
+                        onClick = { onSelectActor(actor) },
+                        modifier = if (focus == null) Modifier else Modifier.remembersFocus(focus, CAST_KEY + actor.name.lowercase()),
+                    )
                 }
             }
         }
     }
 }
 
-@Composable
-internal fun ActorPortraitCard(
-    actor: ActorSummary,
-    onClick: () -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    val initials = remember(actor.name) {
-        actor.name.split(" ")
-            .filter { it.isNotBlank() }
-            .take(2)
-            .joinToString("") { it.first().uppercase() }
-            .ifBlank { "?" }
-    }
+/** What a cast member's focus key starts with. The names load late, so a screen can't list them all. */
+internal const val CAST_KEY = "cast:"
 
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .width(126.dp)
-            .onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x52121926),
-            contentColor = Color.White,
-            focusedContainerColor = Color(0xCC1E293B),
-            focusedContentColor = Color.White,
-            pressedContainerColor = Color(0xCC1E293B),
-            pressedContentColor = Color.White,
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.06f, pressedScale = 0.98f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x26FFFFFF)), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF1A2334))
-                    .border(
-                        width = if (focused) 2.dp else 1.dp,
-                        color = if (focused) Palette.accent else Color(0x33FFFFFF),
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (actor.photoUrl != null) {
-                    AsyncImage(
-                        model = actor.photoUrl,
-                        contentDescription = actor.name,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Text(
-                        initials,
-                        color = Palette.accent,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
+/** An actor's picture in a circle, or their initials, with their name under it. */
+@Composable
+internal fun ActorPortraitCard(actor: ActorSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(Modifier.width(88.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val color = PORTRAIT_COLORS[actor.name.hashCode().mod(PORTRAIT_COLORS.size)]
+        FocusSurface(onClick, modifier.size(62.dp), CircleShape, color, focusedColor = color, grow = 1.08f) {
             Text(
-                actor.name,
+                initials(actor.name),
                 color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center),
             )
-            val sub = actor.characterName ?: actor.subtitle
-            if (!sub.isNullOrBlank()) {
-                Text(
-                    sub,
-                    color = Color(0xFF9AA8BE),
-                    fontSize = 10.5.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (actor.photoUrl != null) {
+                AsyncImage(
+                    model = actor.photoUrl,
+                    contentDescription = actor.name,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
+        Text(
+            actor.name,
+            color = Palette.text,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 7.dp),
+        )
+        (actor.characterName ?: actor.subtitle)?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = Palette.mute, fontSize = 10.5.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
+
+private val PORTRAIT_COLORS = listOf(Color(0xFF3F6FA3), Color(0xFF7B4F8F), Color(0xFF2F7D70), Color(0xFFA35A38), Color(0xFF5B6070))
+
+private fun initials(name: String): String =
+    name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "?" }
 
 /**
  * AnyTV / X-Ray style frosted-glass TV Insights overlay shown over a playing
@@ -458,28 +399,15 @@ fun ActorScreen(
     }
 
     val photoUrl = profile?.photoUrl ?: screen.photoUrl
-    val initials = remember(screen.name) {
-        screen.name.split(" ").filter { it.isNotBlank() }.take(2)
-            .joinToString("") { it.first().uppercase() }.ifBlank { "?" }
-    }
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0E1524), Color(0xFF060910), Color(0xFF04060A)),
-                ),
-            ),
-    ) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 52.dp, vertical = 34.dp),
+            contentPadding = PaddingValues(vertical = 40.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             item("actor-header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                 ) {
@@ -487,8 +415,7 @@ fun ActorScreen(
                         modifier = Modifier
                             .size(124.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF172032))
-                            .border(2.dp, Palette.accent.copy(alpha = 0.7f), CircleShape),
+                            .background(PORTRAIT_COLORS[screen.name.hashCode().mod(PORTRAIT_COLORS.size)]),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (photoUrl != null) {
@@ -500,16 +427,15 @@ fun ActorScreen(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            Text(initials, color = Palette.accent, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(initials(screen.name), color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            screen.name.uppercase(),
-                            color = Color.White,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.4.sp,
+                            screen.name,
+                            color = Palette.text,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -517,13 +443,13 @@ fun ActorScreen(
                             profile?.country,
                             profile?.birthday?.let { "Born $it" },
                             profile?.credits?.size?.takeIf { it > 0 }?.let { "$it known credits" },
-                        ).joinToString("  ·  ")
+                        ).joinToString(" · ")
                         if (meta.isNotBlank()) {
-                            Text(meta, color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(meta, color = Palette.mute, fontSize = 13.sp)
                         }
                         Text(
                             profile?.bio ?: if (loading) "Loading actor bio and filmography…" else "Select any title below to watch or explore.",
-                            color = Color(0xFFCAD4E4),
+                            color = Palette.text,
                             fontSize = 14.5.sp,
                             lineHeight = 21.sp,
                             maxLines = 4,
@@ -557,31 +483,26 @@ fun ActorScreen(
 
             if (matchedMovies.isNotEmpty() || matchedSeries.isNotEmpty()) {
                 item("in-library") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "AVAILABLE IN YOUR LIBRARY (${matchedMovies.size + matchedSeries.size})",
-                            color = Palette.accent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ShelfLabel("On your sources (${matchedMovies.size + matchedSeries.size})", Modifier.padding(horizontal = 48.dp))
                         LazyRow(
                             modifier = Modifier.focusRestorer(),
+                            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             items(matchedMovies, key = { "m:${it.first.id}:${it.second.id}" }) { (src, movie) ->
-                                LibraryCreditCard(
-                                    title = MediaInsights.stripTitleNoise(movie.name),
-                                    badge = "MOVIE",
-                                    imageUrl = movie.iconUrl,
+                                PosterTile(
+                                    MediaInsights.stripTitleNoise(movie.name),
+                                    movie.iconUrl,
+                                    badge = "Movie",
                                     onClick = { navigator.push(Screen.MovieDetail(src.id, movie)) },
                                 )
                             }
                             items(matchedSeries, key = { "s:${it.first.id}:${it.second.id}" }) { (src, show) ->
-                                LibraryCreditCard(
-                                    title = MediaInsights.stripTitleNoise(show.name),
-                                    badge = "SERIES",
-                                    imageUrl = show.coverUrl ?: show.backdropUrl,
+                                PosterTile(
+                                    MediaInsights.stripTitleNoise(show.name),
+                                    show.coverUrl ?: show.backdropUrl,
+                                    badge = "Show",
                                     onClick = { navigator.push(Screen.SeriesDetail(src.id, show)) },
                                 )
                             }
@@ -593,32 +514,28 @@ fun ActorScreen(
             val credits = profile?.credits.orEmpty()
             if (loading && credits.isEmpty()) {
                 item("loading-credits") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Spinner(Modifier.size(24.dp))
                         Text("Loading filmography…", color = Palette.mute, fontSize = 14.sp)
                     }
                 }
             } else if (credits.isNotEmpty()) {
                 item("filmography") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "ALL CREDITS & FILMOGRAPHY (${credits.size})",
-                            color = Color(0xFFB8C4D8),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ShelfLabel("All credits (${credits.size})", Modifier.padding(horizontal = 48.dp))
                         LazyRow(
                             modifier = Modifier.focusRestorer(),
+                            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             items(credits, key = { "${it.title}:${it.year.orEmpty()}" }) { credit ->
                                 val key = credit.title.lowercase()
                                 val localSeries = seriesByTitle[key]
                                 val localMovie = moviesByTitle[key]
-                                CreditPosterCard(
-                                    credit = credit,
-                                    inLibrary = localSeries != null || localMovie != null,
+                                PosterTile(
+                                    credit.title,
+                                    credit.imageUrl,
+                                    badge = if (localSeries != null || localMovie != null) "Watch" else credit.year?.takeIf { it.isNotBlank() },
                                     onClick = {
                                         when {
                                             localSeries != null -> navigator.push(Screen.SeriesDetail(localSeries.first.id, localSeries.second))
@@ -636,149 +553,10 @@ fun ActorScreen(
                         "No credits found yet. Try \"Scan full catalog\" above to search all shows on your source.",
                         color = Palette.mute,
                         fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 48.dp),
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun LibraryCreditCard(
-    title: String,
-    badge: String,
-    imageUrl: String?,
-    onClick: () -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.width(148.dp)) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .onFocusChanged { focused = it.isFocused },
-            shape = ClickableSurfaceDefaults.shape(shape),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color(0xFF141B29),
-                contentColor = Color.White,
-                focusedContainerColor = Color(0xFF1E293B),
-                focusedContentColor = Color.White,
-                pressedContainerColor = Color(0xFF1E293B),
-                pressedContentColor = Color.White,
-            ),
-            scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.06f, pressedScale = 0.98f),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color(0x28FFFFFF)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.5.dp, Palette.accent), shape = shape),
-            ),
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                if (imageUrl != null) {
-                    AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
-                Text(
-                    "▶ $badge",
-                    color = Color.Black,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Palette.accent)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            title,
-            color = if (focused) Color.White else Color(0xFFB8C4D8),
-            fontSize = 12.5.sp,
-            fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun CreditPosterCard(
-    credit: ActorCredit,
-    inLibrary: Boolean,
-    onClick: () -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.width(142.dp)) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(202.dp)
-                .onFocusChanged { focused = it.isFocused },
-            shape = ClickableSurfaceDefaults.shape(shape),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color(0xFF141B29),
-                contentColor = Color.White,
-                focusedContainerColor = Color(0xFF1E293B),
-                focusedContentColor = Color.White,
-                pressedContainerColor = Color(0xFF1E293B),
-                pressedContentColor = Color.White,
-            ),
-            scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.06f, pressedScale = 0.98f),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.dp, if (inLibrary) Palette.accent else Color.White), shape = shape),
-            ),
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                if (credit.imageUrl != null) {
-                    AsyncImage(model = credit.imageUrl, contentDescription = credit.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else {
-                    Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-                        Text(credit.title, color = Palette.mute, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 4)
-                    }
-                }
-                if (inLibrary) {
-                    Text(
-                        "▶ WATCH",
-                        color = Color.Black,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Palette.accent)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                } else if (!credit.year.isNullOrBlank()) {
-                    Text(
-                        credit.year,
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xB3080B10))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            credit.title,
-            color = if (focused) Color.White else Color(0xFFAAB6C8),
-            fontSize = 12.sp,
-            fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

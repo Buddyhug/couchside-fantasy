@@ -17,7 +17,7 @@ Audio and captions were tried on December 13, 2026 on the same emulator, with on
 The guide was tried on December 14, 2026 on the same emulator, against the test server with a guide shaped like a Sunday: programs from 30 minutes to 3¼ hours, some already on, two minutes between programs on one channel, an hour with nothing on another, and a channel with no guide. Moving through programs and channels, the timeline following and stopping at the grid's start, a 60-channel folder, Favorites, playing a channel, changing channel from the player, and Back to the guide and to the list. Not yet on the Shield itself.
 
 Not built yet:
-- Movies, series and app-only sources.
+- App-only sources.
 
 ## Layout
 
@@ -143,6 +143,14 @@ It's the Apple TV app's editor ([../tvos/README.md](../tvos/README.md#editing-ch
 - **The remote.** OK on a channel plays it, and Up and Down in the player then move through the channels found in its source. Back comes back to the results, on the channel that was playing. OK on a folder opens it. Holding down OK on a channel offers to add it to Favorites or go to it in its folder.
 
 Search needs each source's whole channel list, so it starts loading the lists when Search opens, while the name is still being typed. Folders show as soon as a source's folders are in, and its channels once the whole list is. The lists are kept for 10 minutes, so a second search is instant. The rules are in the core (`ChannelSearch.kt`), with tests; CouchsideKit doesn't have them yet.
+
+## Movies and Shows
+
+From the first Xtream source (`ui/VodScreens.kt`). Each tab is rows of artwork: Continue watching (movies in Movies, episodes in Shows), My watchlist, then a row for each of the source's first six categories, with a button for every category under the first. A category button, or See all at the end of a row, opens the whole category as a grid with the other categories along the top. Back from a movie lands on its poster.
+
+A show opens on the episode watched last, with Resume, and its season's episodes side by side. Once an episode is finished, Couchside doesn't remember it, so Resume can't offer the one after. Trailers and critics' ratings aren't shown: sources don't send them.
+
+Search shows movies, shows, actors and fantasy players on the left, and channels and folders on the right.
 
 ## Recent
 

@@ -1,17 +1,14 @@
 package com.buddyhug.couchside.ui
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,40 +16,43 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamEpisode
@@ -63,549 +63,311 @@ import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.model.AppModel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.util.Locale
 
-private val CINEMA_BG = Palette.background
-private val CINEMA_CARD = Color(0xFF101520)
-private val GLASS_SURFACE = Color(0x4A232B3A)
-private val GLASS_SURFACE_FOCUSED = Color(0x8838445A)
-private val GLASS_TAG = Color(0x46242C3B)
-private val GLASS_LINE = Color(0x36FFFFFF)
-private val FOCUS_RING = Color(0xF2FFFFFF)
+/** The two kinds of title an Xtream source has besides channels. */
+enum class VodKind(val label: String, val one: String) {
+    MOVIES("Movies", "movie"),
+    SHOWS("Shows", "show"),
+}
+
+/** A movie or show as its poster shows it, and the screen the poster opens. */
+private class PosterItem(val id: Int, val title: String, val imageUrl: String?, val rating: String?, val screen: Screen)
+
+private fun moviePoster(source: SourceConfig, movie: XtreamVodStream) =
+    PosterItem(movie.id, cleanDisplayTitle(movie.name), movie.iconUrl, movie.rating, Screen.MovieDetail(source.id, movie))
+
+private fun showPoster(source: SourceConfig, show: XtreamSeries) =
+    PosterItem(show.id, cleanDisplayTitle(show.name), show.coverUrl, show.rating, Screen.SeriesDetail(source.id, show))
+
+private fun AppModel.cachedCategories(kind: VodKind, source: SourceConfig): List<XtreamCategory>? = when (kind) {
+    VodKind.MOVIES -> cachedVodCategories(source)
+    VodKind.SHOWS -> cachedSeriesCategories(source)
+}
+
+private suspend fun AppModel.categories(kind: VodKind, source: SourceConfig): List<XtreamCategory> = when (kind) {
+    VodKind.MOVIES -> vodCategories(source)
+    VodKind.SHOWS -> seriesCategories(source)
+}
+
+// Sources sometimes list a title twice in a category, and a list can't show two rows with one key.
+private fun AppModel.cachedPosters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem>? = when (kind) {
+    VodKind.MOVIES -> cachedVodStreams(source, categoryId)?.map { moviePoster(source, it) }
+    VodKind.SHOWS -> cachedSeries(source, categoryId)?.map { showPoster(source, it) }
+}?.distinctBy { it.id }
+
+private suspend fun AppModel.posters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem> = when (kind) {
+    VodKind.MOVIES -> vodStreams(source, categoryId).map { moviePoster(source, it) }
+    VodKind.SHOWS -> series(source, categoryId).map { showPoster(source, it) }
+}.distinctBy { it.id }
+
+/** What [load] gives, or null when the source can't be reached or answers with something else. */
+private suspend fun <T> orNull(load: suspend () -> T): T? = try {
+    load()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
+
+/** How many categories get a shelf of their own. The rest are a press away, in the category buttons. */
+private const val SHELVES = 6
+
+/** How many posters a shelf shows before its See all. */
+private const val SHELF_LENGTH = 30
+
+private val SIDE = 48.dp
 
 /**
- * Netflix × Chillio Movies experience: full-bleed crossfading hero backdrop
- * flowing behind the floating navbar, crisp uppercase title + glass metadata
- * tags + Play/Details pills, landscape Continue Watching shelf, and multi-row
- * 2:3 poster shelves with luminous focus scale.
+ * The Movies or Shows tab: what's being watched, the watchlist, and a shelf
+ * for each of the source's first categories. The category buttons, and See
+ * all at a shelf's end, open the whole category ([BrowseScreen]).
+ *
+ * What had focus is remembered in the home screen's [focus], so Back from a
+ * movie lands on its poster.
  */
 @Composable
-fun MoviesTab(model: AppModel, navigator: Navigator) {
+internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus: FocusMemory, tabKeys: Set<String>, tabKey: String) {
     val source = model.sources.firstOrNull { it.kind == SourceKind.XTREAM }
     if (source == null) {
-        EmptyState("Add an Xtream source in Sources to browse Movies.")
+        EmptyState("Add an Xtream source in Settings to browse ${kind.label}.")
         return
     }
-    var categories by remember(source.id) { mutableStateOf<List<XtreamCategory>?>(null) }
-    var selectedCat by remember(source.id) { mutableStateOf<XtreamCategory?>(null) }
-    val shelves = remember(source.id) { mutableStateMapOf<String, List<XtreamVodStream>>() }
-    var heroMovie by remember(source.id) { mutableStateOf<XtreamVodStream?>(null) }
-    var heroInfo by remember(source.id) { mutableStateOf<XtreamVodInfo?>(null) }
-    var searchQuery by remember(source.id) { mutableStateOf("") }
-    var error by remember(source.id) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(source.id) {
-        try {
-            val cats = model.vodCategories(source)
-            categories = cats
-            if (selectedCat == null) selectedCat = cats.firstOrNull()
-        } catch (_: Exception) {
-            error = "Couldn't load movie categories."
-        }
-    }
-
-    // Load the selected shelf first, then preload several additional shelves for Netflix-style scrolling.
-    LaunchedEffect(source.id, selectedCat?.id, categories) {
-        val cat = selectedCat ?: return@LaunchedEffect
-        if (!shelves.containsKey(cat.id)) {
-            val loaded = try {
-                model.vodStreams(source, cat.id)
-            } catch (_: Exception) {
-                emptyList()
-            }
-            shelves[cat.id] = loaded
-        }
-        val primaryList = shelves[cat.id].orEmpty()
-        if (heroMovie == null || primaryList.none { it.id == heroMovie?.id }) {
-            primaryList.firstOrNull()?.let { heroMovie = it }
-        }
-        val extraCats = categories.orEmpty().filter { it.id != cat.id }.take(5)
-        for (extra in extraCats) {
-            if (shelves.containsKey(extra.id)) continue
-            launch {
-                val loaded = try {
-                    model.vodStreams(source, extra.id)
-                } catch (_: Exception) {
-                    emptyList()
-                }
-                shelves[extra.id] = loaded
+    var categories by remember(source.id, kind) { mutableStateOf(model.cachedCategories(kind, source)) }
+    val shelves = remember(source.id, kind) {
+        mutableStateMapOf<String, List<PosterItem>>().apply {
+            for (category in categories.orEmpty().take(SHELVES)) {
+                model.cachedPosters(kind, source, category.id)?.let { put(category.id, it) }
             }
         }
     }
+    var failed by remember(source.id, kind) { mutableStateOf(false) }
 
-    // Debounced metadata lookup so the hero displays real 16:9 backdrops, plot, year & runtime.
-    LaunchedEffect(source.id, heroMovie?.id) {
-        val movie = heroMovie ?: return@LaunchedEffect
-        val cached = model.cachedVodInfo(source, movie.id)
-        if (cached != null) {
-            heroInfo = cached
+    LaunchedEffect(source.id, kind) {
+        val loaded = categories ?: orNull { model.categories(kind, source) }
+        if (loaded == null) {
+            failed = true
             return@LaunchedEffect
         }
-        heroInfo = null
-        delay(220)
-        heroInfo = try {
-            model.vodInfo(source, movie.id)
-        } catch (_: Exception) {
-            null
+        categories = loaded
+        val missing = loaded.take(SHELVES).filterNot { shelves.containsKey(it.id) }
+        // The first one alone, since it's the one on screen, then the others together.
+        missing.firstOrNull()?.let { shelves[it.id] = orNull { model.posters(kind, source, it.id) }.orEmpty() }
+        for (category in missing.drop(1)) {
+            launch { shelves[category.id] = orNull { model.posters(kind, source, category.id) }.orEmpty() }
         }
     }
 
-    val continueItems = model.watchProgress.filter { it.sourceId == source.id }
-    val cats = categories
-    if (error != null) {
-        EmptyState(error!!)
-        return
-    }
-    if (cats == null) {
-        Box(Modifier.fillMaxSize().background(CINEMA_BG), contentAlignment = Alignment.Center) {
-            Spinner(Modifier.size(44.dp))
+    val shown = categories
+    when {
+        failed -> {
+            EmptyState("Couldn't load ${kind.label.lowercase()} from ${source.label}.")
+            return
         }
-        return
-    }
-    if (cats.isEmpty()) {
-        EmptyState("No movie categories found on ${source.label}.")
-        return
+        shown == null -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(Modifier.size(44.dp)) }
+            return
+        }
+        shown.isEmpty() -> {
+            EmptyState("${source.label} has no ${kind.label.lowercase()}.")
+            return
+        }
     }
 
-    val activeCat = selectedCat ?: cats.first()
-    val primaryMovies = shelves[activeCat.id]
-    val extraCats = remember(cats, activeCat.id) { cats.filter { it.id != activeCat.id }.take(5) }
-    val hero = heroMovie
-    val heroBackdrop = heroInfo?.backdropUrl ?: hero?.iconUrl
-    val heroProgress = hero?.let { model.progressFor("movie:${source.id}:${it.id}") }
+    val progressKind = if (kind == VodKind.MOVIES) "movie" else "episode"
+    val savedKind = if (kind == VodKind.MOVIES) "movie" else "series"
+    val watching = remember(model.watchProgress, source.id, kind) {
+        model.watchProgress.filter { it.sourceId == source.id && it.kind == progressKind }
+    }
+    val saved = remember(model.watchlist, source.id, kind) {
+        model.watchlist.filter { it.sourceId == source.id && it.kind == savedKind }.map { savedPoster(source, it) }
+    }
+    val shelved = shown.take(SHELVES)
+    val keys = buildSet {
+        addAll(tabKeys)
+        watching.forEach { add(watchingKey(it)) }
+        saved.forEach { add(posterKey(WATCHLIST, it)) }
+        shown.forEach { add(categoryKey(it.id)) }
+        for (category in shelved) {
+            shelves[category.id]?.take(SHELF_LENGTH)?.forEach { add(posterKey(category.id, it)) }
+            add(seeAllKey(category.id))
+        }
+    }
+    FocusFallback(focus, keys, tabKey, settled = shelved.all { shelves.containsKey(it.id) })
 
-    fun playMovieNow(movie: XtreamVodStream, info: XtreamVodInfo?) {
-        val ext = info?.containerExtension ?: movie.containerExtension
-        val url = model.vodStreamUrl(source, movie.id, ext) ?: return
-        val progressKey = "movie:${source.id}:${movie.id}"
-        val prog = model.progressFor(progressKey)
-        navigator.push(
-            Screen.VodPlayer(
-                sourceId = source.id,
-                progressKey = progressKey,
-                kind = "movie",
-                itemId = movie.id.toString(),
-                title = movie.name,
-                subtitle = info?.releaseDate?.take(4),
-                imageUrl = info?.backdropUrl ?: movie.iconUrl,
-                extension = ext,
-                streamUrl = url,
-                startPositionMs = prog?.positionMs ?: 0L,
+    LazyColumn(
+        // It starts under the top bar, so Down from a tab goes into it.
+        modifier = Modifier.fillMaxSize().padding(top = 72.dp).sidewaysStaysInside(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        if (watching.isNotEmpty()) {
+            item("watching") {
+                Shelf("Continue watching", watching, ::watchingKey, focus) { item, modifier ->
+                    WatchingCard(item, modifier) { resume(item, source, model)?.let(navigator::push) }
+                }
+            }
+        }
+        if (saved.isNotEmpty()) {
+            item("watchlist") {
+                Shelf("My watchlist", saved, { posterKey(WATCHLIST, it) }, focus) { item, modifier ->
+                    PosterTile(item.title, item.imageUrl, modifier) { navigator.push(item.screen) }
+                }
+            }
+        }
+        shelved.forEachIndexed { index, category ->
+            val posters = shelves[category.id]
+            if (posters == null) {
+                item("shelf:${category.id}") {
+                    Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) { Spinner(Modifier.size(32.dp)) }
+                }
+            } else if (posters.isNotEmpty()) {
+                item("shelf:${category.id}") {
+                    Shelf(
+                        category.name,
+                        posters.take(SHELF_LENGTH),
+                        { posterKey(category.id, it) },
+                        focus,
+                        end = if (posters.size <= SHELF_LENGTH) {
+                            null
+                        } else {
+                            {
+                                SeeAllTile(posters.size, Modifier.remembersFocus(focus, seeAllKey(category.id))) {
+                                    navigator.push(Screen.Browse(source.id, kind, category.id))
+                                }
+                            }
+                        },
+                    ) { item, modifier ->
+                        PosterTile(item.title, item.imageUrl, modifier) { navigator.push(item.screen) }
+                    }
+                }
+            }
+            if (index == 0 && shown.size > 1) {
+                item("categories") {
+                    Shelf("Categories", shown, { categoryKey(it.id) }, focus, spacing = 8.dp) { item, modifier ->
+                        Pill(item.name, onClick = { navigator.push(Screen.Browse(source.id, kind, item.id)) }, modifier)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val WATCHLIST = "watchlist"
+
+private fun watchingKey(item: WatchProgress) = "watching:${item.key}"
+
+private fun posterKey(shelf: String, item: PosterItem) = "poster:$shelf:${item.id}"
+
+private fun categoryKey(id: String) = "category:$id"
+
+private fun seeAllKey(id: String) = "all:$id"
+
+private fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem =
+    if (item.kind == "movie") {
+        moviePoster(
+            source,
+            XtreamVodStream(
+                id = item.itemId,
+                name = item.title,
+                iconUrl = item.imageUrl,
+                rating = item.rating,
+                containerExtension = item.extension,
             ),
         )
+    } else {
+        showPoster(source, XtreamSeries(id = item.itemId, name = item.title, coverUrl = item.imageUrl, rating = item.rating))
     }
 
-    val listState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
-
-    Box(Modifier.fillMaxSize().background(CINEMA_BG)) {
-        CinematicBackdrop(imageUrl = heroBackdrop)
-
-        // Start strictly below the floating top navbar (y = 86dp) so D-pad Down
-        // cleanly enters the scrollable list while the backdrop bleeds behind the bar.
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 86.dp),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 56.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
-        ) {
-            if (hero != null) {
-                item("hero") {
-                    val tags = buildHeroTags(
-                        year = heroInfo?.releaseDate?.take(4) ?: extractYearFromTitle(hero.name),
-                        quality = detectQualityBadge(hero.name, heroInfo?.containerExtension ?: hero.containerExtension),
-                        rating = hero.rating,
-                        genre = heroInfo?.genre?.split(",", "/")?.firstOrNull()?.trim(),
-                        duration = formatDuration(heroInfo?.duration),
-                    )
-                    HeroBillboard(
-                        title = cleanDisplayTitle(hero.name),
-                        tags = tags,
-                        synopsis = heroInfo?.plot?.takeIf { it.isNotBlank() },
-                        playLabel = if (heroProgress != null) "Resume" else "Play",
-                        onFocused = { scrollScope.launch { listState.animateScrollToItem(0) } },
-                        onPlay = { playMovieNow(hero, heroInfo) },
-                        onDetails = { navigator.push(Screen.MovieDetail(source.id, hero)) },
-                    )
-                }
-            }
-
-            if (continueItems.isNotEmpty()) {
-                item("continue") {
-                    ContinueWatchingShelf(continueItems) { item ->
-                        val url = if (item.kind == "episode") {
-                            model.seriesEpisodeUrl(source, item.itemId, item.extension)
-                        } else {
-                            item.itemId.toIntOrNull()?.let { model.vodStreamUrl(source, it, item.extension) }
-                        } ?: return@ContinueWatchingShelf
-                        navigator.push(
-                            Screen.VodPlayer(
-                                sourceId = source.id,
-                                progressKey = item.key,
-                                kind = item.kind,
-                                itemId = item.itemId,
-                                title = item.title,
-                                subtitle = item.subtitle,
-                                imageUrl = item.imageUrl,
-                                extension = item.extension,
-                                streamUrl = url,
-                                startPositionMs = item.positionMs,
-                            ),
-                        )
-                    }
-                }
-            }
-
-            val savedMovies = model.watchlist.filter { it.sourceId == source.id && it.kind == "movie" }
-            if (savedMovies.isNotEmpty()) {
-                item("watchlist-movies") {
-                    PosterShelf(
-                        title = "♥ My Watchlist",
-                        items = savedMovies,
-                        key = { "wl:${it.key}" },
-                        titleOf = { cleanDisplayTitle(it.title) },
-                        imageOf = { it.imageUrl },
-                        onFocus = { },
-                        onClick = { item ->
-                            val movie = XtreamVodStream(
-                                id = item.itemId,
-                                name = item.title,
-                                iconUrl = item.imageUrl,
-                                rating = item.rating,
-                                containerExtension = item.extension,
-                            )
-                            navigator.push(Screen.MovieDetail(source.id, movie))
-                        },
-                    )
-                }
-            }
-
-            item("primary:${activeCat.id}") {
-                if (primaryMovies == null) {
-                    Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-                        Spinner(Modifier.size(36.dp))
-                    }
-                } else if (primaryMovies.isEmpty()) {
-                    Text(
-                        "No movies in ${activeCat.name}.",
-                        color = Palette.mute,
-                        fontSize = 15.sp,
-                        modifier = Modifier.padding(horizontal = 48.dp),
-                    )
-                } else {
-                    PosterShelf(
-                        title = activeCat.name,
-                        items = primaryMovies.take(50),
-                        key = { it.id },
-                        titleOf = { cleanDisplayTitle(it.name) },
-                        imageOf = { it.iconUrl },
-                        onFocus = { heroMovie = it },
-                        onClick = { navigator.push(Screen.MovieDetail(source.id, it)) },
-                    )
-                }
-            }
-
-            if (cats.size > 1) {
-                item("categories") {
-                    CategoryFilterShelf(
-                        categories = cats,
-                        selectedId = activeCat.id,
-                        onSelect = { selectedCat = it },
-                    )
-                }
-            }
-
-            for (cat in extraCats) {
-                val list = shelves[cat.id]
-                if (!list.isNullOrEmpty()) {
-                    item("shelf:${cat.id}") {
-                        PosterShelf(
-                            title = cat.name,
-                            items = list.take(30),
-                            key = { "${cat.id}:${it.id}" },
-                            titleOf = { cleanDisplayTitle(it.name) },
-                            imageOf = { it.iconUrl },
-                            onFocus = { heroMovie = it },
-                            onClick = { navigator.push(Screen.MovieDetail(source.id, it)) },
-                        )
-                    }
-                }
-            }
-        }
-    }
+/** The player for something in Continue watching, from where it was left. */
+private fun resume(item: WatchProgress, source: SourceConfig, model: AppModel): Screen? {
+    val url = if (item.kind == "episode") {
+        model.seriesEpisodeUrl(source, item.itemId, item.extension)
+    } else {
+        item.itemId.toIntOrNull()?.let { model.vodStreamUrl(source, it, item.extension) }
+    } ?: return null
+    return Screen.VodPlayer(
+        sourceId = source.id,
+        progressKey = item.key,
+        kind = item.kind,
+        itemId = item.itemId,
+        title = item.title,
+        subtitle = item.subtitle,
+        imageUrl = item.imageUrl,
+        extension = item.extension,
+        streamUrl = url,
+        startPositionMs = item.positionMs,
+    )
 }
 
-/**
- * Netflix × Chillio Shows (Series) experience: mirrors MoviesTab with full-bleed
- * hero backdrop, Play/Details pills, Continue Watching, and multi-row poster shelves.
- */
+/** Every title in a category as a grid, with the source's other categories along the top. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ShowsTab(model: AppModel, navigator: Navigator) {
-    val source = model.sources.firstOrNull { it.kind == SourceKind.XTREAM }
-    if (source == null) {
-        EmptyState("Add an Xtream source in Sources to browse Shows.")
-        return
-    }
-    val scope = rememberCoroutineScope()
-    var categories by remember(source.id) { mutableStateOf<List<XtreamCategory>?>(null) }
-    var selectedCat by remember(source.id) { mutableStateOf<XtreamCategory?>(null) }
-    val shelves = remember(source.id) { mutableStateMapOf<String, List<XtreamSeries>>() }
-    var heroShow by remember(source.id) { mutableStateOf<XtreamSeries?>(null) }
-    var heroInfo by remember(source.id) { mutableStateOf<XtreamSeriesInfo?>(null) }
-    var searchQuery by remember(source.id) { mutableStateOf("") }
-    var error by remember(source.id) { mutableStateOf<String?>(null) }
+internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Navigator) {
+    val source = model.source(screen.sourceId) ?: return
+    val kind = screen.kind
+    val categoryId by screen.categoryId
+    val categories = remember { model.cachedCategories(kind, source).orEmpty() }
+    var posters by remember(categoryId) { mutableStateOf(model.cachedPosters(kind, source, categoryId)) }
+    var failed by remember(categoryId) { mutableStateOf(false) }
+    val focus = rememberFocusMemory(categoryKey(categoryId))
 
-    LaunchedEffect(source.id) {
-        try {
-            val cats = model.seriesCategories(source)
-            categories = cats
-            if (selectedCat == null) selectedCat = cats.firstOrNull()
-        } catch (_: Exception) {
-            error = "Couldn't load show categories."
-        }
+    LaunchedEffect(categoryId) {
+        if (posters != null) return@LaunchedEffect
+        val loaded = orNull { model.posters(kind, source, categoryId) }
+        posters = loaded
+        failed = loaded == null
     }
 
-    LaunchedEffect(source.id, selectedCat?.id, categories) {
-        val cat = selectedCat ?: return@LaunchedEffect
-        if (!shelves.containsKey(cat.id)) {
-            val loaded = try {
-                model.series(source, cat.id)
-            } catch (_: Exception) {
-                emptyList()
-            }
-            shelves[cat.id] = loaded
-        }
-        val primaryList = shelves[cat.id].orEmpty()
-        if (heroShow == null || primaryList.none { it.id == heroShow?.id }) {
-            primaryList.firstOrNull()?.let { heroShow = it }
-        }
-        val extraCats = categories.orEmpty().filter { it.id != cat.id }.take(5)
-        for (extra in extraCats) {
-            if (shelves.containsKey(extra.id)) continue
-            launch {
-                val loaded = try {
-                    model.series(source, extra.id)
-                } catch (_: Exception) {
-                    emptyList()
-                }
-                shelves[extra.id] = loaded
-            }
-        }
-    }
-
-    LaunchedEffect(source.id, heroShow?.id) {
-        val show = heroShow ?: return@LaunchedEffect
-        val cached = model.cachedSeriesInfo(source, show.id)
-        if (cached != null) {
-            heroInfo = cached
-            return@LaunchedEffect
-        }
-        heroInfo = null
-        delay(240)
-        heroInfo = try {
-            model.seriesInfo(source, show.id)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    val continueEpisodes = model.watchProgress.filter { it.kind == "episode" && it.sourceId == source.id }
-    val cats = categories
-    if (error != null) {
-        EmptyState(error!!)
-        return
-    }
-    if (cats == null) {
-        Box(Modifier.fillMaxSize().background(CINEMA_BG), contentAlignment = Alignment.Center) {
-            Spinner(Modifier.size(44.dp))
-        }
-        return
-    }
-    if (cats.isEmpty()) {
-        EmptyState("No show categories found on ${source.label}.")
-        return
-    }
-
-    val activeCat = selectedCat ?: cats.first()
-    val primaryShows = shelves[activeCat.id]
-    val extraCats = remember(cats, activeCat.id) { cats.filter { it.id != activeCat.id }.take(5) }
-    val hero = heroShow
-    val heroBackdrop = heroInfo?.backdropUrl ?: hero?.backdropUrl ?: hero?.coverUrl
-
-    fun playFirstOrResumeEpisode(show: XtreamSeries) {
-        scope.launch {
-            val loaded = heroInfo ?: try {
-                model.seriesInfo(source, show.id)
-            } catch (_: Exception) {
-                null
-            }
-            val firstSeason = loaded?.seasons?.firstOrNull()
-            val episodes = firstSeason?.let { loaded.episodesBySeason[it] }.orEmpty()
-            val ep = episodes.firstOrNull()
-            val url = ep?.let { model.seriesEpisodeUrl(source, it.id, it.containerExtension) }
-            if (ep != null && url != null) {
-                val nextEp = episodes.getOrNull(1)
-                val pKey = "ep:${source.id}:${ep.id}"
-                val prog = model.progressFor(pKey)
-                navigator.push(
-                    Screen.VodPlayer(
-                        sourceId = source.id,
-                        progressKey = pKey,
-                        kind = "episode",
-                        itemId = ep.id,
-                        title = show.name,
-                        subtitle = "S${ep.season} · E${ep.episodeNum} · ${ep.title}",
-                        imageUrl = ep.coverUrl ?: show.backdropUrl ?: show.coverUrl,
-                        extension = ep.containerExtension,
-                        streamUrl = url,
-                        startPositionMs = prog?.positionMs ?: 0L,
-                        nextEpisodeTitle = nextEp?.let { "S${it.season} · E${it.episodeNum} · ${it.title}" },
-                        nextEpisodeUrl = nextEp?.let { model.seriesEpisodeUrl(source, it.id, it.containerExtension) },
-                        nextEpisodeId = nextEp?.id,
-                        nextEpisodeExt = nextEp?.containerExtension,
-                    ),
-                )
-            } else {
-                navigator.push(Screen.SeriesDetail(source.id, show))
-            }
-        }
-    }
-
-    val listState = rememberLazyListState()
-
-    Box(Modifier.fillMaxSize().background(CINEMA_BG)) {
-        CinematicBackdrop(imageUrl = heroBackdrop)
-
-        // Start strictly below the floating top navbar (y = 86dp) so D-pad Down
-        // cleanly enters the scrollable list while the backdrop bleeds behind the bar.
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 86.dp),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 56.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+    Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
+        Text(
+            kind.label,
+            color = Palette.text,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = SIDE),
+        )
+        val start = categories.indexOfFirst { it.id == categoryId }.coerceAtLeast(0)
+        LazyRow(
+            state = rememberLazyListState(initialFirstVisibleItemIndex = start),
+            modifier = Modifier.focusRestorer(),
+            contentPadding = PaddingValues(horizontal = SIDE, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (hero != null) {
-                item("hero") {
-                    val seasonCount = heroInfo?.seasons?.size?.takeIf { it > 0 }?.let {
-                        if (it == 1) "1 Season" else "$it Seasons"
-                    }
-                    val tags = buildHeroTags(
-                        year = (heroInfo?.releaseDate ?: hero.releaseDate)?.take(4) ?: extractYearFromTitle(hero.name),
-                        quality = detectQualityBadge(hero.name, null),
-                        rating = hero.rating,
-                        genre = (heroInfo?.genre ?: hero.genre)?.split(",", "/")?.firstOrNull()?.trim(),
-                        duration = seasonCount,
-                    )
-                    HeroBillboard(
-                        title = cleanDisplayTitle(hero.name),
-                        tags = tags,
-                        synopsis = (heroInfo?.plot ?: hero.plot)?.takeIf { it.isNotBlank() },
-                        playLabel = "Play",
-                        onFocused = { scope.launch { listState.animateScrollToItem(0) } },
-                        onPlay = { playFirstOrResumeEpisode(hero) },
-                        onDetails = { navigator.push(Screen.SeriesDetail(source.id, hero)) },
-                    )
-                }
+            items(categories, key = { it.id }) { category ->
+                Pill(
+                    category.name,
+                    onClick = { screen.categoryId.value = category.id },
+                    Modifier.remembersFocus(focus, categoryKey(category.id)),
+                    selected = category.id == categoryId,
+                )
             }
-
-            if (continueEpisodes.isNotEmpty()) {
-                item("continue") {
-                    ContinueWatchingShelf(continueEpisodes) { item ->
-                        val url = model.seriesEpisodeUrl(source, item.itemId, item.extension) ?: return@ContinueWatchingShelf
-                        navigator.push(
-                            Screen.VodPlayer(
-                                sourceId = source.id,
-                                progressKey = item.key,
-                                kind = "episode",
-                                itemId = item.itemId,
-                                title = item.title,
-                                subtitle = item.subtitle,
-                                imageUrl = item.imageUrl,
-                                extension = item.extension,
-                                streamUrl = url,
-                                startPositionMs = item.positionMs,
-                            ),
-                        )
-                    }
-                }
-            }
-
-            val savedShows = model.watchlist.filter { it.sourceId == source.id && it.kind == "series" }
-            if (savedShows.isNotEmpty()) {
-                item("watchlist-shows") {
-                    PosterShelf(
-                        title = "♥ My Watchlist",
-                        items = savedShows,
-                        key = { "wls:${it.key}" },
-                        titleOf = { cleanDisplayTitle(it.title) },
-                        imageOf = { it.imageUrl },
-                        onFocus = { },
-                        onClick = { item ->
-                            val show = XtreamSeries(
-                                id = item.itemId,
-                                name = item.title,
-                                coverUrl = item.imageUrl,
-                                rating = item.rating,
-                            )
-                            navigator.push(Screen.SeriesDetail(source.id, show))
-                        },
-                    )
-                }
-            }
-
-            item("primary:${activeCat.id}") {
-                if (primaryShows == null) {
-                    Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-                        Spinner(Modifier.size(36.dp))
-                    }
-                } else if (primaryShows.isEmpty()) {
-                    Text(
-                        "No shows in ${activeCat.name}.",
-                        color = Palette.mute,
-                        fontSize = 15.sp,
-                        modifier = Modifier.padding(horizontal = 48.dp),
-                    )
-                } else {
-                    PosterShelf(
-                        title = activeCat.name,
-                        items = primaryShows.take(50),
-                        key = { it.id },
-                        titleOf = { cleanDisplayTitle(it.name) },
-                        imageOf = { it.coverUrl },
-                        onFocus = { heroShow = it },
-                        onClick = { navigator.push(Screen.SeriesDetail(source.id, it)) },
-                    )
-                }
-            }
-
-            if (cats.size > 1) {
-                item("categories") {
-                    CategoryFilterShelf(
-                        categories = cats,
-                        selectedId = activeCat.id,
-                        onSelect = { selectedCat = it },
-                    )
-                }
-            }
-
-            for (cat in extraCats) {
-                val list = shelves[cat.id]
-                if (!list.isNullOrEmpty()) {
-                    item("shelf:${cat.id}") {
-                        PosterShelf(
-                            title = cat.name,
-                            items = list.take(30),
-                            key = { "${cat.id}:${it.id}" },
-                            titleOf = { cleanDisplayTitle(it.name) },
-                            imageOf = { it.coverUrl },
-                            onFocus = { heroShow = it },
-                            onClick = { navigator.push(Screen.SeriesDetail(source.id, it)) },
-                        )
+        }
+        val shown = posters
+        when {
+            failed -> EmptyState("Couldn't load this category from ${source.label}.")
+            shown == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(Modifier.size(44.dp)) }
+            shown.isEmpty() -> EmptyState("No ${kind.label.lowercase()} in this category.")
+            // Keyed, so another category starts at its top.
+            else -> key(categoryId) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(7),
+                    state = rememberLazyGridState(),
+                    modifier = Modifier.fillMaxSize().sidewaysStaysInside(),
+                    contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 8.dp, bottom = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    items(shown, key = { it.id }) { item ->
+                        PosterTile(
+                            item.title,
+                            item.imageUrl,
+                            Modifier.remembersFocus(focus, posterKey(categoryId, item)),
+                            badge = formatRating(item.rating)?.let { "★ $it" },
+                            width = null,
+                        ) { navigator.push(item.screen) }
                     }
                 }
             }
@@ -613,24 +375,25 @@ fun ShowsTab(model: AppModel, navigator: Navigator) {
     }
 }
 
-/** Movie detail screen matching the Netflix × Chillio hero language. */
+private const val PLAY = "play"
+private const val FROM_START = "start"
+private const val SAVE = "save"
+
+/** A movie: what it's about, Play, and its cast. */
 @Composable
 fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Navigator) {
     val source = model.source(screen.sourceId) ?: return
     val movie = screen.movie
     var info by remember(movie.id) { mutableStateOf(model.cachedVodInfo(source, movie.id)) }
     LaunchedEffect(movie.id) {
-        if (info == null) {
-            info = try {
-                model.vodInfo(source, movie.id)
-            } catch (_: Exception) {
-                XtreamVodInfo()
-            }
-        }
+        if (info == null) info = orNull { model.vodInfo(source, movie.id) } ?: XtreamVodInfo()
     }
+    val focus = rememberFocusMemory(PLAY)
     val progressKey = "movie:${source.id}:${movie.id}"
     val progress = model.progressFor(progressKey)
     val ext = info?.containerExtension ?: movie.containerExtension
+    // Finished or never started, there's no Play from start to go back to.
+    FocusFallback(focus, setOfNotNull(PLAY, SAVE, FROM_START.takeIf { progress != null }, focus.castKey()), PLAY)
 
     fun launch(startMs: Long) {
         val url = model.vodStreamUrl(source, movie.id, ext) ?: return
@@ -652,274 +415,271 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
         )
     }
 
-    Box(Modifier.fillMaxSize().background(CINEMA_BG)) {
-        CinematicBackdrop(imageUrl = info?.backdropUrl ?: movie.iconUrl, fullHeight = true)
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item("movie-hero") {
-                Column {
-                    Text(
-                        cleanDisplayTitle(movie.name).uppercase(),
-                        color = Color.White,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.6.sp,
-                        lineHeight = 40.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(0.58f),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    val tags = buildHeroTags(
-                        year = info?.releaseDate?.take(4) ?: extractYearFromTitle(movie.name),
-                        quality = detectQualityBadge(movie.name, ext),
-                        rating = movie.rating,
-                        genre = info?.genre?.split(",", "/")?.firstOrNull()?.trim(),
-                        duration = formatDuration(info?.duration),
-                    )
-                    if (tags.isNotEmpty()) {
-                        MetadataTagRow(tags)
-                        Spacer(Modifier.height(14.dp))
+    Backdrop(info?.backdropUrl ?: movie.iconUrl)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 40.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
+    ) {
+        item("about") {
+            Column(Modifier.padding(horizontal = SIDE)) {
+                TitleBlock(
+                    title = cleanDisplayTitle(movie.name),
+                    facts = listOfNotNull(
+                        year(info?.releaseDate) ?: extractYearFromTitle(movie.name),
+                        formatDuration(info?.duration),
+                        detectQualityBadge(movie.name, ext),
+                    ),
+                    plot = if (info == null) "Loading details…" else info?.plot,
+                )
+                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    formatRating(movie.rating)?.let { Fact("Rating", "★ $it") }
+                    firstGenre(info?.genre)?.let { Fact("Genre", it) }
+                    info?.director?.takeIf { it.isNotBlank() }?.let { Fact("Director", it) }
+                    Fact("Source", source.label)
+                }
+                Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(
+                        if (progress != null) "Resume · ${minutesLeft(progress)}" else "Play",
+                        PLAY_ICON,
+                        Modifier.remembersFocus(focus, PLAY),
+                        filled = true,
+                    ) { launch(progress?.positionMs ?: 0L) }
+                    if (progress != null) {
+                        PillButton("Play from start", RESTART_ICON, Modifier.remembersFocus(focus, FROM_START)) { launch(0L) }
                     }
-                    Text(
-                        info?.plot?.takeIf { it.isNotBlank() } ?: "Loading details…",
-                        color = Color(0xFFD2DAE6),
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(0.56f),
+                    WatchlistButton(
+                        WatchlistItem(
+                            key = progressKey,
+                            sourceId = source.id,
+                            kind = "movie",
+                            itemId = movie.id,
+                            title = movie.name,
+                            imageUrl = movie.iconUrl ?: info?.backdropUrl,
+                            rating = movie.rating,
+                            extension = ext,
+                        ),
+                        model,
+                        Modifier.remembersFocus(focus, SAVE),
                     )
-                    Spacer(Modifier.height(22.dp))
-                    val wlKey = "movie:${source.id}:${movie.id}"
-                    val inWatchlist = model.isInWatchlist(wlKey)
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        if (progress != null) {
-                            HeroPrimaryButton("Resume · ${progress.minutesLeft}m left") { launch(progress.positionMs) }
-                            HeroSecondaryButton("Play from start") { launch(0L) }
-                        } else {
-                            HeroPrimaryButton("Play") { launch(0L) }
-                        }
-                        HeroSecondaryButton(if (inWatchlist) "✓ In Watchlist" else "♥ Watchlist") {
-                            model.toggleWatchlist(
-                                WatchlistItem(
-                                    key = wlKey,
-                                    sourceId = source.id,
-                                    kind = "movie",
-                                    itemId = movie.id,
-                                    title = movie.name,
-                                    imageUrl = movie.iconUrl ?: info?.backdropUrl,
-                                    rating = movie.rating,
-                                    extension = ext,
-                                ),
-                            )
-                        }
-                    }
                 }
             }
-
-            item("movie-cast") {
-                Spacer(Modifier.height(6.dp))
-                CastShelf(
-                    title = "Cast & Crew",
-                    showTitle = cleanDisplayTitle(movie.name),
-                    rawCast = info?.cast,
-                    director = info?.director,
-                    onSelectActor = { actor ->
-                        navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId))
-                    },
-                )
-            }
+        }
+        item("cast") {
+            CastShelf(
+                title = "Cast",
+                showTitle = cleanDisplayTitle(movie.name),
+                rawCast = info?.cast,
+                horizontalPadding = 48,
+                focus = focus,
+                onSelectActor = { navigator.push(Screen.Actor(it.name, it.photoUrl, it.tvmazeId)) },
+            )
         }
     }
 }
 
-/** Series detail screen with full-bleed backdrop, glass season pills, and thumbnail episode cards. */
+/** A show: what it's about, the episode to go on with, and each season's episodes side by side. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: Navigator) {
     val source = model.source(screen.sourceId) ?: return
     val series = screen.series
     var info by remember(series.id) { mutableStateOf(model.cachedSeriesInfo(source, series.id)) }
-    var selectedSeason by remember(series.id) { mutableIntStateOf(info?.seasons?.firstOrNull() ?: 1) }
-
     LaunchedEffect(series.id) {
-        if (info == null) {
-            val loaded = try {
-                model.seriesInfo(source, series.id)
-            } catch (_: Exception) {
-                XtreamSeriesInfo()
-            }
-            info = loaded
-            loaded.seasons.firstOrNull()?.let { selectedSeason = it }
-        }
+        if (info == null) info = orNull { model.seriesInfo(source, series.id) } ?: XtreamSeriesInfo()
+    }
+    val loaded = info
+    val focus = rememberFocusMemory(PLAY)
+
+    // The episode watched last, or the first one. Its season shows until another is picked.
+    val next = remember(loaded, model.watchProgress) { loaded?.let { nextEpisode(it, source, model.watchProgress) } }
+    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
+    val season = picked ?: next?.first ?: loaded?.seasons?.firstOrNull()
+    val episodes = remember(loaded, season) { season?.let { loaded?.episodesBySeason?.get(it) }.orEmpty().distinctBy { it.id } }
+
+    fun play(episode: XtreamEpisode, seasonEpisodes: List<XtreamEpisode>) {
+        episodePlayer(episode, seasonEpisodes, series, loaded, source, model)?.let(navigator::push)
     }
 
-    Box(Modifier.fillMaxSize().background(CINEMA_BG)) {
-        CinematicBackdrop(imageUrl = info?.backdropUrl ?: series.backdropUrl ?: series.coverUrl, fullHeight = true)
+    val keys = remember(loaded, episodes, next == null) {
+        buildSet {
+            add(SAVE)
+            if (next != null) add(PLAY)
+            loaded?.seasons?.forEach { add(seasonKey(it)) }
+            episodes.forEach { add(episodeKey(it)) }
+        }
+    }
+    FocusFallback(focus, keys + setOfNotNull(focus.castKey()), if (next != null) PLAY else SAVE, settled = loaded != null)
 
-        Column(Modifier.fillMaxSize().padding(horizontal = 52.dp, vertical = 34.dp)) {
-            Text(
-                cleanDisplayTitle(series.name).uppercase(),
-                color = Color.White,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.4.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(0.7f),
-            )
-            val tags = buildHeroTags(
-                year = (info?.releaseDate ?: series.releaseDate)?.take(4) ?: extractYearFromTitle(series.name),
-                quality = detectQualityBadge(series.name, null),
-                rating = series.rating,
-                genre = (info?.genre ?: series.genre)?.split(",", "/")?.firstOrNull()?.trim(),
-                duration = info?.seasons?.size?.takeIf { it > 0 }?.let { if (it == 1) "1 Season" else "$it Seasons" },
-            )
-            if (tags.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                MetadataTagRow(tags)
-            }
-            val plot = info?.plot ?: series.plot
-            if (!plot.isNullOrBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    plot,
-                    color = Color(0xFFC5CFDF),
-                    fontSize = 14.5.sp,
-                    lineHeight = 21.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(0.62f),
+    Backdrop(loaded?.backdropUrl ?: series.backdropUrl ?: series.coverUrl)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 40.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        item("about") {
+            Column(Modifier.padding(horizontal = SIDE)) {
+                TitleBlock(
+                    title = cleanDisplayTitle(series.name),
+                    facts = listOfNotNull(
+                        year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name),
+                        loaded?.seasons?.size?.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
+                        firstGenre(loaded?.genre ?: series.genre),
+                        formatRating(series.rating)?.let { "★ $it" },
+                    ),
+                    plot = loaded?.plot ?: series.plot,
                 )
-            }
-            Spacer(Modifier.height(18.dp))
-            val loaded = info
-            if (loaded == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(Modifier.size(40.dp)) }
-            } else if (loaded.seasons.isEmpty()) {
-                EmptyState("No episodes listed for this show.")
-            } else {
-                val wlKey = "series:${source.id}:${series.id}"
-                val inWatchlist = model.isInWatchlist(wlKey)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item("wl-toggle") {
-                        GlassFilterPill(
-                            label = if (inWatchlist) "✓ In Watchlist" else "♥ Watchlist",
-                            selected = inWatchlist,
-                            onClick = {
-                                model.toggleWatchlist(
-                                    WatchlistItem(
-                                        key = wlKey,
-                                        sourceId = source.id,
-                                        kind = "series",
-                                        itemId = series.id,
-                                        title = series.name,
-                                        imageUrl = series.coverUrl ?: series.backdropUrl,
-                                        rating = series.rating,
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                    items(loaded.seasons, key = { it }) { season ->
-                        GlassFilterPill(
-                            label = "Season $season",
-                            selected = season == selectedSeason,
-                            onClick = { selectedSeason = season },
+                if (loaded != null) {
+                    Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (next != null) {
+                            val (nextSeason, episode) = next
+                            val started = model.progressFor(episodeProgressKey(source, episode)) != null
+                            PillButton(
+                                "${if (started) "Resume" else "Play"} S$nextSeason · E${episode.episodeNum}",
+                                PLAY_ICON,
+                                Modifier.remembersFocus(focus, PLAY),
+                                filled = true,
+                            ) { play(episode, loaded.episodesBySeason[nextSeason].orEmpty()) }
+                        }
+                        WatchlistButton(
+                            WatchlistItem(
+                                key = "series:${source.id}:${series.id}",
+                                sourceId = source.id,
+                                kind = "series",
+                                itemId = series.id,
+                                title = series.name,
+                                imageUrl = series.coverUrl ?: series.backdropUrl,
+                                rating = series.rating,
+                            ),
+                            model,
+                            Modifier.remembersFocus(focus, SAVE),
                         )
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                val episodes = loaded.episodesBySeason[selectedSeason].orEmpty()
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
-                ) {
-                    item("series-cast") {
-                        CastShelf(
-                            title = "Cast & Actors",
-                            showTitle = cleanDisplayTitle(series.name),
-                            rawCast = loaded.cast ?: series.cast,
-                            director = loaded.director ?: series.director,
-                            onSelectActor = { actor ->
-                                navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId))
-                            },
-                        )
-                    }
-                    items(episodes, key = { it.id }) { ep ->
-                        val pKey = "ep:${source.id}:${ep.id}"
-                        val prog = model.progressFor(pKey)
-                        EpisodeCard(
-                            ep = ep,
-                            fallbackImage = series.backdropUrl ?: series.coverUrl,
-                            progress = prog,
-                        ) {
-                            val url = model.seriesEpisodeUrl(source, ep.id, ep.containerExtension) ?: return@EpisodeCard
-                            val epIdx = episodes.indexOf(ep)
-                            val remaining = if (epIdx >= 0) {
-                                episodes.drop(epIdx + 1).mapNotNull { upcoming ->
-                                    val upcomingUrl = model.seriesEpisodeUrl(source, upcoming.id, upcoming.containerExtension) ?: return@mapNotNull null
-                                    Screen.VodEpisode(
-                                        id = upcoming.id,
-                                        title = "S${upcoming.season} · E${upcoming.episodeNum} · ${upcoming.title}",
-                                        url = upcomingUrl,
-                                        extension = upcoming.containerExtension,
-                                    )
-                                }
-                            } else {
-                                emptyList()
-                            }
-                            val nextEp = remaining.firstOrNull()
-                            navigator.push(
-                                Screen.VodPlayer(
-                                    sourceId = source.id,
-                                    progressKey = pKey,
-                                    kind = "episode",
-                                    itemId = ep.id,
-                                    title = series.name,
-                                    subtitle = "S${ep.season} · E${ep.episodeNum} · ${ep.title}",
-                                    imageUrl = ep.coverUrl ?: series.backdropUrl ?: series.coverUrl,
-                                    extension = ep.containerExtension,
-                                    streamUrl = url,
-                                    startPositionMs = prog?.positionMs ?: 0L,
-                                    nextEpisodeTitle = nextEp?.title,
-                                    nextEpisodeUrl = nextEp?.url,
-                                    nextEpisodeId = nextEp?.id,
-                                    nextEpisodeExt = nextEp?.extension,
-                                    upNextQueue = remaining,
-                                    cast = loaded.cast ?: series.cast,
-                                    director = loaded.director ?: series.director,
-                                ),
+            }
+        }
+        if (loaded == null) {
+            item("loading") {
+                Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { Spinner(Modifier.size(40.dp)) }
+            }
+        } else if (loaded.seasons.isEmpty()) {
+            item("none") { Message("No episodes listed for this show.", Modifier.padding(horizontal = SIDE)) }
+        } else {
+            item("episodes") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(
+                        modifier = Modifier.focusRestorer(),
+                        contentPadding = PaddingValues(horizontal = SIDE),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(loaded.seasons, key = { it }) {
+                            Pill(
+                                if (it == 0) "Specials" else "Season $it",
+                                onClick = { picked = it },
+                                Modifier.remembersFocus(focus, seasonKey(it)),
+                                selected = it == season,
                             )
                         }
                     }
+                    key(season) {
+                        // On the episode to go on with, when it's in this season.
+                        val start = episodes.indexOfFirst { it.id == next?.second?.id }.coerceAtLeast(0)
+                        LazyRow(
+                            state = rememberLazyListState(initialFirstVisibleItemIndex = start),
+                            modifier = Modifier.focusRestorer(),
+                            contentPadding = PaddingValues(horizontal = SIDE, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(episodes, key = { it.id }) { episode ->
+                                EpisodeTile(
+                                    episode,
+                                    series.backdropUrl ?: series.coverUrl,
+                                    model.progressFor(episodeProgressKey(source, episode)),
+                                    Modifier.remembersFocus(focus, episodeKey(episode)),
+                                ) { play(episode, episodes) }
+                            }
+                        }
+                    }
                 }
+            }
+            item("cast") {
+                CastShelf(
+                    title = "Cast",
+                    showTitle = cleanDisplayTitle(series.name),
+                    rawCast = loaded.cast ?: series.cast,
+                    director = loaded.director ?: series.director,
+                    horizontalPadding = 48,
+                    focus = focus,
+                    onSelectActor = { navigator.push(Screen.Actor(it.name, it.photoUrl, it.tvmazeId)) },
+                )
             }
         }
     }
 }
 
-/**
- * Full-bleed edge-to-edge cinematic artwork with multi-stop left & bottom dark
- * vignette scrims, blending seamlessly into the pure obsidian shelf background.
- */
+/** The cast member focus was on last, if it was on one. */
+private fun FocusMemory.castKey(): String? = key?.takeIf { it.startsWith(CAST_KEY) }
+
+private fun seasonKey(season: Int) = "season:$season"
+
+private fun episodeKey(episode: XtreamEpisode) = "episode:${episode.id}"
+
+private fun episodeProgressKey(source: SourceConfig, episode: XtreamEpisode) = "ep:${source.id}:${episode.id}"
+
+/** The season and episode watched last ([progress] is latest first), or the show's first. */
+private fun nextEpisode(info: XtreamSeriesInfo, source: SourceConfig, progress: List<WatchProgress>): Pair<Int, XtreamEpisode>? {
+    val all = info.seasons.flatMap { season -> info.episodesBySeason[season].orEmpty().map { season to it } }
+    val byKey = all.associateBy { episodeProgressKey(source, it.second) }
+    return progress.firstNotNullOfOrNull { byKey[it.key] }
+        // Specials are season 0, and not where a show starts.
+        ?: all.firstOrNull { it.first > 0 }
+        ?: all.firstOrNull()
+}
+
+/** The player for [episode], with the rest of its season up next. */
+private fun episodePlayer(
+    episode: XtreamEpisode,
+    seasonEpisodes: List<XtreamEpisode>,
+    series: XtreamSeries,
+    info: XtreamSeriesInfo?,
+    source: SourceConfig,
+    model: AppModel,
+): Screen? {
+    fun name(it: XtreamEpisode) = "S${it.season} · E${it.episodeNum} · ${it.title}"
+    val url = model.seriesEpisodeUrl(source, episode.id, episode.containerExtension) ?: return null
+    val queue = seasonEpisodes.dropWhile { it.id != episode.id }.drop(1).mapNotNull { upcoming ->
+        model.seriesEpisodeUrl(source, upcoming.id, upcoming.containerExtension)?.let {
+            Screen.VodEpisode(id = upcoming.id, title = name(upcoming), url = it, extension = upcoming.containerExtension)
+        }
+    }
+    val upNext = queue.firstOrNull()
+    val progressKey = episodeProgressKey(source, episode)
+    return Screen.VodPlayer(
+        sourceId = source.id,
+        progressKey = progressKey,
+        kind = "episode",
+        itemId = episode.id,
+        title = series.name,
+        subtitle = name(episode),
+        imageUrl = episode.coverUrl ?: series.backdropUrl ?: series.coverUrl,
+        extension = episode.containerExtension,
+        streamUrl = url,
+        startPositionMs = model.progressFor(progressKey)?.positionMs ?: 0L,
+        nextEpisodeTitle = upNext?.title,
+        nextEpisodeUrl = upNext?.url,
+        nextEpisodeId = upNext?.id,
+        nextEpisodeExt = upNext?.extension,
+        upNextQueue = queue,
+        cast = info?.cast ?: series.cast,
+        director = info?.director ?: series.director,
+    )
+}
+
+/** A title's artwork over the whole screen, darker to the left and bottom, where the words are. */
 @Composable
-private fun CinematicBackdrop(imageUrl: String?, fullHeight: Boolean = false) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .fillMaxHeight(if (fullHeight) 1f else 0.72f),
-    ) {
-        Crossfade(
-            targetState = imageUrl,
-            animationSpec = tween(420),
-            label = "heroBackdrop",
-            modifier = Modifier.fillMaxSize(),
-        ) { url ->
+private fun Backdrop(imageUrl: String?) {
+    Box(Modifier.fillMaxSize()) {
+        Crossfade(imageUrl, Modifier.fillMaxSize(), tween(420), label = "backdrop") { url ->
             if (url != null) {
                 AsyncImage(
                     model = url,
@@ -928,677 +688,330 @@ private fun CinematicBackdrop(imageUrl: String?, fullHeight: Boolean = false) {
                     alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize(),
                 )
-            } else {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(Color(0xFF1A2438), CINEMA_BG),
-                            ),
-                        ),
-                )
             }
         }
-        // Left-to-right cinema vignette: solid dark behind the left text, vivid artwork on the right.
+        val ground = Palette.background
         Box(
             Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0.00f to CINEMA_BG,
-                        0.28f to Color(0xF504060A),
-                        0.45f to Color(0xC804060A),
-                        0.63f to Color(0x3804060A),
-                        0.82f to Color.Transparent,
-                    ),
-                ),
-        )
-        // Bottom fade seamlessly melting the hero art into the dark shelf area.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.00f to Color.Transparent,
-                        0.48f to Color.Transparent,
-                        0.78f to Color(0xCC04060A),
-                        1.00f to CINEMA_BG,
-                    ),
-                ),
+                .background(Brush.horizontalGradient(0f to ground.copy(alpha = 0.96f), 0.4f to ground.copy(alpha = 0.8f), 0.9f to ground.copy(alpha = 0.1f)))
+                .background(Brush.verticalGradient(0.3f to ground.copy(alpha = 0f), 0.85f to ground.copy(alpha = 0.95f))),
         )
     }
 }
 
-/**
- * Open, borderless Netflix × Chillio hero billboard over the left vignette:
- * uppercase display title, frosted glass metadata tags, 2-line plot, and
- * solid white Play + frosted glass Details pill buttons.
- */
+/** A title, a line of facts, and what it's about, at the top of its screen. */
 @Composable
-private fun HeroBillboard(
-    title: String,
-    tags: List<String>,
-    synopsis: String?,
-    playLabel: String,
-    onFocused: () -> Unit = {},
-    onPlay: () -> Unit,
-    onDetails: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 48.dp)
-            .padding(top = 8.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+private fun TitleBlock(title: String, facts: List<String>, plot: String?) {
+    Text(
+        title,
+        color = Palette.text,
+        fontSize = 38.sp,
+        lineHeight = 44.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = 640.dp),
+    )
+    if (facts.isNotEmpty()) {
+        Text(facts.joinToString(" · "), color = Palette.mute, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+    }
+    if (!plot.isNullOrBlank()) {
         Text(
-            title.uppercase(),
-            color = Color.White,
-            fontSize = 36.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.6.sp,
-            lineHeight = 40.sp,
-            maxLines = 2,
+            plot,
+            color = Palette.text,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(0.52f),
+            modifier = Modifier.padding(top = 10.dp).widthIn(max = 470.dp),
         )
-        if (tags.isNotEmpty()) {
-            MetadataTagRow(tags)
-        }
-        if (!synopsis.isNullOrBlank()) {
-            Text(
-                synopsis,
-                color = Color(0xFFCCD4E0),
-                fontSize = 14.5.sp,
-                lineHeight = 21.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(0.46f),
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            HeroPrimaryButton(label = playLabel, onFocused = onFocused, onClick = onPlay)
-            HeroSecondaryButton(label = "Details", onFocused = onFocused, onClick = onDetails)
-        }
     }
 }
 
 @Composable
-private fun MetadataTagRow(tags: List<String>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        tags.forEach { tag ->
-            Text(
-                tag,
-                color = Color(0xE6E4EAF4),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(GLASS_TAG)
-                    .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
-            )
-        }
+private fun Fact(label: String, value: String) {
+    Column(Modifier.widthIn(max = 200.dp)) {
+        Text(label, color = Palette.mute, fontSize = 11.sp, maxLines = 1)
+        Text(value, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** Crisp solid-white primary Play/Resume pill with luminous focus halo. */
+private const val PLAY_ICON = "M8 5.5v13l10.5-6.5z"
+private const val RESTART_ICON = "M5 12a7 7 0 1 0 2.4-5.3M5 4.5v4h4"
+private const val HEART_ICON =
+    "M12 19.5C7 15.8 4 13 4 9.6A4.1 4.1 0 0 1 8.1 5.5c1.6 0 3 .8 3.9 2.1.9-1.3 2.3-2.1 3.9-2.1A4.1 4.1 0 0 1 20 9.6c0 3.4-3 6.2-8 9.9z"
+
+/** A button with an icon, such as Play. */
 @Composable
-private fun HeroPrimaryButton(label: String, onFocused: () -> Unit = {}, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(999.dp)
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
-            .then(
-                if (focused) {
-                    Modifier.shadow(
-                        elevation = 18.dp,
-                        shape = shape,
-                        ambientColor = Color(0xCCFFFFFF),
-                        spotColor = Color(0xCCFFFFFF),
-                    )
-                } else {
-                    Modifier
-                },
-            ),
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White,
-            contentColor = Color(0xFF080B10),
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF080B10),
-            pressedContainerColor = Color(0xFFE6ECF5),
-            pressedContentColor = Color(0xFF080B10),
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.07f, pressedScale = 0.98f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border.None,
-            focusedBorder = Border(BorderStroke(2.5.dp, Color(0xFF3CF0A0)), shape = shape),
-        ),
-    ) {
+private fun PillButton(label: String, icon: String, modifier: Modifier = Modifier, filled: Boolean = false, onClick: () -> Unit) {
+    FocusSurface(onClick, modifier, CircleShape, Color(0x30FFFFFF)) {
         Row(
-            Modifier.padding(horizontal = 24.dp, vertical = 11.dp),
+            Modifier.padding(start = 14.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("▶", color = Color(0xFF080B10), fontSize = 12.sp, fontWeight = FontWeight.Black)
-            Text(label, color = Color(0xFF080B10), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+            LineIcon(icon, 16.dp, RowInk.text, filled = filled)
+            Text(label, color = RowInk.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
 
-/** Frosted translucent dark glass secondary button ("Details" / "Play from start"). */
 @Composable
-private fun HeroSecondaryButton(label: String, onFocused: () -> Unit = {}, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(999.dp)
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.onFocusChanged {
-            focused = it.isFocused
-            if (it.isFocused) onFocused()
-        },
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = GLASS_SURFACE,
-            contentColor = Color.White,
-            focusedContainerColor = GLASS_SURFACE_FOCUSED,
-            focusedContentColor = Color.White,
-            pressedContainerColor = GLASS_SURFACE_FOCUSED,
-            pressedContentColor = Color.White,
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.06f, pressedScale = 0.98f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x45FFFFFF)), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, FOCUS_RING), shape = shape),
-        ),
-    ) {
+private fun WatchlistButton(item: WatchlistItem, model: AppModel, modifier: Modifier) {
+    val saved = model.isInWatchlist(item.key)
+    PillButton(if (saved) "In watchlist" else "Watchlist", HEART_ICON, modifier, filled = saved) { model.toggleWatchlist(item) }
+}
+
+/** A category, season or filter: a light pill while it's the one showing. */
+@Composable
+internal fun Pill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
+    FocusSurface(onClick, modifier, CircleShape, if (selected) Color(0x59FFFFFF) else Palette.card) {
         Text(
             label,
-            color = Color.White,
-            fontSize = 14.5.sp,
+            color = RowInk.text,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 11.dp),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
         )
     }
+}
+
+/** The name over a shelf. */
+@Composable
+internal fun ShelfLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        color = Palette.mute,
+        fontSize = 11.sp,
+        letterSpacing = 1.2.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }
 
 /**
- * Continue Watching landscape shelf matching the reference image: 16:9 card with
- * top-right frosted badge (`38m left` / `S2 · E4`), slim white bottom progress
- * bar inside the frame, and clean title below the thumbnail.
+ * A named row that scrolls sideways. [content] is given the modifier that
+ * lets its item take focus back.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ContinueWatchingShelf(items: List<WatchProgress>, onOpen: (WatchProgress) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            "Continue Watching",
-            color = Color.White,
-            fontSize = 17.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 48.dp),
-        )
-        LazyRow(
-            modifier = Modifier.focusRestorer(),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            items(items, key = { it.key }) { item ->
-                ContinueWatchingCard(item = item, onClick = { onOpen(item) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContinueWatchingCard(item: WatchProgress, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.05f else 1f, tween(160), label = "cwScale")
-    val shape = RoundedCornerShape(12.dp)
-    val badgeText = remember(item.kind, item.subtitle, item.minutesLeft) {
-        if (item.kind == "episode") {
-            extractSeasonEpisodeBadge(item.subtitle) ?: "${item.minutesLeft}m left"
-        } else {
-            "${item.minutesLeft}m left"
-        }
-    }
-
-    Column(Modifier.width(222.dp)) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(124.dp)
-                .scale(scale)
-                .onFocusChanged { focused = it.isFocused }
-                .then(
-                    if (focused) {
-                        Modifier.shadow(16.dp, shape, ambientColor = Color(0x88FFFFFF), spotColor = Color(0x88FFFFFF))
-                    } else {
-                        Modifier
-                    },
-                ),
-            shape = ClickableSurfaceDefaults.shape(shape),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = CINEMA_CARD,
-                contentColor = Color.White,
-                focusedContainerColor = CINEMA_CARD,
-                focusedContentColor = Color.White,
-                pressedContainerColor = CINEMA_CARD,
-                pressedContentColor = Color.White,
-            ),
-            scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 0.98f),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color(0x24FFFFFF)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.dp, FOCUS_RING), shape = shape),
-            ),
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                if (item.imageUrl != null) {
-                    AsyncImage(
-                        model = item.imageUrl,
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.55f to Color.Transparent,
-                                1.00f to Color(0xBA04060A),
-                            ),
-                        ),
-                )
-                Text(
-                    badgeText,
-                    color = Color(0xF2FFFFFF),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xB3101520))
-                        .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 9.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color(0x45FFFFFF)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(item.fraction.coerceAtLeast(0.06f))
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(Color.White),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            cleanDisplayTitle(item.title),
-            color = if (focused) Color.White else Color(0xFFDDE4F0),
-            fontSize = 13.5.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** Tall 2:3 clean poster shelf matching the Netflix × Chillio bottom row. */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun <T> PosterShelf(
+private fun <T> Shelf(
     title: String,
     items: List<T>,
-    key: (T) -> Any,
-    titleOf: (T) -> String,
-    imageOf: (T) -> String?,
-    onFocus: (T) -> Unit,
-    onClick: (T) -> Unit,
+    keyOf: (T) -> String,
+    focus: FocusMemory,
+    spacing: Dp = 14.dp,
+    end: (@Composable () -> Unit)? = null,
+    content: @Composable (T, Modifier) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            title,
-            color = Color.White,
-            fontSize = 17.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 48.dp),
-        )
+    val state = rememberLazyListState()
+    // What was just watched moves to the front of its shelf, away from where the shelf was scrolled to.
+    LaunchedEffect(Unit) {
+        val index = items.indexOfFirst { keyOf(it) == focus.key }
+        if (focus.pending && index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == index }) state.scrollToItem(index)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        ShelfLabel(title, Modifier.padding(horizontal = SIDE))
         LazyRow(
+            state = state,
             modifier = Modifier.focusRestorer(),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = SIDE, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
         ) {
-            items(items, key = key) { item ->
-                PosterCard(
-                    title = titleOf(item),
-                    imageUrl = imageOf(item),
-                    onFocus = { onFocus(item) },
-                    onClick = { onClick(item) },
-                )
-            }
+            items(items, key = keyOf) { item -> content(item, Modifier.remembersFocus(focus, keyOf(item))) }
+            if (end != null) item("end") { end() }
         }
     }
 }
 
+/**
+ * A 2:3 poster. Its title is behind the picture, so it shows when there's no
+ * picture or it doesn't load. A null [width] fills the grid's column.
+ */
 @Composable
-private fun PosterCard(
+internal fun PosterTile(
     title: String,
     imageUrl: String?,
-    onFocus: () -> Unit,
+    modifier: Modifier = Modifier,
+    badge: String? = null,
+    width: Dp? = 108.dp,
     onClick: () -> Unit,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.07f else 1f, tween(160), label = "posterScale")
-    val shape = RoundedCornerShape(14.dp)
-
-    Column(Modifier.width(146.dp)) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(216.dp)
-                .scale(scale)
-                .onFocusChanged {
-                    focused = it.isFocused
-                    if (it.isFocused) onFocus()
-                }
-                .then(
-                    if (focused) {
-                        Modifier.shadow(20.dp, shape, ambientColor = Color(0xAAFFFFFF), spotColor = Color(0xAAFFFFFF))
-                    } else {
-                        Modifier
-                    },
-                ),
-            shape = ClickableSurfaceDefaults.shape(shape),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = CINEMA_CARD,
-                contentColor = Color.White,
-                focusedContainerColor = CINEMA_CARD,
-                focusedContentColor = Color.White,
-                pressedContainerColor = CINEMA_CARD,
-                pressedContentColor = Color.White,
-            ),
-            scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 0.98f),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color(0x1EFFFFFF)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.5.dp, FOCUS_RING), shape = shape),
-            ),
-        ) {
-            if (imageUrl != null) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        title,
-                        color = Color(0xFF9AA5B8),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier.then(if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)).aspectRatio(2f / 3f),
+        shape = RoundedCornerShape(10.dp),
+        color = TILE,
+        focusedColor = TILE,
+        grow = 1.06f,
+    ) {
         Text(
             title,
-            color = if (focused) Color.White else Color(0xFF9AA5B8),
-            fontSize = 12.5.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun CategoryFilterShelf(
-    categories: List<XtreamCategory>,
-    selectedId: String,
-    onSelect: (XtreamCategory) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            "Browse Categories",
-            color = Color(0xFFB8C2D4),
-            fontSize = 14.sp,
+            color = Palette.mute,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 48.dp),
+            textAlign = TextAlign.Center,
+            maxLines = 5,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.Center).padding(10.dp),
         )
-        LazyRow(
-            modifier = Modifier.focusRestorer(),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(categories, key = { it.id }) { cat ->
-                GlassFilterPill(
-                    label = cat.name,
-                    selected = cat.id == selectedId,
-                    onClick = { onSelect(cat) },
-                )
-            }
+        if (imageUrl != null) {
+            AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        if (badge != null) {
+            Text(
+                badge,
+                color = Color.White,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xCC14161C))
+                    .padding(horizontal = 7.dp, vertical = 1.dp),
+            )
         }
     }
 }
 
+/** The ground of a picture that hasn't loaded. */
+private val TILE = Color(0xFF2C303B)
+
+/** At the end of a shelf, the way to the rest of its category. */
 @Composable
-private fun GlassFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(999.dp)
-    val bg = when {
-        selected -> Color.White
-        focused -> GLASS_SURFACE_FOCUSED
-        else -> GLASS_SURFACE
-    }
-    val fg = if (selected) Color(0xFF080B10) else Color.White
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = bg,
-            contentColor = fg,
-            focusedContainerColor = if (selected) Color.White else GLASS_SURFACE_FOCUSED,
-            focusedContentColor = fg,
-            pressedContainerColor = bg,
-            pressedContentColor = fg,
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.05f, pressedScale = 0.98f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, if (selected) Color.White else GLASS_LINE), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, FOCUS_RING), shape = shape),
-        ),
-    ) {
-        Text(
-            label,
-            color = fg,
-            fontSize = 13.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+private fun SeeAllTile(count: Int, modifier: Modifier, onClick: () -> Unit) {
+    FocusSurface(onClick, modifier.width(108.dp).aspectRatio(2f / 3f), RoundedCornerShape(10.dp)) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("See all", color = RowInk.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("$count", color = RowInk.mute, fontSize = 12.sp)
+        }
     }
 }
 
+/** Something half watched: its picture, with how much is left. */
 @Composable
-private fun EpisodeCard(
-    ep: XtreamEpisode,
-    fallbackImage: String?,
-    progress: WatchProgress?,
-    onClick: () -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
+private fun WatchingCard(item: WatchProgress, modifier: Modifier, onClick: () -> Unit) {
+    FocusSurface(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x381A2232),
-            contentColor = Color.White,
-            focusedContainerColor = Color(0x70283448),
-            focusedContentColor = Color.White,
-            pressedContainerColor = Color(0x70283448),
-            pressedContentColor = Color.White,
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x26FFFFFF)), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, FOCUS_RING), shape = shape),
-        ),
+        modifier = modifier.width(200.dp).height(112.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = TILE,
+        focusedColor = TILE,
+        grow = 1.04f,
     ) {
-        Row(
-            Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(
-                Modifier
-                    .width(142.dp)
-                    .height(80.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(CINEMA_CARD),
-            ) {
-                val thumb = ep.coverUrl ?: fallbackImage
-                if (thumb != null) {
-                    AsyncImage(model = thumb, contentDescription = ep.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
+        if (item.imageUrl != null) {
+            AsyncImage(model = item.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xD9101217))))
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 11.dp, vertical = 9.dp)) {
+            Text(
+                cleanDisplayTitle(item.title),
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LineIcon(PLAY_ICON, 11.dp, Color.White, filled = true)
+                WatchedBar(item.fraction, Modifier.padding(horizontal = 6.dp).width(44.dp))
                 Text(
-                    "S${ep.season} · E${ep.episodeNum}",
+                    listOfNotNull(extractSeasonEpisodeBadge(item.subtitle), minutesLeft(item)).joinToString(" · "),
                     color = Color.White,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xB3080B10))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-                if (progress != null) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(6.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(Color(0x45FFFFFF)),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(progress.fraction.coerceAtLeast(0.06f))
-                                .fillMaxHeight()
-                                .background(Color.White),
-                        )
-                    }
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    ep.title,
-                    color = Color.White,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                ep.plot?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        it,
-                        color = Color(0xFFB4BFCE),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
-            formatDuration(ep.duration)?.let { dur ->
-                Text(
-                    dur,
-                    color = if (focused) Color.White else Color(0xFF9AA5B8),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
+        }
+    }
+}
+
+/** How far in something is, white over its picture. */
+@Composable
+private fun WatchedBar(fraction: Float, modifier: Modifier) {
+    Box(modifier.height(3.dp).clip(CircleShape).background(Color(0x59FFFFFF))) {
+        // Never so short that it looks unwatched.
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0.06f, 1f)).background(Color.White))
+    }
+}
+
+/** An episode: its picture, which takes the focus, and under it the name, length and plot. */
+@Composable
+private fun EpisodeTile(episode: XtreamEpisode, fallbackImage: String?, progress: WatchProgress?, modifier: Modifier, onClick: () -> Unit) {
+    Column(Modifier.width(206.dp)) {
+        FocusSurface(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth().height(116.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = TILE,
+            focusedColor = TILE,
+            grow = 1.03f,
+        ) {
+            (episode.coverUrl ?: fallbackImage)?.let {
+                AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
+            if (progress != null) {
+                WatchedBar(progress.fraction, Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth())
+            }
+        }
+        Text(
+            "${episode.episodeNum}. ${episode.title}",
+            color = Palette.text,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        val length = listOfNotNull(formatDuration(episode.duration), progress?.let(::minutesLeft)).joinToString(" · ")
+        if (length.isNotEmpty()) Text(length, color = Palette.mute, fontSize = 11.sp, maxLines = 1)
+        episode.plot?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = Palette.text, fontSize = 11.5.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
 
 @Composable
 private fun EmptyState(message: String) {
-    Box(Modifier.fillMaxSize().background(CINEMA_BG), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(message, color = Palette.mute, fontSize = 16.sp)
     }
 }
 
-private fun buildHeroTags(
-    year: String?,
-    quality: String?,
-    rating: String?,
-    genre: String?,
-    duration: String?,
-): List<String> = buildList {
-    year?.takeIf { it.length == 4 && it.all(Char::isDigit) }?.let { add(it) }
-    quality?.takeIf { it.isNotBlank() }?.let { add(it) }
-    formatRating(rating)?.let { add("★ $it") }
-    val detail = listOfNotNull(genre?.takeIf { it.isNotBlank() }, duration?.takeIf { it.isNotBlank() }).joinToString(" · ")
-    if (detail.isNotBlank()) add(detail)
-}
+private fun year(date: String?): String? = date?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) }
+
+private fun firstGenre(genres: String?): String? = genres?.split(",", "/")?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
 private fun formatRating(raw: String?): String? {
     val num = raw?.trim()?.toDoubleOrNull() ?: return raw?.trim()?.takeIf { it.isNotBlank() }
     if (num <= 0.0) return null
-    return String.format(java.util.Locale.US, "%.1f", num)
+    return String.format(Locale.US, "%.1f", num)
 }
 
+/** "1 hr 12 min", or null for no time at all. */
+private fun hoursAndMinutes(minutes: Int): String? = when {
+    minutes <= 0 -> null
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60} hr"
+    else -> "${minutes / 60} hr ${minutes % 60} min"
+}
+
+private fun minutesLeft(progress: WatchProgress): String = "${hoursAndMinutes(progress.minutesLeft) ?: "1 min"} left"
+
+/** A source's "01:54:00" as hours and minutes. Anything else shows as the source wrote it. */
 private fun formatDuration(raw: String?): String? {
-    val s = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
-    val parts = s.split(":")
-    if (parts.size == 3) {
-        val h = parts[0].toIntOrNull() ?: return s
-        val m = parts[1].toIntOrNull() ?: return s
-        return when {
-            h > 0 && m > 0 -> "${h}h ${m.toString().padStart(2, '0')}m"
-            h > 0 -> "${h}h"
-            m > 0 -> "${m}m"
-            else -> null
-        }
-    }
-    return s
+    val text = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val parts = text.split(":").map { it.toIntOrNull() ?: return text }
+    return if (parts.size == 3) hoursAndMinutes(parts[0] * 60 + parts[1]) else text
 }
 
 private val YEAR_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
@@ -1623,8 +1036,8 @@ private fun detectQualityBadge(name: String, extension: String?): String? {
     }
 }
 
-/** Strips common IPTV prefix tags like `EN - ` or `[4K]` so hero display titles read cleanly. */
-private fun cleanDisplayTitle(name: String): String = name
+/** A title without the country prefix (`EN - `) or the year that IPTV sources put around it. */
+internal fun cleanDisplayTitle(name: String): String = name
     .replace(Regex("""^\s*(?:[A-Z]{2,3}\s*[-|:]\s*)"""), "")
     .replace(Regex("""\s*\((?:19|20)\d{2}\)\s*$"""), "")
     .trim()
