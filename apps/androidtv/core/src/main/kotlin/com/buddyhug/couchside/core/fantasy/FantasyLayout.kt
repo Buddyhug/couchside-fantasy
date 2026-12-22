@@ -49,8 +49,11 @@ object FantasyLayout {
 
     // The overlay: the panel floats on the right, the island's top/bottom edges,
     // and the Fantasy Guide strip along the bottom.
-    const val PANEL_WIDTH = 460f
-    const val PANEL_BOTTOM = 250f
+    const val PANEL_WIDTH = 560f
+    const val CHAT_WIDTH = 500f
+    /** Under the panel and Trash Talk: a margin, or room for the Fantasy Guide strip while it's open. */
+    const val PANEL_BOTTOM = 36f
+    const val PANEL_BOTTOM_WITH_GUIDE = 262f
     /** Island top margin when no top bar is showing, and when the top bar is visible. */
     const val ISLAND_TOP = 36f
     const val ISLAND_TOP_WITH_BAR = 96f
@@ -65,10 +68,12 @@ object FantasyLayout {
     }
 
     /** The panel over the picture, on the right. */
-    val overlayPanel = Box(WIDTH - MARGIN - PANEL_WIDTH, TOP, PANEL_WIDTH, HEIGHT - PANEL_BOTTOM - TOP)
+    fun overlayPanel(guideVisible: Boolean): Box = Box(WIDTH - MARGIN - PANEL_WIDTH, TOP, PANEL_WIDTH, panelHeight(guideVisible))
 
     /** Trash Talk over the picture, on the left. */
-    val overlayChat = Box(MARGIN, TOP, COLUMN, HEIGHT - PANEL_BOTTOM - TOP)
+    fun overlayChat(guideVisible: Boolean): Box = Box(MARGIN, TOP, CHAT_WIDTH, panelHeight(guideVisible))
+
+    private fun panelHeight(guideVisible: Boolean) = HEIGHT - TOP - if (guideVisible) PANEL_BOTTOM_WITH_GUIDE else PANEL_BOTTOM
 
     /** The island of [width] × [height] at [spot] over the picture. */
     fun island(

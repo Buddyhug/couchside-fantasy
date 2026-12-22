@@ -91,8 +91,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// The fantasy overlay's pieces, drawn as the mockup has them (design/mockup.html),
-// in its 1920 × 1080 units ([OverlayUnits]). Every view reads its colors from
+// The fantasy overlay's pieces, in the mockups' 1920 × 1080 units ([OverlayUnits]). Every view reads its colors from
 // [LocalFantasyColors], so the league's look changes colors only: nothing moves.
 // League, team and player names are shown as plain text.
 
@@ -120,20 +119,20 @@ data class FantasyColors(
 ) {
     companion object {
         val Standard = FantasyColors(
-            backdrop = Color(0xFF070A10),
-            panel = Color(0xD90E131D),
-            line = Color(0x1FFFFFFF),
-            text = Color(0xFFEEF2F7),
-            mute = Color(0xFF8A95A8),
-            dim = Color(0xFF5B6577),
+            backdrop = Color(0xFF1D2029),
+            panel = Color(0xEB262730),
+            line = Color(0x24FFFFFF),
+            text = Color(0xFFF5F5F8),
+            mute = Color(0xFFB6B8C4),
+            dim = Color(0xFF9A9DAA),
             accent = Color(0xFF3CF0A0),
             accent2 = Color(0xFF4AA8FF),
             hot = Color(0xFFFF4D6D),
             opp = Color(0xFFFF8FA3),
-            oppTrack = Color(0x59FF4D6D),
-            island = Color(0xE006080C),
+            oppTrack = Color(0x40FFFFFF),
+            island = Color(0xEB262730),
             islandEdge = Color(0x1FFFFFFF),
-            chip = Color(0x12FFFFFF),
+            chip = Color(0x1CFFFFFF),
             marks = false,
         )
 
@@ -164,6 +163,9 @@ class OverlayUnits(private val perUnit: Float) {
     fun dp(value: Float): Dp = (value * perUnit).dp
 
     fun sp(value: Float): TextUnit = (value * perUnit).sp
+
+    /** For a piece drawn larger than the first mockup had it, so it reads from the couch. */
+    fun times(scale: Float) = OverlayUnits(perUnit * scale)
 
     /** Design units from pixels on this screen. */
     fun fromPx(px: Int, density: Float): Float = px / density / perUnit
@@ -223,24 +225,23 @@ fun FantasyPanel(
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     val shape = RoundedCornerShape(u.dp(18f))
-    Column(modifier.clip(shape).background(c.panel).border(1.dp, c.line, shape)) {
-        Column(Modifier.padding(start = u.dp(20f), end = u.dp(20f), top = u.dp(16f), bottom = u.dp(12f))) {
+    Column(modifier.clip(shape).background(c.panel)) {
+        Column(Modifier.padding(start = u.dp(20f), end = u.dp(20f), top = u.dp(16f), bottom = u.dp(6f))) {
             if (state.teams.size > 1) TeamStrip(state)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    FantasyText.header(matchup).uppercase(Locale.US),
+                    matchup.leagueName.ifBlank { FantasyText.header(matchup) },
                     color = c.mute,
                     fontSize = u.sp(12f),
-                    letterSpacing = u.sp(0.8f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(syncLabel(state), color = syncColor(state, c), fontSize = u.sp(12f), letterSpacing = u.sp(0.8f), maxLines = 1)
+                val trouble = syncTrouble(state)
+                Text(trouble ?: "Week ${matchup.week}", color = if (trouble != null) c.hot else c.mute, fontSize = u.sp(12f), maxLines = 1)
             }
             Row(Modifier.padding(top = u.dp(10f)), verticalAlignment = Alignment.CenterVertically) {
                 Side(matchup.me.teamName, "😂 ", matchup.me.points, matchup.me.projectedFinal, c.accent, Alignment.Start, Modifier.weight(1f))
-                Text("VS", color = c.dim, fontSize = u.sp(12f), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = u.dp(8f)))
                 Side(matchup.opp.teamName, "💩 ", matchup.opp.points, matchup.opp.projectedFinal, c.text, Alignment.End, Modifier.weight(1f))
             }
             WinBar(matchup)
@@ -250,11 +251,9 @@ fun FantasyPanel(
                 RootingRadar.forGame(matchup, state.game(gameOnScreen))?.takeIf { it.isConflict }
             }
             if (rootingCall != null) RootingRadarBanner(rootingCall)
-            WinChanceToday(matchup)
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
         Row(Modifier.padding(horizontal = u.dp(14f), vertical = u.dp(10f)), horizontalArrangement = Arrangement.spacedBy(u.dp(6f))) {
-            listOf("My Lineup", "Opponent", "Live Feed").forEachIndexed { index, label ->
+            listOf("My lineup", "Opponent", "Live feed").forEachIndexed { index, label ->
                 val on = index == tab
                 Text(
                     label,
@@ -265,21 +264,22 @@ fun FantasyPanel(
                     maxLines = 1,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(u.dp(9f)))
-                        .background(if (on) c.chip.copy(alpha = 0.14f) else Color.Transparent)
+                        .clip(CircleShape)
+                        .background(if (on) c.text.copy(alpha = 0.24f) else c.chip)
                         .padding(vertical = u.dp(8f)),
                 )
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
         val liveRecap = remember(matchup, state.changes) { LiveRecap.of(matchup, state.changes) }
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = u.dp(10f)),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = u.dp(14f)),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = u.dp(10f)),
+            verticalArrangement = Arrangement.spacedBy(u.dp(4f)),
         ) {
             when (tab) {
                 2 -> {
+                    item(key = "feed:chance") { WinChanceToday(matchup) }
                     if (liveRecap != null) {
                         item(key = "feed:recap") { LiveRecapBox(liveRecap) }
                     }
@@ -287,7 +287,7 @@ fun FantasyPanel(
                     if (state.changes.isEmpty()) {
                         item(key = "feed:empty") {
                             Text(
-                                "Waiting for scoring plays…",
+                                "Nobody has scored yet.",
                                 color = c.dim,
                                 fontSize = u.sp(12f),
                                 modifier = Modifier.padding(horizontal = u.dp(10f), vertical = u.dp(10f)),
@@ -354,7 +354,7 @@ private fun TeamStrip(state: FantasyState) {
                             TeamSwitcher.provider(team).uppercase(Locale.US),
                             color = c.dim,
                             fontSize = u.sp(9.5f),
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             letterSpacing = u.sp(0.8f),
                             maxLines = 1,
                             modifier = Modifier.padding(start = u.dp(5f)),
@@ -377,10 +377,10 @@ private fun TeamStrip(state: FantasyState) {
                 }
                 if (unread > 0) {
                     Text(
-                        "💬 $unread",
+                        "$unread new",
                         color = Color(0xFF04101F),
                         fontSize = u.sp(10f),
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .clip(RoundedCornerShape(u.dp(10f)))
@@ -403,23 +403,14 @@ private fun TeamStrip(state: FantasyState) {
     }
 }
 
-private fun syncLabel(state: FantasyState): String = when {
-    state.problem != null -> state.problem?.let { "${it.provider} ● ${if (it.needsPairing) "Pair again" else "Problem"}" }.orEmpty()
+/** What's wrong with the scores, or null while they're coming in. */
+private fun syncTrouble(state: FantasyState): String? = when {
+    state.problem != null -> state.problem?.let { "${it.provider}: ${if (it.needsPairing) "pair again" else "problem"}" }
     state.link is BridgeLink.Retrying -> "Reconnecting…"
     state.link == BridgeLink.Connecting -> "Connecting…"
-    state.scoresDelayed != null -> "Scores ● Delayed"
-    else -> "${providerOf(state.following?.leagueId)} ● Synced"
-}.uppercase(Locale.US)
-
-private fun providerOf(leagueId: String?): String = when {
-    leagueId == null -> "Yahoo"
-    leagueId.startsWith("sleeper:") -> "Sleeper"
-    leagueId.startsWith("espn:") -> "ESPN"
-    else -> "Yahoo"
+    state.scoresDelayed != null -> "Scores delayed"
+    else -> null
 }
-
-private fun syncColor(state: FantasyState, c: FantasyColors): Color =
-    if (state.problem != null || state.link is BridgeLink.Retrying || state.scoresDelayed != null) c.hot else c.mute
 
 @Composable
 private fun Side(name: String, mark: String, points: Double, projected: Double, color: Color, align: Alignment.Horizontal, modifier: Modifier) {
@@ -428,14 +419,14 @@ private fun Side(name: String, mark: String, points: Double, projected: Double, 
     Column(modifier, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(u.dp(2f))) {
         Text(
             (if (c.marks) mark else "") + name,
-            color = c.mute,
+            color = c.text,
             fontSize = u.sp(14f),
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(FantasyText.points(points), color = color, fontSize = u.sp(40f), fontWeight = FontWeight.ExtraBold, maxLines = 1, lineHeight = u.sp(40f))
-        Text("Proj ${FantasyText.points(projected)}", color = c.dim, fontSize = u.sp(12f), maxLines = 1)
+        Text(FantasyText.points(points), color = color, fontSize = u.sp(34f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = u.sp(36f))
+        Text("Projected ${FantasyText.points(projected)}", color = c.mute, fontSize = u.sp(12f), maxLines = 1)
     }
 }
 
@@ -444,11 +435,11 @@ private fun WinBar(matchup: Matchup) {
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     Column(Modifier.padding(top = u.dp(12f))) {
-        Box(Modifier.fillMaxWidth().height(u.dp(8f)).clip(RoundedCornerShape(u.dp(5f))).background(c.oppTrack)) {
+        Box(Modifier.fillMaxWidth().height(u.dp(4f)).clip(CircleShape).background(c.oppTrack)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(matchup.winChance.coerceIn(0, 100) / 100f).background(c.accent))
         }
         Row(Modifier.padding(top = u.dp(6f))) {
-            Text("Win chance ${matchup.winChance}%", color = c.mute, fontSize = u.sp(12f), modifier = Modifier.weight(1f))
+            Text("${matchup.winChance}% to win", color = c.text, fontSize = u.sp(12f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text(FantasyText.progress(matchup.me), color = c.mute, fontSize = u.sp(12f))
         }
     }
@@ -470,12 +461,11 @@ private fun MondayRecapBox(recap: MondayRecap) {
             .padding(top = u.dp(12f))
             .clip(shape)
             .background(c.chip)
-            .border(1.dp, c.line, shape)
             .padding(horizontal = u.dp(12f), vertical = u.dp(10f)),
         verticalArrangement = Arrangement.spacedBy(u.dp(4f)),
     ) {
-        Text("MONDAY RECAP", color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.8f))
-        Text(recap.headline, color = tone, fontSize = u.sp(13.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Monday recap", color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.8f))
+        Text(recap.headline, color = tone, fontSize = u.sp(13.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         recap.mvp?.let {
             Text("MVP · ${it.name} (${FantasyText.points(it.points)})", color = c.text, fontSize = u.sp(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -504,13 +494,12 @@ private fun NeedBox(matchup: Matchup) {
             .padding(top = u.dp(12f))
             .fillMaxWidth()
             .clip(shape)
-            .background(c.chip.copy(alpha = 0.045f))
-            .border(1.dp, c.line, shape)
+            .background(c.chip)
             .padding(horizontal = u.dp(12f), vertical = u.dp(10f)),
     ) {
-        Text(FantasyText.need(matchup), color = c.text, fontSize = u.sp(14.5f), fontWeight = FontWeight.Bold, lineHeight = u.sp(20f))
+        Text(FantasyText.need(matchup), color = c.text, fontSize = u.sp(13f), fontWeight = FontWeight.Bold, lineHeight = u.sp(17f))
         FantasyText.pace(matchup)?.let {
-            Text(it, color = c.mute, fontSize = u.sp(12.5f), lineHeight = u.sp(18f), modifier = Modifier.padding(top = u.dp(2f)))
+            Text(it, color = c.mute, fontSize = u.sp(11.5f), lineHeight = u.sp(15f), modifier = Modifier.padding(top = u.dp(2f)))
         }
         FantasyText.needEquivalents(matchup)?.let {
             Text(it, color = c.accent2, fontSize = u.sp(11.5f), fontWeight = FontWeight.SemiBold, lineHeight = u.sp(16f), modifier = Modifier.padding(top = u.dp(4f)))
@@ -535,7 +524,7 @@ private fun RootingRadarBanner(call: RootingCall) {
             .border(1.dp, c.accent2.copy(alpha = 0.35f), shape)
             .padding(horizontal = u.dp(11f), vertical = u.dp(7f)),
     ) {
-        Text("ROOTING RADAR · CONFLICT ON SCREEN", color = c.accent2, fontSize = u.sp(9.5f), fontWeight = FontWeight.ExtraBold, letterSpacing = u.sp(0.7f))
+        Text("You both have players in this game", color = c.accent2, fontSize = u.sp(9.5f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.7f))
         Text(call.headline, color = c.text, fontSize = u.sp(12f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -551,12 +540,11 @@ private fun LiveRecapBox(recap: LiveRecap) {
             .padding(horizontal = u.dp(10f), vertical = u.dp(8f))
             .clip(shape)
             .background(c.chip)
-            .border(1.dp, c.line, shape)
             .padding(horizontal = u.dp(12f), vertical = u.dp(9f)),
         verticalArrangement = Arrangement.spacedBy(u.dp(4f)),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("WHAT YOU MISSED", color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.8f))
+            Text("What you missed", color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.8f))
             if (recap.leadChanges > 0) {
                 Text(
                     "${recap.leadChanges} lead change${if (recap.leadChanges == 1) "" else "s"}",
@@ -569,7 +557,7 @@ private fun LiveRecapBox(recap: LiveRecap) {
         recap.biggestSwing?.let { swing ->
             val sign = if (swing.deltaPct > 0) "+" else ""
             Text(
-                "Biggest swing: ${swing.reason} ($sign${swing.deltaPct}% → ${swing.toPct}%)",
+                "Biggest swing: ${swing.reason} ($sign${swing.deltaPct}%, to ${swing.toPct}%)",
                 color = if (swing.deltaPct > 0) c.accent else c.opp,
                 fontSize = u.sp(11.5f),
                 fontWeight = FontWeight.Bold,
@@ -579,7 +567,7 @@ private fun LiveRecapBox(recap: LiveRecap) {
         }
         recap.topPlays.take(2).forEach { play ->
             Text(
-                "${if (play.mine) "▲" else "▼"} ${play.name} ${FantasyText.delta(play.delta)}",
+                "${play.name} ${FantasyText.delta(play.delta)}",
                 color = if (play.mine) c.text else c.mute,
                 fontSize = u.sp(11.5f),
                 maxLines = 1,
@@ -618,7 +606,7 @@ private fun WinChanceToday(matchup: Matchup) {
     if (history.isEmpty()) return
     Column(Modifier.padding(top = u.dp(10f))) {
         Row {
-            Text("WIN CHANCE TODAY", color = c.mute, fontSize = u.sp(11f), letterSpacing = u.sp(0.5f), modifier = Modifier.weight(1f))
+            Text("Win chance today", color = c.mute, fontSize = u.sp(11f), letterSpacing = u.sp(0.5f), modifier = Modifier.weight(1f))
             Text("${history.last().value}%", color = c.text, fontSize = u.sp(12f), fontWeight = FontWeight.Bold)
         }
         // Drawn as the mockup's: 60 units tall, 0–100% between 4 units off the top and bottom.
@@ -664,62 +652,58 @@ private fun PlayerRow(player: FantasyPlayer, mine: Boolean, game: Game?, gameOnS
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     val here = Lineup.isOnScreen(player, gameOnScreen)
-    val shape = RoundedCornerShape(u.dp(12f))
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(if (here) c.accent.copy(alpha = 0.09f) else Color.Transparent),
+            .clip(RoundedCornerShape(u.dp(9f)))
+            .background(if (here) c.text.copy(alpha = 0.24f) else c.chip)
+            .padding(horizontal = u.dp(10f), vertical = u.dp(5f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(u.dp(3f)).height(u.dp(52f)).background(if (here) c.accent else Color.Transparent))
-        Row(Modifier.padding(start = u.dp(7f), end = u.dp(10f), top = u.dp(9f), bottom = u.dp(9f)), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                player.slot.ifBlank { player.pos },
-                color = c.mute,
-                fontSize = u.sp(11f),
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.width(u.dp(44f)).clip(RoundedCornerShape(u.dp(7f))).background(c.chip).padding(vertical = u.dp(5f)),
-            )
-            Spacer(Modifier.width(u.dp(10f)))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        player.name,
-                        color = c.text,
-                        fontSize = u.sp(14.5f),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Lineup.tag(player, mine, gameOnScreen)?.let {
-                        Spacer(Modifier.width(u.dp(7f)))
-                        TagChip(it)
-                    }
-                }
-                Row(Modifier.padding(top = u.dp(2f)), verticalAlignment = Alignment.CenterVertically) {
-                    StatusDot(Lineup.standing(player))
-                    Spacer(Modifier.width(u.dp(6f)))
-                    Text(
-                        FantasyText.playerLine(player, game, now, ZoneId.systemDefault()),
-                        color = c.mute,
-                        fontSize = u.sp(12f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        Text(
+            player.slot.ifBlank { player.pos },
+            color = c.mute,
+            fontSize = u.sp(11f),
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.width(u.dp(30f)),
+        )
+        Spacer(Modifier.width(u.dp(10f)))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    player.name,
+                    color = c.text,
+                    fontSize = u.sp(13.5f),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Lineup.tag(player, mine, gameOnScreen)?.let {
+                    Spacer(Modifier.width(u.dp(7f)))
+                    TagChip(it)
                 }
             }
-            Text(
-                FantasyText.points(player.points),
-                color = c.text,
-                fontSize = u.sp(17f),
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(start = u.dp(10f)),
-            )
+            Row(Modifier, verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(Lineup.standing(player))
+                Spacer(Modifier.width(u.dp(6f)))
+                Text(
+                    FantasyText.playerLine(player, game, now, ZoneId.systemDefault()),
+                    color = c.mute,
+                    fontSize = u.sp(11f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+        Text(
+            FantasyText.points(player.points),
+            color = c.text,
+            fontSize = u.sp(14f),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = u.dp(10f)),
+        )
     }
 }
 
@@ -728,15 +712,15 @@ private fun TagChip(tag: Tag) {
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     val (label, background, color) = when (tag) {
-        Tag.RedZone -> Triple("RED ZONE", c.hot, Color.White)
-        Tag.OnScreen -> Triple("ON SCREEN", c.accent, Color(0xFF04120B))
-        Tag.RootAgainst -> Triple("ROOT AGAINST", c.opp.copy(alpha = 0.18f), c.opp)
+        Tag.RedZone -> Triple("Red zone", c.hot, Color(0xFF1C0007))
+        Tag.OnScreen -> Triple("On screen", c.accent.copy(alpha = 0.18f), c.accent)
+        Tag.RootAgainst -> Triple("Root against", c.opp.copy(alpha = 0.18f), c.opp)
     }
     Text(
         label,
         color = color,
         fontSize = u.sp(10f),
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = u.sp(0.4f),
         maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(u.dp(5f))).background(background).padding(horizontal = u.dp(6f), vertical = u.dp(2f)),
@@ -750,10 +734,10 @@ private fun FeedRow(change: PointsChange) {
     val color = if (change.mine) c.accent else c.opp
     Row(Modifier.fillMaxWidth().padding(horizontal = u.dp(10f), vertical = u.dp(9f)), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (change.mine) "YOU" else "OPP",
+            if (change.mine) "You" else "Them",
             color = color,
             fontSize = u.sp(11f),
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.width(u.dp(44f)).clip(RoundedCornerShape(u.dp(7f))).background(c.chip).padding(vertical = u.dp(5f)),
         )
@@ -768,7 +752,7 @@ private fun FeedRow(change: PointsChange) {
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(FantasyText.delta(change.delta), color = color, fontSize = u.sp(17f), fontWeight = FontWeight.ExtraBold)
+            Text(FantasyText.delta(change.delta), color = color, fontSize = u.sp(17f), fontWeight = FontWeight.Bold)
             Text(feedTime.format(change.at.atZone(ZoneId.systemDefault())), color = c.dim, fontSize = u.sp(11f))
         }
     }
@@ -820,7 +804,7 @@ fun Island(
             .shadow(u.dp(18f), shape)
             .clip(shape)
             .background(c.island)
-            .border(if (moving || focused) 2.dp else 1.dp, if (moving || focused) c.accent else c.islandEdge, shape)
+            .border(if (moving || focused) 2.dp else 1.dp, if (moving || focused) Palette.cream else c.islandEdge, shape)
             .then(if (width != null) Modifier.width(width) else Modifier),
     ) {
         Row(
@@ -831,9 +815,9 @@ fun Island(
             StatusDot(if (state.link == BridgeLink.Live) Standing.Playing else Standing.Done, size = 9f)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u.dp(6f))) {
                 Mark("😂")
-                Text(FantasyText.points(matchup.me.points), color = c.accent, fontSize = u.sp(22f), fontWeight = FontWeight.ExtraBold)
+                Text(FantasyText.points(matchup.me.points), color = c.accent, fontSize = u.sp(22f), fontWeight = FontWeight.Bold)
                 Text("–", color = c.dim, fontSize = u.sp(18f), fontWeight = FontWeight.Bold)
-                Text(FantasyText.points(matchup.opp.points), color = c.opp, fontSize = u.sp(22f), fontWeight = FontWeight.ExtraBold)
+                Text(FantasyText.points(matchup.opp.points), color = c.opp, fontSize = u.sp(22f), fontWeight = FontWeight.Bold)
                 Mark("💩")
             }
             if (teamName != null) {
@@ -849,14 +833,14 @@ fun Island(
                 )
             } else if (focused) {
                 Text(
-                    "↑↓ TEAMS",
+                    "Up or down for teams",
                     color = c.accent,
                     fontSize = u.sp(11.5f),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.chip).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
                 )
             } else Text(
-                "${matchup.winChance}% WIN",
+                "${matchup.winChance}% to win",
                 color = c.mute,
                 fontSize = u.sp(11.5f),
                 fontWeight = FontWeight.Bold,
@@ -864,7 +848,7 @@ fun Island(
             )
             if (state.unreadChat > 0) {
                 Text(
-                    "💬 ${state.unreadChat}",
+                    "${state.unreadChat} new",
                     color = c.accent2,
                     fontSize = u.sp(11.5f),
                     fontWeight = FontWeight.Bold,
@@ -891,21 +875,21 @@ fun Island(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(u.dp(9f)),
                     ) {
-                        Text(player.slot, color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.ExtraBold, modifier = Modifier.width(u.dp(30f)))
+                        Text(player.slot, color = c.mute, fontSize = u.sp(10f), fontWeight = FontWeight.Bold, modifier = Modifier.width(u.dp(30f)))
                         StatusDot(Lineup.standing(player))
                         Text(player.name, color = c.text, fontSize = u.sp(13f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         state.game(player.gameId)?.let {
                             Text(FantasyText.clock(it, now, ZoneId.systemDefault()), color = c.dim, fontSize = u.sp(11f), maxLines = 1)
                         }
-                        Text(FantasyText.points(player.points), color = if (lit) c.accent else c.text, fontSize = u.sp(13f), fontWeight = FontWeight.ExtraBold)
+                        Text(FantasyText.points(player.points), color = if (lit) c.accent else c.text, fontSize = u.sp(13f), fontWeight = FontWeight.Bold)
                     }
                 }
                 Row(Modifier.padding(start = u.dp(6f), end = u.dp(6f), top = u.dp(6f))) {
                     Text("${matchup.me.yetToPlay - Lineup.playing(matchup.me).size} yet to play", color = c.dim, fontSize = u.sp(11f), modifier = Modifier.weight(1f))
                     Text(
                         when {
-                            moving && side -> "←/→ switch column · OK done"
-                            moving -> "Arrows move · OK done"
+                            moving && side -> "Left or right to switch sides, OK when done"
+                            moving -> "Arrows move it, OK when done"
                             else -> "Hold OK to move"
                         },
                         color = if (moving) c.accent else c.dim,
@@ -917,7 +901,7 @@ fun Island(
         }
         if (moving && !open) {
             Text(
-                "Arrows move me · OK when done",
+                "Arrows move it, OK when done",
                 color = c.accent,
                 fontSize = u.sp(11f),
                 modifier = Modifier.padding(start = u.dp(18f), end = u.dp(18f), bottom = u.dp(8f)),
@@ -933,7 +917,7 @@ fun ScoreBug(game: Game, mine: Int, theirs: Int, now: Instant, modifier: Modifie
     val u = LocalOverlayUnits.current
     val shape = RoundedCornerShape(u.dp(14f))
     Row(
-        modifier.height(u.dp(SCOREBUG_HEIGHT)).clip(shape).background(Color(0xD1080A0E)).border(1.dp, c.line, shape),
+        modifier.height(u.dp(SCOREBUG_HEIGHT)).clip(shape).background(c.island).border(1.dp, c.line, shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BugTeam(game.away.abbr, game.awayScoreText, game)
@@ -1001,7 +985,7 @@ fun AlertToast(alert: OverlayAlert, modifier: Modifier = Modifier) {
             alert.badge,
             color = badgeColor,
             fontSize = u.sp(22f),
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
         Column(Modifier.weight(1f, fill = false)) {
@@ -1015,7 +999,7 @@ fun AlertToast(alert: OverlayAlert, modifier: Modifier = Modifier) {
                 "OK · Watch",
                 color = Color.White,
                 fontSize = u.sp(12f),
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(u.dp(9f)))
@@ -1051,11 +1035,11 @@ fun FantasyGuideStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(u.dp(14f)),
         ) {
-            Text("Fantasy Guide", color = c.text, fontSize = u.sp(16f), fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("Fantasy Guide", color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.Bold, maxLines = 1)
             Text(
                 notice ?: "Ranked by your players · OK to tune · Back to close",
                 color = if (notice != null) c.hot else c.mute,
-                fontSize = u.sp(12.5f),
+                fontSize = u.sp(16f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1098,16 +1082,17 @@ fun FantasyGuideStrip(
 @Composable
 private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean, watchers: List<String>, now: Instant) {
     val c = LocalFantasyColors.current
-    val u = LocalOverlayUnits.current
+    val base = LocalOverlayUnits.current
+    val u = remember(base) { base.times(1.2f) }
     val shape = RoundedCornerShape(u.dp(14f))
     val borderColor = when {
-        focused -> c.accent
+        focused -> Palette.cream
         active -> c.accent.copy(alpha = 0.7f)
-        else -> c.line
+        else -> Color.Transparent
     }
     val borderWidth = if (focused) 2.dp else 1.dp
     val tint = when {
-        focused -> c.accent.copy(alpha = 0.16f)
+        focused -> c.text.copy(alpha = 0.12f)
         active -> c.accent.copy(alpha = 0.10f)
         else -> Color.Transparent
     }
@@ -1128,8 +1113,8 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
 
     Column(
         Modifier
-            .width(u.dp(290f))
-            .height(u.dp(166f))
+            .width(base.dp(340f))
+            .height(base.dp(166f))
             .clip(shape)
             .background(c.panel)
             .background(tint)
@@ -1164,7 +1149,7 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
             FantasyGuide.matchupLine(card.game),
             color = c.text,
             fontSize = u.sp(17f),
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1180,10 +1165,10 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
             )
             if (card.yours.isNotEmpty() && card.theirs.isNotEmpty()) {
                 Spacer(Modifier.width(u.dp(8f)))
-                Text("⚡ ${card.yours.size}v${card.theirs.size}", color = c.accent2, fontSize = u.sp(11.5f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("${card.yours.size} yours, ${card.theirs.size} theirs", color = c.accent2, fontSize = u.sp(11.5f), fontWeight = FontWeight.Bold, maxLines = 1)
             } else if (card.yours.isNotEmpty()) {
                 Spacer(Modifier.width(u.dp(8f)))
-                Text("${card.yours.size} yours", color = c.accent, fontSize = u.sp(12f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("${card.yours.size} yours", color = c.accent, fontSize = u.sp(12f), fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         Spacer(Modifier.height(u.dp(10f)))
@@ -1222,7 +1207,7 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
         if (watchers.isNotEmpty()) {
             Spacer(Modifier.height(u.dp(6f)))
             Text(
-                "👀 ${watchers.take(2).joinToString(", ")} watching",
+                "Watching: ${watchers.take(2).joinToString(", ")}",
                 color = c.accent2,
                 fontSize = u.sp(10.5f),
                 maxLines = 1,
@@ -1265,8 +1250,7 @@ fun ChatPanel(
         modifier
             .shadow(u.dp(24f), shape)
             .clip(shape)
-            .background(c.panel)
-            .border(1.dp, c.line, shape),
+            .background(c.panel),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = u.dp(16f), vertical = u.dp(14f)),
@@ -1274,7 +1258,7 @@ fun ChatPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
-                Text("Trash Talk", color = c.text, fontSize = u.sp(16f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("Trash Talk", color = c.text, fontSize = u.sp(16f), fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
                     if (spoilerShield && myDelaySec > 0) "Spoiler shield · ${myDelaySec}s delay" else "Spoiler shield off",
                     color = c.mute,
@@ -1299,7 +1283,7 @@ fun ChatPanel(
                 for (uPresence in others.take(2)) {
                     val delta = SpoilerShield.presenceDelta(myDelaySec, uPresence.delaySec)
                     val label = listOfNotNull(
-                        "👀 ${uPresence.teamName.ifBlank { uPresence.name }}",
+                        "${uPresence.teamName.ifBlank { uPresence.name }}",
                         uPresence.channelLabel,
                         delta,
                     ).joinToString(" · ")
@@ -1376,7 +1360,7 @@ fun ChatPanel(
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
         Column(Modifier.fillMaxWidth().padding(horizontal = u.dp(12f), vertical = u.dp(10f))) {
-            Text("←/→ pick · OK send", color = c.dim, fontSize = u.sp(10.5f), modifier = Modifier.padding(bottom = u.dp(6f)))
+            Text("Left and right to pick, OK to send", color = c.dim, fontSize = u.sp(10.5f), modifier = Modifier.padding(bottom = u.dp(6f)))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(u.dp(6f))) {
                 itemsIndexed(QUICK_TAUNTS) { index, (rawLabel, kind) ->
                     val label = if (kind == "gloat") (if (c.marks) "Chuckle 😂" else "Gloat 🔥") else rawLabel
@@ -1384,14 +1368,13 @@ fun ChatPanel(
                     val chipShape = RoundedCornerShape(u.dp(9f))
                     Text(
                         label,
-                        color = if (focused) Color(0xFF04120B) else c.text,
+                        color = if (focused) Palette.ink else c.text,
                         fontSize = u.sp(11.5f),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         modifier = Modifier
                             .clip(chipShape)
-                            .background(if (focused) c.accent else c.chip)
-                            .border(if (focused) 1.5.dp else 1.dp, if (focused) c.accent else c.line, chipShape)
+                            .background(if (focused) Palette.cream else c.chip)
                             .padding(horizontal = u.dp(10f), vertical = u.dp(6f)),
                     )
                 }
@@ -1437,7 +1420,7 @@ fun FantasyTopBar(number: String?, name: String, leagueName: String?, now: Insta
                         leagueName.uppercase(Locale.US),
                         color = c.text,
                         fontSize = u.sp(14f),
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         lineHeight = u.sp(15f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1445,7 +1428,7 @@ fun FantasyTopBar(number: String?, name: String, leagueName: String?, now: Insta
                 } else {
                     Box(Modifier.size(u.dp(12f)).clip(CircleShape).background(c.accent))
                     Spacer(Modifier.width(u.dp(10f)))
-                    Text("COUCHSIDE", color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.ExtraBold, letterSpacing = u.sp(0.5f), maxLines = 1)
+                    Text("COUCHSIDE", color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.5f), maxLines = 1)
                 }
             }
             Spacer(Modifier.width(u.dp(14f)))

@@ -1,15 +1,12 @@
 package com.buddyhug.couchside.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,20 +35,18 @@ fun GameSheetOverlay(sheet: GameSheet, title: String, modifier: Modifier = Modif
                 .padding(36.dp)
                 .width(520.dp)
                 .clip(shape)
-                .background(Color(0xF2080A0E))
-                .border(1.dp, Palette.line, shape)
+                .background(Color(0xF0262730))
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(title.uppercase(), color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            Text(sheet.scoreLine, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text(title, color = Palette.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(sheet.scoreLine, color = Palette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(sheet.statusLine, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 sheet.situation?.let { Text(it, color = Palette.mute, fontSize = 15.sp) }
             }
             sheet.lineText?.let { Text(it, color = Palette.mute, fontSize = 13.sp) }
-            Spacer(Modifier.height(4.dp))
-            Text("KEY PLAYS", color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            SectionHeader("Key plays")
             if (sheet.plays.isEmpty()) {
                 Text("Nothing big yet. Scores, red-zone trips and turnovers show here.", color = Palette.dim, fontSize = 13.sp)
             }
@@ -60,7 +55,7 @@ fun GameSheetOverlay(sheet: GameSheet, title: String, modifier: Modifier = Modif
                     Text(play.badge, fontSize = 14.sp)
                     Text(
                         play.text,
-                        color = Color.White,
+                        color = Palette.text,
                         fontSize = 14.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -81,14 +76,13 @@ fun GameSheetOverlay(sheet: GameSheet, title: String, modifier: Modifier = Modif
                 }
             }
             if (sheet.players.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Text("YOUR MATCHUP IN THIS GAME", color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                SectionHeader("Your matchup in this game")
                 sheet.players.forEach { p ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (p.mine) "●" else "○", color = if (p.mine) Palette.accent else Palette.hot, fontSize = 12.sp)
+                        Text(if (p.mine) "Yours" else "Theirs", color = if (p.mine) Palette.accent else Palette.mute, fontSize = 12.sp, modifier = Modifier.width(44.dp))
                         Text(
                             "${p.name} · ${p.pos}" + (p.line?.let { " · $it" } ?: ""),
-                            color = Color.White,
+                            color = Palette.text,
                             fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -98,7 +92,6 @@ fun GameSheetOverlay(sheet: GameSheet, title: String, modifier: Modifier = Modif
                     }
                 }
             }
-            Text("Back closes", color = Palette.dim, fontSize = 11.sp)
         }
     }
 }

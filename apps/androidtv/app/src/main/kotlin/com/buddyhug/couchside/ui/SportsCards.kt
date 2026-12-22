@@ -72,7 +72,7 @@ internal fun TeamCrest(team: SportsTeam, size: Dp, modifier: Modifier = Modifier
                 letters,
                 color = if (own != null && own.luminance() > 0.5f) INK else Color.White,
                 fontSize = (size.value * if (letters.length <= 2) 0.38f else if (letters.length == 3) 0.31f else 0.25f).sp,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
         }
@@ -126,7 +126,7 @@ internal fun SportsGameCard(
                     text,
                     color = if (card.isLive) Color(0xFF1C0007) else Palette.text,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -142,7 +142,7 @@ internal fun SportsGameCard(
             if (picked) {
                 Text(
                     "✓",
-                    color = INK, fontSize = 14.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
+                    color = INK, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.TopEnd).padding(9.dp).size(22.dp).clip(CircleShape).background(Palette.accent),
                 )
             }
@@ -193,9 +193,9 @@ private fun CardMiddle(card: GameCard) {
     // Three-digit scores still fit between the logos.
     val size = if (maxOf(away, home) > 99) 23.sp else 29.sp
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("$away", color = if (away >= home) Palette.text else SOFT, fontSize = size, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text("$away", color = if (away >= home) Palette.text else SOFT, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
         Box(Modifier.size(width = 7.dp, height = 3.dp).background(Color.White.copy(alpha = 0.5f), CircleShape))
-        Text("$home", color = if (home >= away) Palette.text else SOFT, fontSize = size, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text("$home", color = if (home >= away) Palette.text else SOFT, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

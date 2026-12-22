@@ -1,23 +1,22 @@
 package com.buddyhug.couchside.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -31,20 +30,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyPage
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
+import com.buddyhug.couchside.core.fantasy.FantasyTeam
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
@@ -52,13 +49,14 @@ import com.buddyhug.couchside.core.fantasy.LiveRecap
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.MondayRecap
 import com.buddyhug.couchside.core.fantasy.PlayerState
+import com.buddyhug.couchside.core.fantasy.StandingRow
 import com.buddyhug.couchside.core.fantasy.StarterLine
 import com.buddyhug.couchside.core.fantasy.StarterTag
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 /** The League row's tiles (mockup's Fantasy page): each opens its section under the row. */
 private enum class LeagueTile { STANDINGS, AROUND, RECAPS, CHAT, ROSTERS, SCOREBOARD }
@@ -143,6 +141,12 @@ fun FantasyHubScreen(
         }
     }
 
+    val list = rememberLazyListState()
+    // A section opens under the League row, which is often at the bottom of the screen: bring the row to the top.
+    LaunchedEffect(section) {
+        if (section != null) list.animateScrollToItem(1 + (if (notice != null) 1 else 0) + (if (matchup != null) 1 else 0))
+    }
+
     fun toggle(tile: LeagueTile) {
         section = if (section == tile) null else tile
     }
@@ -152,24 +156,33 @@ fun FantasyHubScreen(
             .fillMaxSize(),
     ) {
         LazyColumn(
+            state = list,
             modifier = Modifier.fillMaxSize().padding(top = 86.dp),
             contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item("hero") {
-                FantasyHeroScoreboard(
-                    matchup = matchup,
-                    margin = page.margin,
-                    link = state.link,
-                    paired = fantasy.paired,
-                    activeTeam = activeTeam,
-                    commishCount = fantasy.commissionerPosts.size,
-                    onOpenCommish = { navigator.push(Screen.CommissionerRoom) },
-                    onOpenThemes = { navigator.push(Screen.NflThemes) },
-                    onOpenLeagues = { navigator.push(Screen.Leagues) },
-                    onOpenPair = { onOpenFantasySettings() },
-                    onOpenSettings = onOpenFantasySettings,
-                )
+            if (matchup != null) {
+                item("hero") { MatchupHero(matchup, page.margin, state.link, onClick = { navigator.push(Screen.Leagues) }) }
+            } else {
+                item("no-matchup") {
+                    HubGlassCard {
+                        Text(if (fantasy.paired) "Waiting for your matchup" else "Pair this TV with your league", color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (fantasy.paired) "It shows up here as soon as your bridge sends it. If it doesn't, try switching leagues, or check that the bridge is running."
+                            else "Once it's paired, your score, the games that matter now, your starters and what's still to play show up here.",
+                            color = Palette.mute,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                        )
+                        Box(Modifier.padding(top = 8.dp)) {
+                            if (fantasy.paired) {
+                                PillButton("Switch leagues", { navigator.push(Screen.Leagues) }, primary = true)
+                            } else {
+                                PillButton("Pair this TV", onOpenFantasySettings, primary = true)
+                            }
+                        }
+                    }
+                }
             }
 
             notice?.let { text ->
@@ -178,40 +191,26 @@ fun FantasyHubScreen(
                 }
             }
 
-            if (matchup == null) {
-                item("no-matchup") {
-                    HubGlassCard {
-                        Text("No matchup loaded yet", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (fantasy.paired) "Waiting for your bridge to send this week's matchup. If your league doesn't load, switch leagues above or check the bridge with npm run check."
-                            else "Pair this TV with your bridge in Fantasy Settings, then pick the team to follow.",
-                            color = Palette.mute,
-                            fontSize = 14.sp,
-                        )
-                        Text(
-                            "Once it loads, this page shows the games that matter now with Watch and Multiview, your starters, heads-up alerts and what's still to play.",
-                            color = Palette.mute,
-                            fontSize = 13.sp,
-                        )
-                    }
-                }
-            } else {
+            if (matchup != null) {
                 item("matchup-now") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         // Games that matter now
                         HubColumn(
                             title = "Games that matter now",
-                            modifier = Modifier.weight(1.2f),
+                            modifier = Modifier.weight(1.1f),
                             action = page.focus.count { it.matches.isNotEmpty() }.takeIf { it >= 2 }?.let { n ->
                                 "Multiview these $n" to { multiview(page.focus.filter { it.matches.isNotEmpty() }) }
                             },
                         ) {
                             if (page.focus.isEmpty()) {
-                                Text("None of this matchup's players are on the field right now.", color = Palette.mute, fontSize = 13.sp)
+                                HubGlassCard {
+                                    Text("None of this matchup's players are on the field right now.", color = Palette.mute, fontSize = 13.sp, lineHeight = 18.sp)
+                                }
                             }
                             page.focus.forEach { card ->
-                                FocusGameCard(card, zone, onWatch = { tuneGame(card.game.id) })
+                                FocusGameCard(card, onWatch = { tuneGame(card.game.id) })
                             }
+                            PillButton("All games", onOpenSports)
                         }
                         // Your starters
                         HubColumn(title = "Your starters", modifier = Modifier.weight(1f)) {
@@ -225,40 +224,32 @@ fun FantasyHubScreen(
                             }
                         }
                         // Heads up + Still to play
-                        Column(Modifier.weight(0.9f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (page.headsUp.isNotEmpty()) {
                                 HubColumn(title = "Heads up") {
                                     page.headsUp.forEach { alert ->
-                                        Column(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Palette.hot.copy(alpha = 0.14f))
-                                                .padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Text(alert.title, color = Palette.hot, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                            Text(alert.body, color = Color(0xFFD8E1EE), fontSize = 12.sp)
+                                        HubGlassCard {
+                                            Text(alert.title, color = Palette.text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+                                            Text(alert.body, color = Palette.mute, fontSize = 12.sp, lineHeight = 16.sp)
                                         }
                                     }
                                 }
                             }
                             HubColumn(title = "Still to play") {
-                                if (page.stillToPlay.isEmpty()) {
-                                    Text("Every game with this matchup's players has started.", color = Palette.mute, fontSize = 13.sp)
-                                }
-                                page.stillToPlay.forEach { row ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                HubGlassCard {
+                                    if (page.stillToPlay.isEmpty()) {
+                                        Text("Every game with this matchup's players has started.", color = Palette.mute, fontSize = 13.sp, lineHeight = 18.sp)
+                                    }
+                                    page.stillToPlay.forEach { row ->
                                         Text(
-                                            "${row.time} · ${row.card.game.away.abbr} @ ${row.card.game.home.abbr}",
-                                            color = Color.White,
+                                            "${row.time} · ${row.card.game.away.abbr} at ${row.card.game.home.abbr}",
+                                            color = Palette.text,
                                             fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.Bold,
                                         )
                                         Text(row.who, color = Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
-                                ActionButton("All games in Sports", onOpenSports)
                             }
                         }
                     }
@@ -267,9 +258,9 @@ fun FantasyHubScreen(
 
             item("league-row") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("League", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    SectionHeader("League")
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item("t-standings") {
@@ -312,6 +303,17 @@ fun FantasyHubScreen(
                                 navigator.push(Screen.CommissionerRoom)
                             }
                         }
+                        if (fantasy.paired) {
+                            item("t-leagues") {
+                                LeagueTileCard("Switch leagues", "Pick the team to follow", selected = false) { navigator.push(Screen.Leagues) }
+                            }
+                        }
+                        item("t-themes") {
+                            LeagueTileCard("Team colors", activeTeam.fullName, selected = false) { navigator.push(Screen.NflThemes) }
+                        }
+                        item("t-settings") {
+                            LeagueTileCard("Fantasy settings", "Overlay, alerts, chat", selected = false, onClick = onOpenFantasySettings)
+                        }
                     }
                 }
             }
@@ -330,7 +332,7 @@ fun FantasyHubScreen(
                         if (mondayRecap != null) {
                             item("monday-recap") {
                                 HubGlassCard {
-                                    Text("📋 MONDAY RECAP · ${mondayRecap.headline}", color = Palette.gold, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(mondayRecap.headline, color = Palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     val summaryParts = buildList {
                                         mondayRecap.mvp?.let { add("MVP: ${it.name} (${FantasyText.points(it.points)})") }
                                         mondayRecap.dud?.let { add("Dud: ${it.name} (${FantasyText.points(it.points)})") }
@@ -339,23 +341,23 @@ fun FantasyHubScreen(
                                         }
                                     }
                                     if (summaryParts.isNotEmpty()) {
-                                        Text(summaryParts.joinToString("  ·  "), color = Color(0xFFD8E1EE), fontSize = 13.sp)
+                                        Text(summaryParts.joinToString("  ·  "), color = Palette.mute, fontSize = 13.sp)
                                     }
                                 }
                             }
                         } else if (liveRecap != null) {
                             item("live-recap") {
                                 HubGlassCard {
-                                    Text("⚡ LIVE RECAP", color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("So far", color = Palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     val swingText = liveRecap.biggestSwing?.let {
                                         val sign = if (it.deltaPct > 0) "+" else ""
-                                        "Biggest swing: ${it.reason} ($sign${it.deltaPct}% → ${it.toPct}%)"
+                                        "Biggest swing: ${it.reason} ($sign${it.deltaPct}%, to ${it.toPct}%)"
                                     }
                                     val meta = listOfNotNull(
                                         if (liveRecap.leadChanges > 0) "${liveRecap.leadChanges} lead change${if (liveRecap.leadChanges == 1) "" else "s"}" else null,
                                         swingText,
                                     ).joinToString("  ·  ")
-                                    if (meta.isNotEmpty()) Text(meta, color = Color(0xFFD8E1EE), fontSize = 13.sp)
+                                    if (meta.isNotEmpty()) Text(meta, color = Palette.mute, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -375,31 +377,25 @@ fun FantasyHubScreen(
                             ) {
                                 RosterViewMode.entries.forEach { mode ->
                                     val label = when (mode) {
-                                        RosterViewMode.HEAD_TO_HEAD -> "⚔ You vs Opp"
+                                        RosterViewMode.HEAD_TO_HEAD -> "Side by side"
                                         RosterViewMode.MY_TEAM -> "${matchup.me.teamName} (${FantasyText.points(matchup.me.points)})"
                                         RosterViewMode.OPPONENT -> "${matchup.opp.teamName} (${FantasyText.points(matchup.opp.points)})"
                                     }
-                                    HubToggleChip(
-                                        label = label,
-                                        selected = rosterMode == mode,
-                                        onClick = { rosterMode = mode },
-                                    )
+                                    PillButton(label, { rosterMode = mode }, selected = rosterMode == mode)
                                 }
                             }
                         }
                         if (rosterMode == RosterViewMode.HEAD_TO_HEAD) {
                             val pairsCount = maxOf(matchup.me.starters.size, matchup.opp.starters.size)
                             item("h2h-header") {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(matchup.me.teamName.uppercase(), color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text("POSITION MATCHUP", color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    Text(matchup.opp.teamName.uppercase(), color = Palette.hot, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    SectionHeader(matchup.me.teamName)
+                                    SectionHeader(matchup.opp.teamName)
                                 }
                             }
                             items(pairsCount, key = { "h2h:$it" }) { idx ->
                                 val myP = matchup.me.starters.getOrNull(idx)
                                 val oppP = matchup.opp.starters.getOrNull(idx)
-                                val slot = myP?.slot ?: oppP?.slot ?: ""
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -416,12 +412,6 @@ fun FantasyHubScreen(
                                             )
                                         }
                                     }
-                                    Text(
-                                        slot,
-                                        color = Palette.mute,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
                                     Box(Modifier.weight(1f)) {
                                         if (oppP != null) {
                                             HubPlayerRow(
@@ -439,7 +429,7 @@ fun FantasyHubScreen(
                             val showOpp = rosterMode == RosterViewMode.OPPONENT
                             val team = if (showOpp) matchup.opp else matchup.me
                             item("starters-header") {
-                                Text("Starters", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                SectionHeader("Starters")
                             }
                             items(team.starters, key = { "st:${team.teamId}:${it.id}" }) { player ->
                                 val game = state.game(player.gameId)
@@ -454,7 +444,7 @@ fun FantasyHubScreen(
                             }
                             if (team.bench.isNotEmpty()) {
                                 item("bench-header") {
-                                    Text("Bench & IR", color = Palette.mute, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    SectionHeader("Bench and IR")
                                 }
                                 items(team.bench, key = { "bn:${team.teamId}:${it.id}" }) { player ->
                                     val game = state.game(player.gameId)
@@ -476,7 +466,7 @@ fun FantasyHubScreen(
                     if (standingsData == null || standingsData.standings.isEmpty()) {
                         item("no-standings") {
                             HubGlassCard {
-                                Text("Loading league standings…", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Loading league standings…", color = Palette.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Connect your Fantasy Bridge to view standings and weekly league matchups.", color = Palette.mute, fontSize = 14.sp)
                             }
                         }
@@ -487,18 +477,13 @@ fun FantasyHubScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text(
-                                    "🏆 ${standingsData.leagueName.ifBlank { "League" }} Standings (Top ${standingsData.playoffTeams} make playoffs)",
-                                    color = Color.White,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                SectionHeader("${standingsData.leagueName.ifBlank { "League" }} standings · top ${standingsData.playoffTeams} make the playoffs")
                                 if (standingsData.isDemo) {
                                     Text(
                                         "DEMO",
                                         color = Palette.gold,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
                                             .background(Palette.gold.copy(alpha = 0.16f))
@@ -510,78 +495,9 @@ fun FantasyHubScreen(
                         items(standingsData.standings, key = { "strow:${it.teamId}" }) { row ->
                             val isCutLine = row.rank == standingsData.playoffTeams
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Surface(
-                                    onClick = {},
-                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-                                    scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
-                                    colors = ClickableSurfaceDefaults.colors(
-                                        containerColor = Palette.panel.copy(alpha = 0.86f),
-                                        focusedContainerColor = Palette.panelFocused,
-                                        contentColor = Palette.text,
-                                        focusedContentColor = Color.White,
-                                    ),
-                                    border = ClickableSurfaceDefaults.border(
-                                        border = Border(
-                                            BorderStroke(
-                                                1.dp,
-                                                if (row.playoffSeed) Palette.accent.copy(alpha = 0.4f) else Color(0x1EFFFFFF),
-                                            ),
-                                        ),
-                                        focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
-                                    ),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .background(if (row.playoffSeed) Palette.accent else Color(0x2EFFFFFF)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                "${row.rank}",
-                                                color = if (row.playoffSeed) Color.Black else Color.White,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                            )
-                                        }
-                                        Column(Modifier.weight(1f)) {
-                                            Text(row.teamName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(
-                                                "PF ${FantasyText.points(row.pointsFor)} · PA ${FantasyText.points(row.pointsAgainst)}",
-                                                color = Palette.mute,
-                                                fontSize = 12.sp,
-                                            )
-                                        }
-                                        if (row.streak.isNotBlank()) {
-                                            Text(
-                                                row.streak,
-                                                color = if (row.streak.startsWith("W")) Palette.accent else Palette.hot,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                        }
-                                        Text(
-                                            if (row.ties > 0) "${row.wins}-${row.losses}-${row.ties}" else "${row.wins}-${row.losses}",
-                                            color = Color.White,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                        )
-                                    }
-                                }
+                                StandingLine(row, mine = row == myStanding)
                                 if (isCutLine && row.rank < standingsData.standings.size) {
-                                    Text(
-                                        "— PLAYOFF CUT LINE —",
-                                        color = Palette.gold,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        modifier = Modifier.padding(start = 12.dp, top = 2.dp),
-                                    )
+                                    SectionHeader("Below here misses the playoffs")
                                 }
                             }
                         }
@@ -595,7 +511,7 @@ fun FantasyHubScreen(
                         }
                     } else {
                             item("league-matchups-hdr") {
-                                Text("Week ${standingsData.week} Around the League", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                SectionHeader("Around the league · week ${standingsData.week}")
                             }
                             val mRows = standingsData.matchups.chunked(2)
                             items(mRows.size, key = { "lm:$it" }) { idx ->
@@ -605,12 +521,12 @@ fun FantasyHubScreen(
                                         Box(Modifier.weight(1f)) {
                                             HubGlassCard {
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(m.homeTeam, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text(FantasyText.points(m.homePoints), color = Palette.accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                                    Text(m.homeTeam, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(FantasyText.points(m.homePoints), color = if (m.homePoints >= m.awayPoints) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                                 }
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(m.awayTeam, color = Color(0xFFC8D2E2), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text(FantasyText.points(m.awayPoints), color = Palette.hot, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                                    Text(m.awayTeam, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(FantasyText.points(m.awayPoints), color = if (m.awayPoints >= m.homePoints) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                         }
@@ -635,7 +551,7 @@ fun FantasyHubScreen(
                     if (games.isEmpty()) {
                         item("no-games") {
                             HubGlassCard {
-                                Text("No NFL games in snapshot yet", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("No NFL games in snapshot yet", color = Palette.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Games appear here automatically when your Fantasy Bridge connects.", color = Palette.mute, fontSize = 14.sp)
                             }
                         }
@@ -672,12 +588,8 @@ fun FantasyHubScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("🏛️ Commissioner's Room", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            HubToggleChip(
-                                label = "Open Full Room →",
-                                selected = false,
-                                onClick = { navigator.push(Screen.CommissionerRoom) },
-                            )
+                            SectionHeader("Commissioner's Room")
+                            PillButton("Open the room", { navigator.push(Screen.CommissionerRoom) })
                         }
                     }
                     val topPosts = fantasy.commissionerPosts.take(3)
@@ -694,7 +606,7 @@ fun FantasyHubScreen(
                     }
 
                     item("live-feed-header") {
-                        Text("⚡ Live Scoring & League Chat", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        SectionHeader("Scoring and league chat")
                     }
                     val recentChanges = state.changes.take(8)
                     val recentChat = state.chat.takeLast(6).reversed()
@@ -714,13 +626,13 @@ fun FantasyHubScreen(
                                 ) {
                                     Text(
                                         "${chg.name} (${chg.pos} · ${chg.nflTeam})",
-                                        color = Color.White,
+                                        color = Palette.text,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     val sign = if (chg.delta >= 0) "+" else ""
                                     Text(
-                                        "$sign${FantasyText.points(chg.delta)} pts  →  ${FantasyText.points(chg.points)}",
+                                        "$sign${FantasyText.points(chg.delta)} to ${FantasyText.points(chg.points)}",
                                         color = if (chg.mine) Palette.accent else Palette.hot,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
@@ -731,8 +643,8 @@ fun FantasyHubScreen(
                         items(recentChat, key = { "chat:${it.id}" }) { msg ->
                             HubGlassCard {
                                 Text(
-                                    "💬 ${msg.userName}: ${msg.text}",
-                                    color = Color(0xFFDCE5F2),
+                                    "${msg.userName}: ${msg.text}",
+                                    color = Palette.text,
                                     fontSize = 14.sp,
                                 )
                             }
@@ -745,180 +657,74 @@ fun FantasyHubScreen(
 }
 
 
+/** The matchup on top of the page. OK switches leagues; being a button also lets the remote come back up to it. */
 @Composable
-private fun FantasyHeroScoreboard(
-    matchup: Matchup?,
-    margin: String?,
-    link: BridgeLink,
-    paired: Boolean,
-    activeTeam: NflTeamTheme,
-    commishCount: Int,
-    onOpenCommish: () -> Unit,
-    onOpenThemes: () -> Unit,
-    onOpenLeagues: () -> Unit,
-    onOpenPair: () -> Unit,
-    onOpenSettings: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        Palette.accent.copy(alpha = 0.22f),
-                        Color(0xD90E1420),
-                        Palette.accent2.copy(alpha = 0.16f),
-                    ),
-                ),
-            )
-            .padding(24.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val liveColor = when (link) {
-                        BridgeLink.Live -> Palette.accent
-                        BridgeLink.Connecting -> Palette.gold
-                        else -> Palette.mute
-                    }
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(liveColor))
-                    Text(
-                        matchup?.let { "${it.leagueName.ifBlank { "Fantasy League" }} · Week ${it.week}" }
-                            ?: "Couchside Fantasy Hub",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+private fun MatchupHero(matchup: Matchup, margin: String?, link: BridgeLink, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(), grow = 1.01f) { focused ->
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    "Theme: ${activeTeam.fullName}",
-                    color = Palette.accent,
+                    listOfNotNull(
+                        matchup.leagueName.ifBlank { "Your league" },
+                        "Week ${matchup.week}",
+                        "Not connected to the bridge".takeIf { link != BridgeLink.Live },
+                        "OK to switch leagues".takeIf { focused },
+                    ).joinToString(" · "),
+                    color = RowInk.mute,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
                 )
+                Text(listOfNotNull(margin, "${matchup.winChance}% to win").joinToString(" · "), color = RowInk.mute, fontSize = 12.sp)
             }
-
-            if (matchup != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(matchup.me.teamName, color = Palette.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(FantasyText.points(matchup.me.points), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(
-                            "Proj ${FantasyText.points(matchup.me.projectedFinal)} · ${matchup.me.yetToPlay} left",
-                            color = Palette.mute,
-                            fontSize = 13.sp,
-                        )
-                    }
-                    Text("VS", color = Palette.dim, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 20.dp))
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(matchup.opp.teamName, color = Palette.hot, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(FantasyText.points(matchup.opp.points), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(
-                            "Proj ${FantasyText.points(matchup.opp.projectedFinal)} · ${matchup.opp.yetToPlay} left",
-                            color = Palette.mute,
-                            fontSize = 13.sp,
-                        )
-                    }
-                }
-
-                // The bridge's win chance (0–100), as in the mockup's header.
-                val myShare = (matchup.winChance / 100f).coerceIn(0.04f, 0.96f)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Win chance ${matchup.winChance}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    if (margin != null) {
-                        Text(margin, color = if (matchup.me.points >= matchup.opp.points) Palette.accent else Palette.hot, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x33FFFFFF)),
-                ) {
-                    Box(Modifier.fillMaxHeight().weight(myShare).background(Palette.accent))
-                    Box(Modifier.fillMaxHeight().weight(1f - myShare).background(Palette.hot))
-                }
-            } else {
-                Text(
-                    if (paired) "Connected to your bridge — matchup will appear as soon as the snapshot arrives."
-                    else "Pair your Fantasy Bridge to unlock live matchups, rosters, NFL scoreboards, and Commissioner updates.",
-                    color = Color(0xFFD0DAE8),
-                    fontSize = 15.sp,
-                )
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                HeroSide(matchup.me, RowInk.accent, Alignment.Start, Modifier.weight(1f))
+                HeroFact("Projected", "${FantasyText.points(matchup.me.projectedFinal)} – ${FantasyText.points(matchup.opp.projectedFinal)}")
+                Spacer(Modifier.width(28.dp))
+                HeroFact("Left to play", "${matchup.me.yetToPlay} – ${matchup.opp.yetToPlay}")
+                HeroSide(matchup.opp, RowInk.text, Alignment.End, Modifier.weight(1f))
             }
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                item("qa-commish") {
-                    HubToggleChip(
-                        label = if (commishCount > 0) "🏛️ Commissioner's Room ($commishCount)" else "🏛️ Commissioner's Room",
-                        selected = false,
-                        onClick = onOpenCommish,
-                    )
-                }
-                item("qa-settings") {
-                    HubToggleChip(label = "⚙ Fantasy Settings", selected = false, onClick = onOpenSettings)
-                }
-                item("qa-themes") {
-                    HubToggleChip(
-                        label = "🎨 NFL Team Themes",
-                        selected = false,
-                        onClick = onOpenThemes,
-                    )
-                }
-                if (paired) {
-                    item("qa-leagues") {
-                        HubToggleChip(label = "🏆 Switch League", selected = false, onClick = onOpenLeagues)
-                    }
-                } else {
-                    item("qa-pair") {
-                        HubToggleChip(label = "🔗 Pair TV", selected = true, onClick = onOpenPair)
-                    }
-                }
-            }
+            ProgressBar(matchup.winChance / 100f, Modifier.fillMaxWidth().padding(top = 6.dp))
         }
     }
 }
 
 @Composable
-private fun HubToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.04f, pressedScale = 0.98f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Palette.accent else Color(0xB3141B29),
-            focusedContainerColor = Color.White,
-            contentColor = if (selected) Color.Black else Color.White,
-            focusedContentColor = Color.Black,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x2EFFFFFF))),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
-        ),
-    ) {
-        Text(
-            label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
-        )
+private fun HeroSide(team: FantasyTeam, color: Color, side: Alignment.Horizontal, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = side) {
+        Text(team.teamName, color = RowInk.text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(FantasyText.points(team.points), color = color, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun HeroFact(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = RowInk.mute, fontSize = 12.sp, lineHeight = 16.sp)
+        Text(value, color = RowInk.text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** A team in the standings. OK does nothing, but the remote can move down the list. */
+@Composable
+private fun StandingLine(row: StandingRow, mine: Boolean) {
+    FocusSurface(onClick = {}, modifier = Modifier.fillMaxWidth(), color = if (mine) Palette.selected else Palette.card) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("${row.rank}", color = if (row.playoffSeed) RowInk.accent else RowInk.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
+            Column(Modifier.weight(1f)) {
+                Text(row.teamName, color = RowInk.text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${FantasyText.points(row.pointsFor)} for, ${FantasyText.points(row.pointsAgainst)} against", color = RowInk.mute, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+            if (row.streak.isNotBlank()) Text(row.streak, color = RowInk.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (row.ties > 0) "${row.wins}–${row.losses}–${row.ties}" else "${row.wins}–${row.losses}",
+                color = RowInk.text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 
@@ -927,10 +733,10 @@ private fun HubGlassCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Palette.panel.copy(alpha = 0.85f))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(Palette.card)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         content()
     }
@@ -944,90 +750,44 @@ private fun HubPlayerRow(
     canWatch: Boolean,
     onWatch: () -> Unit,
 ) {
-    val dotColor = when (player.state) {
-        PlayerState.RedZone -> Palette.hot
-        PlayerState.Live -> Palette.accent
-        PlayerState.Pre -> Palette.accent2
-        else -> Palette.dim
-    }
-    Surface(
+    val note = listOfNotNull(
+        "Red zone".takeIf { player.state == PlayerState.RedZone },
+        player.injuryStatus?.ifBlank { null },
+        player.line?.ifBlank { null },
+        game?.let {
+            "${it.away.abbr} ${it.awayScoreText} at ${it.home.abbr} ${it.homeScoreText}" +
+                if (it.isOn && !it.clock.isNullOrBlank()) ", Q${it.quarter ?: 1} ${it.clock}" else ""
+        },
+        "OK to watch".takeIf { canWatch },
+    ).joinToString(" · ")
+    PlayerLine(
+        slot = player.slot.ifBlank { player.pos },
+        name = player.name,
+        note = note,
+        points = FantasyText.points(player.points),
+        hot = player.state == PlayerState.RedZone,
+        mine = mine,
         onClick = { if (canWatch) onWatch() },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.015f, pressedScale = 0.99f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Palette.panel.copy(alpha = 0.86f),
-            focusedContainerColor = Palette.panelFocused,
-            contentColor = Palette.text,
-            focusedContentColor = Color.White,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                BorderStroke(
-                    1.dp,
-                    if (player.state == PlayerState.RedZone) Palette.hot.copy(alpha = 0.6f) else Color(0x1EFFFFFF),
-                ),
-            ),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    )
+}
+
+/** A player as a row: their slot, name, how it's going, and points. The note is red in the red zone. */
+@Composable
+private fun PlayerLine(slot: String, name: String, note: String, points: String, hot: Boolean, mine: Boolean, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(9.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(46.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0x24FFFFFF))
-                    .padding(vertical = 5.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(player.slot.ifBlank { player.pos }, color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(player.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(player.nflTeam, color = Palette.mute, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    if (player.state == PlayerState.RedZone) {
-                        Text("RED ZONE", color = Palette.hot, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    if (!player.injuryStatus.isNullOrBlank()) {
-                        Text(player.injuryStatus!!, color = Palette.gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                val sub = buildString {
-                    if (!player.line.isNullOrBlank()) append(player.line)
-                    if (game != null) {
-                        if (isNotEmpty()) append(" · ")
-                        append("${game.away.abbr} ${game.awayScoreText} @ ${game.home.abbr} ${game.homeScoreText}")
-                        if (game.isOn && !game.clock.isNullOrBlank()) append(" (Q${game.quarter ?: 1} ${game.clock})")
-                    }
-                }
-                if (sub.isNotEmpty()) {
-                    Text(sub, color = Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(slot, color = RowInk.mute, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(32.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, color = RowInk.text, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (note.isNotEmpty()) {
+                    Text(note, color = if (hot) RowInk.hot else RowInk.mute, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (canWatch) {
-                Text(
-                    "▶ Watch",
-                    color = Palette.accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Palette.accent.copy(alpha = 0.16f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-            Text(
-                FantasyText.points(player.points),
-                color = if (mine) Palette.accent else Palette.hot,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
+            Text(points, color = if (mine) RowInk.text else RowInk.mute, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1041,70 +801,65 @@ private fun HubGameCard(
     showLines: Boolean,
     onWatch: () -> Unit,
 ) {
-    Surface(
-        onClick = { if (canWatch) onWatch() },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.02f, pressedScale = 0.99f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Palette.panel.copy(alpha = 0.88f),
-            focusedContainerColor = Palette.panelFocused,
-            contentColor = Palette.text,
-            focusedContentColor = Color.White,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                BorderStroke(
-                    1.dp,
-                    if (game.redZone) Palette.hot.copy(alpha = 0.7f) else Color(0x20FFFFFF),
-                ),
-            ),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    when {
-                        game.redZone -> "🔴 RED ZONE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
-                        game.status == GameStatus.Live -> "● LIVE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
-                        game.status == GameStatus.Half -> "HALFTIME"
-                        game.status == GameStatus.Final -> "FINAL"
-                        else -> "UPCOMING"
-                    },
-                    color = if (game.redZone) Palette.hot else if (game.isOn) Palette.accent else Palette.mute,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (canWatch) {
-                    Text("▶ Watch", color = Palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("${game.away.abbr}  ${game.awayScoreText}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("@", color = Palette.dim, fontSize = 14.sp)
-                Text("${game.homeScoreText}  ${game.home.abbr}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            }
-            if (showLines) {
-                FantasyText.lineText(game)?.let { Text(it, color = Palette.mute, fontSize = 12.sp) }
-            }
-            if (myStarters > 0 || oppStarters > 0) {
-                Text(
-                    buildString {
-                        if (myStarters > 0) append("$myStarters yours")
-                        if (myStarters > 0 && oppStarters > 0) append(" · ")
-                        if (oppStarters > 0) append("$oppStarters opp")
-                    },
-                    color = Palette.accent2,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
+    FocusSurface(onClick = { if (canWatch) onWatch() }, modifier = Modifier.fillMaxWidth()) {
+        GameLine(
+            game,
+            note = listOfNotNull(
+                stakes(myStarters, oppStarters),
+                FantasyText.lineText(game).takeIf { showLines },
+                "OK to watch".takeIf { canWatch },
+            ).joinToString(" · "),
+        )
     }
 }
 
-/** A titled panel on the Fantasy page, with an optional button at the right of its title. */
+private fun stakes(mine: Int, theirs: Int): String? =
+    listOfNotNull("$mine yours".takeIf { mine > 0 }, "$theirs theirs".takeIf { theirs > 0 }).joinToString(", ").ifEmpty { null }
+
+/** A game as a row: a badge for each team, the score, and the clock with [note] under it. */
+@Composable
+private fun GameLine(game: Game, note: String) {
+    val zone = remember { ZoneId.systemDefault() }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        TeamBadge(game.away.abbr)
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (game.status == GameStatus.Pre) "${game.away.abbr} at ${game.home.abbr}" else "${game.away.abbr} ${game.awayScoreText}, ${game.home.abbr} ${game.homeScoreText}",
+                color = RowInk.text,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                listOfNotNull("Red zone".takeIf { game.redZone }, FantasyText.clock(game, Instant.now(), zone).ifBlank { null }, note.ifEmpty { null }).joinToString(" · "),
+                color = if (game.redZone) RowInk.hot else RowInk.mute,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TeamBadge(game.home.abbr)
+    }
+}
+
+/** An NFL team's letters on its color. */
+@Composable
+private fun TeamBadge(abbr: String) {
+    Box(
+        Modifier.size(27.dp).clip(CircleShape).background(lerp(NflTeamThemes.byCode(abbr).primary, Palette.background, 0.45f)).border(1.dp, Color(0xB3FFFFFF), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(abbr, color = Color.White, fontSize = if (abbr.length > 2) 9.sp else 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** A titled column on the Fantasy page, with an optional button at its foot. */
 @Composable
 private fun HubColumn(
     title: String,
@@ -1112,99 +867,79 @@ private fun HubColumn(
     action: Pair<String, () -> Unit>? = null,
     content: @Composable () -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Palette.panel.copy(alpha = 0.85f))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            action?.let { (label, onClick) -> ActionButton(label, onClick, primary = true) }
-        }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionHeader(title)
         content()
+        action?.let { (label, onClick) -> PillButton(label, onClick) }
     }
 }
 
 /** One of the games that matter now: score, clock, red zone, Watch on its best channel, and the players in it. */
 @Composable
-private fun FocusGameCard(card: FantasyGuideCard, zone: ZoneId, onWatch: () -> Unit) {
-    val game = card.game
+private fun FocusGameCard(card: FantasyGuideCard, onWatch: () -> Unit) {
     val best = card.bestMatch
-    FocusSurface(
-        onClick = { if (best != null) onWatch() },
-        modifier = Modifier.fillMaxWidth(),
-        color = if (game.redZone) Palette.hot.copy(alpha = 0.12f) else Palette.card,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    FocusSurface(onClick = { if (best != null) onWatch() }, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            GameLine(card.game, note = stakes(card.mine.size, card.opp.size).orEmpty())
+            Column(Modifier.padding(start = 47.dp, end = 12.dp, bottom = 9.dp)) {
+                val mine = card.mine.take(4)
+                val theirs = card.opp.take(2)
+                mine.forEach { GamePlayerLine(it, opponent = false) }
+                theirs.forEach { GamePlayerLine(it, opponent = true) }
+                val more = card.mine.size + card.opp.size - mine.size - theirs.size
+                if (more > 0) Text("and $more more", color = RowInk.mute, fontSize = 12.5.sp, lineHeight = 17.sp)
                 Text(
-                    "${game.away.abbr} ${game.awayScoreText} @ ${game.home.abbr} ${game.homeScoreText}",
-                    color = RowInk.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(FantasyText.clock(game, Instant.now(), zone), color = RowInk.mute, fontSize = 12.sp)
-                if (game.redZone) Text("RED ZONE", color = RowInk.hot, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.weight(1f))
-                Text(
-                    if (best != null) "▶ Watch · ${best.channelName}" else "No channel",
+                    if (best != null) "Watch on ${best.channelName}" else "Not on your channels",
                     color = if (best != null) RowInk.accent else RowInk.dim,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(150.dp),
+                    modifier = Modifier.padding(top = 5.dp),
                 )
             }
-            card.mine.forEach { GamePlayerLine(it, opponent = false) }
-            card.opp.forEach { GamePlayerLine(it, opponent = true) }
         }
     }
 }
 
 @Composable
 private fun GamePlayerLine(player: FantasyPlayer, opponent: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (opponent) Text("OPP", color = RowInk.hot, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-        Text(player.slot.ifBlank { player.pos }, color = RowInk.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
-        Text(player.name, color = RowInk.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(FantasyText.points(player.points), color = if (opponent) RowInk.hot else RowInk.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (opponent) "Theirs: ${player.name}" else player.name,
+            color = if (opponent) RowInk.mute else RowInk.text,
+            fontSize = 12.5.sp,
+            lineHeight = 17.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(FantasyText.points(player.points), color = if (opponent) RowInk.mute else RowInk.text, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
     }
 }
 
-/** A row of "Your starters": slot, name, LIVE / FINAL / kickoff / OUT, points. OK watches a game that's on. */
+/** A row of "Your starters". OK watches a game that's on. */
 @Composable
 private fun StarterRow(line: StarterLine, canWatch: Boolean, onWatch: () -> Unit) {
     val player = line.player
-    FocusSurface(onClick = { if (canWatch) onWatch() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
-        val tagColor = when (line.tag) {
-            StarterTag.RedZone, StarterTag.Out -> RowInk.hot
-            StarterTag.Live, StarterTag.Half -> RowInk.accent
-            StarterTag.Later -> RowInk.accent2
-            StarterTag.Bye -> RowInk.gold
-            else -> RowInk.dim
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(player.slot.ifBlank { player.pos }, color = RowInk.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(38.dp))
-            Text(player.name, color = RowInk.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (line.label.isNotEmpty()) {
-                Text(line.label, color = tagColor, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            Text(
-                if (line.tag == StarterTag.Later || line.tag == StarterTag.None) "–" else FantasyText.points(player.points),
-                color = RowInk.accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.width(44.dp),
-            )
-        }
+    val tag = when (line.tag) {
+        StarterTag.Live -> "Live"
+        StarterTag.RedZone -> "Red zone"
+        StarterTag.Half -> "Halftime"
+        StarterTag.Final -> "Final"
+        StarterTag.Out -> "Out"
+        StarterTag.Bye -> "On bye"
+        StarterTag.Later, StarterTag.None -> line.label.ifEmpty { null }
     }
+    PlayerLine(
+        slot = player.slot.ifBlank { player.pos },
+        name = player.name,
+        note = listOfNotNull(tag, player.line?.ifBlank { null }).joinToString(" · "),
+        points = if (line.tag == StarterTag.Later || line.tag == StarterTag.None) "–" else FantasyText.points(player.points),
+        hot = line.tag == StarterTag.RedZone || line.tag == StarterTag.Out,
+        mine = true,
+        onClick = { if (canWatch) onWatch() },
+    )
 }
 
 /** A tile in the League row. [selected] while its section is open under the row. */
@@ -1212,12 +947,12 @@ private fun StarterRow(line: StarterLine, canWatch: Boolean, onWatch: () -> Unit
 private fun LeagueTileCard(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.width(220.dp),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.width(164.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (selected) Palette.selected else Palette.card,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = RowInk.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = RowInk.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, color = if (selected) RowInk.accent else RowInk.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
