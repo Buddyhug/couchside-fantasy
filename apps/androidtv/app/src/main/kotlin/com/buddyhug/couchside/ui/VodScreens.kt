@@ -248,7 +248,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         if (shown.size > 1) {
             item("categories") {
                 TileShelf("Categories", shown.withIndex().toList(), { categoryKey(it.value.id) }, focus, spacing = 10.dp) { (index, item), modifier ->
-                    CategoryTile(item.name, index, shelves[item.id]?.firstOrNull { it.imageUrl != null }?.imageUrl, modifier) {
+                    CategoryTile(item.label, index, shelves[item.id]?.firstOrNull { it.imageUrl != null }?.imageUrl, modifier) {
                         navigator.push(Screen.Browse(source.id, kind, item.id))
                     }
                 }
@@ -263,7 +263,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
             } else if (posters.isNotEmpty()) {
                 item("shelf:${category.id}") {
                     TileShelf(
-                        category.name,
+                        category.label,
                         posters.take(SHELF_LENGTH),
                         { posterKey(category.id, it) },
                         focus,
@@ -368,7 +368,7 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
         ) {
             items(categories, key = { it.id }) { category ->
                 Pill(
-                    category.name,
+                    category.label,
                     onClick = { screen.categoryId.value = category.id },
                     Modifier.remembersFocus(focus, categoryKey(category.id)),
                     selected = category.id == categoryId,

@@ -75,7 +75,16 @@ data class XtreamCategory(
     val id: String,
     val name: String,
 ) {
+    /**
+     * The name to show: without the marks providers put in front of it ("| Our Movie Of The Week",
+     * "★ Top 100"), so a name that wraps lines up under its first word.
+     */
+    val label: String
+        get() = name.replace(LEADING_MARKS, "").ifBlank { name.trim() }
+
     companion object {
+        private val LEADING_MARKS = Regex("""^[^\p{L}\p{N}]+""")
+
         /** Null for a category without an id. */
         internal fun fromJson(json: JsonObject): XtreamCategory? {
             val id = json.lenientString("category_id") ?: return null
