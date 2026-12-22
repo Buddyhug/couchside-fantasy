@@ -43,6 +43,8 @@ data class SportsTeam(
     val record: String? = null,
     /** Six hex digits, no #. */
     val color: String? = null,
+    /** An https link to its logo on ESPN's picture host. Null from an older bridge. */
+    val logo: String? = null,
     /** Points in each period so far, first to last. */
     val periods: List<Int> = emptyList(),
 )

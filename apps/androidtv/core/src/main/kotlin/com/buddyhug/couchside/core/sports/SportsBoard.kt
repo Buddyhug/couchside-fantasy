@@ -21,9 +21,11 @@ data class SportsRow(
     val theirs: List<GuidePlayer> = emptyList(),
     /** Its channels on the bridge's sources, best first. */
     val channels: List<ChannelMatch> = emptyList(),
-    /** A team followed on this TV plays in it. */
-    val followed: Boolean = false,
+    /** The teams followed on this TV that play in it. */
+    val followedTeams: List<SportsTeam> = emptyList(),
 ) {
+    val followed: Boolean get() = followedTeams.isNotEmpty()
+
     /** A key unique across leagues, for lists and focus. */
     val key: String get() = "${game.league}:${game.id}"
 
@@ -109,10 +111,10 @@ object SportsBoard {
                         yours = card?.yours.orEmpty(),
                         theirs = card?.theirs.orEmpty(),
                         channels = card?.matches?.takeIf { it.isNotEmpty() } ?: nflByGame[game.id].orEmpty(),
-                        followed = SportsFollows.has(game, followed),
+                        followedTeams = SportsFollows.teams(game, followed),
                     )
                 } else {
-                    SportsRow(game, league.label, channels = byGame[game.id].orEmpty(), followed = SportsFollows.has(game, followed))
+                    SportsRow(game, league.label, channels = byGame[game.id].orEmpty(), followedTeams = SportsFollows.teams(game, followed))
                 }
             }
         }

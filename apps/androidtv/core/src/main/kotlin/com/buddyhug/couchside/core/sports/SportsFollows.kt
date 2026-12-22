@@ -18,6 +18,10 @@ object SportsFollows {
 
     fun has(game: SportsGame, teams: Set<String>): Boolean = teams.isNotEmpty() && keys(game).any { it in teams }
 
+    /** The teams in [game] that are among [teams]. */
+    fun teams(game: SportsGame, teams: Set<String>): List<SportsTeam> =
+        if (teams.isEmpty()) emptyList() else listOf(game.away, game.home).filter { key(game.league, it.abbr) in teams }
+
     fun toggle(teams: Set<String>, key: String): Set<String> = if (key in teams) teams - key else teams + key
 
     /** NFL codes ("KC"), as spoiler mode and kickoff reminders keep them, as keys here. */
