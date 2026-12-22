@@ -84,6 +84,8 @@ fun FocusSurface(
     shape: Shape = RoundedCornerShape(12.dp),
     color: Color = Palette.card,
     focusedColor: Color = Palette.cream,
+    /** False when what's inside shows the focus itself. */
+    ring: Boolean = true,
     onFocused: (() -> Unit)? = null,
     /** Holding OK down, which opens a row's menu, as on other TV apps. */
     onLongClick: (() -> Unit)? = null,
@@ -96,7 +98,7 @@ fun FocusSurface(
 ) {
     var focused by remember { mutableStateOf(false) }
     val cream = focusedColor == Palette.cream
-    val focusedBorder = if (cream) Border.None else Border(BorderStroke(3.dp, Palette.cream), shape = shape)
+    val focusedBorder = if (cream || !ring) Border.None else Border(BorderStroke(3.dp, Palette.cream), shape = shape)
     val focusedInk = if (cream) Palette.ink else Palette.text
     val scope = rememberCoroutineScope()
     val latestClick by rememberUpdatedState(onClick)
