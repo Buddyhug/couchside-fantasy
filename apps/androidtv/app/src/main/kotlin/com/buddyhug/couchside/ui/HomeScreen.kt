@@ -72,6 +72,7 @@ private const val TAB_FANTASY = "tab:fantasy"
 private const val TAB_SPORTS = "tab:sports"
 private const val TAB_SEARCH = "tab:search"
 private const val TAB_SOURCES = "tab:sources"
+private val TAB_KEYS = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_SPORTS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES)
 
 /** Live TV, Sources and Fantasy, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -132,8 +133,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         // Content layer: Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
         if (isFullBleed) {
             when (tab) {
-                MOVIES -> MoviesTab(model, navigator)
-                SHOWS -> ShowsTab(model, navigator)
+                MOVIES -> VodTab(VodKind.MOVIES, model, navigator, focus, TAB_KEYS, TAB_MOVIES)
+                SHOWS -> VodTab(VodKind.SHOWS, model, navigator, focus, TAB_KEYS, TAB_SHOWS)
                 SPORTS -> SportsScreen(
                     model,
                     fantasy,
@@ -162,15 +163,15 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         navigator,
                         http,
                         focus,
-                        tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_SPORTS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
+                        tabKeys = TAB_KEYS,
                         fallbackKey = TAB_LIVE,
                     )
                 }
             }
         }
 
-        // Movies and Shows scroll behind the bar, so it gets a shade to read on. Settings doesn't scroll.
-        if (isFullBleed && tab != SOURCES) {
+        // Sports and Fantasy scroll behind the bar, so it gets a shade to read on.
+        if (tab == SPORTS || tab == FANTASY) {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -220,7 +221,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     }
 }
 
-private const val SEARCH_ICON = "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"
+internal const val SEARCH_ICON = "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"
 private const val TV_ICON = "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 20.5h8"
 
 /** Couchside's mark, a TV with the live dot, and a greeting to [name], or the app's name until there's one. */

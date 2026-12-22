@@ -702,6 +702,11 @@ class AppModel(
     suspend fun vodCategories(source: SourceConfig): List<XtreamCategory> =
         vodCatCache[source.id] ?: xtreamClient(source).vodCategories().also { vodCatCache[source.id] = it }
 
+    /** The movie categories already loaded, to show at once on the way back from a movie. */
+    fun cachedVodCategories(source: SourceConfig): List<XtreamCategory>? = vodCatCache[source.id]
+
+    fun cachedVodStreams(source: SourceConfig, categoryId: String): List<XtreamVodStream>? = vodListCache[source.id to categoryId]
+
     suspend fun vodStreams(source: SourceConfig, categoryId: String): List<XtreamVodStream> =
         vodListCache[source.id to categoryId] ?: xtreamClient(source).vodStreams(categoryId).also { vodListCache[source.id to categoryId] = it }
 
@@ -721,6 +726,10 @@ class AppModel(
 
     suspend fun seriesCategories(source: SourceConfig): List<XtreamCategory> =
         seriesCatCache[source.id] ?: xtreamClient(source).seriesCategories().also { seriesCatCache[source.id] = it }
+
+    fun cachedSeriesCategories(source: SourceConfig): List<XtreamCategory>? = seriesCatCache[source.id]
+
+    fun cachedSeries(source: SourceConfig, categoryId: String): List<XtreamSeries>? = seriesListCache[source.id to categoryId]
 
     suspend fun series(source: SourceConfig, categoryId: String): List<XtreamSeries> =
         seriesListCache[source.id to categoryId] ?: xtreamClient(source).series(categoryId).also { seriesListCache[source.id to categoryId] = it }

@@ -1,17 +1,17 @@
 package com.buddyhug.couchside.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,13 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
@@ -209,30 +208,6 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val loading = sources.filter { !lists.containsKey(it.id) && !problems.containsKey(it.id) }
     val several = sources.size > 1
 
-    val keys = remember(rows, problems.isEmpty()) {
-        buildSet {
-            add(SEARCH_FIELD)
-            if (problems.isNotEmpty()) add(RETRY)
-            rows.forEach { add(it.key) }
-        }
-    }
-    FocusFallback(
-        focus,
-        keys,
-        fallback = rows.firstOrNull()?.key ?: if (problems.isEmpty()) SEARCH_FIELD else RETRY,
-        settled = query.isEmpty() || (upToDate && loading.isEmpty()),
-    )
-
-    // Back from a channel played from here: bring it into view, so it can take focus.
-    LaunchedEffect(rows) {
-        val index = rows.indexOfFirst { it.key == focus.key }
-        if (index < 0) return@LaunchedEffect
-        withFrameNanos { }
-        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-            listState.scrollToItem(maxOf(0, index - 2))
-        }
-    }
-
     val movieMatches: List<Pair<SourceConfig, XtreamVodStream>> = remember(query, sources, vodVersion) {
         if (query.length < 2) emptyList()
         else sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
@@ -251,6 +226,34 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 .map { src to it }
         }
     }
+    val titleKeys = remember(movieMatches, showMatches) {
+        movieMatches.map { (src, movie) -> foundMovie(src, movie).key } + showMatches.map { (src, show) -> foundShow(src, show).key }
+    }
+    val keys = remember(rows, titleKeys, problems.isEmpty()) {
+        buildSet {
+            add(SEARCH_FIELD)
+            if (problems.isNotEmpty()) add(RETRY)
+            rows.forEach { add(it.key) }
+            addAll(titleKeys)
+        }
+    }
+    FocusFallback(
+        focus,
+        keys,
+        fallback = rows.firstOrNull()?.key ?: titleKeys.firstOrNull() ?: if (problems.isEmpty()) SEARCH_FIELD else RETRY,
+        settled = query.isEmpty() || (upToDate && loading.isEmpty()),
+    )
+
+    // Back from a channel played from here: bring it into view, so it can take focus.
+    LaunchedEffect(rows) {
+        val index = rows.indexOfFirst { it.key == focus.key }
+        if (index < 0) return@LaunchedEffect
+        withFrameNanos { }
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            listState.scrollToItem(maxOf(0, index - 2))
+        }
+    }
+
     var actorMatches by remember { mutableStateOf<List<ActorSummary>>(emptyList()) }
     LaunchedEffect(query, scopeFilter) {
         if (query.length < 2 || (scopeFilter != SearchScope.ALL && scopeFilter != SearchScope.ACTORS)) {
@@ -279,39 +282,16 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
         (showActors && actorMatches.isNotEmpty()) ||
         (showFantasy && fantasyMatches.isNotEmpty())
 
-    Box(
-        Modifier
-            .fillMaxSize(),
-    ) {
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
-        ScreenTitle("Search", subtitle = "Live TV · Movies · Shows · Actors · Fantasy")
-        Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FieldRow(
-                "Search Live TV, Movies, Shows, Actors & Fantasy",
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SearchField(
                 query,
                 onClick = { navigator.push(Screen.EnterText(searchEntry(screen))) },
                 modifier = Modifier.remembersFocus(focus, SEARCH_FIELD),
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchScope.entries, key = { it.name }) { sc ->
-                    val selected = scopeFilter == sc
-                    Surface(
-                        onClick = { scopeFilter = sc },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (selected) Palette.accent else Color(0x99121826),
-                            focusedContainerColor = Color.White,
-                            contentColor = if (selected) Color.Black else Color.White,
-                            focusedContentColor = Color.Black,
-                        ),
-                    ) {
-                        Text(
-                            sc.label,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        )
-                    }
+                    Pill(sc.label, onClick = { scopeFilter = sc }, selected = scopeFilter == sc)
                 }
             }
             playProblem?.let { ProblemText(it) }
@@ -338,86 +318,94 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                     problems.isEmpty() -> Message("Nothing matches “$query”.")
                     problems.size < sources.size -> Message("Nothing matches “$query” in your other sources.")
                 }
-                else -> {
-                    val total = (if (showLive) current?.total ?: rows.size else 0) +
-                        (if (showMovies) movieMatches.size else 0) +
-                        (if (showShows) showMatches.size else 0) +
-                        (if (showActors) actorMatches.size else 0) +
-                        (if (showFantasy) fantasyMatches.size else 0)
-                    SectionHeader(if (total == 1) "1 match" else "$total matches")
-                }
             }
         }
-        if (hasAnyResults) {
-            val numbered = remember(rows) { rows.any { it is Found.Channel && it.channel.number != null } }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.widthIn(max = 900.dp),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 27.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (showActors && actorMatches.isNotEmpty()) {
-                    item(key = "hdr:actors") { SectionHeader("🎭 Actors (${actorMatches.size})") }
-                    item(key = "row:actors") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(actorMatches, key = { "act:${it.name.lowercase()}" }) { actor ->
-                                ActorPortraitCard(
-                                    actor = actor,
-                                    onClick = { navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId)) },
-                                )
+        // Titles, people and players on the left and channels on the right, or one of them over the whole width.
+        val showsTitles = (showMovies && movieMatches.isNotEmpty()) || (showShows && showMatches.isNotEmpty()) ||
+            (showActors && actorMatches.isNotEmpty()) || (showFantasy && fantasyMatches.isNotEmpty())
+        val showsChannels = showLive && rows.isNotEmpty()
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+            if (showsTitles) {
+                LazyColumn(
+                    modifier = Modifier.weight(if (showsChannels) 0.45f else 1f),
+                    contentPadding = PaddingValues(top = 14.dp, bottom = 27.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val titles = (if (showMovies) movieMatches.map { (src, movie) -> foundMovie(src, movie) } else emptyList()) +
+                        (if (showShows) showMatches.map { (src, show) -> foundShow(src, show) } else emptyList())
+                    if (titles.isNotEmpty()) {
+                        item(key = "hdr:titles") {
+                            ShelfLabel(
+                                when {
+                                    !showShows || showMatches.isEmpty() -> "Movies"
+                                    !showMovies || movieMatches.isEmpty() -> "Shows"
+                                    else -> "Movies and shows"
+                                },
+                            )
+                        }
+                        item(key = "row:titles") {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                items(titles, key = { it.key }) { found ->
+                                    PosterTile(found.title, found.imageUrl, Modifier.remembersFocus(focus, found.key)) {
+                                        navigator.push(found.screen)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-                if (showFantasy && fantasyMatches.isNotEmpty()) {
-                    item(key = "hdr:fantasy") { SectionHeader("🏈 Fantasy Players (${fantasyMatches.size})") }
-                    items(fantasyMatches, key = { (mine, p) -> "fp:$mine:${p.id}" }) { (mine, p) ->
-                        val canWatch = p.gameId != null && fantasyState.matchesFor(p.gameId!!).isNotEmpty()
-                        ListRow(
-                            "${p.name} (${p.pos} · ${p.nflTeam})",
-                            onClick = {
-                                val gId = p.gameId ?: return@ListRow
-                                val match = fantasyState.matchesFor(gId).firstOrNull() ?: return@ListRow
-                                uiScope.launch {
-                                    val (src, ch) = model.resolveMatch(match) ?: return@launch
-                                    navigator.push(Screen.Player(src.id, listOf(ch), 0, onChannel = {}))
+                    if (showActors && actorMatches.isNotEmpty()) {
+                        item(key = "hdr:actors") { ShelfLabel("Actors") }
+                        item(key = "row:actors") {
+                            LazyRow(
+                                contentPadding = PaddingValues(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(actorMatches, key = { "act:${it.name.lowercase()}" }) { actor ->
+                                    ActorPortraitCard(
+                                        actor,
+                                        onClick = { navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId)) },
+                                    )
                                 }
-                            },
-                            subtitle = buildString {
-                                append(if (mine) "Your team" else "Opponent")
-                                if (!p.line.isNullOrBlank()) append(" · ${p.line}")
-                                if (canWatch) append(" · OK to watch game")
-                            },
-                            trailing = "${FantasyText.points(p.points)} pts",
-                        )
+                            }
+                        }
+                    }
+                    if (showFantasy && fantasyMatches.isNotEmpty()) {
+                        item(key = "hdr:fantasy") { ShelfLabel("Fantasy players") }
+                        items(fantasyMatches, key = { (mine, p) -> "fp:$mine:${p.id}" }) { (mine, p) ->
+                            val canWatch = p.gameId != null && fantasyState.matchesFor(p.gameId!!).isNotEmpty()
+                            ListRow(
+                                "${p.name} (${p.pos} · ${p.nflTeam})",
+                                onClick = {
+                                    val gId = p.gameId ?: return@ListRow
+                                    val match = fantasyState.matchesFor(gId).firstOrNull() ?: return@ListRow
+                                    uiScope.launch {
+                                        val (src, ch) = model.resolveMatch(match) ?: return@launch
+                                        navigator.push(Screen.Player(src.id, listOf(ch), 0, onChannel = {}))
+                                    }
+                                },
+                                subtitle = buildString {
+                                    append(if (mine) "Your team" else "Opponent")
+                                    if (!p.line.isNullOrBlank()) append(" · ${p.line}")
+                                    if (canWatch) append(" · OK to watch game")
+                                },
+                                trailing = "${FantasyText.points(p.points)} pts",
+                            )
+                        }
                     }
                 }
-                if (showMovies && movieMatches.isNotEmpty()) {
-                    item(key = "hdr:movies") { SectionHeader("🎬 Movies (${movieMatches.size})") }
-                    items(movieMatches, key = { (src, m) -> "mv:${src.id}:${m.id}" }) { (src, movie) ->
-                        ListRow(
-                            movie.name,
-                            onClick = { navigator.push(Screen.MovieDetail(src.id, movie)) },
-                            subtitle = "Movie · ${src.label}",
-                            trailing = movie.rating?.let { "★ $it" } ?: "Open",
-                        )
-                    }
-                }
-                if (showShows && showMatches.isNotEmpty()) {
-                    item(key = "hdr:shows") { SectionHeader("📺 Shows (${showMatches.size})") }
-                    items(showMatches, key = { (src, s) -> "sh:${src.id}:${s.id}" }) { (src, show) ->
-                        ListRow(
-                            show.name,
-                            onClick = { navigator.push(Screen.SeriesDetail(src.id, show)) },
-                            subtitle = "TV Show · ${src.label}",
-                            trailing = show.rating?.let { "★ $it" } ?: "Open",
-                        )
-                    }
-                }
-                if (showLive && rows.isNotEmpty()) {
-                    if (scopeFilter == SearchScope.ALL && (fantasyMatches.isNotEmpty() || movieMatches.isNotEmpty() || showMatches.isNotEmpty())) {
-                        item(key = "hdr:live") { SectionHeader("📡 Live TV (${current?.total ?: rows.size})") }
-                    }
+            }
+            if (showsChannels) {
+                val numbered = remember(rows) { rows.any { it is Found.Channel && it.channel.number != null } }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(if (showsTitles) 0.55f else 1f),
+                    contentPadding = PaddingValues(top = 14.dp, bottom = 27.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    item(key = "hdr:live") { ShelfLabel("Live TV (${current?.total ?: rows.size})") }
                     items(rows, key = { it.key }) { row ->
                         when (row) {
                             is Found.Channel -> ChannelRow(
@@ -462,7 +450,6 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             }
         }
     }
-    }
 
     menuFor?.let { row ->
         val source = row.source
@@ -487,6 +474,34 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             ),
             onDismiss = { menuFor = null },
         )
+    }
+}
+
+/** A movie or show found, as its poster shows it. */
+private class FoundTitle(val key: String, val title: String, val imageUrl: String?, val screen: Screen)
+
+private fun foundMovie(source: SourceConfig, movie: XtreamVodStream) =
+    FoundTitle("mv:${source.id}:${movie.id}", cleanDisplayTitle(movie.name), movie.iconUrl, Screen.MovieDetail(source.id, movie))
+
+private fun foundShow(source: SourceConfig, show: XtreamSeries) =
+    FoundTitle("sh:${source.id}:${show.id}", cleanDisplayTitle(show.name), show.coverUrl, Screen.SeriesDetail(source.id, show))
+
+/** What's being searched for, in a wide pill. Clicking it opens the keyboard. */
+@Composable
+private fun SearchField(query: String, onClick: () -> Unit, modifier: Modifier) {
+    FocusSurface(onClick, modifier.fillMaxWidth(), CircleShape) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LineIcon(SEARCH_ICON, 17.dp, RowInk.text)
+            Text(
+                query.ifEmpty { "Channels, movies, shows, actors and players" },
+                color = if (query.isEmpty()) RowInk.mute else RowInk.text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
     }
 }
 

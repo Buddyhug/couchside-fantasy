@@ -121,10 +121,15 @@ sealed interface Screen {
     /** Commissioner's Room league updates. */
     data object CommissionerRoom : Screen
 
-    /** Chillio-style Movie detail screen. */
+    /** Every movie or show in a category, as a grid of posters, with the other categories over it. */
+    class Browse(val sourceId: String, val kind: VodKind, categoryId: String) : Screen {
+        val categoryId: MutableState<String> = mutableStateOf(categoryId)
+    }
+
+    /** A movie: what it's about, its cast, and Play. */
     class MovieDetail(val sourceId: String, val movie: XtreamVodStream) : Screen
 
-    /** Chillio-style Series detail screen (seasons & episodes). */
+    /** A show, with its seasons and episodes. */
     class SeriesDetail(val sourceId: String, val series: XtreamSeries) : Screen
 
     /** Actor profile & filmography screen. */
@@ -300,6 +305,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.Settings -> SettingsPageScreen(screen.category, model, fantasy, navigator)
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
+        is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, navigator)
         is Screen.Actor -> ActorScreen(screen, model, navigator)

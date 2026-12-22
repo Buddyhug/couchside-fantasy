@@ -86,6 +86,8 @@ fun FocusSurface(
     focusedColor: Color = Palette.cream,
     /** False when what's inside shows the focus itself. */
     ring: Boolean = true,
+    /** How large it gets with focus. Pictures grow more than rows do. */
+    grow: Float = 1.02f,
     onFocused: (() -> Unit)? = null,
     /** Holding OK down, which opens a row's menu, as on other TV apps. */
     onLongClick: (() -> Unit)? = null,
@@ -139,8 +141,8 @@ fun FocusSurface(
             pressedContentColor = focusedInk,
         ),
         scale = ClickableSurfaceDefaults.scale(
-            scale = if (focused) 1.02f else 1f,
-            focusedScale = 1.02f,
+            scale = if (focused) grow else 1f,
+            focusedScale = grow,
             pressedScale = 1f,
         ),
         border = ClickableSurfaceDefaults.border(
