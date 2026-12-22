@@ -666,6 +666,8 @@ class FantasyModel(
 
     fun setRedZonePopup(on: Boolean) = update { it.copy(redZonePopup = on) }
 
+    fun setScoreReplayCard(on: Boolean) = update { it.copy(scoreReplayCard = on) }
+
     fun setCatchUp(on: Boolean) = update { it.copy(catchUp = on) }
 
     fun clearRemindTeams() = update { it.copy(remindTeams = emptySet()) }

@@ -50,4 +50,18 @@ class InstantReplayTests {
         assertEquals(1, InstantReplay.backToLiveIn(59_100, 15_000, 45_000))
         assertTrue(InstantReplay.isOver(60_000, 15_000, 45_000))
     }
+
+    @Test
+    fun playTimeUsesTheNewestScoringPlayOfTheGame() {
+        val state = com.buddyhug.couchside.core.fantasy.FantasyState(
+            plays = listOf(
+                com.buddyhug.couchside.core.fantasy.Play("1", "g1", "2026-12-20T18:00:00Z", com.buddyhug.couchside.core.fantasy.PlayKind.Score),
+                com.buddyhug.couchside.core.fantasy.Play("2", "g1", "2026-12-20T18:07:35Z", com.buddyhug.couchside.core.fantasy.PlayKind.Score),
+                com.buddyhug.couchside.core.fantasy.Play("3", "g2", "2026-12-20T18:07:50Z", com.buddyhug.couchside.core.fantasy.PlayKind.Score),
+            ),
+        )
+        assertEquals(play, InstantReplay.playTime(state, "g1", play.plusSeconds(40)))
+        // Far from when the change arrived: it's an older score, so use the arrival time.
+        assertEquals(play.plusSeconds(600), InstantReplay.playTime(state, "g1", play.plusSeconds(600)))
+    }
 }

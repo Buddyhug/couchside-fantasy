@@ -231,6 +231,9 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
         row("rz-popup", "Red-Zone Pop-up", "A Watch card on any screen when your starter is inside the 20", onOff(settings.redZonePopup)) {
             fantasy.setRedZonePopup(!settings.redZonePopup)
         }
+        row("score-replay", "Replay Card", "A Replay button on any screen when your player scores (needs catch-up)", onOff(settings.scoreReplayCard)) {
+            fantasy.setScoreReplayCard(!settings.scoreReplayCard)
+        }
         val hidden = fantasy.hiddenSportsKeys
         row(
             "hidden",

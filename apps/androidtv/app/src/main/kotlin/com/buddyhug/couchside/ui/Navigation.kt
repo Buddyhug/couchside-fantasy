@@ -291,6 +291,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
+        ScoreReplayWatch(model, fantasy, active = !quiet && !confirmExitApp) { navigator.push(it) }
         SleepTimerWatch(model) {
             confirmExitApp = false
             navigator.popToRoot()

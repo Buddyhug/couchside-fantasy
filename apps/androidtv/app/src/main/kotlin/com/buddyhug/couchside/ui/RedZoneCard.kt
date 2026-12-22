@@ -120,7 +120,14 @@ internal fun RedZoneWatch(model: AppModel, fantasy: FantasyModel, active: Boolea
 
 /** The card itself: a red glow, the drive in two lines, Watch and Not now. Top right, over a clear window. */
 @Composable
-internal fun RedZoneCard(alert: OverlayAlert, notice: String?, onWatch: (() -> Unit)?, onDismiss: () -> Unit) {
+internal fun RedZoneCard(
+    alert: OverlayAlert,
+    notice: String?,
+    onWatch: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    header: String = "RED ZONE",
+    watchLabel: String = "Watch",
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // No dimming: the screen behind stays as it is.
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
@@ -145,7 +152,7 @@ internal fun RedZoneCard(alert: OverlayAlert, notice: String?, onWatch: (() -> U
                         label = "rz-dot",
                     )
                     Box(Modifier.size(14.dp).alpha(pulse.value).clip(CircleShape).background(Palette.hot))
-                    Text("RED ZONE", color = Palette.hot, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(header, color = Palette.hot, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(
                     alert.title,
@@ -161,7 +168,7 @@ internal fun RedZoneCard(alert: OverlayAlert, notice: String?, onWatch: (() -> U
                 notice?.let { Text(it, color = Palette.gold, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (onWatch != null) {
-                        ActionButton("Watch", onClick = onWatch, primary = true, modifier = Modifier.focusRequester(first))
+                        ActionButton(watchLabel, onClick = onWatch, primary = true, modifier = Modifier.focusRequester(first))
                         ActionButton("Not now", onClick = onDismiss)
                     } else {
                         ActionButton("OK", onClick = onDismiss, modifier = Modifier.focusRequester(first))
@@ -178,4 +185,80 @@ internal fun RedZoneCard(alert: OverlayAlert, notice: String?, onWatch: (() -> U
             }
         }
     }
+}
+
+/**
+ * Brings up a card when one of your players scores, over any screen outside the player (which
+ * takes Rewind for it): the play and a Replay button that opens the game's channel archive about
+ * 20 seconds before it, for a short clip, then comes back. Waits 20 s for an answer.
+ */
+@Composable
+internal fun ScoreReplayWatch(
+    model: AppModel,
+    fantasy: FantasyModel,
+    active: Boolean,
+    onReplay: (Screen.VodPlayer) -> Unit,
+) {
+    val state by fantasy.store.state.collectAsState()
+    var previous by remember { mutableStateOf<FantasyState?>(null) }
+    var card by remember { mutableStateOf<OverlayAlert?>(null) }
+    val enabled = active && fantasy.settings.scoreReplayCard
+    LaunchedEffect(state, enabled) {
+        if (!enabled) {
+            previous = null
+            return@LaunchedEffect
+        }
+        val found = com.buddyhug.couchside.core.fantasy.AlertCenter.evaluate(previous, state, null, false, Instant.now()).alert
+            ?.takeIf { it.replayAt != null && it.id.startsWith("score-") && !it.isOpponent }
+        previous = state
+        if (found != null) card = found.copy(durationMs = RedZonePopup.SHOW_MS)
+    }
+    LaunchedEffect(enabled) { if (!enabled) card = null }
+    val shown = card ?: return
+    var notice by remember(shown.id) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(shown.id, notice) {
+        delay(if (notice != null) 6_000L else shown.durationMs)
+        if (card?.id == shown.id) card = null
+    }
+    val gameId = shown.replayGameId
+    val at = shown.replayAt
+    RedZoneCard(
+        alert = shown,
+        notice = notice,
+        header = "SCORE",
+        watchLabel = "Replay",
+        onWatch = if (gameId != null && at != null) {
+            {
+                scope.launch {
+                    var found: Pair<SourceConfig, LiveChannel>? = null
+                    for (match in fantasy.store.state.value.matchesFor(gameId)) {
+                        found = try {
+                            model.resolveMatch(match)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            null
+                        }
+                        if (found != null) break
+                    }
+                    val (source, channel) = found ?: run {
+                        notice = RedZonePopup.noChannel(fantasy.store.state.value, gameId)
+                        return@launch
+                    }
+                    when (val outcome = model.openReplay(source, channel, at, shown.title)) {
+                        is ReplayOutcome.Clip -> {
+                            card = null
+                            onReplay(outcome.screen)
+                        }
+                        is ReplayOutcome.TooRecent -> notice = "Not in the archive yet. Try again in ${outcome.seconds} s"
+                        ReplayOutcome.NoArchive -> notice = "That channel keeps no catch-up for this play"
+                    }
+                }
+            }
+        } else {
+            null
+        },
+        onDismiss = { card = null },
+    )
 }

@@ -447,6 +447,24 @@ fun PlayerScreen(
     val chatList = remember { LazyListState() }
     val guideList = remember { LazyListState() }
     val scope = rememberCoroutineScope()
+    // Opens the archive at a play, or rewinds the live picture when the archive hasn't got it yet.
+    fun startReplay(at: Instant, label: String) {
+        scope.launch {
+            when (val outcome = model.openReplay(source, channel, at, label)) {
+                is ReplayOutcome.Clip -> onReplay(outcome.screen)
+                is ReplayOutcome.TooRecent -> {
+                    val back = (Duration.between(at, Instant.now()).toMillis() + InstantReplay.LEAD_SECONDS * 1000 - effectiveDelaySec * 1000L)
+                        .coerceAtLeast(5_000L)
+                    capacityNotice = if (playback.instantReplay(back)) {
+                        "Too fresh for the archive · rewound live to the play"
+                    } else {
+                        "Too fresh for the archive, and this stream can't rewind"
+                    }
+                }
+                ReplayOutcome.NoArchive -> capacityNotice = "No replay: this channel's archive doesn't reach that play"
+            }
+        }
+    }
     val side = overlay && settings.layout == OverlayLayout.SideBySide
     val visibleChat = remember(fantasyState.chat, settings.swearFilter, settings.chatThreadOnly, gameOnScreen) {
         SwearFilter.clean(ChatThreads.view(fantasyState.chat, gameOnScreen, settings.chatThreadOnly), settings.swearFilter)
@@ -1179,7 +1197,11 @@ fun PlayerScreen(
         val kickoff = if (decision.alert == null) GameReminders.kickoff(previousFantasy, fantasyState, settings.remindTeams, nowInstant) else null
         val otherTeam = if (decision.alert == null && kickoff == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant, stakes) else null
         previousFantasy = fantasyState
-        (decision.alert ?: kickoff ?: otherTeam)?.let { activeAlert = it }
+        (decision.alert ?: kickoff ?: otherTeam)?.let { alert ->
+            // A score on the game you're watching, on a channel with an archive: Rewind replays it.
+            val offer = alert.replayAt != null && alert.replayGameId == gameOnScreen && channel.archiveDays > 0
+            activeAlert = if (offer) alert.copy(subtitle = "${alert.subtitle} · Rewind = replay".trimStart(' ', '·'), durationMs = 10_000L) else alert
+        }
         decision.autoTuneGameId?.let { target ->
             lastAutoTuneAt = nowInstant
             tuneGameById(target)
@@ -1492,7 +1514,16 @@ fun PlayerScreen(
                             val paused = playback.timeShift.isPaused
                             if (code != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && paused == (code == KeyEvent.KEYCODE_MEDIA_PAUSE)) Unit else playback.togglePause()
                         }
-                    KeyEvent.KEYCODE_MEDIA_REWIND -> if (event.nativeKeyEvent.repeatCount == 0) playback.instantReplay(TimeShift.SKIP_MS)
+                    KeyEvent.KEYCODE_MEDIA_REWIND -> if (event.nativeKeyEvent.repeatCount == 0) {
+                        // While a score alert offers a replay, Rewind takes it.
+                        val offer = activeAlert?.takeIf { it.replayAt != null && it.replayGameId == gameOnScreen && channel.archiveDays > 0 }
+                        if (offer != null) {
+                            activeAlert = null
+                            startReplay(offer.replayAt!!, offer.title)
+                        } else {
+                            playback.instantReplay(TimeShift.SKIP_MS)
+                        }
+                    }
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (event.nativeKeyEvent.repeatCount == 0) {
                         if (!playback.skipForward(TimeShift.SKIP_MS)) playback.goLive()
                     }
@@ -1735,38 +1766,7 @@ fun PlayerScreen(
         ActionMenu(
             title = "Instant replay",
             actions = recent.map { (play, at) ->
-                MenuAction(play.text.ifBlank { "Play" }.take(80)) {
-                    scope.launch {
-                        var waitSec: Long? = null
-                        val clip = model.replayClip(source, channel, at) { waitSec = it }
-                        when {
-                            clip != null -> onReplay(
-                                Screen.VodPlayer(
-                                    sourceId = source.id,
-                                    progressKey = "replay:${source.id}:${channel.id}:${at.epochSecond}",
-                                    kind = CATCHUP_KIND,
-                                    itemId = channel.id,
-                                    title = "Instant replay",
-                                    subtitle = "${play.text.take(60)} · ${channel.name}",
-                                    streamUrl = clip.url,
-                                    startPositionMs = clip.offsetMs,
-                                    replayClipMs = clip.clipMs,
-                                ),
-                            )
-                            waitSec != null -> {
-                                // The archive trails live: rewind the live picture instead.
-                                val back = (Duration.between(at, Instant.now()).toMillis() + InstantReplay.LEAD_SECONDS * 1000 - effectiveDelaySec * 1000L)
-                                    .coerceAtLeast(5_000L)
-                                capacityNotice = if (playback.instantReplay(back)) {
-                                    "Too fresh for the archive · rewound live to the play"
-                                } else {
-                                    "Too fresh for the archive, and this stream can't rewind"
-                                }
-                            }
-                            else -> capacityNotice = "No replay: this channel's archive doesn't reach that play"
-                        }
-                    }
-                }
+                MenuAction(play.text.ifBlank { "Play" }.take(80)) { startReplay(at, play.text) }
             } + listOf(MenuAction("Close") {}),
             onDismiss = { replayMenu = false },
         )

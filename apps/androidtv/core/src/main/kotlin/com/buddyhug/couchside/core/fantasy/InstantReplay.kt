@@ -47,6 +47,21 @@ object InstantReplay {
         return Plan.Clip(CatchupShow(program, serverStart = null, hasArchive = true), offsetMs, CLIP_SECONDS * 1000)
     }
 
+    /**
+     * When the latest scoring play of [gameId] happened: ESPN's wall time of the newest one, or
+     * [fallback] (when the change reached us) if the feed has none. Plays older than [MAX_AGE_SECONDS]
+     * before [fallback] belong to an earlier score.
+     */
+    fun playTime(state: FantasyState, gameId: String, fallback: Instant): Instant {
+        val at = state.plays
+            .filter { it.gameId == gameId && it.kind == PlayKind.Score }
+            .mapNotNull { runCatching { Instant.parse(it.wallTime) }.getOrNull() }
+            .maxOrNull()
+        return if (at != null && Duration.between(at, fallback).abs().seconds <= MAX_AGE_SECONDS) at else fallback
+    }
+
+    const val MAX_AGE_SECONDS = 180L
+
     /** Seconds until the clip is over at [positionMs], for the "Back to live in N" pill; null before the countdown. */
     fun backToLiveIn(positionMs: Long, offsetMs: Long, clipMs: Long): Int? {
         val left = (offsetMs + clipMs - positionMs).coerceAtLeast(0)
