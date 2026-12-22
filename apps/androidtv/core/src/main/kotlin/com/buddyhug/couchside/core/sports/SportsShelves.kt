@@ -33,6 +33,9 @@ fun SportsView.shelves(): List<SportsShelf> {
     }
 }
 
+/** The games for the Home screen: on now, then still to come today, in the tab's order. */
+fun SportsView.rightNow(count: Int): List<SportsRow> = all().filterNot { it.game.isDone }.take(count)
+
 /** The words on one game's card. The teams' names and logos come from the game itself. */
 data class GameCard(
     /** On top: "4:12 - 3rd", "Final", a bowl's name before it starts. Null for nothing. */

@@ -74,7 +74,7 @@ enum class VodKind(val label: String, val one: String) {
 }
 
 /** A movie or show as its poster shows it, and the screen the poster opens. */
-private class PosterItem(val id: Int, val title: String, val imageUrl: String?, val rating: String?, val screen: Screen)
+internal class PosterItem(val id: Int, val title: String, val imageUrl: String?, val rating: String?, val screen: Screen)
 
 private fun moviePoster(source: SourceConfig, movie: XtreamVodStream) =
     PosterItem(movie.id, cleanDisplayTitle(movie.name), movie.iconUrl, movie.rating, Screen.MovieDetail(source.id, movie))
@@ -205,14 +205,14 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     ) {
         if (watching.isNotEmpty()) {
             item("watching") {
-                Shelf("Continue watching", watching, ::watchingKey, focus) { item, modifier ->
+                TileShelf("Continue watching", watching, ::watchingKey, focus) { item, modifier ->
                     WatchingCard(item, modifier) { resume(item, source, model)?.let(navigator::push) }
                 }
             }
         }
         if (saved.isNotEmpty()) {
             item("watchlist") {
-                Shelf("My watchlist", saved, { posterKey(WATCHLIST, it) }, focus) { item, modifier ->
+                TileShelf("My watchlist", saved, { posterKey(WATCHLIST, it) }, focus) { item, modifier ->
                     PosterTile(item.title, item.imageUrl, modifier) { navigator.push(item.screen) }
                 }
             }
@@ -225,7 +225,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
                 }
             } else if (posters.isNotEmpty()) {
                 item("shelf:${category.id}") {
-                    Shelf(
+                    TileShelf(
                         category.name,
                         posters.take(SHELF_LENGTH),
                         { posterKey(category.id, it) },
@@ -246,7 +246,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
             }
             if (index == 0 && shown.size > 1) {
                 item("categories") {
-                    Shelf("Categories", shown, { categoryKey(it.id) }, focus, spacing = 8.dp) { item, modifier ->
+                    TileShelf("Categories", shown, { categoryKey(it.id) }, focus, spacing = 8.dp) { item, modifier ->
                         Pill(item.name, onClick = { navigator.push(Screen.Browse(source.id, kind, item.id)) }, modifier)
                     }
                 }
@@ -255,17 +255,17 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     }
 }
 
-private const val WATCHLIST = "watchlist"
+internal const val WATCHLIST = "watchlist"
 
-private fun watchingKey(item: WatchProgress) = "watching:${item.key}"
+internal fun watchingKey(item: WatchProgress) = "watching:${item.key}"
 
-private fun posterKey(shelf: String, item: PosterItem) = "poster:$shelf:${item.id}"
+internal fun posterKey(shelf: String, item: PosterItem) = "poster:$shelf:${item.id}"
 
 private fun categoryKey(id: String) = "category:$id"
 
 private fun seeAllKey(id: String) = "all:$id"
 
-private fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem =
+internal fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem =
     if (item.kind == "movie") {
         moviePoster(
             source,
@@ -282,7 +282,7 @@ private fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem =
     }
 
 /** The player for something in Continue watching, from where it was left. */
-private fun resume(item: WatchProgress, source: SourceConfig, model: AppModel): Screen? {
+internal fun resume(item: WatchProgress, source: SourceConfig, model: AppModel): Screen? {
     val url = if (item.kind == "episode") {
         model.seriesEpisodeUrl(source, item.itemId, item.extension)
     } else {
@@ -799,7 +799,7 @@ internal fun ShelfLabel(text: String, modifier: Modifier = Modifier) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun <T> Shelf(
+internal fun <T> TileShelf(
     title: String,
     items: List<T>,
     keyOf: (T) -> String,
@@ -898,7 +898,7 @@ private fun SeeAllTile(count: Int, modifier: Modifier, onClick: () -> Unit) {
 
 /** Something half watched: its picture, with how much is left. */
 @Composable
-private fun WatchingCard(item: WatchProgress, modifier: Modifier, onClick: () -> Unit) {
+internal fun WatchingCard(item: WatchProgress, modifier: Modifier, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
         modifier = modifier.width(200.dp).height(112.dp),
@@ -922,7 +922,7 @@ private fun WatchingCard(item: WatchProgress, modifier: Modifier, onClick: () ->
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LineIcon(PLAY_ICON, 11.dp, Color.White, filled = true)
-                WatchedBar(item.fraction, Modifier.padding(horizontal = 6.dp).width(44.dp))
+                WatchedBar(item.fraction, Modifier.padding(horizontal = 6.dp).width(30.dp))
                 Text(
                     listOfNotNull(extractSeasonEpisodeBadge(item.subtitle), minutesLeft(item)).joinToString(" · "),
                     color = Color.White,

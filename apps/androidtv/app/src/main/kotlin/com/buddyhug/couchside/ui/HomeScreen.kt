@@ -64,6 +64,8 @@ private const val SHOWS = 2
 private const val FANTASY = 3
 private const val SOURCES = 4
 private const val SPORTS = 5
+private const val HOME = 6
+private const val TAB_HOME = "tab:home"
 private const val TAB_LIVE = "tab:live"
 private const val TAB_GUIDE = "tab:guide"
 private const val TAB_MOVIES = "tab:movies"
@@ -72,9 +74,9 @@ private const val TAB_FANTASY = "tab:fantasy"
 private const val TAB_SPORTS = "tab:sports"
 private const val TAB_SEARCH = "tab:search"
 private const val TAB_SOURCES = "tab:sources"
-private val TAB_KEYS = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_SPORTS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES)
+private val TAB_KEYS = setOf(TAB_HOME, TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_SPORTS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES)
 
-/** Live TV, Sources and Fantasy, as tabs along the top. */
+/** Home, Live TV, Movies, Shows, Sports, Fantasy and Settings, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, http: OkHttpClient) {
@@ -85,12 +87,23 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             when (initialStartup) {
                 StartupDestination.MOVIES -> MOVIES
                 StartupDestination.FANTASY -> FANTASY
+                StartupDestination.HOME -> HOME
                 else -> LIVE_TV
             },
         )
     }
     var startupGuideLaunched by rememberSaveable { mutableStateOf(false) }
-    val focus = rememberFocusMemory(TAB_LIVE)
+    /** A game picked on Home, for the Sports tab to open. */
+    var openGame by rememberSaveable { mutableStateOf<String?>(null) }
+    val focus = rememberFocusMemory(
+        when (tab) {
+            HOME -> TAB_HOME
+            MOVIES -> TAB_MOVIES
+            FANTASY -> TAB_FANTASY
+            else -> TAB_LIVE
+        },
+    )
+    val homeTab = remember { FocusRequester() }
     val liveTab = remember { FocusRequester() }
     val guideTab = remember { FocusRequester() }
     val moviesTab = remember { FocusRequester() }
@@ -117,6 +130,12 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         navigator.push(screen)
     }
 
+    /** Opens a tab from a card on Home, with the remote on the tab. */
+    fun goTo(to: Int, key: String) {
+        tab = to
+        focus.moveTo(key)
+    }
+
     LaunchedEffect(initialStartup, startupGuideLaunched) {
         if (initialStartup == StartupDestination.TV_GUIDE && !startupGuideLaunched) {
             startupGuideLaunched = true
@@ -124,7 +143,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         }
     }
 
-    val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY || tab == SPORTS || tab == SOURCES
+    val isFullBleed = tab == HOME || tab == MOVIES || tab == SHOWS || tab == FANTASY || tab == SPORTS || tab == SOURCES
 
     Box(
         Modifier
@@ -133,6 +152,21 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         // Content layer: Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
         if (isFullBleed) {
             when (tab) {
+                HOME -> HomePage(
+                    model,
+                    fantasy,
+                    navigator,
+                    focus,
+                    TAB_KEYS,
+                    TAB_HOME,
+                    onFantasy = { goTo(FANTASY, TAB_FANTASY) },
+                    onGame = {
+                        openGame = it
+                        goTo(SPORTS, TAB_SPORTS)
+                    },
+                    onLiveTv = { goTo(LIVE_TV, TAB_LIVE) },
+                    onMovies = { goTo(MOVIES, TAB_MOVIES) },
+                )
                 MOVIES -> VodTab(VodKind.MOVIES, model, navigator, focus, TAB_KEYS, TAB_MOVIES)
                 SHOWS -> VodTab(VodKind.SHOWS, model, navigator, focus, TAB_KEYS, TAB_SHOWS)
                 SPORTS -> SportsScreen(
@@ -142,6 +176,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     focus,
                     TAB_SPORTS,
                     onOpenSettings = { navigator.push(Screen.Settings(SettingsCategory.FANTASY)) },
+                    openGame = openGame,
+                    onGameOpened = { openGame = null },
                 )
                 SOURCES -> SettingsScreen(fantasy, navigator, focus)
                 else -> FantasyHubScreen(
@@ -196,6 +232,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     .padding(4.dp)
                     .focusRestorer(
                         when (tab) {
+                            HOME -> homeTab
                             LIVE_TV -> liveTab
                             MOVIES -> moviesTab
                             SHOWS -> showsTab
@@ -208,6 +245,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 TabIcon(SEARCH_ICON, selected = false, onClick = { openSearch(navigator, model) }, Modifier.remembersFocus(focus, TAB_SEARCH))
+                TabChip("Home", tab == HOME, { tab = HOME }, Modifier.focusRequester(homeTab).remembersFocus(focus, TAB_HOME))
                 TabChip("Live TV", tab == LIVE_TV, { tab = LIVE_TV }, Modifier.focusRequester(liveTab).remembersFocus(focus, TAB_LIVE))
                 TabChip("Guide", false, { openTopGuide() }, Modifier.focusRequester(guideTab).remembersFocus(focus, TAB_GUIDE))
                 TabChip("Movies", tab == MOVIES, { tab = MOVIES }, Modifier.focusRequester(moviesTab).remembersFocus(focus, TAB_MOVIES))

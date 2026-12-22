@@ -44,7 +44,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
-import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.sports.GameCard
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsChannels
@@ -58,20 +57,9 @@ import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.shelves
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
-import com.buddyhug.couchside.model.LiveChannel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
-
-/** How often a TV that isn't paired reads the scores, here and in the player. */
-internal const val UNPAIRED_REFRESH_MS = 30_000L
-
-/** How often the open tab looks through this TV's guide again for games' channels. */
-private const val FIND_CHANNELS_MS = 30 * 60_000L
-
-/** The same when a source didn't load. */
-private const val FIND_CHANNELS_AGAIN_MS = 60_000L
 
 /** The 2×2 Live Multiview's tiles. A source's own stream limit can lower it when it opens. */
 private const val MULTIVIEW_MAX = 4
@@ -94,21 +82,19 @@ fun SportsScreen(
     focus: FocusMemory,
     tabKey: String,
     onOpenSettings: () -> Unit,
+    /** A game to open the page of, by row key, such as one picked on Home. */
+    openGame: String? = null,
+    onGameOpened: () -> Unit = {},
 ) {
-    val allSports by fantasy.sports.state.collectAsState()
-    // The NFL and the leagues picked in Settings; the bridge may still hold others another TV picked.
     val settings = fantasy.settings
     val hidden = fantasy.hiddenSportsKeys
-    val shown = remember(allSports, settings.sportsLeagues, hidden) {
-        SportsFollows.mask(SportsLeagueChoices.shown(allSports, settings.sportsLeagues), hidden)
-    }
-    // The bridge's channels come first; games it sent none for get this TV's own (all of them when it isn't paired).
+    val today = rememberTodaysGames(model, fantasy)
+    val shown = today.shown
+    val sports = today.sports
+    val cards = today.cards
+    val view = today.view
     val own = model.sportsChannels
-    val sports = remember(shown, own) { SportsChannels.fill(shown, own) }
     val fantasyState by fantasy.store.state.collectAsState()
-    val nflMatches = remember(shown, fantasyState.matches, own) { SportsChannels.fillNfl(shown, fantasyState.matches, own) }
-    /** This TV's sources are being looked through for games' channels. */
-    var finding by remember { mutableStateOf(false) }
     val hasSources = model.sources.any { it.kind != SourceKind.APP }
     var picking by remember { mutableStateOf<SportsRow?>(null) }
     var standingsOpen by remember { mutableStateOf(false) }
@@ -124,25 +110,8 @@ fun SportsScreen(
     val scope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
     val bridgeAddress = fantasy.bridge?.toString()
-    /** Whether the last `GET /sports` worked, for a TV with a bridge address that isn't paired. Null before the first. */
-    var openRead by remember { mutableStateOf<Boolean?>(null) }
-
-    // A paired TV gets its scores on the bridge's socket. One that isn't paired yet has no socket,
-    // so it reads the scores every 30 seconds while the tab is open.
-    LaunchedEffect(fantasy.paired, bridgeAddress) {
-        if (fantasy.paired || bridgeAddress == null) return@LaunchedEffect
-        while (true) {
-            openRead = fantasy.refreshSportsWithoutPairing()
-            delay(UNPAIRED_REFRESH_MS)
-        }
-    }
-
-    val cards = remember(fantasyState.games, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey) {
-        FantasyGuide.cards(fantasyState.games.values, fantasyState.matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey)
-    }
-    val view = remember(sports, cards, nflMatches, settings.followedTeams) {
-        SportsBoard.view(sports, cards, nflMatches, followed = settings.followedTeams)
-    }
+    /** Whether the last `GET /sports` worked, for a TV with a bridge address that isn't paired. */
+    val openRead = readScoresUnpaired(fantasy)
     val shelves = remember(view) { view.shelves() }
     LaunchedEffect(day, settings.sportsLeagues, bridgeAddress) {
         otherDay = null
@@ -160,36 +129,15 @@ fun SportsScreen(
     }
     // Looks for the games' channels on this TV's own sources, again when the games, a network or the sources change.
     val games = remember(shown, otherDay) { (otherDay ?: shown).leagues.flatMap { it.games } }
-    val toFind = remember(games) { SportsChannels.signature(games) }
-    LaunchedEffect(toFind, model.sources, model.channelFilter) {
-        if (toFind.isEmpty() || !hasSources) return@LaunchedEffect
-        while (true) {
-            finding = true
-            val complete = try {
-                model.findSportsChannels(games)
-            } finally {
-                finding = false
-            }
-            delay(if (complete) FIND_CHANNELS_MS else FIND_CHANNELS_AGAIN_MS)
-        }
+    val finding = findChannels(model, games)
+    LaunchedEffect(openGame, shelves) {
+        val row = shelves.rowByKey(openGame ?: return@LaunchedEffect) ?: return@LaunchedEffect
+        picking = row
+        onGameOpened()
     }
-    /** Plays [row]'s channel, [first] when given, with its other channels on the same source a press of up or down away. */
+
     fun watch(row: SportsRow, first: ChannelMatch? = null) {
-        val ordered = listOfNotNull(first) + row.channels.filter { it != first }
-        if (ordered.isEmpty()) {
-            notice = "No channel on your sources shows ${SportsBoard.scoreLine(row.game)} yet."
-            return
-        }
-        scope.launch {
-            val found = ordered.mapNotNull { model.resolveMatch(it) }
-            val (source, _) = found.firstOrNull() ?: run {
-                notice = "Couldn't find ${row.bestChannel?.channelName ?: "its channel"} on your sources."
-                return@launch
-            }
-            val channels: List<LiveChannel> = found.filter { it.first.id == source.id }.map { it.second }.distinctBy { it.id }
-            notice = null
-            navigator.push(Screen.Player(source.id, channels, 0, onChannel = {}))
-        }
+        scope.launch { notice = watchGame(row, model, navigator, first) }
     }
 
     /** OK on a card: plays a game that's on, and opens the page of one that isn't or has no channel, so a press always does something. */
