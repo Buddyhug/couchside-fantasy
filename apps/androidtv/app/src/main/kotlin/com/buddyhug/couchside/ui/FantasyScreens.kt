@@ -395,8 +395,11 @@ fun PairScreen(fantasy: FantasyModel, onClose: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var expired by remember { mutableStateOf(false) }
+    val focus = rememberFocusMemory(PAIR_AGAIN)
 
     LaunchedEffect(attempt) {
+        // The button goes away while the bridge is asked, and gets focus again after.
+        focus.moveTo(PAIR_AGAIN)
         start = null
         problem = null
         status = null
@@ -431,7 +434,7 @@ fun PairScreen(fantasy: FantasyModel, onClose: () -> Unit) {
         when {
             problem != null -> {
                 ProblemText(problem!!)
-                ActionButton("Try again", onClick = { attempt++ })
+                ActionButton("Try again", onClick = { attempt++ }, Modifier.remembersFocus(focus, PAIR_AGAIN))
             }
             current == null -> Loading("Asking the bridge for a code…")
             else -> Row(verticalAlignment = Alignment.Top) {
@@ -461,12 +464,14 @@ fun PairScreen(fantasy: FantasyModel, onClose: () -> Unit) {
                     } else {
                         Message("Waiting for your phone…")
                     }
-                    ActionButton(if (expired) "Get a new code" else "New code", onClick = { attempt++ }, primary = expired)
+                    ActionButton(if (expired) "Get a new code" else "New code", onClick = { attempt++ }, Modifier.remembersFocus(focus, PAIR_AGAIN), primary = expired)
                 }
             }
         }
     }
 }
+
+private const val PAIR_AGAIN = "again"
 
 /** The leagues the paired Yahoo account has a team in this season, to pick the one to follow. */
 @Composable
@@ -477,6 +482,12 @@ fun LeaguesScreen(fantasy: FantasyModel, onClose: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // Starts on the league in use.
+    val focus = rememberFocusMemory(state.following?.leagueId)
+    leagues?.let { list ->
+        FocusFallback(focus, list.mapTo(mutableSetOf()) { it.leagueId }, list.firstOrNull()?.leagueId)
+    }
 
     LaunchedEffect(attempt) {
         problem = null
@@ -512,7 +523,7 @@ fun LeaguesScreen(fantasy: FantasyModel, onClose: () -> Unit) {
                     },
                     subtitle = listOf(league.scoring, league.season).filter { it.isNotBlank() }.joinToString(" · "),
                     trailing = if (state.following?.leagueId == league.leagueId) "✓" else "›",
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp).remembersFocus(focus, league.leagueId),
                 )
             }
         }
