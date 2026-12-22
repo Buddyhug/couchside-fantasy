@@ -27,6 +27,8 @@ data class BridgeSettings(
     val autoFollow: Boolean = false,
     /** Cycle teams (HANDOFF 4.10, the mockup's island setting): every 10 seconds, the next followed team that's playing. Off by default. */
     val cycleTeams: Boolean = false,
+    /** A red-zone pop-up with a Watch button over any screen outside the player ([RedZonePopup]). */
+    val redZonePopup: Boolean = true,
     /** Include high-leverage opponent red-zone drives in alerts and Smart Director auto-follow. */
     val autoFollowOpponents: Boolean = false,
     /** Spoiler shield (HANDOFF 4.5): holds scores, games, plays and chat until your stream catches up. */

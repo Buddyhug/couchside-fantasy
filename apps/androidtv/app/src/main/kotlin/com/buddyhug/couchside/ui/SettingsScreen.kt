@@ -228,6 +228,9 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
         row("auto-follow", "Red-Zone Auto-Follow", "Tunes to drives with your starters", onOff(settings.autoFollow)) {
             fantasy.setAutoFollow(!settings.autoFollow)
         }
+        row("rz-popup", "Red-Zone Pop-up", "A Watch card on any screen when your starter is inside the 20", onOff(settings.redZonePopup)) {
+            fantasy.setRedZonePopup(!settings.redZonePopup)
+        }
         val hidden = fantasy.hiddenSportsKeys
         row(
             "hidden",
