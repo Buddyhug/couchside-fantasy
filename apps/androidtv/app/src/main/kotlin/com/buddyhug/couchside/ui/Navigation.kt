@@ -226,6 +226,10 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
                 }
             }
         }
+        SleepTimerWatch(model) {
+            confirmExitApp = false
+            navigator.popToRoot()
+        }
         if (confirmExitApp) {
             ActionMenu(
                 title = "Exit Couchside?",

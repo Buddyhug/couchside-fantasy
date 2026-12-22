@@ -136,7 +136,9 @@ import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.home.MatchupHomeChannel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
+import com.buddyhug.couchside.playback.FrameRateMatch
 import com.buddyhug.couchside.playback.LivePlayback
+import com.buddyhug.couchside.core.FrameRateMatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -199,6 +201,8 @@ fun PlayerScreen(
     val playback = remember(preferSoftwareDecoders, bufferProfile) {
         LivePlayback(context, http, model.trackPreferences, preferSoftwareDecoders = preferSoftwareDecoders, bufferProfile = bufferProfile)
     }
+    FrameRateMatch(playback.player, model.frameRateMatching == FrameRateMatching.ALL)
+    var sleepMenu by remember { mutableStateOf(false) }
     // The menus open, the top one last: Back closes the top one.
     var menus by remember { mutableStateOf(emptyList<PlayerMenu>()) }
     var multiviewOpen by rememberSaveable { mutableStateOf(false) }
@@ -637,6 +641,13 @@ fun PlayerScreen(
                 },
             )
         }
+        add(MenuAction("Picture size: ${model.pictureSize.label}") { model.changePictureSize(model.pictureSize.next()) })
+        add(
+            MenuAction(sleepLabel(model.sleepAt)) {
+                menus = emptyList()
+                sleepMenu = true
+            },
+        )
         if (source.kind == SourceKind.XTREAM) {
             add(
                 MenuAction(if (preferHls) "Stream format: HLS (switch to MPEG-TS)" else "Stream format: MPEG-TS (switch to HLS)") {
@@ -1563,7 +1574,10 @@ fun PlayerScreen(
             )
         AndroidView(
             factory = { viewContext -> playerView(viewContext, playback) },
-            update = { if (it.player !== playback.player) it.player = playback.player },
+            update = {
+                if (it.player !== playback.player) it.player = playback.player
+                it.resizeMode = model.pictureSize.resizeMode
+            },
             onRelease = { it.player = null },
             modifier = picture,
         )
@@ -1684,6 +1698,7 @@ fun PlayerScreen(
     }
 
     PlayerMenus(menus, channel, playback, fantasyActions, onMenus = { menus = it })
+    if (sleepMenu) SleepMenu(model, onDismiss = { sleepMenu = false })
 
     if (multiviewLayoutPicker) {
         ActionMenu(

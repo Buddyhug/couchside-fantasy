@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.xtream.Subscription
+import java.time.Instant
+import java.time.ZoneId
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
@@ -68,6 +72,13 @@ fun SourceDetailScreen(sourceId: String, model: AppModel, onEdit: () -> Unit, on
             Detail("Server", source.xtream?.host ?: source.label)
         }
         source.maxStreams?.let { Detail("Streams at a time", it.toString()) }
+        if (source.kind == SourceKind.XTREAM) {
+            val account by produceState<String?>("Checking…", source.id) {
+                value = model.liveAccount(source)?.let { Subscription.describe(it, Instant.now(), ZoneId.systemDefault()) }
+                    ?: "The server didn't say"
+            }
+            account?.let { Detail("Subscription ends", it) }
+        }
         Spacer(Modifier.height(8.dp))
         if (!confirming) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
