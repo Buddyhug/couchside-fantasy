@@ -171,14 +171,15 @@ fun ActionButton(
     FocusSurface(
         onClick = { if (enabled) onClick() },
         modifier = modifier,
-        color = if (primary && enabled) Palette.accent.copy(alpha = 0.16f) else Palette.card,
+        shape = CircleShape,
+        color = if (primary && enabled) Palette.accent.copy(alpha = 0.3f) else Palette.card,
     ) {
         Text(
             label,
             color = if (enabled) rowInk(color) else RowInk.dim,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 11.dp),
         )
     }
 }
