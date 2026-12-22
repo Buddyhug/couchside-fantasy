@@ -202,7 +202,7 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
             }
         }
         if (fantasy.paired) {
-            row("backup", "Cloud Backup", "Save settings to your bridge") {
+            row("backup", "Cloud Backup", "Save fantasy settings to your bridge") {
                 scope.launch {
                     val ok = fantasy.savePreferencesToCloud()
                     say(if (ok) "Settings backed up to the bridge." else "Backup failed. Check the bridge connection.")
@@ -340,7 +340,7 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
     // A source removed on its own screen leaves no row to come back to.
     FocusFallback(
         focus,
-        model.sources.map { "source:${it.id}" }.toSet() + setOf("add:xtream", "add:m3u", "adult", "english", "pin", "startup"),
+        model.sources.map { "source:${it.id}" }.toSet() + setOf("add:xtream", "add:m3u", "adult", "english", "pin", "startup", "tv-backup"),
         "add:xtream",
     )
     SettingsSection("Connected Sources") {
@@ -357,6 +357,11 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
         }
         row("add:xtream", "Add Xtream Login") { navigator.push(Screen.AddXtream()) }
         row("add:m3u", "Add M3U or Channels DVR") { navigator.push(Screen.AddM3U()) }
+        row("tv-backup", "Backup & Restore", "Save sources, favorites and settings, or put them back") {
+            // The file holds the logins and the PIN, so it's behind the PIN.
+            val open = { navigator.push(Screen.Backup) }
+            if (model.hasPin) navigator.askPin(model, "PIN for backup and restore") { open() } else open()
+        }
     }
     SettingsSection("Channel Filters") {
         val filter = model.channelFilter

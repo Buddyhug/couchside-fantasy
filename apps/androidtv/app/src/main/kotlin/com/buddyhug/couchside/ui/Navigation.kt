@@ -122,6 +122,9 @@ sealed interface Screen {
     /** NFL 32-team color theme picker. */
     data object NflThemes : Screen
 
+    /** The page for saving and restoring a backup. */
+    data object Backup : Screen
+
     /** Commissioner's Room league updates. */
     data object CommissionerRoom : Screen
 
@@ -335,6 +338,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
         is Screen.Settings -> SettingsPageScreen(screen.category, model, fantasy, navigator)
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
+        Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, navigator)

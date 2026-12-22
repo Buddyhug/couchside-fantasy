@@ -262,9 +262,13 @@ The fantasy overlay shows your Yahoo matchup over the game, drawn as `design/moc
 
 League, team and player names are plain text: Compose doesn't read markup, so a team called `Taco <Tuesday> & Co` shows just like that.
 
+## Backup and restore
+
+Settings → Sources & TV → Backup & Restore shows an address and a code. Open the address on a phone or computer on the same network, type the code and a password (8 or more characters), then download a backup or restore one. The file holds the sources with their logins, channel edits and favorites, recent channels, settings, the watchlist and watch progress, locked with the password. The bridge pairing isn't in it, so pair again after a restore. The page is plain HTTP, served only while the screen is open.
+
 ## Logins stay private
 
-- Sources, logins included, are saved in one file in the app's no-backup folder, encrypted with AES-GCM under a key that lives in the Android Keystore and never leaves the Shield. Android backup is off.
+- Sources, logins included, are saved in one file in the app's no-backup folder, encrypted with AES-GCM under a key that lives in the Android Keystore and never leaves the Shield. Android backup is off. The only copy that leaves is in a backup you save yourself, locked with your password ([above](#backup-and-restore)).
 - The fantasy bridge's device token is saved the same way, in its own file under its own key. It never shows on screen or goes into logs. Pair again replaces it, and Forget this TV's sign-in drops it.
 - No login shows on screen. A pasted link shows only its server, and the password shows as dots.
 - `XtreamCredentials` leaves the login out of `toString()`. Stream and API addresses carry it, so they never go into logs or error messages.
