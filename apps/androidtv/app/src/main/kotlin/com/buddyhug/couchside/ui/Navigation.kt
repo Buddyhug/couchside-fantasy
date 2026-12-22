@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -217,6 +218,15 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val navigator = remember(states) { Navigator(states) }
     val activity = LocalContext.current as? Activity
     var confirmExitApp by remember { mutableStateOf(false) }
+
+    val voice = LocalVoiceInput.current
+    voice.incoming?.let { words ->
+        LaunchedEffect(words) {
+            voice.incoming = null
+            navigator.popToRoot()
+            openSearchFor(navigator, model, words)
+        }
+    }
 
     BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
     BackHandler(enabled = !navigator.canGoBack) { confirmExitApp = true }

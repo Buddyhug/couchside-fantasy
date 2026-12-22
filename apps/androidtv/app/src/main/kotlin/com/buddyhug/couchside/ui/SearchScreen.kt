@@ -41,6 +41,7 @@ import com.buddyhug.couchside.core.channels.FolderSearchResult
 import com.buddyhug.couchside.core.channels.SearchMatch
 import com.buddyhug.couchside.core.channels.SearchQuery
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.channels.VoiceQuery
 import com.buddyhug.couchside.core.channels.search
 import com.buddyhug.couchside.core.channels.searchFolders
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
@@ -76,6 +77,11 @@ private const val FIRST_RESULT = "first"
 
 private const val RETRY = "retry"
 
+/** The Speak button, beside the search field. */
+private const val MIC = "mic"
+
+private const val MIC_ICON = "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21"
+
 private fun programKey(hit: ProgramHit) = "program:${hit.source.id}:${hit.channel.id}:${hit.program.start.epochSecond}"
 
 /** The most rows shown at once, which keeps a long list quick. Typing more of a name finds the others. */
@@ -89,6 +95,17 @@ private fun folderKey(sourceId: String, folderId: String) = "folder:$sourceId:$f
 internal fun openSearch(navigator: Navigator, model: AppModel) {
     model.prefetchWholeLists()
     navigator.push(Screen.Search())
+}
+
+/** Opens Search with [text] already searched, such as words spoken to the Assistant. */
+internal fun openSearchFor(navigator: Navigator, model: AppModel, text: String) {
+    model.prefetchWholeLists()
+    navigator.push(
+        Screen.Search().apply {
+            query.value = VoiceQuery.clean(text)
+            focusKey.value = FIRST_RESULT
+        },
+    )
 }
 
 private enum class SearchScope(val label: String) {
@@ -164,6 +181,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val listState = rememberLazyListState()
     val clock = rememberMinuteClock()
     val times = rememberTimeFormatter()
+    val voice = LocalVoiceInput.current
 
     LaunchedEffect(sources, attempt) {
         for (source in sources) {
@@ -266,9 +284,10 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
         searchingGuide = false
     }
 
-    val keys = remember(rows, titleKeys, programHits, problems.isEmpty()) {
+    val keys = remember(rows, titleKeys, programHits, problems.isEmpty(), voice.available) {
         buildSet {
             add(SEARCH_FIELD)
+            if (voice.available) add(MIC)
             if (problems.isNotEmpty()) add(RETRY)
             rows.forEach { add(it.key) }
             addAll(titleKeys)
@@ -323,11 +342,30 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
 
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 27.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SearchField(
-                query,
-                onClick = { navigator.push(Screen.EnterText(searchEntry(screen))) },
-                modifier = Modifier.remembersFocus(focus, SEARCH_FIELD),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SearchField(
+                    query,
+                    onClick = { navigator.push(Screen.EnterText(searchEntry(screen))) },
+                    modifier = Modifier.weight(1f).remembersFocus(focus, SEARCH_FIELD),
+                )
+                if (voice.available) {
+                    FocusSurface(
+                        onClick = {
+                            voice.listen { words ->
+                                screen.query.value = VoiceQuery.clean(words)
+                                screen.focusKey.value = FIRST_RESULT
+                            }
+                        },
+                        modifier = Modifier.remembersFocus(focus, MIC),
+                        shape = CircleShape,
+                    ) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LineIcon(MIC_ICON, 17.dp, RowInk.text)
+                            Text("Speak", color = RowInk.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchScope.entries, key = { it.name }) { sc ->
                     Pill(sc.label, onClick = { scopeFilter = sc }, selected = scopeFilter == sc)
