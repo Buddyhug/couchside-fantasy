@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
@@ -67,7 +68,8 @@ fun CouchsideTheme(teamCode: String? = null, content: @Composable () -> Unit) {
     ) {
         CompositionLocalProvider(
             LocalContentColor provides Palette.text,
-            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Quicksand),
+            // Material spaces its letters out for Roboto; Quicksand is already open.
+            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Quicksand, letterSpacing = 0.sp),
             content = content,
         )
     }
