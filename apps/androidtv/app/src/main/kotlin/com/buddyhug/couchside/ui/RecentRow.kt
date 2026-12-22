@@ -2,8 +2,8 @@ package com.buddyhug.couchside.ui
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +22,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -236,12 +236,12 @@ internal fun ChannelCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ChannelLogo(channel.iconUrl, Modifier.size(width = 60.dp, height = 40.dp))
                 Spacer(Modifier.weight(1f))
-                Text(channel.number.orEmpty(), color = Palette.mute, fontSize = 15.sp, maxLines = 1)
+                Text(channel.number.orEmpty(), color = RowInk.mute, fontSize = 15.sp, maxLines = 1)
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 channel.name,
-                color = Palette.text,
+                color = RowInk.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -252,7 +252,7 @@ internal fun ChannelCard(
             val program = guide?.nowNext(now)?.now
             Text(
                 program?.title.orEmpty(),
-                color = Palette.mute,
+                color = RowInk.mute,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -264,7 +264,7 @@ internal fun ChannelCard(
                 Spacer(Modifier.height(4.dp))
             }
             Spacer(Modifier.height(6.dp))
-            Text(place, color = Palette.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(place, color = RowInk.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Black behind everything, as in design/mockup.html. Compose draws the rest. -->
+    <!-- The ground color, so the app opens without a black flash. Compose draws the rest. -->
     <style name="Theme.Couchside" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorBackground">@color/ground</item>
         <item name="android:colorAccent">@color/accent</item>
     </style>
 </resources>

@@ -1,38 +1,28 @@
 package com.buddyhug.couchside.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,41 +32,31 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
-import com.buddyhug.couchside.core.channels.EditedFolder
 import com.buddyhug.couchside.core.channels.SourceFolder
-import com.buddyhug.couchside.core.fantasy.FantasyGuide
-import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
-import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.FantasyText
-import com.buddyhug.couchside.core.fantasy.GameStakes
-import com.buddyhug.couchside.core.fantasy.GameStatus
-import com.buddyhug.couchside.core.fantasy.GuideStakes
+import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
-import com.buddyhug.couchside.model.problemText
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private const val LIVE_TV = 0
 private const val MOVIES = 1
@@ -92,10 +72,6 @@ private const val TAB_FANTASY = "tab:fantasy"
 private const val TAB_SPORTS = "tab:sports"
 private const val TAB_SEARCH = "tab:search"
 private const val TAB_SOURCES = "tab:sources"
-private const val ADD_XTREAM = "add:xtream"
-private const val ADD_M3U = "add:m3u"
-
-private fun sourceKey(source: SourceConfig) = "source:${source.id}"
 
 /** Live TV, Sources and Fantasy, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -151,13 +127,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
 
     Box(
         Modifier
-            .fillMaxSize()
-            .background(
-                if (isFullBleed) Brush.verticalGradient(listOf(Color(0xFF04060A), Color(0xFF04060A)))
-                else Brush.verticalGradient(
-                    listOf(Palette.panel.copy(alpha = 0.68f), Color(0xFF060910), Color(0xFF04060A)),
-                ),
-            ),
+            .fillMaxSize(),
     ) {
         // Content layer: Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
         if (isFullBleed) {
@@ -200,33 +170,30 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             }
         }
 
-        // Subtle top gradient scrim on full-bleed tabs so the floating bar reads clearly over bright art.
-        if (isFullBleed) {
+        // Movies and Shows scroll behind the bar, so it gets a shade to read on. Settings doesn't scroll.
+        if (isFullBleed && tab != SOURCES) {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(104.dp)
-                    .background(Brush.verticalGradient(listOf(Color(0x9904060A), Color.Transparent))),
+                    .background(Brush.verticalGradient(listOf(Palette.background.copy(alpha = 0.85f), Palette.background.copy(alpha = 0f)))),
             )
         }
 
-        // Floating Chillio-style top bar: COUCHSIDE wordmark, frosted glass tab capsule, Fantasy pill.
+        // The top bar: who's watching, the tabs, and the time with the matchup's score.
         Row(
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 48.dp, vertical = 22.dp),
+                .padding(horizontal = 48.dp, vertical = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                TopBrandMark()
-            }
+            Greeting(model.viewerName, Modifier.weight(1f))
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0x661A202C))
-                    .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 6.dp, vertical = 5.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x73121419))
+                    .padding(4.dp)
                     .focusRestorer(
                         when (tab) {
                             LIVE_TV -> liveTab
@@ -238,284 +205,130 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         },
                     ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                TabChip(
-                    "Live TV",
-                    selected = tab == LIVE_TV,
-                    onClick = { tab = LIVE_TV },
-                    Modifier.focusRequester(liveTab).remembersFocus(focus, TAB_LIVE),
-                )
-                TabChip(
-                    "TV Guide",
-                    selected = false,
-                    onClick = { openTopGuide() },
-                    Modifier.focusRequester(guideTab).remembersFocus(focus, TAB_GUIDE),
-                )
-                TabChip(
-                    "Movies",
-                    selected = tab == MOVIES,
-                    onClick = { tab = MOVIES },
-                    Modifier.focusRequester(moviesTab).remembersFocus(focus, TAB_MOVIES),
-                )
-                TabChip(
-                    "Shows",
-                    selected = tab == SHOWS,
-                    onClick = { tab = SHOWS },
-                    Modifier.focusRequester(showsTab).remembersFocus(focus, TAB_SHOWS),
-                )
-                TabChip(
-                    "Sports",
-                    selected = tab == SPORTS,
-                    onClick = { tab = SPORTS },
-                    Modifier.focusRequester(sportsTab).remembersFocus(focus, TAB_SPORTS),
-                )
-                TabChip(
-                    "Fantasy",
-                    selected = tab == FANTASY,
-                    onClick = { tab = FANTASY },
-                    Modifier.focusRequester(fantasyTab).remembersFocus(focus, TAB_FANTASY),
-                )
-                NavSearchButton(
-                    onClick = { openSearch(navigator, model) },
-                    modifier = Modifier.remembersFocus(focus, TAB_SEARCH),
-                )
+                TabIcon(SEARCH_ICON, selected = false, onClick = { openSearch(navigator, model) }, Modifier.remembersFocus(focus, TAB_SEARCH))
+                TabChip("Live TV", tab == LIVE_TV, { tab = LIVE_TV }, Modifier.focusRequester(liveTab).remembersFocus(focus, TAB_LIVE))
+                TabChip("Guide", false, { openTopGuide() }, Modifier.focusRequester(guideTab).remembersFocus(focus, TAB_GUIDE))
+                TabChip("Movies", tab == MOVIES, { tab = MOVIES }, Modifier.focusRequester(moviesTab).remembersFocus(focus, TAB_MOVIES))
+                TabChip("Shows", tab == SHOWS, { tab = SHOWS }, Modifier.focusRequester(showsTab).remembersFocus(focus, TAB_SHOWS))
+                TabChip("Sports", tab == SPORTS, { tab = SPORTS }, Modifier.focusRequester(sportsTab).remembersFocus(focus, TAB_SPORTS))
+                TabChip("Fantasy", tab == FANTASY, { tab = FANTASY }, Modifier.focusRequester(fantasyTab).remembersFocus(focus, TAB_FANTASY))
+                TabIcon(SETTINGS_ICON, tab == SOURCES, { tab = SOURCES }, Modifier.focusRequester(sourcesTab).remembersFocus(focus, TAB_SOURCES))
             }
-            Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (liveMatchup != null) {
-                    Row(
-                        Modifier
-                            // Measured after the settings button, which keeps its size.
-                            .weight(1f, fill = false)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0x5A222B3A))
-                            .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3CF0A0)))
-                        Text(
-                            "${FantasyText.points(liveMatchup.me.points)} – ${FantasyText.points(liveMatchup.opp.points)} · ${liveMatchup.winChance}%",
-                            color = Color(0xF2FFFFFF),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                NavSettingsButton(
-                    selected = tab == SOURCES,
-                    onClick = { tab = SOURCES },
-                    modifier = Modifier.focusRequester(sourcesTab).remembersFocus(focus, TAB_SOURCES),
-                )
-            }
+            TimeAndScore(liveMatchup, Modifier.weight(1f))
         }
     }
 }
 
-/** Uppercase COUCHSIDE brand mark with a soft glowing live dot. */
+private const val SEARCH_ICON = "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"
+private const val TV_ICON = "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 20.5h8"
+
+/** Couchside's mark, a TV with the live dot, and a greeting to [name], or the app's name until there's one. */
 @Composable
-private fun TopBrandMark() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(Color(0x403CF0A0)),
-            )
-            Box(
-                Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF3CF0A0)),
-            )
+private fun Greeting(name: String, modifier: Modifier = Modifier) {
+    val hour = rememberMinuteClock().value.atZone(ZoneId.systemDefault()).hour
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF11211C)),
+            contentAlignment = Alignment.Center,
+        ) {
+            LineIcon(TV_ICON, 24.dp, Palette.text)
+            // On the middle of the TV's screen, which sits above the icon's middle.
+            Box(Modifier.offset(y = (-1).dp).size(6.dp).clip(CircleShape).background(Palette.accent))
         }
         Spacer(Modifier.width(9.dp))
+        Column {
+            Text(
+                when (hour) {
+                    in 5..11 -> "Good morning"
+                    in 12..16 -> "Good afternoon"
+                    else -> "Good evening"
+                } + if (name.isEmpty()) "" else ",",
+                color = Palette.mute,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+            )
+            Text(
+                name.ifEmpty { "Couchside" },
+                color = Palette.text,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The day and time, and under it this week's matchup once it's in. */
+@Composable
+private fun TimeAndScore(matchup: Matchup?, modifier: Modifier = Modifier) {
+    val now = rememberMinuteClock().value
+    val times = rememberTimeFormatter()
+    Column(modifier, horizontalAlignment = Alignment.End) {
         Text(
-            "COUCHSIDE",
-            color = Color.White,
-            fontSize = 16.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 2.4.sp,
-            // The name stays on one line however little room the tabs leave it.
+            "${dayFormat.format(now.atZone(ZoneId.systemDefault()))} · ${times.format(now)}",
+            color = Palette.text,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Visible,
         )
-    }
-}
-
-/**
- * A tab inside the frosted glass navbar (OK to select):
- * - Current active tab: solid white pill (stays solid while you slide across other tabs)
- * - Focused while sliding: crisp glowing outline (white on inactive tabs, neon accent on active tab)
- */
-@Composable
-private fun TabChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(999.dp)
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color.White else Color.Transparent,
-            contentColor = if (selected) Color(0xFF0A0D14) else Color(0xD8FFFFFF),
-            focusedContainerColor = if (selected) Color.White else Color(0x24FFFFFF),
-            focusedContentColor = if (selected) Color(0xFF0A0D14) else Color.White,
-            pressedContainerColor = Color.White,
-            pressedContentColor = Color(0xFF0A0D14),
-        ),
-        scale = ClickableSurfaceDefaults.scale(
-            scale = 1f,
-            focusedScale = 1.04f,
-            pressedScale = 0.98f,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border.None,
-            focusedBorder = Border(
-                BorderStroke(2.dp, if (selected) Palette.accent else Color.White),
-                shape = shape,
-            ),
-        ),
-    ) {
-        Text(
-            label,
-            fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        )
-    }
-}
-
-/** Compact magnifying glass icon button at the right end of the nav capsule (outline cursor on focus). */
-@Composable
-private fun NavSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = CircleShape
-    val iconColor = Color(0xEBFFFFFF)
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = iconColor,
-            focusedContainerColor = Color(0x28FFFFFF),
-            focusedContentColor = Color.White,
-            pressedContainerColor = Color.White,
-            pressedContentColor = Color(0xFF0A0D14),
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.08f, pressedScale = 0.98f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border.None,
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
-        ),
-    ) {
-        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(15.dp)) {
-                val stroke = 1.8.dp.toPx()
-                val radius = size.minDimension * 0.34f
-                val center = Offset(size.width * 0.42f, size.height * 0.42f)
-                drawCircle(color = iconColor, radius = radius, center = center, style = Stroke(width = stroke))
-                val handleStart = Offset(center.x + radius * 0.72f, center.y + radius * 0.72f)
-                val handleEnd = Offset(size.width * 0.90f, size.height * 0.90f)
-                drawLine(color = iconColor, start = handleStart, end = handleEnd, strokeWidth = stroke, cap = StrokeCap.Round)
+        if (matchup != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.accent))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    "${FantasyText.points(matchup.me.points)} – ${FantasyText.points(matchup.opp.points)} · ${matchup.winChance}% to win",
+                    color = Palette.mute,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
-/** Chillio-style top-right circular settings button (solid white when active, crisp outline when focused). */
+private val dayFormat = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
+
+/** A tab in the bar: cream with the remote on it, and a light pill while it's the one showing. */
 @Composable
-private fun NavSettingsButton(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = CircleShape
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color.White else Color(0x661A202C),
-            contentColor = if (selected) Color(0xFF0A0D14) else Color(0xEBFFFFFF),
-            focusedContainerColor = if (selected) Color.White else Color(0x28FFFFFF),
-            focusedContentColor = if (selected) Color(0xFF0A0D14) else Color.White,
-            pressedContainerColor = Color.White,
-            pressedContentColor = Color(0xFF0A0D14),
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.08f, pressedScale = 0.98f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x38FFFFFF)), shape = shape),
-            focusedBorder = Border(
-                BorderStroke(2.dp, if (selected) Palette.accent else Color.White),
-                shape = shape,
-            ),
-        ),
-    ) {
-        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-            Text(
-                "⚙",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TabSurface(selected, onClick, modifier) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
     }
 }
 
-/** The saved sources, with a way to add another or remove one. */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun SourcesList(
-    model: AppModel,
-    focus: FocusMemory,
-    onOpen: (SourceConfig) -> Unit,
-    onAddXtream: () -> Unit,
-    onAddM3U: () -> Unit,
-) {
-    val keys by remember {
-        derivedStateOf {
-            setOf(TAB_LIVE, TAB_MOVIES, TAB_SHOWS, TAB_SOURCES, TAB_FANTASY, TAB_SEARCH, ADD_XTREAM, ADD_M3U) +
-                model.sources.map(::sourceKey)
-        }
+private fun TabIcon(icon: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TabSurface(selected, onClick, modifier) {
+        // The surface's content color turns dark with focus.
+        LineIcon(icon, 17.dp, LocalContentColor.current, Modifier.padding(8.dp))
     }
-    FocusFallback(focus, keys, TAB_SOURCES)
+}
 
-    LazyColumn(
-        state = rememberLazyListState(),
-        modifier = Modifier.widthIn(max = 760.dp).focusRestorer(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 27.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item(key = "header:sources") { SectionHeader("Your sources") }
-        items(model.sources, key = ::sourceKey) { source ->
-            ListRow(
-                source.label,
-                onClick = { onOpen(source) },
-                subtitle = summary(source),
-                modifier = Modifier.remembersFocus(focus, sourceKey(source)),
-            )
-        }
-        item(key = "header:add") { SectionHeader("Add a source") }
-        item(key = ADD_XTREAM) {
-            ListRow("Add an Xtream login", onAddXtream, Modifier.remembersFocus(focus, ADD_XTREAM), trailing = "+")
-        }
-        item(key = ADD_M3U) {
-            ListRow("Add an M3U playlist", onAddM3U, Modifier.remembersFocus(focus, ADD_M3U), trailing = "+")
-        }
-    }
+@Composable
+private fun TabSurface(selected: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) Palette.selected else Color.Transparent,
+            contentColor = Palette.text,
+            focusedContainerColor = Palette.cream,
+            focusedContentColor = Palette.ink,
+            pressedContainerColor = Palette.cream,
+            pressedContentColor = Palette.ink,
+        ),
+        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.04f, pressedScale = 0.98f),
+        content = content,
+    )
 }
 
 /** What kind of source it is, how many streams it allows, and who its server is asked as when that isn't Couchside. */

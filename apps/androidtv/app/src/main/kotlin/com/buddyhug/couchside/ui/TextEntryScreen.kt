@@ -103,14 +103,14 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
                 .fillMaxWidth()
                 .clip(shape)
                 .background(Palette.panel)
-                .border(if (focused) 2.dp else 1.dp, if (focused) Palette.accent else Palette.line, shape)
+                .border(if (focused) 2.dp else 1.dp, if (focused) Palette.cream else Palette.line, shape)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             inner()
         }
     }
     val fieldModifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { focused = it.isFocused }
-    val textStyle = TextStyle(color = Palette.text, fontSize = 20.sp)
+    val textStyle = TextStyle(color = Palette.text, fontSize = 20.sp, fontFamily = Quicksand)
     val cursor = SolidColor(Palette.accent)
 
     FormColumn {

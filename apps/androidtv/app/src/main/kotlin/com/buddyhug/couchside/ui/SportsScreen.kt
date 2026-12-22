@@ -32,8 +32,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -61,10 +59,10 @@ import com.buddyhug.couchside.core.sports.shelves
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 /** How often a TV that isn't paired reads the scores, here and in the player. */
 internal const val UNPAIRED_REFRESH_MS = 30_000L
@@ -74,8 +72,6 @@ private const val FIND_CHANNELS_MS = 30 * 60_000L
 
 /** The same when a source didn't load. */
 private const val FIND_CHANNELS_AGAIN_MS = 60_000L
-
-private val BACKDROP = Brush.linearGradient(listOf(Color(0xFF0F2036), Color(0xFF0A1422), Color(0xFF05070B)))
 
 /** The 2×2 Live Multiview's tiles. A source's own stream limit can lower it when it opens. */
 private const val MULTIVIEW_MAX = 4
@@ -236,7 +232,7 @@ fun SportsScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(BACKDROP).padding(top = 80.dp)) {
+    Box(Modifier.fillMaxSize().padding(top = 80.dp)) {
         when {
             !fantasy.paired && bridgeAddress == null -> SportsEmpty(
                 "Every game today, with your fantasy players first",
@@ -404,7 +400,7 @@ private fun LeaguesDialog(saved: List<String>?, onToggle: (String) -> Unit, onDi
     val picked = SportsLeagueChoices.picked(saved)
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(420.dp).heightIn(max = 480.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0E121A)).border(1.dp, Palette.line, RoundedCornerShape(18.dp)).padding(20.dp),
+            Modifier.width(420.dp).heightIn(max = 480.dp).clip(RoundedCornerShape(18.dp)).background(Palette.panel).border(1.dp, Palette.line, RoundedCornerShape(18.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Leagues", color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)

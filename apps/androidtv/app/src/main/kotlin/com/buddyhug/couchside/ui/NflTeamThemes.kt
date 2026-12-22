@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -56,8 +55,11 @@ data class NflTeamTheme(
     val fullName: String get() = if (city.isEmpty()) name else "$city $name"
 }
 
+/** A card on the ground color, as a solid color, for menus and dialogs over other things. */
+private val PANEL = Color(0xFF31343D)
+
 private fun tintSurface(accent: Color, weight: Float): Color =
-    lerp(Color(0xFF0E121A), accent, weight)
+    lerp(PANEL, accent, weight)
 
 object NflTeamThemes {
     val Default = NflTeamTheme(
@@ -68,8 +70,8 @@ object NflTeamThemes {
         division = "Default",
         primary = Color(0xFF3CF0A0),
         secondary = Color(0xFF4AA8FF),
-        surfaceTint = Color(0xFF0E121A),
-        focusedTint = Color(0xFF1A2230),
+        surfaceTint = PANEL,
+        focusedTint = Color(0xFF454853),
     )
 
     val allTeams: List<NflTeamTheme> = listOf(
@@ -146,8 +148,7 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                 Brush.verticalGradient(
                     listOf(
                         previewTeam.surfaceTint.copy(alpha = 0.72f),
-                        Color(0xFF070A10),
-                        Color(0xFF05070B),
+                        Color.Transparent,
                     ),
                 ),
             ),

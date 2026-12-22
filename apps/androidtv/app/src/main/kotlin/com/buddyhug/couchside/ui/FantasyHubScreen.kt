@@ -28,7 +28,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,9 +45,6 @@ import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyPage
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
-import com.buddyhug.couchside.core.fantasy.StarterLine
-import com.buddyhug.couchside.core.fantasy.StarterTag
-import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
@@ -56,8 +52,11 @@ import com.buddyhug.couchside.core.fantasy.LiveRecap
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.MondayRecap
 import com.buddyhug.couchside.core.fantasy.PlayerState
+import com.buddyhug.couchside.core.fantasy.StarterLine
+import com.buddyhug.couchside.core.fantasy.StarterTag
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
@@ -150,16 +149,7 @@ fun FantasyHubScreen(
 
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Palette.panel.copy(alpha = 0.78f),
-                        Color(0xFF060910),
-                        Color(0xFF04060A),
-                    ),
-                ),
-            ),
+            .fillMaxSize(),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(top = 86.dp),
@@ -1145,22 +1135,22 @@ private fun FocusGameCard(card: FantasyGuideCard, zone: ZoneId, onWatch: () -> U
     FocusSurface(
         onClick = { if (best != null) onWatch() },
         modifier = Modifier.fillMaxWidth(),
-        color = if (game.redZone) Palette.hot.copy(alpha = 0.12f) else Palette.panel,
+        color = if (game.redZone) Palette.hot.copy(alpha = 0.12f) else Palette.card,
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "${game.away.abbr} ${game.awayScoreText} @ ${game.home.abbr} ${game.homeScoreText}",
-                    color = Color.White,
+                    color = RowInk.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
-                Text(FantasyText.clock(game, Instant.now(), zone), color = Palette.mute, fontSize = 12.sp)
-                if (game.redZone) Text("RED ZONE", color = Palette.hot, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text(FantasyText.clock(game, Instant.now(), zone), color = RowInk.mute, fontSize = 12.sp)
+                if (game.redZone) Text("RED ZONE", color = RowInk.hot, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (best != null) "▶ Watch · ${best.channelName}" else "No channel",
-                    color = if (best != null) Palette.accent else Palette.dim,
+                    color = if (best != null) RowInk.accent else RowInk.dim,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -1177,10 +1167,10 @@ private fun FocusGameCard(card: FantasyGuideCard, zone: ZoneId, onWatch: () -> U
 @Composable
 private fun GamePlayerLine(player: FantasyPlayer, opponent: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (opponent) Text("OPP", color = Palette.hot, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-        Text(player.slot.ifBlank { player.pos }, color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
-        Text(player.name, color = Palette.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(FantasyText.points(player.points), color = if (opponent) Palette.hot else Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        if (opponent) Text("OPP", color = RowInk.hot, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+        Text(player.slot.ifBlank { player.pos }, color = RowInk.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
+        Text(player.name, color = RowInk.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(FantasyText.points(player.points), color = if (opponent) RowInk.hot else RowInk.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1188,27 +1178,27 @@ private fun GamePlayerLine(player: FantasyPlayer, opponent: Boolean) {
 @Composable
 private fun StarterRow(line: StarterLine, canWatch: Boolean, onWatch: () -> Unit) {
     val player = line.player
-    val tagColor = when (line.tag) {
-        StarterTag.RedZone, StarterTag.Out -> Palette.hot
-        StarterTag.Live, StarterTag.Half -> Palette.accent
-        StarterTag.Later -> Palette.accent2
-        StarterTag.Bye -> Palette.gold
-        else -> Palette.dim
-    }
     FocusSurface(onClick = { if (canWatch) onWatch() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
+        val tagColor = when (line.tag) {
+            StarterTag.RedZone, StarterTag.Out -> RowInk.hot
+            StarterTag.Live, StarterTag.Half -> RowInk.accent
+            StarterTag.Later -> RowInk.accent2
+            StarterTag.Bye -> RowInk.gold
+            else -> RowInk.dim
+        }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(player.slot.ifBlank { player.pos }, color = Palette.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(38.dp))
-            Text(player.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(player.slot.ifBlank { player.pos }, color = RowInk.mute, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(38.dp))
+            Text(player.name, color = RowInk.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (line.label.isNotEmpty()) {
                 Text(line.label, color = tagColor, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             }
             Text(
                 if (line.tag == StarterTag.Later || line.tag == StarterTag.None) "–" else FantasyText.points(player.points),
-                color = Palette.accent,
+                color = RowInk.accent,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.width(44.dp),
@@ -1224,11 +1214,11 @@ private fun LeagueTileCard(title: String, subtitle: String, selected: Boolean, o
         onClick = onClick,
         modifier = Modifier.width(220.dp),
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) Palette.accent.copy(alpha = 0.22f) else Palette.panel,
+        color = if (selected) Palette.selected else Palette.card,
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = if (selected) Palette.accent else Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = RowInk.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = if (selected) RowInk.accent else RowInk.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
