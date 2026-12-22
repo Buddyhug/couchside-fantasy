@@ -19,7 +19,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 ## State of main (see "Recently merged" for the latest PR)
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).
-- Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). The container can't build Android, because dl.google.com is blocked, so rely on CI.
+- Shield: `:core:test :app:assembleDebug` pass on GitHub (`androidtv.yml`). A cloud container can build it too once dl.google.com is allowed and the Android SDK is installed (`ANDROID_HOME`); without that, rely on CI. There's no emulator there, but Robolectric's native graphics can draw the real screens.
 - **The bridge runs on David's Windows PC** (`C:\Users\dtrue\couchside-fantasy\bridge`, `npm run dev`, port 8787), since Dec 20. Phones and the Shield reach it over **Tailscale Serve** (`tailscale serve --bg 8787`); its https address is `PUBLIC_URL` in David's `bridge/.env`. Don't write that address, or anything from `.env`, into the repo. David made `.env` himself (`ADMIN_TOKEN`, `COMMISSIONER_PIN`, `TOKEN_ENCRYPTION_KEY`, `ESPN_S2`/`ESPN_SWID`, `PUBLIC_URL`, Yahoo client ID and secret). Never ask for secret values, and never write `.env`.
 - **Two bridge addresses on the Shield (Dec 21, PR for "local then Tailscale"):** Settings → Fantasy has a main address (home network, e.g. `http://<PC LAN IP>:8787`) and an optional **Fallback address** (the Tailscale https one). The WebSocket tries the main one first; a failure tries the fallback at once, and if both fail it waits (1, 2, 4… 30 s) and starts at the main one again. While on the fallback, the TV asks the main address's `/health` every 20 s and moves the socket back when it answers. HTTP calls that can't reach the active address try the other one and move the socket if it works. Logic: core `BridgeFailover.kt` (tests), wiring in `FantasyModel.kt`. The device token belongs to the bridge, not an address, so it works on both and stays when either address is edited to one the TV already had; a different host with no match still clears it. Not yet tried on the Shield.
 - **Port 8787 clash:** a Gemini/Antigravity demo bridge running in WSL once took port 8787 on the PC and hid the real bridge. It's stopped now. Before starting a second bridge, check nothing else listens there (`netstat -ano | findstr :8787` in PowerShell); use another `PORT` for experiments.
@@ -95,8 +95,9 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 | PR | What | Owner (project thread) | State |
 |---|---|---|---|
-| `feat/multiview-pip-resize` | Multiview: picture-in-picture, side by side, resizing | Claude ("Add Multiview layouts and resizing") | CI, merges on green |
-| `feat/sports-tab-look` | Sports tab look, 2 of 2: a row of big game cards per league, a full-screen game page, days up to a week ahead (after AnyTV) | Claude ("Review and improve the Sports tab plan") | CI, merges on green |
+| #168 | Restyle 1: shared look (colors, Quicksand, focus, top bar) | Claude ("Restyle whole app like Chillio") | merges on green, in order |
+| #169 | Restyle 2: Live TV and guide, stacked on #168 | Claude ("Restyle whole app like Chillio") | after #168 |
+| #170 | Restyle 3: Movies, Shows, actors, Search, stacked on #169 | Claude ("Restyle whole app like Chillio") | after #169 |
 
 Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-page` kept for parts). David chose (Dec 21) to rebuild it through the bridge, now done (#131, #133, #135, #136, #137): 1 bridge scoreboard for every league, 2 bridge channel matching for any sport (network-name tier + HOME_MARKET), 3 Shield `SportsStore` and ranking (stakes from `FantasyGuide.cards`), 4 Shield Sports tab screen (reuses #130's layout), 5 the existing Multiview takes picked games. No new Multiview screen, and the Shield never polls ESPN itself.
 
