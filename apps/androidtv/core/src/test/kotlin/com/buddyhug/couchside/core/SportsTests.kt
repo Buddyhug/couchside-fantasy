@@ -450,7 +450,11 @@ class SportsDayTests {
     fun `yesterday and tomorrow follow the TV's own date`() {
         val lateEvening = Instant.parse("2026-12-22T03:30:00Z") // 10:30 PM on the 21st in New York
         val zone = ZoneId.of("America/New_York")
-        assertEquals(listOf("2026-12-20", "2026-12-21", "2026-12-22"), SportsDay.entries.map { it.date(lateEvening, zone) })
+        assertEquals(listOf("2026-12-20", "2026-12-21", "2026-12-22"), SportsDay.all.take(3).map { it.date(lateEvening, zone) })
+        assertEquals(
+            listOf("Yesterday", "Today", "Tomorrow", "Wed 23", "Thu 24", "Fri 25", "Sat 26", "Sun 27"),
+            SportsDay.all.map { it.label(lateEvening, zone) },
+        )
     }
 
     @Test
