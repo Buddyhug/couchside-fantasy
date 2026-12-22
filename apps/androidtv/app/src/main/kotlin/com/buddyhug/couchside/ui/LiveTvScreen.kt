@@ -1,6 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,10 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
@@ -86,9 +82,6 @@ import java.time.Instant
 private const val RAIL_RECENT = "recent"
 private const val RAIL_NFL = "nfl"
 
-/** How long the focus rests on a channel before its preview opens, so flicking past channels doesn't open each. */
-private const val PREVIEW_AFTER_MS = 900L
-
 /** While the rail is scrolled, only the folder it stops on loads. */
 private const val LOAD_AFTER_MS = 200L
 
@@ -114,11 +107,6 @@ private class ChannelsCategory(val source: SourceConfig, val content: ChannelLis
     val key: String = channelsKey(source, content)
 }
 
-/** A channel and the source it plays from. */
-private class Tuned(val source: SourceConfig, val channel: LiveChannel) {
-    val key: String = "${source.id}:${channel.id}"
-}
-
 /**
  * Live TV, as one screen in the manner of TV-guide apps such as AnyTV and
  * TiviMate: categories down the left (Recent, Live NFL, and each
@@ -140,6 +128,13 @@ internal fun LiveTvHub(
     fallbackKey: String,
 ) {
     val uiScope = rememberCoroutineScope()
+    val background = LocalBackground.current ?: error("No background player")
+    val watching = LocalWatching.current
+    PreviewHost(background)
+    // The preview starts on the channel being watched, and stays there until another is picked.
+    LaunchedEffect(Unit) {
+        if (background.tuned == null) watching?.liveTuned(model)?.let(background::tune)
+    }
     val folders = remember {
         mutableStateMapOf<String, List<SourceFolder>>().apply {
             for (source in model.sources) model.cachedFolders(source)?.let { put(source.id, it) }
@@ -375,9 +370,11 @@ internal fun LiveTvHub(
                                 selected = RAIL_RECENT
                                 preview = Tuned(it.source, it.channel)
                             },
+                            // OK picks the channel for the preview; a double press goes live.
+                            onPick = { row -> background.tune(Tuned(row.source, row.channel)) },
                             onPlay = { row -> playRecent(row, recent.rows, navigator) },
-                            // Double press OK: Favorites on or off.
-                            onDoubleClick = { row ->
+                            // Hold OK: Favorites on or off.
+                            onHold = { row ->
                                 val favorite = row.edited.isFavorite
                                 editProblem = applyEdit(model, row.source) { it.withFavorite(row.channel.id, !favorite) }
                             },
@@ -425,6 +422,7 @@ internal fun LiveTvHub(
                                         selected = channelsCategory.key
                                         preview = Tuned(channelsCategory.source, it)
                                     },
+                                    onPick = { background.tune(Tuned(channelsCategory.source, it)) },
                                     onPlay = { index ->
                                         if (model.streamUrl(list[index], channelsCategory.source) == null) {
                                             editProblem = "Couldn't make a stream address for this channel."
@@ -441,12 +439,6 @@ internal fun LiveTvHub(
                                         }
                                     },
                                     onMenu = { menuFor = channelsCategory to it },
-                                    // Double press OK: Favorites on or off.
-                                    onDoubleClick = { channel ->
-                                        val source = channelsCategory.source
-                                        val favorite = channel.id in model.edits(source).favorites
-                                        editProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
-                                    },
                                 )
                             }
                         }
@@ -454,11 +446,12 @@ internal fun LiveTvHub(
                 }
                 Spacer(Modifier.width(GAP))
                 // Preview, and now and next.
-                val stakes = preview?.let { stakesOf(it.source, it.channel) }
+                val pinned = background.tuned
+                val stakes = pinned?.let { stakesOf(it.source, it.channel) }
                 PreviewPanel(
-                    preview?.takeIf { shownCategory != RAIL_NFL },
+                    pinned?.takeIf { shownCategory != RAIL_NFL },
+                    background,
                     model,
-                    http,
                     clock,
                     stakes = stakes,
                     card = stakes?.let { cardsByGame[it.game.id] },
@@ -644,9 +637,9 @@ private fun ChannelColumn(
     focus: FocusMemory,
     stakesOf: (LiveChannel) -> GameStakes?,
     onFocused: (LiveChannel) -> Unit,
+    onPick: (LiveChannel) -> Unit,
     onPlay: (Int) -> Unit,
     onMenu: (LiveChannel) -> Unit,
-    onDoubleClick: (LiveChannel) -> Unit,
 ) {
     val listState = rememberLazyListState()
     // Back from the player on another channel: bring it into view so it can take focus.
@@ -670,9 +663,9 @@ private fun ChannelColumn(
                 clock,
                 stakes = stakesOf(channel),
                 onFocused = { onFocused(channel) },
-                onClick = { onPlay(index) },
+                onClick = { onPick(channel) },
                 onLongClick = { onMenu(channel) },
-                onDoubleClick = { onDoubleClick(channel) },
+                onDoubleClick = { onPlay(index) },
                 modifier = Modifier.remembersFocus(focus, rowKey(category.key, channel.id)),
             )
         }
@@ -824,8 +817,9 @@ private fun RecentList(
     clock: State<Instant>,
     focus: FocusMemory,
     onFocused: (RecentShown) -> Unit,
+    onPick: (RecentShown) -> Unit,
     onPlay: (RecentShown) -> Unit,
-    onDoubleClick: ((RecentShown) -> Unit)? = null,
+    onHold: (RecentShown) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().focusRestorer(),
@@ -841,9 +835,9 @@ private fun RecentList(
                 stakes = null,
                 detail = row.source.label,
                 onFocused = { onFocused(row) },
-                onClick = { onPlay(row) },
-                onLongClick = {},
-                onDoubleClick = onDoubleClick?.let { handler -> { handler(row) } },
+                onClick = { onPick(row) },
+                onLongClick = { onHold(row) },
+                onDoubleClick = { onPlay(row) },
                 modifier = Modifier.remembersFocus(focus, rowKey(RAIL_RECENT, row.key)),
             )
         }
@@ -911,107 +905,39 @@ private fun NflList(
  * and what's on now and next. With the Live NFL category, the top game
  * instead, since its channel is found only when it's played.
  */
-@OptIn(UnstableApi::class)
 @Composable
 private fun PreviewPanel(
     tuned: Tuned?,
+    background: BackgroundPlayer,
     model: AppModel,
-    http: OkHttpClient,
     clock: State<Instant>,
     stakes: GameStakes?,
     card: FantasyGuideCard?,
     nfl: FantasyGuideCard?,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val playback = remember {
-        LivePlayback(
-            context,
-            http,
-            model.trackPreferences,
-            handleAudioFocus = false,
-            maxVideoHeight = 720,
-            disableTextTracks = true,
-        )
-    }
-    DisposableEffect(playback) { onDispose { playback.release() } }
-    LifecycleStartEffect(playback) {
-        playback.start()
-        onStopOrDispose { playback.stop() }
-    }
-    var playing by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(tuned?.key) {
-        playing = null
-        playback.player.stop()
-        playback.player.clearMediaItems()
-        val target = tuned ?: return@LaunchedEffect
-        delay(PREVIEW_AFTER_MS)
-        val url = model.streamUrl(target.channel, target.source) ?: return@LaunchedEffect
-        playback.setMuted(true)
-        playback.play(url, userAgent = target.source.player?.userAgent)
-        playing = target.key
-    }
-
     val times = rememberTimeFormatter()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.Black),
-            contentAlignment = Alignment.Center,
-        ) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        useController = false
-                        setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                        setShutterBackgroundColor(android.graphics.Color.BLACK)
-                        isFocusable = false
-                        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                        player = playback.player
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            val live = tuned != null && playing == tuned.key && playback.state == LivePlayback.State.Playing
-            if (!live) {
-                Column(
-                    Modifier.fillMaxSize().background(Color(0xFF14171E)),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    when {
-                        nfl != null -> {
-                            Text("🏈", fontSize = 30.sp)
-                            Text(FantasyGuide.matchupLine(nfl.game), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                        tuned != null -> {
-                            ChannelLogo(tuned.channel.iconUrl, Modifier.size(width = 120.dp, height = 70.dp))
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                if (playback.state is LivePlayback.State.Failed && playing == tuned.key) "Preview unavailable" else "Preview…",
-                                color = Palette.mute,
-                                fontSize = 12.sp,
-                            )
-                        }
-                        else -> Text("Pick a channel to preview it", color = Palette.mute, fontSize = 13.sp)
-                    }
+        PreviewVideo(background, Modifier.fillMaxWidth()) {
+            when {
+                nfl != null -> {
+                    Text("🏈", fontSize = 30.sp)
+                    Text(FantasyGuide.matchupLine(nfl.game), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-            } else {
-                Row(
-                    Modifier.align(Alignment.TopStart).padding(8.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x99000000))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.hot))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Live · muted", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                tuned != null -> {
+                    ChannelLogo(tuned.channel.iconUrl, Modifier.size(width = 120.dp, height = 70.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (background.playback.state is LivePlayback.State.Failed && background.playingKey == tuned.key) "Preview unavailable" else "Preview…",
+                        color = Palette.mute,
+                        fontSize = 12.sp,
+                    )
                 }
+                else -> Text("Press OK on a channel to preview it", color = Palette.mute, fontSize = 13.sp)
             }
+        }
+        if (nfl == null) {
+            Text("OK picks · OK twice goes live", color = Palette.dim, fontSize = 11.sp)
         }
 
         if (tuned != null) {

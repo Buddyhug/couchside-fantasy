@@ -80,6 +80,13 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_POSTER_TITLES, value).apply()
         }
 
+    /** Whether the live channel goes on in a small window while browsing other screens. */
+    var pictureInPicture: Boolean
+        get() = prefs.getBoolean(KEY_PIP, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_PIP, value).apply()
+        }
+
     private companion object {
         const val KEY_HIDE_ADULT = "hide_adult_channels"
         const val KEY_ENGLISH_ONLY = "english_folders_only"
@@ -90,5 +97,6 @@ class ViewingPrefs(context: Context) {
         const val KEY_PIN = "parental_pin"
         const val KEY_REMINDERS = "program_reminders"
         const val KEY_POSTER_TITLES = "poster_titles"
+        const val KEY_PIP = "picture_in_picture"
     }
 }

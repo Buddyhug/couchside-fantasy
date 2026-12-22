@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +88,11 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             openTopGuide()
         }
     }
+
+    // Settings has controls where the small window would sit.
+    val pipBackground = LocalBackground.current
+    SideEffect { pipBackground?.pipHidden = tab == HomeTab.SETTINGS }
+    androidx.compose.runtime.DisposableEffect(pipBackground) { onDispose { pipBackground?.pipHidden = false } }
 
     val isFullBleed = tab == HomeTab.HOME || tab == HomeTab.MOVIES || tab == HomeTab.SHOWS || tab == HomeTab.FANTASY || tab == HomeTab.SPORTS || tab == HomeTab.SETTINGS
 

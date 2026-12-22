@@ -65,6 +65,7 @@ import okhttp3.OkHttpClient
 @Composable
 fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClient, navigator: Navigator, onClose: () -> Unit) {
     val context = LocalContext.current
+    val watching = LocalWatching.current
     val playback = remember { LivePlayback(context, http, model.trackPreferences, isVod = true) }
     val player = playback.player
     val sourceUserAgent = remember(screen.sourceId, model.sources) { model.source(screen.sourceId)?.player?.userAgent }
@@ -160,6 +161,16 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         player.addListener(listener)
         onDispose {
             persistProgress()
+            if (screen.kind != CATCHUP_KIND) {
+                // Play, from another screen, comes back to where this stopped.
+                watching?.watchedVod(
+                    Screen.VodPlayer(
+                        screen.sourceId, currentKey, screen.kind, currentItemId, screen.title, currentSubtitle,
+                        screen.imageUrl, currentExt, currentUrl, player.currentPosition.coerceAtLeast(0L),
+                        upNextQueue = queue.drop(queueIndex), cast = screen.cast, director = screen.director,
+                    ),
+                )
+            }
             player.removeListener(listener)
             playback.release()
         }

@@ -477,6 +477,9 @@ private fun AppearanceSettings(
         row("poster-titles", "Titles Under Posters", "Off shows movies and shows as artwork alone", onOff(model.posterTitles)) {
             model.changePosterTitles(!model.posterTitles)
         }
+        row("pip", "Picture in Picture", "Keeps your channel playing in a small window while you browse", onOff(model.pipEnabled)) {
+            model.changePipEnabled(!model.pipEnabled)
+        }
         val team = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
         row("team-colors", "Team Colors", value = team?.name ?: "Couchside Neon") { navigator.push(Screen.NflThemes) }
         row("league-colors", "Doo Doo & Chuckles Colors", "Gold and brown league look", onOff(fantasy.settings.leagueTheme)) {
