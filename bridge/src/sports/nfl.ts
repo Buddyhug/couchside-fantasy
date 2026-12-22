@@ -27,6 +27,8 @@ export function nflSportsGames(games: readonly Game[]): SportsGame[] {
     if (x?.leaders) out.leaders = x.leaders;
     for (const side of ['home', 'away'] as const) {
       if (x?.[side].record) out[side].record = x[side].record;
+      if (x?.[side].color) out[side].color = x[side].color;
+      if (x?.[side].logo) out[side].logo = x[side].logo;
       if (g.status !== 'pre' && x?.[side].periods) out[side].periods = x[side].periods;
     }
     if (g.quarter !== undefined) out.period = g.quarter;

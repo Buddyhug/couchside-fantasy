@@ -78,6 +78,19 @@ describe("ESPN's scoreboards for other leagues", () => {
     expect(postponed!.period).toBeUndefined();
   });
 
+  it("passes on each team's logo, only from ESPN's own picture host", () => {
+    const read = (logo: unknown) => {
+      const body = structuredClone(fixture('nba-2026-03-31-final.json')) as { events: { competitions: { competitors: { homeAway: string; team: Record<string, unknown> }[] }[] }[] };
+      body.events[0]!.competitions[0]!.competitors.find((c) => c.homeAway === 'home')!.team.logo = logo;
+      const { games, skipped } = normalizeSportsScoreboard(body, 'nba');
+      expect(skipped).toBe(0);
+      return games[0]!.home.logo;
+    };
+    const real = 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/orl.png';
+    expect(read(real)).toBe(real);
+    for (const other of ['http://a.espncdn.com/orl.png', 'https://a.espncdn.com.example.com/orl.png', 'https://example.com/orl.png', 'orl.png', '', 7, undefined]) expect(read(other)).toBeUndefined();
+  });
+
   it('leaves football fields off for a basketball league even if ESPN sent a situation', () => {
     const { games } = normalizeSportsScoreboard(fixture('football-live-edited.json'), 'nba');
     expect(games[0]!.redZone).toBeUndefined();
@@ -407,6 +420,14 @@ describe("the NFL's games on the Sports tab", () => {
       },
     ]);
     expect(nflSportsGames([{ ...NFL, status: 'final', quarter: 5 }])[0]!.detail).toBe('Final/OT');
+  });
+
+  it("has each team's color and logo from ESPN's answer", () => {
+    const logo = 'https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/kc.png';
+    const [game] = nflSportsGames([{ ...NFL, extras: { home: { color: 'e31837', logo }, away: {} } }]);
+    expect(game!.home).toMatchObject({ color: 'e31837', logo });
+    expect(game!.away.color).toBeUndefined();
+    expect(game!.away.logo).toBeUndefined();
   });
 });
 

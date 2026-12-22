@@ -210,7 +210,7 @@ type SportsGame = {
   line?: string; overUnder?: number; // "PHI -1.5" and 214.5, before the start only; shown only when the viewer turns lines on
 };
 
-type SportsTeam = { id: string; abbr: string; name: string; displayName: string; location?: string; score: number; rank?: number; record?: string; color?: string; periods?: number[] }; // periods: points in each one so far
+type SportsTeam = { id: string; abbr: string; name: string; displayName: string; location?: string; score: number; rank?: number; record?: string; color?: string; logo?: string; periods?: number[] }; // color: six hex digits; logo: an https link on a.espncdn.com; periods: points in each one so far
 ```
 
 `venue` to `periods` are for a game's page, and each is left out when ESPN doesn't send it or sends it in a shape the bridge doesn't know (bridge/src/sports/extras.ts). The NFL's games have them too, here only: `game` and `snapshot` messages don't.
