@@ -16,6 +16,13 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- So the app can see that something on the device can listen (Android 11 and later). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <!--
         No backups: the saved sources hold logins, encrypted with a key that
         stays on this device. Cleartext: most IPTV servers and Channels DVR
@@ -40,6 +47,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Words the system or the Assistant wants searched: "search Couchside for batman". -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
