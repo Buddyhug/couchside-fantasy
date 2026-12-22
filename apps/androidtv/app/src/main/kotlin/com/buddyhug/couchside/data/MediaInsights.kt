@@ -12,9 +12,14 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import com.buddyhug.couchside.core.xtream.ShowTag
+import com.buddyhug.couchside.core.xtream.ShowTags
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URLEncoder
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 data class ActorSummary(
@@ -247,6 +252,56 @@ object MediaInsights {
             synchronized(profileCache) { profileCache[key] = profile }
             profile
         }
+
+
+    /** A show's poster tag with when it was looked up, so a title is asked about once in a while, not on every scroll. */
+    private class TaggedShow(val tag: ShowTag?, val at: Long)
+
+    private val tagCache = object : LinkedHashMap<String, TaggedShow>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TaggedShow>?): Boolean = size > 400
+    }
+
+    /** TVmaze allows about 20 calls in 10 seconds, so a screen of posters asks two at a time. */
+    private val tagLimit = Semaphore(2)
+
+    private const val TAG_FRESH_MS = 6L * 60 * 60 * 1000
+    private const val TAG_MISS_MS = 30L * 60 * 1000
+
+    /**
+     * What's coming for a show: "New season soon", "New episode Friday", "Season finale" or "Final season".
+     * Null when nothing is, or TVmaze doesn't know the title. Cached for six hours, and a miss for half an
+     * hour, so a failed call isn't repeated as the poster scrolls back into view.
+     */
+    suspend fun showTag(rawTitle: String): ShowTag? {
+        val clean = stripTitleNoise(rawTitle)
+        if (clean.length < 2) return null
+        val key = clean.lowercase()
+        val now = System.currentTimeMillis()
+        synchronized(tagCache) { tagCache[key] }?.let { hit ->
+            if (now - hit.at < (if (hit.tag == null) TAG_MISS_MS else TAG_FRESH_MS)) return hit.tag
+        }
+        return tagLimit.withPermit {
+            withContext(Dispatchers.IO) {
+                val encoded = URLEncoder.encode(clean, "UTF-8")
+                val body = fetch("https://api.tvmaze.com/singlesearch/shows?q=$encoded&embed%5B%5D=nextepisode&embed%5B%5D=previousepisode")
+                val facts = body?.let(ShowTags::parseShow)
+                val today = LocalDate.now()
+                val tag = if (facts == null) {
+                    null
+                } else {
+                    val seasons = if (ShowTags.needsSeasons(facts, today)) {
+                        val id = runCatching { json.parseToJsonElement(body).jsonObject.int("id") }.getOrNull()
+                        id?.let { fetch("https://api.tvmaze.com/shows/$it/seasons") }?.let(ShowTags::parseSeasons).orEmpty()
+                    } else {
+                        emptyMap()
+                    }
+                    ShowTags.tag(facts, seasons, today)
+                }
+                synchronized(tagCache) { tagCache[key] = TaggedShow(tag, System.currentTimeMillis()) }
+                tag
+            }
+        }
+    }
 
     /** Strips IPTV prefixes, years, and quality tags so TVMaze/Wikipedia queries match cleanly. */
     fun stripTitleNoise(raw: String): String = raw
