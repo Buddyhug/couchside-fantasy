@@ -372,7 +372,10 @@ internal fun LiveTvHub(
                             model,
                             clock,
                             focus,
-                            onFocused = { preview = Tuned(it.source, it.channel) },
+                            onFocused = {
+                                selected = RAIL_RECENT
+                                preview = Tuned(it.source, it.channel)
+                            },
                             onPlay = { row ->
                                 val rows = recent.rows.filter { it.source.id == row.source.id }
                                 navigator.push(
@@ -423,7 +426,11 @@ internal fun LiveTvHub(
                                     clock,
                                     focus,
                                     stakesOf = { stakesOf(channelsCategory.source, it) },
-                                    onFocused = { preview = Tuned(channelsCategory.source, it) },
+                                    onFocused = {
+                                        // Stay here when Recent or Favorites appears above, as after a first channel.
+                                        selected = channelsCategory.key
+                                        preview = Tuned(channelsCategory.source, it)
+                                    },
                                     onPlay = { index ->
                                         if (model.streamUrl(list[index], channelsCategory.source) == null) {
                                             editProblem = "Couldn't make a stream address for this channel."
