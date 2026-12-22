@@ -3,6 +3,7 @@ package com.buddyhug.couchside.data
 import android.content.Context
 import android.util.AtomicFile
 import com.buddyhug.couchside.core.channels.RecentChannels
+import com.buddyhug.couchside.core.profile.ViewerProfiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -15,8 +16,12 @@ import java.io.IOException
  * login: source ids, channel keys and folder ids. The file is written off
  * the main thread, and only the latest list is written.
  */
-class RecentChannelStore(context: Context, private val scope: CoroutineScope) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "recent-channels.json"))
+class RecentChannelStore(
+    context: Context,
+    private val scope: CoroutineScope,
+    profileId: String = ViewerProfiles.FIRST_ID,
+) {
+    private val file = AtomicFile(File(context.noBackupFilesDir, ViewerProfiles.scoped("recent-channels", profileId) + ".json"))
     private val writer = Dispatchers.IO.limitedParallelism(1)
 
     /** The list waiting to be written, if one is. */

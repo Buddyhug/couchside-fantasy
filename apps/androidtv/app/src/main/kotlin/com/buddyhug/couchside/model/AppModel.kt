@@ -56,7 +56,10 @@ import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.xtream.XtreamVodInfo
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
+import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
+import com.buddyhug.couchside.data.ProfileLibrary
+import com.buddyhug.couchside.data.ProfileStores
 import com.buddyhug.couchside.data.RecentChannelStore
 import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.data.ViewingPrefs
@@ -93,15 +96,24 @@ private const val MOST_PROGRAM_HITS = 60
  */
 class AppModel(
     private val store: SourceStore,
-    private val editStore: ChannelEditStore,
-    private val recentStore: RecentChannelStore,
+    /** The viewer profiles, and each one's own favorites (channel edits), Recent, watchlist and Continue watching. */
+    private val library: ProfileLibrary,
     private val http: HttpGetting,
     /** Where shared loads run, so a screen that closes doesn't stop them for the next. */
     private val scope: CoroutineScope,
-    private val watchProgressStore: WatchProgressStore? = null,
-    private val watchlistStore: WatchlistStore? = null,
     private val viewingPrefs: ViewingPrefs? = null,
 ) {
+    /** The people who watch on this Shield, and who is watching now. */
+    var profiles: ViewerProfiles by mutableStateOf(library.load())
+        private set
+
+    /** The stores of the profile watching now. */
+    private var stores: ProfileStores = library.open(profiles.activeId)
+    private val editStore: ChannelEditStore get() = stores.edits
+    private val recentStore: RecentChannelStore get() = stores.recent
+    private val watchProgressStore: WatchProgressStore get() = stores.watchProgress
+    private val watchlistStore: WatchlistStore get() = stores.watchlist
+
     /** The saved sources, in priority order. */
     var sources: List<SourceConfig> by mutableStateOf(emptyList())
         private set
@@ -292,12 +304,61 @@ class AppModel(
     var sleepAt: Instant? by mutableStateOf(null)
 
     /** Who the top bar greets. Empty until it's typed in Settings. */
-    var viewerName: String by mutableStateOf(viewingPrefs?.viewerName.orEmpty())
+    var viewerName: String by mutableStateOf(profiles.active.name)
         private set
 
+    /** Renames the profile watching now. */
     fun changeViewerName(name: String) {
-        viewerName = name.trim()
-        viewingPrefs?.viewerName = viewerName
+        renameProfile(profiles.activeId, name)
+    }
+
+    private fun keepProfiles(book: ViewerProfiles) {
+        profiles = book
+        library.save(book)
+        viewerName = book.active.name
+        // The first profile's name is also the one the greeting used before profiles.
+        if (book.find(ViewerProfiles.FIRST_ID) != null) viewingPrefs?.viewerName = book.find(ViewerProfiles.FIRST_ID)!!.name
+    }
+
+    /** False until someone picks who's watching, when there is more than one profile. */
+    var profileChosen: Boolean by mutableStateOf(profiles.profiles.size < 2)
+        private set
+
+    /** Picks who's watching, as the start-up screen does. */
+    fun chooseProfile(id: String) {
+        switchProfile(id)
+        profileChosen = true
+    }
+
+    fun addProfile(name: String) {
+        keepProfiles(profiles.adding(name))
+    }
+
+    fun renameProfile(id: String, name: String) {
+        keepProfiles(profiles.renaming(id, name))
+    }
+
+    /** Shows [id]'s favorites, Recent, watchlist and Continue watching, and no one else's. */
+    fun switchProfile(id: String) {
+        if (id == profiles.activeId || profiles.find(id) == null) return
+        stores = library.open(id)
+        keepProfiles(profiles.switchedTo(id))
+        watchProgress = watchProgressStore.load()
+        watchlist = watchlistStore.load()
+        val kept = editStore.load()
+        channelEdits = kept.edits
+        editsProblem = if (kept.unreadable > 0) "Couldn't read some of your channel changes. Make them again." else null
+        recent = recentStore.load().onlySources(sources.mapTo(HashSet()) { it.id })
+    }
+
+    /** Removes a profile with everything it kept. The last one can't go. */
+    fun removeProfile(id: String) {
+        val left = profiles.removing(id)
+        if (left == profiles) return
+        val wasActive = id == profiles.activeId
+        if (wasActive) switchProfile(left.activeId)
+        keepProfiles(profiles.removing(id))
+        library.erase(id)
     }
 
     /** Whether titles are written under posters. Off is artwork alone. */
@@ -334,11 +395,11 @@ class AppModel(
     /** Persists watch-progress and watchlist updates in order, off the main thread. */
     private val vodSaving = Dispatchers.IO.limitedParallelism(1)
 
-    var watchProgress: List<WatchProgress> by mutableStateOf(watchProgressStore?.load().orEmpty())
+    var watchProgress: List<WatchProgress> by mutableStateOf(watchProgressStore.load())
         private set
 
     fun saveWatchProgress(item: WatchProgress) {
-        val store = watchProgressStore ?: return
+        val store = watchProgressStore
         val updated = store.applySave(watchProgress, item)
         watchProgress = updated
         scope.launch(vodSaving) { store.write(updated) }
@@ -346,13 +407,13 @@ class AppModel(
 
     fun progressFor(key: String): WatchProgress? = watchProgress.firstOrNull { it.key == key }
 
-    var watchlist: List<WatchlistItem> by mutableStateOf(watchlistStore?.load().orEmpty())
+    var watchlist: List<WatchlistItem> by mutableStateOf(watchlistStore.load())
         private set
 
     fun isInWatchlist(key: String): Boolean = watchlist.any { it.key == key }
 
     fun toggleWatchlist(item: WatchlistItem) {
-        val store = watchlistStore ?: return
+        val store = watchlistStore
         val updated = store.applyToggle(watchlist, item)
         watchlist = updated
         scope.launch(vodSaving) { store.write(updated) }
@@ -457,14 +518,14 @@ class AppModel(
         seriesCatCache.remove(source.id)
         seriesListCache.keys.removeAll { it.first == source.id }
         seriesInfoCache.keys.removeAll { it.first == source.id }
-        watchProgressStore?.let { store ->
+        watchProgressStore.let { store ->
             val cleaned = watchProgress.filterNot { it.sourceId == source.id }
             if (cleaned.size != watchProgress.size) {
                 watchProgress = cleaned
                 scope.launch(vodSaving) { store.write(cleaned) }
             }
         }
-        watchlistStore?.let { store ->
+        watchlistStore.let { store ->
             val cleaned = watchlist.filterNot { it.sourceId == source.id }
             if (cleaned.size != watchlist.size) {
                 watchlist = cleaned
@@ -476,6 +537,15 @@ class AppModel(
             editStore.save(source.id, null)
         }
         keepRecent(recent.withoutSource(source.id))
+        // The other profiles' shelves and edits for this source go too.
+        for (other in profiles.profiles) {
+            if (other.id == profiles.activeId) continue
+            val theirs = library.open(other.id)
+            theirs.watchProgress.load().filterNot { it.sourceId == source.id }.let { theirs.watchProgress.write(it) }
+            theirs.watchlist.load().filterNot { it.sourceId == source.id }.let { theirs.watchlist.write(it) }
+            theirs.edits.save(source.id, null)
+            theirs.recent.save(theirs.recent.load().withoutSource(source.id))
+        }
     }
 
     /** Remembers that [channel] is playing, for Recent in Live TV. */

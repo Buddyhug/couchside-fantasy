@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.data
 
 import android.content.Context
+import com.buddyhug.couchside.core.profile.ViewerProfiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -27,8 +28,9 @@ data class WatchProgress(
         get() = ((durationMs - positionMs).coerceAtLeast(0L) / 60_000L).toInt()
 }
 
-class WatchProgressStore(context: Context) {
-    private val prefs = context.getSharedPreferences("couchside_watch_progress", Context.MODE_PRIVATE)
+/** One profile's Continue watching. The first profile keeps the file the app used before profiles. */
+class WatchProgressStore(context: Context, profileId: String = ViewerProfiles.FIRST_ID) {
+    private val prefs = context.getSharedPreferences(ViewerProfiles.scoped("couchside_watch_progress", profileId), Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
     fun load(): List<WatchProgress> {
