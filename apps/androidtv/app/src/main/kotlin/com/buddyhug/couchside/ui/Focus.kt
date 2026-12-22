@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -11,8 +12,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -87,6 +91,19 @@ fun Modifier.remembersFocus(memory: FocusMemory, key: String, records: () -> Boo
     }
     return focusRequester(requester).onFocusChanged { if (it.isFocused && records()) memory.focused(key) }
 }
+
+/**
+ * For what's under the top bar: Left and Right with nothing further that way
+ * stay put, rather than jumping up to a tab.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+fun Modifier.sidewaysStaysInside(): Modifier = this
+    .focusProperties {
+        onExit = {
+            if (requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right) cancelFocusChange()
+        }
+    }
+    .focusGroup()
 
 /**
  * Sends focus to [fallback] when the row to give focus back to isn't among

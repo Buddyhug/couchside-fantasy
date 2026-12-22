@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -49,7 +50,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +67,7 @@ import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyState
+import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.GameStakes
 import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.GuideStakes
@@ -82,13 +83,8 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.time.Instant
 
-private const val RAIL_SEARCH = "rail:search"
 private const val RAIL_RECENT = "recent"
 private const val RAIL_NFL = "nfl"
-private const val VIEW_CHANNELS = "channels"
-private const val VIEW_GUIDE = "guide"
-private const val CHIP_CHANNELS = "chip:channels"
-private const val CHIP_GUIDE = "chip:guide"
 
 /** How long the focus rests on a channel before its preview opens, so flicking past channels doesn't open each. */
 private const val PREVIEW_AFTER_MS = 900L
@@ -96,9 +92,9 @@ private const val PREVIEW_AFTER_MS = 900L
 /** While the rail is scrolled, only the folder it stops on loads. */
 private const val LOAD_AFTER_MS = 200L
 
-private val RAIL_WIDTH = 214.dp
-private val LIST_WIDTH = 340.dp
-private val GAP = 14.dp
+private val RAIL_WIDTH = 176.dp
+private val LIST_WIDTH = 424.dp
+private val GAP = 16.dp
 
 private fun railKey(category: String) = "rail:$category"
 
@@ -125,13 +121,12 @@ private class Tuned(val source: SourceConfig, val channel: LiveChannel) {
 
 /**
  * Live TV, as one screen in the manner of TV-guide apps such as AnyTV and
- * TiviMate: categories down the left (Search, Recent, Live NFL, and each
+ * TiviMate: categories down the left (Recent, Live NFL, and each
  * source's Favorites and folders), the focused category's channels in the
  * middle with what's on now, and on the right a muted live preview of the
- * focused channel with now and next. A Channels | Guide switch over the
- * channels turns the middle and right into the timeline grid for the same
- * category, with the categories still on the left. OK plays full screen;
- * holding OK on a channel opens its menu (favorite, hide, edit).
+ * focused channel with now and next. OK plays full screen; holding OK on a
+ * channel opens its menu (favorite, hide, edit, the full guide), and on a
+ * folder, the folder's.
  */
 @kotlin.OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -143,7 +138,6 @@ internal fun LiveTvHub(
     focus: FocusMemory,
     tabKeys: Set<String>,
     fallbackKey: String,
-    onSearch: () -> Unit,
 ) {
     val uiScope = rememberCoroutineScope()
     val folders = remember {
@@ -177,7 +171,7 @@ internal fun LiveTvHub(
         val shown = folders[source.id]?.let { EditedChannelList(ChannelList(it), model.edits(source)).shownFolders }
         source.id to buildList {
             if (shown != null && model.edits(source).favorites.isNotEmpty() && source.kind != SourceKind.APP) {
-                add(ChannelsCategory(source, ChannelListContent.Favorites, "★  Favorites"))
+                add(ChannelsCategory(source, ChannelListContent.Favorites, "Favorites"))
             }
             shown?.forEach { folder: EditedFolder ->
                 add(ChannelsCategory(source, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName)), folder.name))
@@ -186,7 +180,8 @@ internal fun LiveTvHub(
     }
     val allCategories = categories.values.flatten()
 
-    val quickTune = remember(
+    // What the week's games mean to the followed teams.
+    val cards = remember(
         fantasyState.games,
         fantasyState.matches,
         fantasyState.matchup,
@@ -200,27 +195,15 @@ internal fun LiveTvHub(
             fantasyState.teams,
             fantasyState.activeTeamKey,
         )
-            .filter { it.matches.isNotEmpty() && it.game.status != GameStatus.Final }
+    }
+    val quickTune = remember(cards) {
+        cards.filter { it.matches.isNotEmpty() && it.game.status != GameStatus.Final }
             .sortedWith(compareByDescending<FantasyGuideCard> { it.game.redZone }.thenByDescending { it.game.isOn })
             .take(12)
     }
-    // What each game means to the followed teams, for the channels' tags.
-    val stakesByGame = remember(
-        fantasyState.games,
-        fantasyState.matchup,
-        fantasyState.matches,
-        fantasyState.teams,
-        fantasyState.activeTeamKey,
-    ) {
-        GuideStakes.byGame(
-            FantasyGuide.cards(
-                fantasyState.games.values,
-                fantasyState.matchup,
-                fantasyState.matches,
-                fantasyState.teams,
-                fantasyState.activeTeamKey,
-            ),
-        ).filterValues { it.matters && it.game.status != GameStatus.Final }
+    val cardsByGame = remember(cards) { cards.associateBy { it.game.id } }
+    val stakesByGame = remember(cards) {
+        GuideStakes.byGame(cards).filterValues { it.matters && it.game.status != GameStatus.Final }
     }
     fun stakesOf(source: SourceConfig, channel: LiveChannel): GameStakes? =
         fantasyState.matches
@@ -235,24 +218,15 @@ internal fun LiveTvHub(
     }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val shownCategory = selected?.takeIf { it in railCategoryKeys } ?: railCategoryKeys.firstOrNull()
-    var view by rememberSaveable { mutableStateOf(VIEW_CHANNELS) }
     var preview by remember { mutableStateOf<Tuned?>(null) }
     var menuFor by remember { mutableStateOf<Pair<ChannelsCategory, LiveChannel>?>(null) }
     var folderMenuFor by remember { mutableStateOf<ChannelsCategory?>(null) }
-    // The guide's focused channel, kept while the player is open.
-    val guideFocus = rememberSaveable { mutableStateOf<String?>(null) }
-    // The guide takes the focus when it's switched on, or on the way back from a channel played from it,
-    // but not as the categories are moved through beside it.
-    var guideWantsFocus by rememberSaveable { mutableStateOf(false) }
     fun openFullGuide(category: ChannelsCategory) {
         navigator.push(
             Screen.Guide(category.source.id, category.content).also {
-                it.focusKey.value = preview?.takeIf { t -> t.source.id == category.source.id }?.channel?.id ?: guideFocus.value
+                it.focusKey.value = preview?.takeIf { t -> t.source.id == category.source.id }?.channel?.id
             },
         )
-    }
-    fun switchView(to: String) {
-        view = to
     }
 
     // Another category: the preview waits for one of its channels to be focused.
@@ -264,19 +238,13 @@ internal fun LiveTvHub(
     val channelsCategory = allCategories.firstOrNull { it.key == shownCategory }
     val guideCategory = channelsCategory ?: allCategories.firstOrNull()
     val load = channelsCategory?.let { rememberCategoryChannels(model, it.source, it.content, attempt) }
-    val guideOn = view == VIEW_GUIDE && channelsCategory != null
 
     val keys = buildSet {
         addAll(tabKeys)
-        add(RAIL_SEARCH)
         railCategoryKeys.forEach { add(railKey(it)) }
         for (source in model.sources) {
             if (!folders[source.id].isNullOrEmpty()) add(editRailKey(source))
             if (problems.containsKey(source.id)) add(retryRailKey(source))
-        }
-        if (shownCategory != null) {
-            add(CHIP_CHANNELS)
-            if (guideCategory != null) add(CHIP_GUIDE)
         }
         when (shownCategory) {
             RAIL_RECENT -> recent.rows.forEach { add(rowKey(RAIL_RECENT, it.key)) }
@@ -291,6 +259,7 @@ internal fun LiveTvHub(
         Modifier
             .fillMaxSize()
             .padding(bottom = 18.dp)
+            .sidewaysStaysInside()
             .onPreviewKeyEvent { event ->
                 // The remote's Guide or Menu key opens the full-screen TV guide.
                 if (event.type == KeyEventType.KeyUp && (event.key == Key.Guide || event.key == Key.Menu) && guideCategory != null) {
@@ -307,13 +276,11 @@ internal fun LiveTvHub(
             contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item(key = RAIL_SEARCH) {
-                RailItem("⌕  Search", selected = false, onClick = onSearch, modifier = Modifier.remembersFocus(focus, RAIL_SEARCH))
-            }
             if (recent.rows.isNotEmpty()) {
                 item(key = railKey(RAIL_RECENT)) {
                     RailItem(
-                        "↺  Recent",
+                        "Recent",
+                        RECENT_ICON,
                         selected = shownCategory == RAIL_RECENT,
                         onFocused = { selected = RAIL_RECENT },
                         onClick = { selected = RAIL_RECENT },
@@ -324,7 +291,8 @@ internal fun LiveTvHub(
             if (quickTune.isNotEmpty()) {
                 item(key = railKey(RAIL_NFL)) {
                     RailItem(
-                        "🏈  Live NFL",
+                        "Live NFL",
+                        FOOTBALL_ICON,
                         selected = shownCategory == RAIL_NFL,
                         hot = quickTune.any { it.game.redZone },
                         onFocused = { selected = RAIL_NFL },
@@ -345,6 +313,7 @@ internal fun LiveTvHub(
                         item(key = retryRailKey(source)) {
                             RailItem(
                                 "Try again",
+                                RECENT_ICON,
                                 selected = false,
                                 onClick = {
                                     problems.remove(source.id)
@@ -365,6 +334,7 @@ internal fun LiveTvHub(
                         items(sourceCategories, key = { railKey(it.key) }) { category ->
                             RailItem(
                                 category.title,
+                                if (category.content == ChannelListContent.Favorites) STAR_ICON else FOLDER_ICON,
                                 selected = shownCategory == category.key,
                                 onFocused = { selected = category.key },
                                 onClick = { selected = category.key },
@@ -374,7 +344,8 @@ internal fun LiveTvHub(
                         }
                         item(key = editRailKey(source)) {
                             RailItem(
-                                "✎  Edit folders",
+                                "Edit folders",
+                                PENCIL_ICON,
                                 selected = false,
                                 dim = true,
                                 onClick = { navigator.push(Screen.SourceEditor(source.id)) },
@@ -389,185 +360,116 @@ internal fun LiveTvHub(
         Spacer(Modifier.width(GAP))
 
         Column(Modifier.fillMaxSize()) {
-            // Channels | Guide, and what's shown.
-            if (shownCategory != null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 10.dp).focusRestorer(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ViewChip(
-                        "Channels",
-                        selected = !guideOn,
-                        onClick = { switchView(VIEW_CHANNELS) },
-                        modifier = Modifier.remembersFocus(focus, CHIP_CHANNELS),
-                    )
-                    ViewChip(
-                        "Full Guide",
-                        selected = false,
-                        enabled = guideCategory != null,
-                        onClick = { guideCategory?.let(::openFullGuide) },
-                        modifier = Modifier.remembersFocus(focus, CHIP_GUIDE),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when (shownCategory) {
-                            RAIL_RECENT -> "Recent"
-                            RAIL_NFL -> "Live NFL · games on your sources"
-                            else -> channelsCategory?.let { "${it.title.removePrefix("★  ")}  ·  ${it.source.label}" }.orEmpty()
-                        },
-                        color = Palette.mute,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        if (guideOn) "◀ Categories · OK Watch" else "OK Watch · Hold OK for options",
-                        color = Palette.dim,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
             editProblem?.let { ProblemText(it) }
-
-            if (guideOn && channelsCategory != null && load != null) {
-                val list = load.list
-                when {
-                    load.problem != null -> Message(load.problem)
-                    list == null -> Loading("Loading the guide…")
-                    list.isEmpty() -> Message("No channels here.")
-                    else -> {
-                        val guideScreen = remember(channelsCategory.key) {
-                            Screen.Guide(channelsCategory.source.id, channelsCategory.content).also { it.focusKey.value = guideFocus.value }
-                        }
-                        GuideGridView(
-                            guideScreen,
+            Row(Modifier.fillMaxSize()) {
+                // Channels.
+                Box(Modifier.width(LIST_WIDTH).fillMaxHeight()) {
+                    when (shownCategory) {
+                        null -> if (settled) Message("Add a source on the Sources tab to watch live TV.") else Loading()
+                        RAIL_RECENT -> RecentList(
+                            recent.rows,
                             model,
-                            fantasyState,
-                            channelsCategory.source,
-                            list,
-                            onPlay = { index ->
-                                if (model.streamUrl(list[index], channelsCategory.source) == null) {
-                                    editProblem = "Couldn't make a stream address for this channel."
-                                } else {
-                                    editProblem = null
-                                    guideFocus.value = list[index].id
-                                    guideWantsFocus = true
-                                    navigator.push(
-                                        Screen.Player(channelsCategory.source.id, list, index, onChannel = { guideFocus.value = it }),
-                                    )
+                            clock,
+                            focus,
+                            onFocused = {
+                                selected = RAIL_RECENT
+                                preview = Tuned(it.source, it.channel)
+                            },
+                            onPlay = { row ->
+                                val rows = recent.rows.filter { it.source.id == row.source.id }
+                                navigator.push(
+                                    Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}),
+                                )
+                            },
+                            // Double press OK: Favorites on or off.
+                            onDoubleClick = { row ->
+                                val favorite = row.edited.isFavorite
+                                editProblem = applyEdit(model, row.source) { it.withFavorite(row.channel.id, !favorite) }
+                            },
+                        )
+                        RAIL_NFL -> NflList(
+                            quickTune,
+                            focus,
+                            onFocused = { preview = null },
+                            onPlay = { card ->
+                                uiScope.launch {
+                                    val found = card.matches.firstNotNullOfOrNull { model.resolveMatch(it) }
+                                    if (found == null) {
+                                        editProblem = "Couldn't find ${card.game.away.abbr} @ ${card.game.home.abbr} on this TV's sources."
+                                    } else {
+                                        editProblem = null
+                                        navigator.push(Screen.Player(found.first.id, listOf(found.second), 0, onChannel = {}))
+                                    }
                                 }
                             },
-                            embedded = true,
-                            takeFocus = guideWantsFocus,
-                            onFocusTaken = { guideWantsFocus = false },
                         )
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxSize()) {
-                    // Channels.
-                    Box(Modifier.width(LIST_WIDTH).fillMaxHeight()) {
-                        when (shownCategory) {
-                            null -> if (settled) Message("Add a source on the Sources tab to watch live TV.") else Loading()
-                            RAIL_RECENT -> RecentList(
-                                recent.rows,
-                                model,
-                                clock,
-                                focus,
-                                onFocused = { preview = Tuned(it.source, it.channel) },
-                                onPlay = { row ->
-                                    val rows = recent.rows.filter { it.source.id == row.source.id }
-                                    navigator.push(
-                                        Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}),
-                                    )
-                                },
-                                // Double press OK: Favorites on or off.
-                                onDoubleClick = { row ->
-                                    val favorite = row.edited.isFavorite
-                                    editProblem = applyEdit(model, row.source) { it.withFavorite(row.channel.id, !favorite) }
-                                },
-                            )
-                            RAIL_NFL -> NflList(
-                                quickTune,
-                                focus,
-                                onFocused = { preview = null },
-                                onPlay = { card ->
-                                    uiScope.launch {
-                                        val found = card.matches.firstNotNullOfOrNull { model.resolveMatch(it) }
-                                        if (found == null) {
-                                            editProblem = "Couldn't find ${card.game.away.abbr} @ ${card.game.home.abbr} on this TV's sources."
+                        else -> if (channelsCategory != null && load != null) {
+                            val list = load.list
+                            when {
+                                load.problem != null -> Column {
+                                    Message(load.problem)
+                                    ActionButton("Try again", onClick = { attempt += 1 })
+                                }
+                                list == null -> Loading("Loading channels…")
+                                list.isEmpty() -> Message(
+                                    if (channelsCategory.content == ChannelListContent.Favorites) {
+                                        "No favorites yet. Hold OK on a channel to add it."
+                                    } else {
+                                        "No channels here."
+                                    },
+                                )
+                                else -> ChannelColumn(
+                                    channelsCategory,
+                                    list,
+                                    model,
+                                    clock,
+                                    focus,
+                                    stakesOf = { stakesOf(channelsCategory.source, it) },
+                                    onFocused = {
+                                        // Stay here when Recent or Favorites appears above, as after a first channel.
+                                        selected = channelsCategory.key
+                                        preview = Tuned(channelsCategory.source, it)
+                                    },
+                                    onPlay = { index ->
+                                        if (model.streamUrl(list[index], channelsCategory.source) == null) {
+                                            editProblem = "Couldn't make a stream address for this channel."
                                         } else {
                                             editProblem = null
-                                            navigator.push(Screen.Player(found.first.id, listOf(found.second), 0, onChannel = {}))
+                                            navigator.push(
+                                                Screen.Player(
+                                                    channelsCategory.source.id,
+                                                    list,
+                                                    index,
+                                                    onChannel = { focus.moveTo(rowKey(channelsCategory.key, it)) },
+                                                ),
+                                            )
                                         }
-                                    }
-                                },
-                            )
-                            else -> if (channelsCategory != null && load != null) {
-                                val list = load.list
-                                when {
-                                    load.problem != null -> Column {
-                                        Message(load.problem)
-                                        ActionButton("Try again", onClick = { attempt += 1 })
-                                    }
-                                    list == null -> Loading("Loading channels…")
-                                    list.isEmpty() -> Message(
-                                        if (channelsCategory.content == ChannelListContent.Favorites) {
-                                            "No favorites yet. Hold OK on a channel to add it."
-                                        } else {
-                                            "No channels here."
-                                        },
-                                    )
-                                    else -> ChannelColumn(
-                                        channelsCategory,
-                                        list,
-                                        model,
-                                        clock,
-                                        focus,
-                                        stakesOf = { stakesOf(channelsCategory.source, it) },
-                                        onFocused = { preview = Tuned(channelsCategory.source, it) },
-                                        onPlay = { index ->
-                                            if (model.streamUrl(list[index], channelsCategory.source) == null) {
-                                                editProblem = "Couldn't make a stream address for this channel."
-                                            } else {
-                                                editProblem = null
-                                                navigator.push(
-                                                    Screen.Player(
-                                                        channelsCategory.source.id,
-                                                        list,
-                                                        index,
-                                                        onChannel = { focus.moveTo(rowKey(channelsCategory.key, it)) },
-                                                    ),
-                                                )
-                                            }
-                                        },
-                                        onMenu = { menuFor = channelsCategory to it },
-                                        // Double press OK: Favorites on or off.
-                                        onDoubleClick = { channel ->
-                                            val source = channelsCategory.source
-                                            val favorite = channel.id in model.edits(source).favorites
-                                            editProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
-                                        },
-                                    )
-                                }
+                                    },
+                                    onMenu = { menuFor = channelsCategory to it },
+                                    // Double press OK: Favorites on or off.
+                                    onDoubleClick = { channel ->
+                                        val source = channelsCategory.source
+                                        val favorite = channel.id in model.edits(source).favorites
+                                        editProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
+                                    },
+                                )
                             }
                         }
                     }
-                    Spacer(Modifier.width(GAP))
-                    // Preview, and now and next.
-                    PreviewPanel(
-                        preview?.takeIf { shownCategory != RAIL_NFL },
-                        model,
-                        http,
-                        clock,
-                        stakes = preview?.let { stakesOf(it.source, it.channel) },
-                        nfl = if (shownCategory == RAIL_NFL) quickTune.firstOrNull() else null,
-                        modifier = Modifier.fillMaxSize(),
-                    )
                 }
+                Spacer(Modifier.width(GAP))
+                // Preview, and now and next.
+                val stakes = preview?.let { stakesOf(it.source, it.channel) }
+                PreviewPanel(
+                    preview?.takeIf { shownCategory != RAIL_NFL },
+                    model,
+                    http,
+                    clock,
+                    stakes = stakes,
+                    card = stakes?.let { cardsByGame[it.game.id] },
+                    nfl = if (shownCategory == RAIL_NFL) quickTune.firstOrNull() else null,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
@@ -578,6 +480,7 @@ internal fun LiveTvHub(
             categories[category.source.id].orEmpty(),
             model,
             focus,
+            onGuide = { openFullGuide(category) },
             onProblem = { editProblem = it },
             onDismiss = { folderMenuFor = null },
         )
@@ -597,6 +500,7 @@ internal fun LiveTvHub(
                     if (favorite && category.content == ChannelListContent.Favorites) neighbor?.let { focus.moveTo(rowKey(category.key, it.id)) }
                     editProblem = applyEdit(model, source) { it.withFavorite(channel.id, !favorite) }
                 },
+                MenuAction("Show in the guide") { openFullGuide(category) },
                 MenuAction("Hide this channel") {
                     neighbor?.let { focus.moveTo(rowKey(category.key, it.id)) }
                     editProblem = applyEdit(model, source) { it.withChannelHidden(channel.id, true) }
@@ -617,6 +521,7 @@ private fun FolderMenu(
     siblings: List<ChannelsCategory>,
     model: AppModel,
     focus: FocusMemory,
+    onGuide: () -> Unit,
     onProblem: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -624,6 +529,7 @@ private fun FolderMenu(
     ActionMenu(
         category.title,
         listOf(
+            MenuAction("Show in the guide") { onGuide() },
             MenuAction("Hide this folder") {
                 // Its row goes away: focus goes to the next one.
                 val position = siblings.indexOfFirst { it.key == category.key }
@@ -681,6 +587,7 @@ private fun rememberCategoryChannels(
 @Composable
 private fun RailItem(
     title: String,
+    icon: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -692,72 +599,44 @@ private fun RailItem(
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = CircleShape,
         color = if (selected) Palette.selected else Color.Transparent,
         onFocused = onFocused,
         onLongClick = onLongClick,
-    ) { focused ->
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .height(18.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (selected) RowInk.accent else Color.Transparent),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                title,
-                color = when {
-                    hot -> RowInk.hot
-                    focused || selected -> RowInk.text
-                    dim -> RowInk.mute
-                    else -> RowInk.text
-                },
-                fontSize = 15.sp,
-                fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    ) {
+        val color = when {
+            hot -> RowInk.hot
+            dim -> RowInk.mute
+            else -> RowInk.text
+        }
+        Row(
+            Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            LineIcon(icon, 14.dp, color)
+            Text(title, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+private const val RECENT_ICON = "M4 5v5h5M4.6 10a8 8 0 1 1-.5 4M12 8v4l3 2"
+private const val STAR_ICON = "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"
+private const val FOLDER_ICON = "M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+private const val PENCIL_ICON = "M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"
+private const val FOOTBALL_ICON = "M4 20C3 11 11 3 20 4c1 9-7 17-16 16zM9 15l6-6M10.5 11l2.5 2.5"
+
 @Composable
 private fun RailHeader(text: String) {
     Text(
-        text.uppercase(),
-        color = Palette.dim,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp,
+        text,
+        color = Palette.mute,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 2.dp),
+        modifier = Modifier.padding(start = 11.dp, top = 12.dp, bottom = 3.dp),
     )
-}
-
-/** Channels or Guide, over the list. */
-@Composable
-private fun ViewChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    FocusSurface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) Palette.selected else Palette.card,
-    ) { focused ->
-        Text(
-            label,
-            color = when {
-                !enabled -> RowInk.dim
-                selected || focused -> RowInk.text
-                else -> RowInk.mute
-            },
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
-    }
 }
 
 @kotlin.OptIn(ExperimentalComposeUiApi::class)
@@ -774,7 +653,6 @@ private fun ChannelColumn(
     onMenu: (LiveChannel) -> Unit,
     onDoubleClick: (LiveChannel) -> Unit,
 ) {
-    val numbered = remember(list) { list.any { !it.number.isNullOrBlank() } }
     val listState = rememberLazyListState()
     // Back from the player on another channel: bring it into view so it can take focus.
     LaunchedEffect(list, category.key) {
@@ -787,7 +665,7 @@ private fun ChannelColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         itemsIndexed(list, key = { _, channel -> channel.id }) { index, channel ->
             HubChannelRow(
@@ -795,7 +673,6 @@ private fun ChannelColumn(
                 category.source,
                 model,
                 clock,
-                numbered,
                 stakes = stakesOf(channel),
                 onFocused = { onFocused(channel) },
                 onClick = { onPlay(index) },
@@ -807,14 +684,13 @@ private fun ChannelColumn(
     }
 }
 
-/** A channel in the middle list: number, logo, name, and what's on now with how far in it is. */
+/** A channel in the middle list: its logo on a tile, then what's on now, how far in it is, and the channel's name. */
 @Composable
 private fun HubChannelRow(
     channel: LiveChannel,
     source: SourceConfig,
     model: AppModel,
     clock: State<Instant>,
-    numbered: Boolean,
     stakes: GameStakes?,
     onFocused: () -> Unit,
     onClick: () -> Unit,
@@ -824,80 +700,112 @@ private fun HubChannelRow(
     onDoubleClick: (() -> Unit)? = null,
 ) {
     val guide by rememberGuide(model, source, channel)
+    val times = rememberTimeFormatter()
     val now = clock.value
     val program = guide?.nowNext(now)?.now
-    val tag = GuideStakes.label(stakes)
+    val name = listOfNotNull(channel.number?.ifBlank { null }, channel.name, detail).joinToString(" · ")
+    val shape = RoundedCornerShape(10.dp)
+    // The tile and the card are apart, so each shows the focus its own way.
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
+        color = Color.Transparent,
+        focusedColor = Color.Transparent,
+        ring = false,
         onFocused = onFocused,
         onLongClick = onLongClick,
         onDoubleClick = onDoubleClick,
     ) { focused ->
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (numbered) {
-                Text(
-                    channel.number.orEmpty(),
-                    color = if (focused) RowInk.accent else RowInk.mute,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    modifier = Modifier.width(38.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-            }
-            Box(
-                Modifier
-                    .size(width = 54.dp, height = 36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0x66060910))
-                    .padding(3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                ChannelLogo(channel.iconUrl, Modifier.fillMaxSize())
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        channel.name,
-                        color = RowInk.text,
-                        fontSize = 15.sp,
-                        fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (detail != null) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(detail, color = RowInk.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().height(43.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            LogoTile(channel.iconUrl, focused, Modifier.width(70.dp).fillMaxHeight())
+            CompositionLocalProvider(LocalOnCream provides focused) {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(shape)
+                        .background(if (focused) Palette.cream else Palette.card)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            // The name takes the first line until the guide is in, or when there's none.
+                            program?.title ?: channel.name,
+                            color = RowInk.text,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            when {
+                                program != null -> name
+                                guide == null -> " "
+                                else -> "No guide for now"
+                            },
+                            color = RowInk.mute,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                }
-                Text(
-                    program?.title ?: if (guide == null) " " else "No guide for now",
-                    color = RowInk.mute,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (program != null) {
-                    LiveProgress(program.progress(now).toFloat(), Modifier.padding(top = 3.dp).fillMaxWidth(0.9f))
-                }
-                if (tag != null) {
-                    Text(
-                        tag,
-                        color = if (stakes?.game?.redZone == true) RowInk.hot else RowInk.gold,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    StakesPill(stakes)
+                    if (program != null) {
+                        Column(Modifier.width(100.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "${times.format(program.start)} – ${times.format(program.end)}",
+                                color = RowInk.mute,
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                                maxLines = 1,
+                            )
+                            LiveProgress(program.progress(now).toFloat(), Modifier.fillMaxWidth())
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** A channel's logo on a dark tile, with a cream ring while the remote is on its row. */
+@Composable
+internal fun LogoTile(url: String?, focused: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(Color(0x8C11141B))
+            .then(if (focused) Modifier.border(2.dp, Palette.cream, shape) else Modifier)
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        ChannelLogo(url, Modifier.fillMaxSize())
+    }
+}
+
+/** How many of the followed teams' players are in the game on this channel, red in the red zone. */
+@Composable
+internal fun StakesPill(stakes: GameStakes?, modifier: Modifier = Modifier) {
+    if (stakes == null || !stakes.matters) return
+    val hot = stakes.game.redZone
+    Text(
+        listOfNotNull(if (hot) "Red zone" else null, GuideStakes.counts(stakes)).joinToString(" · "),
+        color = Color.White,
+        fontSize = 10.sp,
+        lineHeight = 13.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (hot) Color(0xFFB4173A) else Color(0xFF0F6B47))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
 }
 
 @Composable
@@ -908,7 +816,7 @@ private fun LiveProgress(progress: Float, modifier: Modifier = Modifier) {
                 .fillMaxHeight()
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .clip(RoundedCornerShape(999.dp))
-                .background(RowInk.accent),
+                .background(RowInk.text),
         )
     }
 }
@@ -927,7 +835,7 @@ private fun RecentList(
     LazyColumn(
         modifier = Modifier.fillMaxSize().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         items(rows, key = { it.key }) { row ->
             HubChannelRow(
@@ -935,7 +843,6 @@ private fun RecentList(
                 row.source,
                 model,
                 clock,
-                numbered = false,
                 stakes = null,
                 detail = row.source.label,
                 onFocused = { onFocused(row) },
@@ -960,7 +867,7 @@ private fun NflList(
     LazyColumn(
         modifier = Modifier.fillMaxSize().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         items(cards, key = { it.game.id }) { card ->
             val game = card.game
@@ -974,14 +881,14 @@ private fun NflList(
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         when {
-                            game.redZone -> "🔴 RED ZONE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
-                            game.status == GameStatus.Live -> "● LIVE · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
-                            game.status == GameStatus.Half -> "HALFTIME"
-                            else -> "UPCOMING"
+                            game.redZone -> "Red zone · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
+                            game.status == GameStatus.Live -> "Live · Q${game.quarter ?: 1} ${game.clock.orEmpty()}"
+                            game.status == GameStatus.Half -> "Halftime"
+                            else -> "Later"
                         },
                         color = if (game.redZone) RowInk.hot else if (game.isOn) RowInk.accent else RowInk.mute,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
                     Text(
@@ -993,7 +900,7 @@ private fun NflList(
                     )
                     Text(
                         listOfNotNull(counts, FantasyGuide.sourceBadge(card.bestMatch)).joinToString(" · "),
-                        color = RowInk.accent2,
+                        color = RowInk.mute,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1017,6 +924,7 @@ private fun PreviewPanel(
     http: OkHttpClient,
     clock: State<Instant>,
     stakes: GameStakes?,
+    card: FantasyGuideCard?,
     nfl: FantasyGuideCard?,
     modifier: Modifier = Modifier,
 ) {
@@ -1056,8 +964,7 @@ private fun PreviewPanel(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.Black)
-                .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(14.dp)),
+                .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
@@ -1076,7 +983,7 @@ private fun PreviewPanel(
             val live = tuned != null && playing == tuned.key && playback.state == LivePlayback.State.Playing
             if (!live) {
                 Column(
-                    Modifier.fillMaxSize().background(Color(0xF0060910)),
+                    Modifier.fillMaxSize().background(Color(0xFF14171E)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -1107,7 +1014,7 @@ private fun PreviewPanel(
                 ) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.hot))
                     Spacer(Modifier.width(5.dp))
-                    Text("LIVE · MUTED", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("Live · muted", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1116,55 +1023,54 @@ private fun PreviewPanel(
             val guide by rememberGuide(model, tuned.source, tuned.channel)
             val now = clock.value
             val nowNext = guide?.nowNext(now)
-            Text(
-                listOfNotNull(tuned.channel.number, tuned.channel.name).joinToString("  ·  "),
-                color = Palette.mute,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            GuideStakes.label(stakes)?.let { tag ->
-                Text(
-                    tag,
-                    color = if (stakes?.game?.redZone == true) Color.White else Color.Black,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (stakes?.game?.redZone == true) Palette.hot else Palette.gold)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
             val current = nowNext?.now
-            if (current != null) {
-                Text(current.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    "${times.format(current.start)} – ${times.format(current.end)}",
-                    color = Palette.accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                LiveProgress(current.progress(now).toFloat(), Modifier.fillMaxWidth())
-                current.summary?.let {
-                    Text(it, color = Color(0xFFB8C4D6), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                }
-            } else {
-                Text(
-                    if (guide == null) "Loading what's on…" else "No guide for this channel right now",
+                    listOfNotNull(
+                        tuned.channel.name,
+                        current?.let { "${times.format(it.start)} – ${times.format(it.end)}" },
+                    ).joinToString(" · "),
                     color = Palette.mute,
-                    fontSize = 14.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (current != null) {
+                    Text(current.title, color = Palette.text, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    current.summary?.let {
+                        Text(it, color = Palette.text, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
+                } else {
+                    Text(
+                        if (guide == null) "Loading what's on…" else "No guide for this channel right now",
+                        color = Palette.mute,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+            if (card != null && card.yours.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.card).padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        if (stakes?.game?.redZone == true) "Your players here · red zone" else "Your players here",
+                        color = if (stakes?.game?.redZone == true) Palette.hot else Palette.mute,
+                        fontSize = 11.sp,
+                    )
+                    card.yours.take(4).forEach { (player) ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(player.name, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(FantasyText.points(player.points), color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
             nowNext?.next?.let { next ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("NEXT  ", color = Palette.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "${times.format(next.start)}  ${next.title}",
-                        color = Palette.text,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Column {
+                    Text("Next at ${times.format(next.start)}", color = Palette.mute, fontSize = 11.sp, lineHeight = 14.sp)
+                    Text(next.title, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         } else if (nfl != null) {

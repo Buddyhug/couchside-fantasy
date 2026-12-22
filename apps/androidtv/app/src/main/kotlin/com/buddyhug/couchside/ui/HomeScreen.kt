@@ -164,7 +164,6 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         focus,
                         tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_SPORTS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
                         fallbackKey = TAB_LIVE,
-                        onSearch = { openSearch(navigator, model) },
                     )
                 }
             }
