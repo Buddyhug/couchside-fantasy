@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.data
 
 import android.content.Context
+import com.buddyhug.couchside.core.profile.ViewerProfiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -19,8 +20,9 @@ data class WatchlistItem(
     val addedAt: Long = System.currentTimeMillis(),
 )
 
-class WatchlistStore(context: Context) {
-    private val prefs = context.getSharedPreferences("couchside_watchlist", Context.MODE_PRIVATE)
+/** One profile's watchlist. The first profile keeps the file the app used before profiles. */
+class WatchlistStore(context: Context, profileId: String = ViewerProfiles.FIRST_ID) {
+    private val prefs = context.getSharedPreferences(ViewerProfiles.scoped("couchside_watchlist", profileId), Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
     fun load(): List<WatchlistItem> {

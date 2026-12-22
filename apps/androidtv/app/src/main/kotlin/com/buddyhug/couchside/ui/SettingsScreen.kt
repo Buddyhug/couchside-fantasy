@@ -468,7 +468,10 @@ private fun AppearanceSettings(
     }
 
     SettingsSection("Theme") {
-        row("name", "Your Name", "For the greeting at the top of the screen", model.viewerName.ifEmpty { "Not set" }) {
+        row("profile", "Switch Profile", "Favorites, watchlist and Continue watching are kept for each person", model.viewerName) {
+            navigator.push(Screen.Profiles)
+        }
+        row("name", "Profile Name", "For the greeting at the top of the screen", model.viewerName.ifEmpty { "Not set" }) {
             navigator.push(Screen.EnterText(TextEntry("Your name", model.viewerName) { model.changeViewerName(it) }))
         }
         row("poster-titles", "Titles Under Posters", "Off shows movies and shows as artwork alone", onOff(model.posterTitles)) {

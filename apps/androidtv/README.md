@@ -263,6 +263,10 @@ The fantasy overlay shows your Yahoo matchup over the game, drawn as `design/moc
 
 League, team and player names are plain text: Compose doesn't read markup, so a team called `Taco <Tuesday> & Co` shows just like that.
 
+## Profiles
+
+Each person in the house can have a profile: their own favorites, watchlist, Continue watching and Recent. Sources, settings, the parental PIN and the fantasy pairing are shared. Settings → Appearance & App → **Switch Profile** opens "Who's watching?", where OK picks a profile, **Add profile** makes one (up to 6), and holding OK on a profile renames or deletes it. With more than one profile, the app opens on that screen. Your existing favorites, watchlist and Continue watching become the first profile ("Me", or the name typed in Settings), and nothing is moved. Backup and restore cover only the first profile.
+
 ## Backup and restore
 
 Settings → Sources & TV → Backup & Restore shows an address and a code. Open the address on a phone or computer on the same network, type the code and a password (8 or more characters), then download a backup or restore one. The file holds the sources with their logins, channel edits and favorites, recent channels, settings, the watchlist and watch progress, locked with the password. The bridge pairing isn't in it, so pair again after a restore. The page is plain HTTP, served only while the screen is open.

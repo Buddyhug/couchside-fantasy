@@ -3,6 +3,7 @@ package com.buddyhug.couchside.data
 import android.content.Context
 import android.util.AtomicFile
 import com.buddyhug.couchside.core.channels.ChannelEdits
+import com.buddyhug.couchside.core.profile.ViewerProfiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -17,8 +18,12 @@ import java.io.IOException
  * written off the main thread one at a time, and only a source's latest
  * edits are written.
  */
-class ChannelEditStore(context: Context, private val scope: CoroutineScope) {
-    private val folder = File(context.noBackupFilesDir, "channel-edits")
+class ChannelEditStore(
+    context: Context,
+    private val scope: CoroutineScope,
+    profileId: String = ViewerProfiles.FIRST_ID,
+) {
+    private val folder = File(context.noBackupFilesDir, ViewerProfiles.scoped("channel-edits", profileId))
     private val writer = Dispatchers.IO.limitedParallelism(1)
 
     /** Edits waiting to be written, by source id: their bytes, or null to delete them. */

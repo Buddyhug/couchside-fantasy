@@ -7,13 +7,10 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.buddyhug.couchside.data.BridgeStore
-import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.OkHttpGetting
-import com.buddyhug.couchside.data.RecentChannelStore
+import com.buddyhug.couchside.data.ProfileLibrary
 import com.buddyhug.couchside.data.SourceStore
-import com.buddyhug.couchside.data.WatchProgressStore
 import com.buddyhug.couchside.data.ViewingPrefs
-import com.buddyhug.couchside.data.WatchlistStore
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import kotlinx.coroutines.MainScope
@@ -77,12 +74,9 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
         val scope = MainScope()
         AppModel(
             SourceStore(this),
-            ChannelEditStore(this, scope),
-            RecentChannelStore(this, scope),
+            ProfileLibrary(this, scope),
             OkHttpGetting(http, cacheDir),
             scope,
-            watchProgressStore = WatchProgressStore(this),
-            watchlistStore = WatchlistStore(this),
             viewingPrefs = ViewingPrefs(this),
         )
     }
