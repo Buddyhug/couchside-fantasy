@@ -264,9 +264,9 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
         item(key = NFL_THEME) {
             val activeTheme = NflTeamThemes.byCode(settings.nflTeamTheme)
             ListRow(
-                "NFL Team Theme",
+                "Team colors",
                 onClick = { navigator.push(Screen.NflThemes) },
-                subtitle = "Style accents, glass panels, and Fantasy highlights with any of the 32 NFL teams",
+                subtitle = "Highlights in any NFL team's colors",
                 trailing = activeTheme.fullName,
                 modifier = Modifier.remembersFocus(focus, NFL_THEME),
             )
@@ -286,15 +286,15 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                 val scope = rememberCoroutineScope()
                 var status by remember { mutableStateOf<String?>(null) }
                 ListRow(
-                    "☁️ Save TV Settings to Cloud",
+                    "Save this TV's settings to the bridge",
                     onClick = {
                         scope.launch {
                             status = "Saving…"
-                            status = if (fantasy.savePreferencesToCloud()) "Saved to bridge cloud profile!" else "Could not save (pair TV and check bridge connection)"
+                            status = if (fantasy.savePreferencesToCloud()) "Saved" else "Couldn't save. Check that the TV is paired and the bridge is on."
                         }
                     },
-                    subtitle = status ?: "Back up NFL theme, island spot, chat position & swear filter",
-                    trailing = "Backup",
+                    subtitle = status ?: "Team colors, where the score pill and chat sit, and the chat filter",
+                    trailing = "Save",
                     modifier = Modifier.remembersFocus(focus, CLOUD_SAVE),
                 )
             }
@@ -302,14 +302,14 @@ fun FantasyList(fantasy: FantasyModel, focus: FocusMemory, tabKey: String, navig
                 val scope = rememberCoroutineScope()
                 var status by remember { mutableStateOf<String?>(null) }
                 ListRow(
-                    "☁️ Restore TV Settings from Cloud",
+                    "Bring back saved settings",
                     onClick = {
                         scope.launch {
                             status = "Restoring…"
-                            status = if (fantasy.restorePreferencesFromCloud()) "Restored TV preferences!" else "No cloud backup found yet"
+                            status = if (fantasy.restorePreferencesFromCloud()) "Restored" else "Nothing saved yet"
                         }
                     },
-                    subtitle = status ?: "Pull saved UI preferences from your Couchside bridge",
+                    subtitle = status ?: "From the last time you saved them",
                     trailing = "Restore",
                     modifier = Modifier.remembersFocus(focus, CLOUD_RESTORE),
                 )

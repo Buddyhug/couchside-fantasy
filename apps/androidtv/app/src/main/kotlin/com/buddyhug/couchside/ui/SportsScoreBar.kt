@@ -107,13 +107,13 @@ private fun Bar(game: SportsGame) {
     val u = LocalOverlayUnits.current
     val shape = RoundedCornerShape(u.dp(14f))
     Row(
-        Modifier.height(u.dp(SCOREBUG_HEIGHT)).clip(shape).background(Color(0xD1080A0E)).border(1.dp, c.line, shape),
+        Modifier.height(u.dp(SCOREBUG_HEIGHT)).clip(shape).background(c.island).border(1.dp, c.line, shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (team in listOf(game.away, game.home)) {
             Row(Modifier.padding(horizontal = u.dp(16f)), horizontalArrangement = Arrangement.spacedBy(u.dp(10f)), verticalAlignment = Alignment.CenterVertically) {
                 Text(team.abbr, color = c.mute, fontSize = u.sp(16f), fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("${team.score}", color = c.text, fontSize = u.sp(24f), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("${team.score}", color = c.text, fontSize = u.sp(24f), fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         Column(Modifier.fillMaxHeight().background(Color(0x0FFFFFFF)).padding(horizontal = u.dp(16f)), verticalArrangement = Arrangement.Center) {

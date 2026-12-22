@@ -230,7 +230,9 @@ class FantasyLayoutTest {
         assertEquals(FantasyLayout.Box(36f, 96f, 380f, 70f), FantasyLayout.dockedIsland(IslandColumn.Left, 70f))
         assertEquals(FantasyLayout.Box(1504f, 96f, 380f, 954f), FantasyLayout.dockedPanel(islandHeight = null))
         assertEquals(FantasyLayout.Box(1504f, 182f, 380f, 868f), FantasyLayout.dockedPanel(islandHeight = 70f))
-        assertEquals(FantasyLayout.Box(1424f, 96f, 460f, 734f), FantasyLayout.overlayPanel)
+        assertEquals(FantasyLayout.Box(1324f, 96f, 560f, 948f), FantasyLayout.overlayPanel(guideVisible = false))
+        // Clear of the Fantasy Guide strip while it's open.
+        assertEquals(FantasyLayout.Box(1324f, 96f, 560f, 722f), FantasyLayout.overlayPanel(guideVisible = true))
     }
 
     @Test

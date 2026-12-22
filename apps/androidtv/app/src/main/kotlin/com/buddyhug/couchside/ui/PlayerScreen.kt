@@ -1663,6 +1663,8 @@ fun PlayerScreen(
                 AlertToast(sportsToast, Modifier.align(Alignment.TopCenter).padding(top = units.dp(FantasyLayout.MARGIN)))
             }
         }
+        // Over the banner's lines, or the scorebug's place along the bottom.
+        BehindLive(playback, Modifier.align(Alignment.BottomCenter).padding(bottom = if (bannerVisible) 176.dp else if (guideOpen) 134.dp else 72.dp))
         AnimatedVisibility(
             bannerVisible && !liveMultiviewOpen,
             Modifier.align(Alignment.BottomCenter),
@@ -1929,32 +1931,6 @@ fun PlayerScreen(
         )
     }
 
-    // "Paused · 25s behind live": shown only while the picture is behind. The clock is read here, in the derived state, so nothing else redraws.
-    val shiftClock = rememberSecondClock(true)
-    val shiftLabel by remember(playback) {
-        derivedStateOf {
-            shiftClock.value
-            val ts = playback.timeShift
-            val now = SystemClock.elapsedRealtime()
-            when {
-                ts.isPaused -> "Paused · ${ts.behindSec(now)}s behind live"
-                ts.isBehind(now) -> "${ts.behindSec(now)}s behind live"
-                else -> null
-            }
-        }
-    }
-    shiftLabel?.let { label ->
-        Box(Modifier.fillMaxSize().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
-            Text(
-                "$label  ·  Back to live is in the menu",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xE6262730)).padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-    }
-
     if (gameSheetOpen) {
         val sheet = gameOnScreen?.let { GameSheet.build(fantasyState, it, minute, ZoneId.systemDefault(), settings.showLines) }
         if (sheet == null) {
@@ -1978,6 +1954,33 @@ fun PlayerScreen(
     }
 }
 
+/** "Paused · 25s behind live", only while the picture is behind. It reads the clock itself, so nothing else redraws each second. */
+@Composable
+private fun BehindLive(playback: LivePlayback, modifier: Modifier = Modifier) {
+    val clock = rememberSecondClock(true)
+    val label by remember(playback) {
+        derivedStateOf {
+            clock.value
+            val shift = playback.timeShift
+            val now = SystemClock.elapsedRealtime()
+            when {
+                shift.isPaused -> "Paused · ${shift.behindSec(now)}s behind live"
+                shift.isBehind(now) -> "${shift.behindSec(now)}s behind live"
+                else -> null
+            }
+        }
+    }
+    label?.let {
+        Text(
+            "$it · Back to live is in the menu",
+            color = Palette.text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xE6262730)).padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+    }
+}
+
 /** The keys the open panel takes for itself. */
 private val PANEL_KEYS = setOf(
     KeyEvent.KEYCODE_DPAD_UP,
@@ -1994,6 +1997,13 @@ private fun rememberSecondClock(running: Boolean): State<Instant> = produceState
         delay(1_000)
     }
     value = Instant.now()
+}
+
+/** Draws [content] with everything in it [scale] times as large, for reading from the couch. */
+@Composable
+private fun Larger(scale: Float, content: @Composable () -> Unit) {
+    val units = LocalOverlayUnits.current
+    CompositionLocalProvider(LocalOverlayUnits provides remember(units, scale) { units.times(scale) }, content = content)
 }
 
 /**
@@ -2046,41 +2056,45 @@ private fun FantasyLayer(
         FantasyTopBar(channel.number, channel.name, matchup.leagueName, now, docked = side, modifier = Modifier.fillMaxWidth())
     }
 
-    val chatBox = if (side) FantasyLayout.dockedChat(if (islandLeft) islandHeight else null) else FantasyLayout.overlayChat
+    val chatBox = if (side) FantasyLayout.dockedChat(if (islandLeft) islandHeight else null) else FantasyLayout.overlayChat(guideOpen)
     AnimatedVisibility(
         chatOpen,
         Modifier.offset(units.dp(chatBox.x), units.dp(chatBox.y)),
         enter = fadeIn() + slideInHorizontally { -it / 4 },
         exit = fadeOut() + slideOutHorizontally { -it / 4 },
     ) {
-        ChatPanel(
-            messages = chatMessages,
-            presence = state.presence,
-            myTeamId = state.following?.teamId,
-            myDelaySec = myDelaySec,
-            spoilerShield = island.spoilerShield,
-            selectedTaunt = selectedTaunt,
-            listState = chatList,
-            modifier = Modifier.size(units.dp(chatBox.width), units.dp(chatBox.height)),
-        )
+        Larger(if (side) 1.12f else 1.4f) {
+            ChatPanel(
+                messages = chatMessages,
+                presence = state.presence,
+                myTeamId = state.following?.teamId,
+                myDelaySec = myDelaySec,
+                spoilerShield = island.spoilerShield,
+                selectedTaunt = selectedTaunt,
+                listState = chatList,
+                modifier = Modifier.size(units.dp(chatBox.width), units.dp(chatBox.height)),
+            )
+        }
     }
 
-    val panelBox = if (side) FantasyLayout.dockedPanel(if (islandRight) islandHeight else null) else FantasyLayout.overlayPanel
+    val panelBox = if (side) FantasyLayout.dockedPanel(if (islandRight) islandHeight else null) else FantasyLayout.overlayPanel(guideOpen)
     AnimatedVisibility(
         panelOpen,
         Modifier.offset(units.dp(panelBox.x), units.dp(panelBox.y)),
         enter = fadeIn() + slideInHorizontally { it / 4 },
         exit = fadeOut() + slideOutHorizontally { it / 4 },
     ) {
-        FantasyPanel(
-            state,
-            matchup,
-            tab,
-            gameOnScreen,
-            lists[tab],
-            now,
-            Modifier.size(units.dp(panelBox.width), units.dp(panelBox.height)),
-        )
+        Larger(if (side) 1.12f else 1.55f) {
+            FantasyPanel(
+                state,
+                matchup,
+                tab,
+                gameOnScreen,
+                lists[tab],
+                now,
+                Modifier.size(units.dp(panelBox.width), units.dp(panelBox.height)),
+            )
+        }
     }
 
     val topBarVisible = side || panelOpen || chatOpen || guideOpen
@@ -2099,22 +2113,24 @@ private fun FantasyLayer(
     val ix by animateFloatAsState(islandBox.x, spec, label = "islandX")
     val iy by animateFloatAsState(islandBox.y, spec, label = "islandY")
     val islandAloneInColumn = side && ((islandLeft && !chatOpen) || (islandRight && !panelOpen))
-    Island(
-        state,
-        matchup,
-        open = island.islandOpen || islandAloneInColumn,
-        moving = moving,
-        side = side,
-        now = now,
-        clock = clock,
-        focused = islandFocused,
-        teamName = teamFlash,
-        modifier = Modifier
-            .offset { IntOffset(units.dp(ix).roundToPx(), units.dp(iy).roundToPx()) }
-            .onSizeChanged { islandSize = it }
-            .alpha(if (islandSize == IntSize.Zero) 0f else 1f),
-        width = if (side) units.dp(FantasyLayout.COLUMN) else null,
-    )
+    Larger(if (side) 1.1f else 1.25f) {
+        Island(
+            state,
+            matchup,
+            open = island.islandOpen || islandAloneInColumn,
+            moving = moving,
+            side = side,
+            now = now,
+            clock = clock,
+            focused = islandFocused,
+            teamName = teamFlash,
+            modifier = Modifier
+                .offset { IntOffset(units.dp(ix).roundToPx(), units.dp(iy).roundToPx()) }
+                .onSizeChanged { islandSize = it }
+                .alpha(if (islandSize == IntSize.Zero) 0f else 1f),
+            width = if (side) units.dp(FantasyLayout.COLUMN) else null,
+        )
+    }
 
     if (bug != null) {
         val (mine, theirs) = Lineup.inGame(matchup, bug.id)

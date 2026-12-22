@@ -124,7 +124,7 @@ private fun Header(name: String, columns: List<String>, first: Boolean) {
     ) {
         Text(
             name.uppercase(),
-            color = NAME_COLOR, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp,
+            color = NAME_COLOR, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
         for (column in columns) Cell(column, NAME_COLOR, bold = true)
@@ -155,7 +155,7 @@ private fun TeamRow(place: Int, row: StandingsRow, isFollowed: Boolean, onClick:
 private fun Cell(text: String, color: Color, bold: Boolean) {
     Text(
         text,
-        color = color, fontSize = if (bold) 11.sp else 14.sp, fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Medium,
+        color = color, fontSize = if (bold) 11.sp else 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
         textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(CELL),
     )
 }

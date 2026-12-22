@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -50,10 +52,11 @@ import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGamePage
 import com.buddyhug.couchside.core.sports.SportsRow
 import com.buddyhug.couchside.core.sports.SportsTeam
+import kotlinx.coroutines.launch
 
-private val PAGE = Color(0xFF05070B)
-private val GLASS = Color(0xC80C1018)
-private val SOFT = Color(0xFFC3CBD8)
+private val PAGE = Color(0xFF1D2029)
+private val GLASS = Color(0xCC2B2D37)
+private val SOFT = Color(0xFFC6C8D2)
 
 /**
  * A game's page, over the whole screen in both teams' colors: the score and Watch, then its
@@ -103,9 +106,16 @@ internal fun SportsGameScreen(
                 drawRect(PAGE, alpha = scrolled * 0.7f)
             },
         ) {
+            val scope = rememberCoroutineScope()
             LazyColumn(state = list, contentPadding = PaddingValues(top = 48.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 item("score") {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 48.dp)) {
+                    Box(
+                        Modifier
+                            // A TV list scrolls what has focus toward its middle, which would push the score off the top.
+                            .onFocusChanged { if (it.hasFocus) scope.launch { withFrameNanos { }; list.animateScrollToItem(0) } }
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp),
+                    ) {
                         Row(Modifier.align(Alignment.CenterEnd).padding(bottom = 60.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                             TeamCrest(game.away, 132.dp)
                             TeamCrest(game.home, 132.dp)
@@ -120,7 +130,7 @@ internal fun SportsGameScreen(
                                 if (page.status.isNotBlank()) {
                                     Text(
                                         page.status,
-                                        color = if (card.isLive) Color(0xFF1C0007) else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                                        color = if (card.isLive) Color(0xFF1C0007) else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                                         modifier = Modifier.clip(CircleShape).background(if (card.isLive) Palette.hot else PAGE).padding(horizontal = 12.dp, vertical = 4.dp),
                                     )
                                 }
@@ -131,7 +141,7 @@ internal fun SportsGameScreen(
                             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 val best = row.bestChannel
                                 if (best != null) {
-                                    PillButton("▶  Watch on ${best.channelName.take(28)}", { onWatch(null) }, Modifier.focusRequester(first), primary = true)
+                                    PillButton("Watch on ${best.channelName.take(28)}", { onWatch(null) }, Modifier.focusRequester(first), primary = true)
                                     onMultiview?.let { PillButton(if (picked) "✓ In Multiview" else "Add to Multiview", it) }
                                 } else {
                                     PillButton("Back to games", onDismiss, Modifier.focusRequester(first))
@@ -200,16 +210,16 @@ private fun ScoreLine(team: SportsTeam, line: GamePageTeam, behind: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             (team.rank?.let { "#$it " } ?: "") + team.name.ifBlank { team.abbr },
-            color = color, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(270.dp),
+            color = color, fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(270.dp),
         )
-        line.score?.let { Text("$it", color = color, fontSize = 40.sp, fontWeight = FontWeight.Black, maxLines = 1) }
+        line.score?.let { Text("$it", color = color, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         line.record?.let { Text(it, color = SOFT, fontSize = 14.sp, maxLines = 1) }
     }
 }
 
 @Composable
 private fun ChannelTile(match: ChannelMatch, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = Color(0xEB263042), modifier = Modifier.width(212.dp)) {
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = Color(0xE63A3C46), modifier = Modifier.width(212.dp)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(match.channelName, color = RowInk.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -253,7 +263,7 @@ private fun PeriodLine(name: String, cells: List<String>, total: String, color: 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(name, color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(48.dp))
         for (cell in cells) Text(cell, color = color, fontSize = 13.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-        Text(total, color = color, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
+        Text(total, color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
     }
 }
 
