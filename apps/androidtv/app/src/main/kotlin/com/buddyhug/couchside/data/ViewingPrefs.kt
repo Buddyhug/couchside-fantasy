@@ -5,7 +5,7 @@ import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.channels.ChannelFilter
 
 /**
- * Settings for what Live TV lists, how live video buffers and who to greet, kept on this
+ * Settings for what Live TV lists, how live video buffers, who to greet and how posters look, kept on this
  * Shield in the same preferences file as the startup screen.
  */
 class ViewingPrefs(context: Context) {
@@ -37,10 +37,18 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putString(KEY_NAME, value).apply()
         }
 
+    /** Whether a movie's or show's title is written under its poster. */
+    var posterTitles: Boolean
+        get() = prefs.getBoolean(KEY_POSTER_TITLES, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_POSTER_TITLES, value).apply()
+        }
+
     private companion object {
         const val KEY_HIDE_ADULT = "hide_adult_channels"
         const val KEY_ENGLISH_ONLY = "english_folders_only"
         const val KEY_BUFFER = "buffer_profile"
         const val KEY_NAME = "viewer_name"
+        const val KEY_POSTER_TITLES = "poster_titles"
     }
 }

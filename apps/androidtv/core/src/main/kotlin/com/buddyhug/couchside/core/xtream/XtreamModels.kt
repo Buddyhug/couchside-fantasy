@@ -149,6 +149,8 @@ data class XtreamVodInfo(
     val duration: String? = null,
     val backdropUrl: String? = null,
     val containerExtension: String? = null,
+    /** A wide picture. [backdropUrl] can be the poster, for a source that sends nothing wider. */
+    val wideUrl: String? = null,
 ) {
     companion object {
         internal fun fromJson(root: JsonObject): XtreamVodInfo {
@@ -163,6 +165,7 @@ data class XtreamVodInfo(
                 duration = info?.lenientString("duration"),
                 backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("movie_image")?.toHttpUrlOrNull()?.toString(),
                 containerExtension = movieData?.lenientString("container_extension"),
+                wideUrl = firstHttpUrl(info?.get("backdrop_path")),
             )
         }
     }
@@ -181,6 +184,8 @@ data class XtreamSeries(
     val rating: String? = null,
     val releaseDate: String? = null,
     val categoryId: String? = null,
+    /** `last_modified`, in seconds: when the source last added to it, such as an episode. */
+    val updated: Long? = null,
 ) {
     companion object {
         internal fun fromJson(json: JsonObject): XtreamSeries? {
@@ -197,6 +202,7 @@ data class XtreamSeries(
                 rating = json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" },
                 releaseDate = json.lenientString("releaseDate") ?: json.lenientString("release_date"),
                 categoryId = json.lenientString("category_id"),
+                updated = json.lenientString("last_modified")?.toLongOrNull(),
             )
         }
     }

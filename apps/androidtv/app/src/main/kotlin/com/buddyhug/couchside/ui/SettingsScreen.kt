@@ -59,7 +59,7 @@ enum class SettingsCategory(val label: String, val summary: String, val icon: St
     ),
     SOURCES("Sources & TV", "Playlists, channel filters and startup", "M3 6h18v12H3zM8 21h8M8 2l4 4 4-4"),
     PLAYBACK("Playback", "Video, buffer and game streams", "M7 4l13 8-13 8z"),
-    APPEARANCE("Appearance & App", "Colors and maintenance", "M14 3l7 7-6 6-7-7zM8 9l-5 8a3 3 0 0 0 4 4l8-5"),
+    APPEARANCE("Appearance & App", "Colors, poster titles and maintenance", "M14 3l7 7-6 6-7-7zM8 9l-5 8a3 3 0 0 0 4 4l8-5"),
 
     /** Opened from the Fantasy page, so it isn't listed on the first one. */
     LEAGUES("Leagues Shown", "", "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"),
@@ -441,6 +441,9 @@ private fun AppearanceSettings(
     SettingsSection("Theme") {
         row("name", "Your Name", "For the greeting at the top of the screen", model.viewerName.ifEmpty { "Not set" }) {
             navigator.push(Screen.EnterText(TextEntry("Your name", model.viewerName) { model.changeViewerName(it) }))
+        }
+        row("poster-titles", "Titles Under Posters", "Off shows movies and shows as artwork alone", onOff(model.posterTitles)) {
+            model.changePosterTitles(!model.posterTitles)
         }
         val team = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
         row("team-colors", "Team Colors", value = team?.name ?: "Couchside Neon") { navigator.push(Screen.NflThemes) }

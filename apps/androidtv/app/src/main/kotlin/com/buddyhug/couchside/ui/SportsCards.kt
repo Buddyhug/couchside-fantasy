@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,8 +50,9 @@ private val LOGO_DISC = Color(0xFFF4F6FA)
 private val INK = Color(0xFF0A0D14)
 
 /** Three fit across a TV, with the edge of a fourth. */
-private val CARD_WIDTH = 280.dp
-private val CARD_HEIGHT = 150.dp
+private val CARD_WIDTH = 246.dp
+private val CARD_HEIGHT = 134.dp
+private val TOP_HEIGHT = 158.dp
 
 internal fun argb(color: Long?): Color? = color?.let { Color(it) }
 
@@ -112,31 +114,58 @@ internal fun SportsGameCard(
         shape = RoundedCornerShape(14.dp),
         modifier = modifier.width(CARD_WIDTH).height(CARD_HEIGHT),
     ) { focused ->
-        GameCardFace(row, card, focused, note = card.where, crest = 52.dp, picked = picked) {
-            val yours = RowInk.accent
-            val theirs = if (focused) RowInk.hot else SPORTS_OPP
-            Text(
-                buildAnnotatedString {
-                    if (card.yours == null && card.theirs == null) append(card.line)
-                    card.yours?.let {
-                        withStyle(SpanStyle(color = yours)) { append("Yours ") }
-                        append(it)
-                    }
-                    card.theirs?.let {
-                        if (card.yours != null) append("  ")
-                        withStyle(SpanStyle(color = theirs)) { append("Theirs ") }
-                        append(it)
-                    }
-                },
-                color = RowInk.mute,
-                fontSize = 12.sp,
-                lineHeight = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        GameCardFace(row, card, focused, note = card.where, crest = 44.dp, picked = picked) { WhoIsInIt(card, focused) }
     }
+}
+
+/** The day's top game, across the whole screen over the rows of cards. It does what its card does. */
+@Composable
+internal fun TopGameCard(
+    row: SportsRow,
+    card: GameCard,
+    picked: Boolean,
+    onOpen: () -> Unit,
+    onPage: () -> Unit,
+    onMultiview: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    FocusSurface(
+        onClick = onOpen,
+        onLongClick = onPage,
+        onDoubleClick = onMultiview,
+        shape = RoundedCornerShape(18.dp),
+        grow = 1.01f,
+        modifier = modifier.fillMaxWidth().height(TOP_HEIGHT),
+    ) { focused ->
+        GameCardFace(row, card, focused, note = card.where, crest = 70.dp, picked = picked, large = true) { WhoIsInIt(card, focused) }
+    }
+}
+
+/** The fantasy starters in a game, or its time when there are none. */
+@Composable
+private fun WhoIsInIt(card: GameCard, focused: Boolean) {
+    val yours = RowInk.accent
+    val theirs = if (focused) RowInk.hot else SPORTS_OPP
+    Text(
+        buildAnnotatedString {
+            if (card.yours == null && card.theirs == null) append(card.line)
+            card.yours?.let {
+                withStyle(SpanStyle(color = yours)) { append("Yours ") }
+                append(it)
+            }
+            card.theirs?.let {
+                if (card.yours != null) append("  ")
+                withStyle(SpanStyle(color = theirs)) { append("Theirs ") }
+                append(it)
+            }
+        },
+        color = RowInk.mute,
+        fontSize = 12.sp,
+        lineHeight = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**
@@ -151,6 +180,8 @@ internal fun GameCardFace(
     note: String?,
     crest: Dp,
     picked: Boolean = false,
+    /** For a card as wide as the screen. */
+    large: Boolean = false,
     line: (@Composable () -> Unit)? = null,
 ) {
     val game = row.game
@@ -192,10 +223,10 @@ internal fun GameCardFace(
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CardTeam(game.away, crest)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CardMiddle(card) }
-            CardTeam(game.home, crest)
+        Row(Modifier.padding(horizontal = if (large) 130.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            CardTeam(game.away, crest, large)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CardMiddle(card, large) }
+            CardTeam(game.home, crest, large)
         }
         line?.invoke()
     }
@@ -214,14 +245,14 @@ private fun Modifier.teamGlow(away: SportsTeam, home: SportsTeam): Modifier {
 }
 
 @Composable
-private fun CardTeam(team: SportsTeam, crest: Dp) {
-    Column(Modifier.width(crest + 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+private fun CardTeam(team: SportsTeam, crest: Dp, large: Boolean) {
+    Column(Modifier.width(crest + if (large) 90.dp else 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         TeamCrest(team, crest)
         Text(
             (team.rank?.let { "#$it " } ?: "") + team.name.ifBlank { team.abbr },
             color = RowInk.text,
-            fontSize = 12.sp,
-            lineHeight = 15.sp,
+            fontSize = if (large) 15.sp else 12.sp,
+            lineHeight = if (large) 19.sp else 15.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -230,16 +261,16 @@ private fun CardTeam(team: SportsTeam, crest: Dp) {
 }
 
 @Composable
-private fun CardMiddle(card: GameCard) {
+private fun CardMiddle(card: GameCard, large: Boolean) {
     val score = card.score
     if (score == null) {
-        Text(card.middle, color = RowInk.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+        Text(card.middle, color = RowInk.text, fontSize = if (large) 26.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
         return
     }
     val (away, home) = score
     // Three-digit scores still fit between the logos.
-    val size = if (maxOf(away, home) > 99) 22.sp else 27.sp
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val size = if (large) 44.sp else if (maxOf(away, home) > 99) 20.sp else 25.sp
+    Row(horizontalArrangement = Arrangement.spacedBy(if (large) 14.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$away", color = if (away >= home) RowInk.text else RowInk.mute, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
         Text("–", color = RowInk.dim, fontSize = size, maxLines = 1)
         Text("$home", color = if (home >= away) RowInk.text else RowInk.mute, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
