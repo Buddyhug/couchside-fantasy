@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.CheckedSource
+import com.buddyhug.couchside.core.FrameRateMatching
+import com.buddyhug.couchside.core.PictureSize
+import com.buddyhug.couchside.core.PinLock
 import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
@@ -126,6 +129,39 @@ class AppModel(
         bufferProfile = profile
         viewingPrefs?.bufferProfile = profile
     }
+
+    /** How the video fills the screen, in every player. */
+    var pictureSize: PictureSize by mutableStateOf(viewingPrefs?.pictureSize ?: PictureSize.FIT)
+        private set
+
+    fun changePictureSize(size: PictureSize) {
+        pictureSize = size
+        viewingPrefs?.pictureSize = size
+    }
+
+    var frameRateMatching: FrameRateMatching by mutableStateOf(viewingPrefs?.frameRateMatching ?: FrameRateMatching.MOVIES)
+        private set
+
+    fun changeFrameRateMatching(matching: FrameRateMatching) {
+        frameRateMatching = matching
+        viewingPrefs?.frameRateMatching = matching
+    }
+
+    private var sealedPin: String? by mutableStateOf(viewingPrefs?.pin)
+
+    /** Whether a PIN guards showing adult channels. */
+    val hasPin: Boolean get() = sealedPin != null
+
+    fun checkPin(pin: String): Boolean = sealedPin?.let { PinLock.matches(pin, it) } ?: true
+
+    /** Sets the PIN, or takes the lock off with null. The caller has already checked the old one. */
+    fun changePin(pin: String?) {
+        sealedPin = pin?.let { PinLock.seal(it) }
+        viewingPrefs?.pin = sealedPin
+    }
+
+    /** When live TV or a movie stops by itself, if a sleep timer is set. */
+    var sleepAt: Instant? by mutableStateOf(null)
 
     /** Who the top bar greets. Empty until it's typed in Settings. */
     var viewerName: String by mutableStateOf(viewingPrefs?.viewerName.orEmpty())

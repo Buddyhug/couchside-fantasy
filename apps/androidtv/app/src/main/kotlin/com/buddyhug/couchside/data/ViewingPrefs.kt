@@ -2,6 +2,8 @@ package com.buddyhug.couchside.data
 
 import android.content.Context
 import com.buddyhug.couchside.core.BufferProfile
+import com.buddyhug.couchside.core.FrameRateMatching
+import com.buddyhug.couchside.core.PictureSize
 import com.buddyhug.couchside.core.channels.ChannelFilter
 
 /**
@@ -30,6 +32,25 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putString(KEY_BUFFER, value.key).apply()
         }
 
+    var pictureSize: PictureSize
+        get() = PictureSize.fromKey(prefs.getString(KEY_PICTURE, null))
+        set(value) {
+            prefs.edit().putString(KEY_PICTURE, value.key).apply()
+        }
+
+    var frameRateMatching: FrameRateMatching
+        get() = FrameRateMatching.fromKey(prefs.getString(KEY_FRAME_RATE, null))
+        set(value) {
+            prefs.edit().putString(KEY_FRAME_RATE, value.key).apply()
+        }
+
+    /** The parental PIN as [com.buddyhug.couchside.core.PinLock] sealed it, or null for no lock. */
+    var pin: String?
+        get() = prefs.getString(KEY_PIN, null)
+        set(value) {
+            prefs.edit().putString(KEY_PIN, value).apply()
+        }
+
     /** Who the top bar greets. */
     var viewerName: String
         get() = prefs.getString(KEY_NAME, null).orEmpty()
@@ -49,6 +70,9 @@ class ViewingPrefs(context: Context) {
         const val KEY_ENGLISH_ONLY = "english_folders_only"
         const val KEY_BUFFER = "buffer_profile"
         const val KEY_NAME = "viewer_name"
+        const val KEY_PICTURE = "picture_size"
+        const val KEY_FRAME_RATE = "frame_rate_matching"
+        const val KEY_PIN = "parental_pin"
         const val KEY_POSTER_TITLES = "poster_titles"
     }
 }

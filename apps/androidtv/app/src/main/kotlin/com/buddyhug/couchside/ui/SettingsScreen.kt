@@ -38,6 +38,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.PinLock
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.fantasy.BridgeLink
@@ -339,7 +340,7 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
     // A source removed on its own screen leaves no row to come back to.
     FocusFallback(
         focus,
-        model.sources.map { "source:${it.id}" }.toSet() + setOf("add:xtream", "add:m3u", "adult", "english", "startup"),
+        model.sources.map { "source:${it.id}" }.toSet() + setOf("add:xtream", "add:m3u", "adult", "english", "pin", "startup"),
         "add:xtream",
     )
     SettingsSection("Connected Sources") {
@@ -360,8 +361,19 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
     SettingsSection("Channel Filters") {
         val filter = model.channelFilter
         row("adult", "Hide Adult Channels", "Adult folders and channels, in every source", onOff(filter.hideAdult)) {
-            model.changeChannelFilter(filter.copy(hideAdult = !filter.hideAdult))
-            say(if (filter.hideAdult) "Adult channels will show." else "Adult channels are hidden.")
+            fun flip() {
+                model.changeChannelFilter(filter.copy(hideAdult = !filter.hideAdult))
+                say(if (filter.hideAdult) "Adult channels will show." else "Adult channels are hidden.")
+            }
+            // Hiding them is always free; showing them takes the PIN.
+            if (filter.hideAdult && model.hasPin) navigator.askPin(model, "PIN to show adult channels") { flip() } else flip()
+        }
+        row("pin", "PIN Lock", "Asks before adult channels are shown", if (model.hasPin) "Change" else "Off") {
+            if (model.hasPin) {
+                navigator.askPin(model, "Your current PIN") { navigator.push(Screen.EnterText(newPinEntry(model, say))) }
+            } else {
+                navigator.push(Screen.EnterText(newPinEntry(model, say)))
+            }
         }
         val englishOnly = filter.keepCountries != null
         row("english", "English-Language Folders Only", "Keeps US, UK, CA, AU, IE and NZ folders", onOff(englishOnly)) {
@@ -402,6 +414,15 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
             preferHls = !preferHls
             model.trackPreferences.preferHls = preferHls
         }
+        row("picture", "Picture Size", "For video that doesn't fill the screen", model.pictureSize.label) {
+            model.changePictureSize(model.pictureSize.next())
+        }
+        row(
+            "frame-rate",
+            "Match Frame Rate",
+            "Smoother motion. The screen blinks when it switches",
+            model.frameRateMatching.label,
+        ) { model.changeFrameRateMatching(model.frameRateMatching.next()) }
         row("buffer", "Live Buffer", model.bufferProfile.summary + " · from the next channel", model.bufferProfile.label) {
             val next = model.bufferProfile.next()
             model.changeBufferProfile(next)
@@ -467,6 +488,34 @@ private fun AppearanceSettings(
         }
     }
 }
+
+/** Types the PIN, then runs [then] with that screen closed. */
+internal fun Navigator.askPin(model: AppModel, title: String, then: () -> Unit) {
+    var right = false
+    push(
+        Screen.EnterText(
+            TextEntry(title, "", TextKind.PASSWORD, after = { if (right) then() }) {
+                if (!model.checkPin(it)) throw EntryProblem("That's not the PIN.")
+                right = true
+            },
+        ),
+    )
+}
+
+private fun newPinEntry(model: AppModel, say: (String) -> Unit) =
+    TextEntry("New PIN", "", TextKind.PASSWORD, hint = "4 to 8 digits. Leave empty to turn the lock off.") {
+        when {
+            it.isEmpty() -> {
+                model.changePin(null)
+                say("PIN lock is off.")
+            }
+            PinLock.isValid(it) -> {
+                model.changePin(it)
+                say("PIN set. Turn on Hide Adult Channels if it's off.")
+            }
+            else -> throw EntryProblem("Use 4 to 8 digits.")
+        }
+    }
 
 private fun onOff(on: Boolean) = if (on) "On" else "Off"
 

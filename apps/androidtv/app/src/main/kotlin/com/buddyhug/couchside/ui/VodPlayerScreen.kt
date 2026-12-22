@@ -50,6 +50,8 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.core.FrameRateMatching
+import com.buddyhug.couchside.playback.FrameRateMatch
 import com.buddyhug.couchside.playback.LivePlayback
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
@@ -79,6 +81,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var playbackSpeed by remember { mutableStateOf(1.0f) }
     var sleepRemainingSec by remember { mutableStateOf<Int?>(null) }
     var upNextDismissed by remember { mutableStateOf(false) }
+    FrameRateMatch(player, model.frameRateMatching != FrameRateMatching.OFF)
 
     val queue = remember(screen) {
         if (screen.upNextQueue.isNotEmpty()) {
@@ -232,6 +235,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         add(BarButton("Start over", BarIcon.RESTART) { player.seekTo(0L) })
         if (hasNext) add(BarButton("Next episode", BarIcon.NEXT) { playNextEpisode() })
         add(BarButton("Audio & subtitles", BarIcon.CAPTIONS, wide = true) { trackMenuOpen = true })
+        add(BarButton("Picture: ${model.pictureSize.label}", BarIcon.SLIDERS, wide = true) { model.changePictureSize(model.pictureSize.next()) })
         add(BarButton("Speed & sleep", BarIcon.SLIDERS, wide = true) { speedMenuOpen = true })
         add(BarButton("Cast", BarIcon.LIST, wide = true) { insightsOpen = true })
     }
@@ -313,6 +317,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                     this.player = player
                 }
             },
+            update = { it.resizeMode = model.pictureSize.resizeMode },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )

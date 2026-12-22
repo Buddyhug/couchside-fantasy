@@ -57,6 +57,8 @@ class TextEntry(
     val initial: String,
     val kind: TextKind = TextKind.PLAIN,
     val hint: String? = null,
+    /** Runs once the screen has closed, after [onDone] kept what was typed: to open another. */
+    val after: (() -> Unit)? = null,
     val onDone: (String) -> Unit,
 )
 
@@ -79,6 +81,8 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
         try {
             entry.onDone(state.text.toString())
             onClose()
+            entry.after?.invoke()
+            Unit
         } catch (e: ChannelEditException) {
             problem = e.message
         } catch (e: EntryProblem) {
