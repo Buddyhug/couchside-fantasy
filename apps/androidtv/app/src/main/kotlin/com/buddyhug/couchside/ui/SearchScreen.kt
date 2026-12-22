@@ -338,6 +338,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             for (source in sources) {
                 problems[source.id]?.let { Message("Couldn't search ${source.label}: $it") }
             }
+            guideProblem?.let { Message(it) }
             if (problems.isNotEmpty()) {
                 ActionButton(
                     "Try again",
