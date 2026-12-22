@@ -370,6 +370,15 @@ class AppModel(
         viewingPrefs?.posterTitles = on
     }
 
+    /** Whether the live channel goes on in a small window over other screens. */
+    var pipEnabled: Boolean by mutableStateOf(viewingPrefs?.pictureInPicture ?: true)
+        private set
+
+    fun changePipEnabled(on: Boolean) {
+        pipEnabled = on
+        viewingPrefs?.pictureInPicture = on
+    }
+
     /**
      * Each loaded list with the [channelFilter] applied, kept while the loaded list is. Null when
      * the filter leaves nothing out: holding the list itself here would keep it in memory for good.

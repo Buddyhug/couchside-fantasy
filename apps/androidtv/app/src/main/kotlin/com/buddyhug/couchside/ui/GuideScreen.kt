@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.DoublePressDetector
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
@@ -89,6 +90,9 @@ import kotlinx.coroutines.flow.first
 
 /** Where the guide starts, under the top bar. */
 private val BAR_HEIGHT = 82.dp
+
+/** The strip over the grid: the focused program, and the preview of the channel picked with OK. */
+private val PREVIEW_HEIGHT = 116.dp
 
 private val CHANNEL_WIDTH = 190.dp
 private val CHANNEL_GAP = 6.dp
@@ -151,6 +155,9 @@ fun GuideScreen(
     onCatchup: (sourceId: String, channel: LiveChannel) -> Unit = { _, _ -> },
 ) {
     val fantasyState by fantasy.store.state.collectAsState()
+    val background = LocalBackground.current
+    PreviewHost(background)
+    val watching = LocalWatching.current
     val source = model.source(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { onClose() }
@@ -258,6 +265,11 @@ fun GuideScreen(
         }
     }
     val title = activeCategory.label
+
+    // The preview starts on the channel being watched, and stays there until another is picked.
+    LaunchedEffect(Unit) {
+        if (background != null && background.tuned == null) watching?.liveTuned(model)?.let(background::tune)
+    }
 
     // The grid takes focus as the guide opens, so the bar starts with nothing remembered.
     val barFocus = rememberFocusMemory(null)
@@ -466,6 +478,9 @@ private fun GuideGridView(
     onClose: (() -> Unit)? = null,
     onCatchup: (LiveChannel) -> Unit = {},
 ) {
+    val background = LocalBackground.current
+    // Two presses of OK close together: the first picked the preview, the second goes live.
+    val doublePress = remember { DoublePressDetector() }
     // The program whose menu is open, from holding OK.
     var menuFor by remember { mutableStateOf<Pair<LiveChannel, GuideProgram?>?>(null) }
     // OK went down here and hasn't opened the menu: letting go plays.
@@ -549,7 +564,12 @@ private fun GuideGridView(
                 }
             } else if (okDown[0]) {
                 okDown[0] = false
-                onPlay(focus().row)
+                val row = focus().row
+                if (background == null || doublePress.press(Key.DirectionCenter.keyCode.toInt(), event.nativeKeyEvent.eventTime)) {
+                    onPlay(row)
+                } else {
+                    background.tune(Tuned(source, channels[row]))
+                }
             }
             Key.Guide -> if (event.type == KeyEventType.KeyUp && onClose != null) onClose() else return false
             else -> return false
@@ -622,15 +642,29 @@ private fun GuideGridView(
     }
 
     Column(Modifier.fillMaxSize().focusRequester(requester).onFocusChanged { hasFocus = it.isFocused }.focusable().onKeyEvent(::handle)) {
-        ProgramDetails(
-            channels[focus.row],
-            focusedCell,
-            title,
-            now,
-            times,
-            zone,
-            stakes = focusedStakes,
-        )
+        Row(Modifier.fillMaxWidth().height(PREVIEW_HEIGHT), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            ProgramDetails(
+                channels[focus.row],
+                focusedCell,
+                title,
+                now,
+                times,
+                zone,
+                stakes = focusedStakes,
+                modifier = Modifier.weight(1f),
+            )
+            if (background != null) {
+                PreviewVideo(background, Modifier.height(PREVIEW_HEIGHT - 6.dp)) {
+                    val tuned = background.tuned
+                    if (tuned != null) {
+                        Text(tuned.channel.name, color = Palette.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))
+                        Text("Preview…", color = Palette.mute, fontSize = 11.sp)
+                    } else {
+                        Text("Press OK on a program to preview its channel", color = Palette.mute, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                    }
+                }
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val timeline = maxWidth - CHANNEL_WIDTH - CHANNEL_GAP
             val minute = timeline / span.toMinutes().toFloat()
@@ -689,10 +723,11 @@ private fun ProgramDetails(
     times: DateTimeFormatter,
     zone: ZoneId,
     stakes: GameStakes? = null,
+    modifier: Modifier = Modifier,
 ) {
     val program = cell?.program
     // The same height whatever's in it, so the grid under it stays put.
-    Column(Modifier.fillMaxWidth().height(92.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.height(92.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(
@@ -724,7 +759,7 @@ private fun ProgramDetails(
             overflow = TextOverflow.Ellipsis,
         )
         program?.summary?.let {
-            Text(it, color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.68f))
+            Text(it, color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
         }
     }
 }

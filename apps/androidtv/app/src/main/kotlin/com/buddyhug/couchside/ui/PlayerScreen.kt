@@ -936,8 +936,11 @@ fun PlayerScreen(
         }
     }
 
+    val watching = LocalWatching.current
     LaunchedEffect(activeSourceId, index, channels) {
         channels.getOrNull(index)?.let { recall.visit(activeSourceId to it.id) }
+        // Play, from another screen, comes back to this channel.
+        watching?.watchingLive(Screen.Player(activeSourceId, channels, index.coerceIn(channels.indices), screen.onChannel))
     }
 
     fun step(by: Int) {

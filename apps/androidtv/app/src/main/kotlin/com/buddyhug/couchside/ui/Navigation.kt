@@ -19,6 +19,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.core.xtream.XtreamSeries
@@ -222,6 +227,9 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val activity = LocalContext.current as? Activity
     var confirmExitApp by remember { mutableStateOf(false) }
 
+    val background = rememberBackgroundPlayer(model, http)
+    val watching = remember { WatchingNow() }
+
     val voice = LocalVoiceInput.current
     voice.incoming?.let { words ->
         LaunchedEffect(words) {
@@ -237,14 +245,35 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val entry = navigator.current
     // Black behind video, and the color wash behind everything else.
     val playing = entry.screen is Screen.Player || entry.screen is Screen.VodPlayer
-    Box(Modifier.fillMaxSize().then(if (playing) Modifier.background(Color.Black) else Modifier.colorWash())) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(if (playing) Modifier.background(Color.Black) else Modifier.colorWash())
+            // Play goes back to what was being watched, from any screen but a player or a text box.
+            .onPreviewKeyEvent { event ->
+                val playKey = event.key == Key.MediaPlayPause || event.key == Key.MediaPlay
+                val elsewhere = !isPlayerScreen(entry.screen) && entry.screen !is Screen.EnterText
+                val back = if (playKey && elsewhere) watching.resume() else null
+                if (back == null) {
+                    false
+                } else {
+                    if (event.type == KeyEventType.KeyDown) navigator.push(back.again())
+                    true
+                }
+            },
+    ) {
         key(entry.id) {
             states.SaveableStateProvider(entry.id) {
-                CompositionLocalProvider(LocalPosterTitles provides model.posterTitles) {
+                CompositionLocalProvider(
+                    LocalPosterTitles provides model.posterTitles,
+                    LocalBackground provides background,
+                    LocalWatching provides watching,
+                ) {
                     ScreenContent(entry.screen, model, fantasy, http, navigator)
                 }
             }
         }
+        BackgroundHost(model, background, watching, entry.screen)
         ReminderWatch(model) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
@@ -373,4 +402,14 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.Actor -> ActorScreen(screen, model, navigator)
         is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, navigator, onClose = { navigator.pop() })
     }
+}
+
+/** A fresh copy of a player screen, to open again where it was left. */
+private fun Screen.again(): Screen = when (this) {
+    is Screen.Player -> Screen.Player(sourceId, channels, index, onChannel)
+    is Screen.VodPlayer -> Screen.VodPlayer(
+        sourceId, progressKey, kind, itemId, title, subtitle, imageUrl, extension, streamUrl, startPositionMs,
+        nextEpisodeTitle, nextEpisodeUrl, nextEpisodeId, nextEpisodeExt, upNextQueue, cast, director,
+    )
+    else -> this
 }
