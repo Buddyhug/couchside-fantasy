@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +60,7 @@ fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit, 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val first = remember { FocusRequester() }
         val start = if (focused in actions.indices) focused else 0
-        Panel(Modifier.width(460.dp)) {
+        Panel(Modifier.width(460.dp).ignoresHeldOk()) {
             Text(title, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // A long list, such as a 14-team league's, scrolls; focus brings each row into view.
             Column(
@@ -87,6 +88,20 @@ fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit, 
                 // Closed before it could take focus.
             }
         }
+    }
+}
+
+/**
+ * Holding OK opens a menu while the button is still down. Without this, the
+ * rest of that press lands on the menu's first action, and letting go picks it.
+ */
+@Composable
+private fun Modifier.ignoresHeldOk(): Modifier {
+    val pressedHere = remember { booleanArrayOf(false) }
+    return onPreviewKeyEvent { event ->
+        val ok = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+        if (ok && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) pressedHere[0] = true
+        ok && !pressedHere[0]
     }
 }
 
