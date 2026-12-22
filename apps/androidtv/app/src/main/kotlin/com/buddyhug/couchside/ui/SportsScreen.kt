@@ -322,11 +322,11 @@ private fun Shelf(
     onMultiview: ((SportsRow) -> Unit)?,
 ) {
     Column {
-        Text(shelf.title, color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 48.dp))
+        ShelfLabel(shelf.title, Modifier.padding(horizontal = 48.dp))
         LazyRow(
             modifier = Modifier.focusRestorer(),
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(shelf.rows, key = { it.key }) { row ->
                 SportsGameCard(

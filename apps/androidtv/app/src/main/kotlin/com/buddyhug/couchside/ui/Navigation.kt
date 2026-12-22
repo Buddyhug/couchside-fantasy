@@ -187,10 +187,21 @@ class Navigator(private val states: SaveableStateHolder) {
         if (canGoBack) states.removeState(entries.removeAt(entries.lastIndex).id)
     }
 
-    /** Back to Live TV and Sources. */
+    /** Back to the tabs. */
     fun popToRoot() {
         while (canGoBack) pop()
     }
+
+    private var tabToOpen: HomeTab? = null
+
+    /** Back to the tabs, with [tab] open. */
+    fun openTab(tab: HomeTab) {
+        tabToOpen = tab
+        popToRoot()
+    }
+
+    /** The tab [openTab] asked for, once. */
+    fun takeTab(): HomeTab? = tabToOpen.also { tabToOpen = null }
 }
 
 @Composable
@@ -281,6 +292,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
                     Screen.Player(screen.sourceId, channels, index, onChannel = { screen.focusKey.value = it }),
                 )
             },
+            onSearch = { openSearch(navigator, model) },
+            onTab = navigator::openTab,
             onClose = { navigator.pop() },
         )
         is Screen.Search -> SearchScreen(screen, model, fantasy, navigator)

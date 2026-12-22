@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.SpanStyle
@@ -43,13 +45,12 @@ import com.buddyhug.couchside.core.sports.SportsTeam
 
 /** The opponents' color on the Sports tab. */
 internal val SPORTS_OPP = Color(0xFFFF8FA3)
-private val SOFT = Color(0xFFB9C2D0)
 private val LOGO_DISC = Color(0xFFF4F6FA)
 private val INK = Color(0xFF0A0D14)
 
 /** Three fit across a TV, with the edge of a fourth. */
 private val CARD_WIDTH = 280.dp
-private val CARD_HEIGHT = 156.dp
+private val CARD_HEIGHT = 150.dp
 
 internal fun argb(color: Long?): Color? = color?.let { Color(it) }
 
@@ -89,8 +90,8 @@ internal fun TeamCrest(team: SportsTeam, size: Dp, modifier: Modifier = Modifier
 }
 
 /**
- * One game on the Sports tab: a big card in the home team's color with a team on each side,
- * and under it when it's on and its channels. The whole card is one button, so OK always
+ * One game on the Sports tab: see-through like the app's other cards, with a glow of each team's
+ * color behind it, and cream with the remote on it. The whole card is one button, so OK always
  * does something: [onOpen] plays it or opens its page, holding OK opens its page, and OK
  * twice picks it for Multiview.
  */
@@ -104,98 +105,144 @@ internal fun SportsGameCard(
     onMultiview: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    FocusSurface(
+        onClick = onOpen,
+        onLongClick = onPage,
+        onDoubleClick = onMultiview,
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.width(CARD_WIDTH).height(CARD_HEIGHT),
+    ) { focused ->
+        GameCardFace(row, card, focused, note = card.where, crest = 52.dp, picked = picked) {
+            val yours = RowInk.accent
+            val theirs = if (focused) RowInk.hot else SPORTS_OPP
+            Text(
+                buildAnnotatedString {
+                    if (card.yours == null && card.theirs == null) append(card.line)
+                    card.yours?.let {
+                        withStyle(SpanStyle(color = yours)) { append("Yours ") }
+                        append(it)
+                    }
+                    card.theirs?.let {
+                        if (card.yours != null) append("  ")
+                        withStyle(SpanStyle(color = theirs)) { append("Theirs ") }
+                        append(it)
+                    }
+                },
+                color = RowInk.mute,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * What's on a game's card, here and on Home: its clock and [note], then a team on each side of
+ * the score, then [line] under them.
+ */
+@Composable
+internal fun GameCardFace(
+    row: SportsRow,
+    card: GameCard,
+    focused: Boolean,
+    note: String?,
+    crest: Dp,
+    picked: Boolean = false,
+    line: (@Composable () -> Unit)? = null,
+) {
     val game = row.game
-    val color = argb(SportsColors.card(game.home.color) ?: SportsColors.card(game.away.color)) ?: Palette.panel
-    Column(Modifier.width(CARD_WIDTH)) {
-        FocusSurface(
-            onClick = onOpen,
-            onLongClick = onPage,
-            onDoubleClick = onMultiview,
-            shape = RoundedCornerShape(20.dp),
-            color = color,
-            focusedColor = color,
-            modifier = modifier.fillMaxWidth().height(CARD_HEIGHT),
-        ) {
-            Row(Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 38.dp)) {
-                CardTeam(game.away)
-                Box(Modifier.weight(1f).height(68.dp), contentAlignment = Alignment.Center) { CardMiddle(card) }
-                CardTeam(game.home)
-            }
+    val glow = if (focused) Modifier else Modifier.teamGlow(game.away, game.home)
+    Column(Modifier.fillMaxSize().then(glow).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             card.pill?.let { text ->
                 Text(
                     text,
-                    color = if (card.isLive) Color(0xFF1C0007) else Palette.text,
-                    fontSize = 13.sp,
+                    color = if (card.isLive) Color(0xFF1C0007) else RowInk.text,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 9.dp)
-                        .widthIn(max = 200.dp)
+                        .widthIn(max = 140.dp)
                         .clip(CircleShape)
-                        .background(if (card.isLive) Palette.hot else Color.Black.copy(alpha = 0.45f))
-                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                        .background(if (card.isLive) Palette.hot else RowInk.line)
+                        .padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
-            if (row.followed) Text("★", color = Palette.gold, fontSize = 16.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp))
+            Text(
+                note.orEmpty(),
+                color = RowInk.mute,
+                fontSize = 11.sp,
+                lineHeight = 17.sp,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (row.followed) Text("★", color = RowInk.gold, fontSize = 13.sp, lineHeight = 17.sp)
             if (picked) {
                 Text(
                     "✓",
-                    color = INK, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(9.dp).size(22.dp).clip(CircleShape).background(Palette.accent),
+                    color = INK, fontSize = 11.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    modifier = Modifier.size(17.dp).clip(CircleShape).background(Palette.accent),
                 )
             }
         }
-        val line = buildAnnotatedString {
-            if (card.yours == null && card.theirs == null) append(card.line)
-            card.yours?.let {
-                withStyle(SpanStyle(color = Palette.accent)) { append("Yours ") }
-                append(it)
-            }
-            card.theirs?.let {
-                if (card.yours != null) append("  ")
-                withStyle(SpanStyle(color = SPORTS_OPP)) { append("Theirs ") }
-                append(it)
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CardTeam(game.away, crest)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CardMiddle(card) }
+            CardTeam(game.home, crest)
         }
-        Text(line, color = Palette.text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(card.where ?: "", color = SOFT, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        line?.invoke()
+    }
+}
+
+/** Each team's color as a soft patch on its side of the card, like the color behind the app's screens. */
+private fun Modifier.teamGlow(away: SportsTeam, home: SportsTeam): Modifier {
+    val left = argb(SportsColors.backdrop(away.color))
+    val right = argb(SportsColors.backdrop(home.color))
+    return drawWithCache {
+        fun patch(color: Color, x: Float) =
+            Brush.radialGradient(listOf(color.copy(alpha = 0.75f), color.copy(alpha = 0f)), Offset(size.width * x, size.height * 0.55f), size.width * 0.5f)
+        val patches = listOfNotNull(left?.let { patch(it, 0.08f) }, right?.let { patch(it, 0.92f) })
+        onDrawBehind { patches.forEach { drawRect(it) } }
     }
 }
 
 @Composable
-private fun CardTeam(team: SportsTeam) {
-    Column(Modifier.width(88.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        TeamCrest(team, 68.dp)
-        val name = team.name.ifBlank { team.abbr }
+private fun CardTeam(team: SportsTeam, crest: Dp) {
+    Column(Modifier.width(crest + 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        TeamCrest(team, crest)
         Text(
-            (team.rank?.let { "#$it " } ?: "") + name,
-            color = Palette.text,
-            fontSize = if (name.length <= 9) 16.sp else 13.sp,
-            lineHeight = 16.sp,
+            (team.rank?.let { "#$it " } ?: "") + team.name.ifBlank { team.abbr },
+            color = RowInk.text,
+            fontSize = 12.sp,
+            lineHeight = 15.sp,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-internal fun CardMiddle(card: GameCard) {
+private fun CardMiddle(card: GameCard) {
     val score = card.score
     if (score == null) {
-        Text(card.middle, color = Palette.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+        Text(card.middle, color = RowInk.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
         return
     }
     val (away, home) = score
     // Three-digit scores still fit between the logos.
-    val size = if (maxOf(away, home) > 99) 23.sp else 29.sp
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("$away", color = if (away >= home) Palette.text else SOFT, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
-        Box(Modifier.size(width = 7.dp, height = 3.dp).background(Color.White.copy(alpha = 0.5f), CircleShape))
-        Text("$home", color = if (home >= away) Palette.text else SOFT, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
+    val size = if (maxOf(away, home) > 99) 22.sp else 27.sp
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$away", color = if (away >= home) RowInk.text else RowInk.mute, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("–", color = RowInk.dim, fontSize = size, maxLines = 1)
+        Text("$home", color = if (home >= away) RowInk.text else RowInk.mute, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

@@ -1,6 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -24,10 +21,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,9 +31,7 @@ import com.buddyhug.couchside.core.fantasy.FantasyTeam
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.sports.GameCard
-import com.buddyhug.couchside.core.sports.SportsColors
 import com.buddyhug.couchside.core.sports.SportsRow
-import com.buddyhug.couchside.core.sports.SportsTeam
 import com.buddyhug.couchside.core.sports.rightNow
 import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -229,68 +222,11 @@ private fun MatchupSide(team: FantasyTeam, color: Color, side: Alignment.Horizon
     }
 }
 
-/** A game in the home team's color: its clock and channel, and the score between the teams. */
+/** A game, with its channel and how many of the person's starters are in it. */
 @Composable
 private fun HomeGameCard(row: SportsRow, card: GameCard, modifier: Modifier, onClick: () -> Unit) {
-    val game = row.game
-    val color = argb(SportsColors.card(game.home.color) ?: SportsColors.card(game.away.color)) ?: Palette.panel
-    FocusSurface(
-        onClick = onClick,
-        shape = RoundedCornerShape(13.dp),
-        color = color,
-        focusedColor = color,
-        modifier = modifier.width(250.dp).height(CARD_HEIGHT),
-    ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                card.pill?.let { text ->
-                    Text(
-                        text,
-                        color = if (card.isLive) Color(0xFF1C0007) else Palette.text,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .widthIn(max = 130.dp)
-                            .clip(CircleShape)
-                            .background(if (card.isLive) Palette.hot else Color.Black.copy(alpha = 0.45f))
-                            .padding(horizontal = 8.dp, vertical = 1.dp),
-                    )
-                }
-                Text(
-                    listOfNotNull(row.bestChannel?.channelName, if (row.yours.isEmpty()) null else "${row.yours.size} of yours").joinToString(" · "),
-                    color = Palette.text,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GameSide(game.away)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CardMiddle(card) }
-                GameSide(game.home)
-            }
-        }
-    }
-}
-
-@Composable
-private fun GameSide(team: SportsTeam) {
-    Column(Modifier.width(66.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TeamCrest(team, 42.dp)
-        Text(
-            team.name.ifBlank { team.abbr },
-            color = Palette.text,
-            fontSize = 12.sp,
-            lineHeight = 15.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(13.dp), modifier = modifier.width(250.dp).height(CARD_HEIGHT)) { focused ->
+        val yours = if (row.yours.isEmpty()) null else "${row.yours.size} of yours"
+        GameCardFace(row, card, focused, note = listOfNotNull(row.bestChannel?.channelName, yours).joinToString(" · "), crest = 46.dp)
     }
 }
