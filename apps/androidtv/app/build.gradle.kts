@@ -2,6 +2,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // The watchlist and Continue watching are saved as JSON. Without this, saving them throws.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
