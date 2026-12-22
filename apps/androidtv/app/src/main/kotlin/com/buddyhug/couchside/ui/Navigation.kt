@@ -236,6 +236,17 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
+        // Outside the player (it has its own toast) and not while typing or editing.
+        val quiet = when (entry.screen) {
+            is Screen.Player, is Screen.VodPlayer, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
+            is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
+            is Screen.GuidePicker, Screen.Pair -> true
+            else -> false
+        }
+        RedZoneWatch(model, fantasy, active = !quiet && !confirmExitApp) { source, channel ->
+            navigator.popToRoot()
+            navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
+        }
         SleepTimerWatch(model) {
             confirmExitApp = false
             navigator.popToRoot()

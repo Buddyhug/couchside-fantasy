@@ -101,3 +101,43 @@ class AlertCenterTest {
         assertFalse(BridgeSettings.fromJson("{}").autoFollow)
     }
 }
+
+class RedZonePopupTest {
+    private val at = Instant.parse("2026-12-13T22:45:00Z")
+
+    private fun states(): Pair<FantasyState, FantasyState> {
+        val state = Fantasy.reduce(FantasyState(), Snapshot.message, at)
+        val match = ChannelMatch("990011", "xtream", "104", 104.0, "CBS HD", 0.83)
+        val before = Fantasy.reduce(state, ServerMessage.MatchesChanged(listOf(match)), at)
+        val matchup = before.matchup!!
+        val lane = matchup.me.starters.first { it.gameId == "990011" }
+        val hot = matchup.copy(
+            me = matchup.me.copy(roster = matchup.me.roster.map { if (it.id == lane.id) it.copy(state = PlayerState.RedZone) else it }),
+        )
+        return before to Fantasy.reduce(before, ServerMessage.MatchupChanged(hot), at)
+    }
+
+    @Test
+    fun `a starter entering the red zone makes a card that watches that game`() {
+        val (before, after) = states()
+        val card = com.buddyhug.couchside.core.fantasy.RedZonePopup.detect(before, after, at)
+        assertNotNull(card)
+        assertEquals("990011", card!!.watchGameId)
+        assertTrue(card.isRedZone)
+        assertEquals(com.buddyhug.couchside.core.fantasy.RedZonePopup.SHOW_MS, card.durationMs)
+    }
+
+    @Test
+    fun `no card for the same state twice, for the first state, or for a score`() {
+        val (before, after) = states()
+        assertNull(com.buddyhug.couchside.core.fantasy.RedZonePopup.detect(after, after, at))
+        assertNull(com.buddyhug.couchside.core.fantasy.RedZonePopup.detect(null, after, at))
+        assertNull(com.buddyhug.couchside.core.fantasy.RedZonePopup.detect(before, before, at))
+    }
+
+    @Test
+    fun `says why Watch can't work`() {
+        val (_, after) = states()
+        assertEquals("That channel isn't in your TV's sources", com.buddyhug.couchside.core.fantasy.RedZonePopup.noChannel(after, "no-such-game"))
+    }
+}

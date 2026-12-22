@@ -640,6 +640,8 @@ class FantasyModel(
         socket?.send(BridgeProtocol.sportsLeagues(next))
     }
 
+    fun setRedZonePopup(on: Boolean) = update { it.copy(redZonePopup = on) }
+
     fun setCatchUp(on: Boolean) = update { it.copy(catchUp = on) }
 
     fun clearRemindTeams() = update { it.copy(remindTeams = emptySet()) }
