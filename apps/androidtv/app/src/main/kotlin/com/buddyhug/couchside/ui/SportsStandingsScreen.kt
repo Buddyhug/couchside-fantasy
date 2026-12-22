@@ -74,7 +74,7 @@ fun SportsStandingsDialog(
                 .width(820.dp)
                 .height(490.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF0E121A))
+                .background(Palette.panel)
                 .border(1.dp, Palette.line, RoundedCornerShape(18.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -84,11 +84,11 @@ fun SportsStandingsDialog(
                     FocusSurface(
                         onClick = { league = id },
                         shape = RoundedCornerShape(999.dp),
-                        color = if (id == league) Palette.accent.copy(alpha = 0.22f) else Palette.panel,
+                        color = if (id == league) Palette.selected else Palette.card,
                     ) {
                         Text(
                             label,
-                            color = Palette.text, fontSize = 14.sp,
+                            color = RowInk.text, fontSize = 14.sp,
                             fontWeight = if (id == league) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
@@ -136,17 +136,17 @@ private fun TeamRow(place: Int, row: StandingsRow, isFollowed: Boolean, onClick:
     FocusSurface(
         onClick = onClick,
         shape = RoundedCornerShape(8.dp),
-        color = if (isFollowed) Palette.gold.copy(alpha = 0.12f) else Palette.panel,
+        color = if (isFollowed) Palette.gold.copy(alpha = 0.12f) else Palette.card,
         modifier = Modifier.fillMaxWidth(),
     ) { focused ->
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$place", color = Palette.mute, fontSize = 13.sp, modifier = Modifier.width(28.dp))
+            Text("$place", color = RowInk.mute, fontSize = 13.sp, modifier = Modifier.width(28.dp))
             Text(
                 (if (isFollowed) "★ " else "") + row.name.ifBlank { row.abbr } + (if (focused) (if (isFollowed) "  · OK to unfollow" else "  · OK to follow") else ""),
-                color = if (isFollowed) Palette.gold else Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = if (isFollowed) RowInk.gold else RowInk.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            for (cell in row.cells) Cell(cell, Palette.text, bold = false)
+            for (cell in row.cells) Cell(cell, RowInk.text, bold = false)
         }
     }
 }

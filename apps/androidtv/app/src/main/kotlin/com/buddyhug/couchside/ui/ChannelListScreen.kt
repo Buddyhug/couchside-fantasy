@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -25,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -267,7 +270,7 @@ internal fun ChannelRow(
             if (numbered) {
                 Text(
                     channel.number.orEmpty(),
-                    color = Palette.mute,
+                    color = RowInk.mute,
                     fontSize = 15.sp,
                     textAlign = TextAlign.End,
                     maxLines = 1,
@@ -279,7 +282,7 @@ internal fun ChannelRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         channel.name,
-                        color = Palette.text,
+                        color = RowInk.text,
                         fontSize = 17.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -289,7 +292,7 @@ internal fun ChannelRow(
                         Spacer(Modifier.width(16.dp))
                         Text(
                             detail,
-                            color = Palette.dim,
+                            color = RowInk.dim,
                             fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -310,10 +313,12 @@ internal fun ChannelRow(
 @Composable
 fun ChannelLogo(url: String?, modifier: Modifier = Modifier) {
     val placeholder = painterResource(R.drawable.ic_channel_placeholder)
+    // Many logos are white, made for dark screens, so on a cream row they get a dark tile.
+    val tile = if (LocalOnCream.current) Modifier.clip(RoundedCornerShape(8.dp)).background(Palette.background) else Modifier
     AsyncImage(
         model = url,
         contentDescription = null,
-        modifier = modifier,
+        modifier = modifier.then(tile),
         placeholder = placeholder,
         error = placeholder,
         fallback = placeholder,

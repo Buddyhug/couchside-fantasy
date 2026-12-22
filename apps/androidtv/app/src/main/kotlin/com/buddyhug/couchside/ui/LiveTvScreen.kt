@@ -693,7 +693,7 @@ private fun RailItem(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) Palette.panel else Color.Transparent,
+        color = if (selected) Palette.selected else Color.Transparent,
         onFocused = onFocused,
         onLongClick = onLongClick,
     ) { focused ->
@@ -703,16 +703,16 @@ private fun RailItem(
                     .width(3.dp)
                     .height(18.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (selected) Palette.accent else Color.Transparent),
+                    .background(if (selected) RowInk.accent else Color.Transparent),
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 title,
                 color = when {
-                    hot -> Palette.hot
-                    focused || selected -> Color.White
-                    dim -> Palette.mute
-                    else -> Palette.text
+                    hot -> RowInk.hot
+                    focused || selected -> RowInk.text
+                    dim -> RowInk.mute
+                    else -> RowInk.text
                 },
                 fontSize = 15.sp,
                 fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
@@ -744,14 +744,14 @@ private fun ViewChip(label: String, selected: Boolean, onClick: () -> Unit, modi
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) Palette.accent.copy(alpha = 0.22f) else Palette.panel.copy(alpha = 0.6f),
+        color = if (selected) Palette.selected else Palette.card,
     ) { focused ->
         Text(
             label,
             color = when {
-                !enabled -> Palette.dim
-                selected || focused -> Color.White
-                else -> Palette.mute
+                !enabled -> RowInk.dim
+                selected || focused -> RowInk.text
+                else -> RowInk.mute
             },
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
@@ -839,7 +839,7 @@ private fun HubChannelRow(
             if (numbered) {
                 Text(
                     channel.number.orEmpty(),
-                    color = if (focused) Palette.accent else Palette.mute,
+                    color = if (focused) RowInk.accent else RowInk.mute,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.End,
@@ -863,7 +863,7 @@ private fun HubChannelRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         channel.name,
-                        color = if (focused) Color.White else Palette.text,
+                        color = RowInk.text,
                         fontSize = 15.sp,
                         fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -872,12 +872,12 @@ private fun HubChannelRow(
                     )
                     if (detail != null) {
                         Spacer(Modifier.width(8.dp))
-                        Text(detail, color = Palette.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(detail, color = RowInk.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Text(
                     program?.title ?: if (guide == null) " " else "No guide for now",
-                    color = Palette.mute,
+                    color = RowInk.mute,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -888,7 +888,7 @@ private fun HubChannelRow(
                 if (tag != null) {
                     Text(
                         tag,
-                        color = if (stakes?.game?.redZone == true) Palette.hot else Palette.gold,
+                        color = if (stakes?.game?.redZone == true) RowInk.hot else RowInk.gold,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
@@ -902,13 +902,13 @@ private fun HubChannelRow(
 
 @Composable
 private fun LiveProgress(progress: Float, modifier: Modifier = Modifier) {
-    Box(modifier.height(3.dp).clip(RoundedCornerShape(999.dp)).background(Color(0x2EFFFFFF))) {
+    Box(modifier.height(3.dp).clip(RoundedCornerShape(999.dp)).background(RowInk.line)) {
         Box(
             Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .clip(RoundedCornerShape(999.dp))
-                .background(Palette.accent),
+                .background(RowInk.accent),
         )
     }
 }
@@ -979,21 +979,21 @@ private fun NflList(
                             game.status == GameStatus.Half -> "HALFTIME"
                             else -> "UPCOMING"
                         },
-                        color = if (game.redZone) Palette.hot else if (game.isOn) Palette.accent else Palette.mute,
+                        color = if (game.redZone) RowInk.hot else if (game.isOn) RowInk.accent else RowInk.mute,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                     )
                     Text(
                         FantasyGuide.matchupLine(game),
-                        color = if (focused) Color.White else Palette.text,
+                        color = RowInk.text,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
                     Text(
                         listOfNotNull(counts, FantasyGuide.sourceBadge(card.bestMatch)).joinToString(" · "),
-                        color = Palette.accent2,
+                        color = RowInk.accent2,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -59,7 +59,7 @@ fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit, 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val first = remember { FocusRequester() }
         val start = if (focused in actions.indices) focused else 0
-        Panel(Modifier.width(460.dp)) {
+        Panel(Modifier.width(460.dp).ignoresHeldOk()) {
             Text(title, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // A long list, such as a 14-team league's, scrolls; focus brings each row into view.
             Column(
@@ -87,6 +87,20 @@ fun ActionMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit, 
                 // Closed before it could take focus.
             }
         }
+    }
+}
+
+/**
+ * Holding OK opens a menu while the button is still down. Without this, the
+ * rest of that press lands on the menu's first action, and letting go picks it.
+ */
+@Composable
+private fun Modifier.ignoresHeldOk(): Modifier {
+    val pressedHere = remember { booleanArrayOf(false) }
+    return onPreviewKeyEvent { event ->
+        val ok = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+        if (ok && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) pressedHere[0] = true
+        ok && !pressedHere[0]
     }
 }
 
@@ -194,7 +208,7 @@ fun FolderEditRow(
             }
             RowState(moving = moving, hidden = folder.isHidden)
             // Selecting a folder opens it, as in Live TV.
-            if (!moving) Text("›", color = if (focused) Palette.accent else Palette.dim, fontSize = 20.sp, modifier = Modifier.padding(start = 12.dp))
+            if (!moving) Text("›", color = if (focused) RowInk.accent else RowInk.dim, fontSize = 20.sp, modifier = Modifier.padding(start = 12.dp))
         }
     }
 }
@@ -217,7 +231,7 @@ fun ChannelEditRow(
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 channel.number.orEmpty(),
-                color = Palette.mute,
+                color = RowInk.mute,
                 fontSize = 15.sp,
                 textAlign = TextAlign.End,
                 maxLines = 1,
@@ -230,7 +244,7 @@ fun ChannelEditRow(
                 details?.let { RowDetail(it) }
             }
             if (channel.isFavorite) {
-                Text("★", color = Palette.gold, fontSize = 17.sp, modifier = Modifier.padding(start = 12.dp))
+                Text("★", color = RowInk.gold, fontSize = 17.sp, modifier = Modifier.padding(start = 12.dp))
             }
             RowState(moving = moving, hidden = channel.isHidden)
         }
@@ -249,20 +263,20 @@ private fun channelDetails(channel: EditedChannel, note: String?): String? {
 
 @Composable
 private fun RowTitle(text: String, hidden: Boolean) {
-    Text(text, color = if (hidden) Palette.mute else Palette.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(text, color = if (hidden) RowInk.mute else RowInk.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
 private fun RowDetail(text: String) {
-    Text(text, color = Palette.mute, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, color = RowInk.mute, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 /** Moving or Hidden, at the end of a row. */
 @Composable
 private fun RowState(moving: Boolean, hidden: Boolean) {
     when {
-        moving -> Text("Moving", color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
-        hidden -> Text("Hidden", color = Palette.dim, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
+        moving -> Text("Moving", color = RowInk.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+        hidden -> Text("Hidden", color = RowInk.dim, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -278,10 +292,10 @@ fun CheckRow(
     FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = Palette.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                subtitle?.let { Text(it, color = Palette.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Text(title, color = RowInk.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                subtitle?.let { Text(it, color = RowInk.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
-            if (chosen) Text("✓", color = Palette.accent, fontSize = 20.sp, modifier = Modifier.padding(start = 12.dp))
+            if (chosen) Text("✓", color = RowInk.accent, fontSize = 20.sp, modifier = Modifier.padding(start = 12.dp))
         }
     }
 }

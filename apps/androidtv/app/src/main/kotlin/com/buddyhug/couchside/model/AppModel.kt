@@ -127,6 +127,15 @@ class AppModel(
         viewingPrefs?.bufferProfile = profile
     }
 
+    /** Who the top bar greets. Empty until it's typed in Settings. */
+    var viewerName: String by mutableStateOf(viewingPrefs?.viewerName.orEmpty())
+        private set
+
+    fun changeViewerName(name: String) {
+        viewerName = name.trim()
+        viewingPrefs?.viewerName = viewerName
+    }
+
     /**
      * Each loaded list with the [channelFilter] applied, kept while the loaded list is. Null when
      * the filter leaves nothing out: holding the list itself here would keep it in memory for good.

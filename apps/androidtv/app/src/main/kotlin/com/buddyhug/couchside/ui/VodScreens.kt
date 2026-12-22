@@ -66,7 +66,7 @@ import com.buddyhug.couchside.model.AppModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val CINEMA_BG = Color(0xFF04060A)
+private val CINEMA_BG = Palette.background
 private val CINEMA_CARD = Color(0xFF101520)
 private val GLASS_SURFACE = Color(0x4A232B3A)
 private val GLASS_SURFACE_FOCUSED = Color(0x8838445A)

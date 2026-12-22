@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,32 +42,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import com.buddyhug.couchside.core.RemoteGestures
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.RemoteGestures
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The space TVs may crop at the edges. */
 val ScreenPadding = Modifier.padding(horizontal = 48.dp, vertical = 27.dp)
 
 /**
  * Something the remote can focus and click, such as a row or a button. It
- * grows a little and takes an accent border when focused. It's TV
+ * grows a little and turns cream when focused; what's inside takes its text
+ * colors from [RowInk], so it stays readable. One with a [focusedColor] of its
+ * own, such as a game in its team's color, takes a cream ring instead. It's TV
  * Material's surface, which can take focus even when the Shield thinks a
  * touch came last, as after a mouse or a phone woke it.
  *
@@ -79,8 +82,8 @@ fun FocusSurface(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
-    color: Color = Palette.panel,
-    focusedColor: Color = Palette.panelFocused,
+    color: Color = Palette.card,
+    focusedColor: Color = Palette.cream,
     onFocused: (() -> Unit)? = null,
     /** Holding OK down, which opens a row's menu, as on other TV apps. */
     onLongClick: (() -> Unit)? = null,
@@ -92,8 +95,9 @@ fun FocusSurface(
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val border = Border(BorderStroke(1.dp, Palette.line), shape = shape)
-    val focusedBorder = Border(BorderStroke(2.dp, Palette.accent), shape = shape)
+    val cream = focusedColor == Palette.cream
+    val focusedBorder = if (cream) Border.None else Border(BorderStroke(3.dp, Palette.cream), shape = shape)
+    val focusedInk = if (cream) Palette.ink else Palette.text
     val scope = rememberCoroutineScope()
     val latestClick by rememberUpdatedState(onClick)
     val latestDouble by rememberUpdatedState(onDoubleClick)
@@ -128,9 +132,9 @@ fun FocusSurface(
             containerColor = if (focused) focusedColor else color,
             contentColor = Palette.text,
             focusedContainerColor = focusedColor,
-            focusedContentColor = Palette.text,
+            focusedContentColor = focusedInk,
             pressedContainerColor = focusedColor,
-            pressedContentColor = Palette.text,
+            pressedContentColor = focusedInk,
         ),
         scale = ClickableSurfaceDefaults.scale(
             scale = if (focused) 1.02f else 1f,
@@ -138,11 +142,11 @@ fun FocusSurface(
             pressedScale = 1f,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = if (focused) focusedBorder else border,
+            border = if (focused) focusedBorder else Border.None,
             focusedBorder = focusedBorder,
         ),
     ) {
-        content(focused)
+        CompositionLocalProvider(LocalOnCream provides (focused && cream)) { content(focused) }
     }
 }
 
@@ -163,17 +167,24 @@ fun ActionButton(
     FocusSurface(
         onClick = { if (enabled) onClick() },
         modifier = modifier,
-        color = if (primary && enabled) Palette.accent.copy(alpha = 0.16f) else Palette.panel,
-        focusedColor = if (primary && enabled) Palette.accent.copy(alpha = 0.3f) else Palette.panelFocused,
+        color = if (primary && enabled) Palette.accent.copy(alpha = 0.16f) else Palette.card,
     ) {
         Text(
             label,
-            color = if (enabled) color else Palette.dim,
+            color = if (enabled) rowInk(color) else RowInk.dim,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
         )
     }
+}
+
+/** [color] as it is, or on a cream row the dark color that stands for it. */
+@Composable
+private fun rowInk(color: Color): Color = when {
+    !LocalOnCream.current -> color
+    color == Palette.hot -> RowInk.hot
+    else -> RowInk.text
 }
 
 /** A row with a title, an optional line under it, and an optional mark at the end. */
@@ -190,13 +201,13 @@ fun ListRow(
     FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), onLongClick = onLongClick) { focused ->
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = titleColor, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = rowInk(titleColor), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
-                    Text(subtitle, color = Palette.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subtitle, color = RowInk.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (trailing != null) {
-                Text(trailing, color = if (focused) Palette.accent else Palette.dim, fontSize = 20.sp)
+                Text(trailing, color = if (focused) RowInk.accent else RowInk.dim, fontSize = 20.sp)
             }
         }
     }
@@ -211,10 +222,10 @@ fun FieldRow(label: String, value: String, onClick: () -> Unit, modifier: Modifi
     FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             if (value.isEmpty()) {
-                Text(label, color = Palette.mute, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, color = RowInk.mute, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
-                Text(label, color = Palette.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(value, color = Palette.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, color = RowInk.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, color = RowInk.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -300,8 +311,8 @@ fun Wordmark(size: Dp = 22.dp) {
 /** A thin bar, filled to [fraction] with the accent color. */
 @Composable
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
-    Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.line)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(Palette.accent))
+    Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(RowInk.line)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(RowInk.accent))
     }
 }
 

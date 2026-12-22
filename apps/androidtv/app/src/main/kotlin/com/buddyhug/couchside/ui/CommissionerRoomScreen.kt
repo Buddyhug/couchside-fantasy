@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,12 +57,7 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
 
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Palette.panel.copy(alpha = 0.78f), Color(0xFF070A10), Color(0xFF04060A)),
-                ),
-            ),
+            .fillMaxSize(),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp),

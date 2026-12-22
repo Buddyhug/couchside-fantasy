@@ -209,15 +209,15 @@ private fun ScoreLine(team: SportsTeam, line: GamePageTeam, behind: Boolean) {
 
 @Composable
 private fun ChannelTile(match: ChannelMatch, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = Color(0xEB263042), focusedColor = Color(0xFF33415A), modifier = Modifier.width(212.dp)) {
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = Color(0xEB263042), modifier = Modifier.width(212.dp)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(match.channelName, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(match.channelName, color = RowInk.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(
                     FantasyGuide.channelNumber(match.channelNumber)?.let { "Ch $it" },
                     if (match.confidence < 0.5) "the network ESPN lists" else "in the guide",
                 ).joinToString(" · "),
-                color = SOFT, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = RowInk.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

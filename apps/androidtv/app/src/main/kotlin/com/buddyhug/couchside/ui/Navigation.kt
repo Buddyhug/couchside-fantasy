@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.core.xtream.XtreamSeries
@@ -198,7 +199,9 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     BackHandler(enabled = !navigator.canGoBack) { confirmExitApp = true }
 
     val entry = navigator.current
-    Box(Modifier.fillMaxSize().background(Palette.background)) {
+    // Black behind video, and the color wash behind everything else.
+    val playing = entry.screen is Screen.Player || entry.screen is Screen.VodPlayer
+    Box(Modifier.fillMaxSize().then(if (playing) Modifier.background(Color.Black) else Modifier.colorWash())) {
         key(entry.id) {
             states.SaveableStateProvider(entry.id) {
                 ScreenContent(entry.screen, model, fantasy, http, navigator)

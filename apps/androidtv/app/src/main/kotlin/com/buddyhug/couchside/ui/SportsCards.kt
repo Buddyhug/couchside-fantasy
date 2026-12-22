@@ -204,19 +204,18 @@ private fun CardMiddle(card: GameCard) {
 internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, selected: Boolean = false) {
     val fill = when {
         primary -> Palette.accent
-        selected -> Palette.text
-        else -> Color(0xFF1A2536)
+        selected -> Palette.selected
+        else -> Palette.card
     }
     FocusSurface(
         onClick = onClick,
         shape = CircleShape,
         color = fill,
-        focusedColor = if (primary || selected) fill else Color(0xFF33415A),
         modifier = modifier,
-    ) {
+    ) { focused ->
         Text(
             label,
-            color = if (fill.luminance() > 0.35f) INK else Palette.text,
+            color = if (primary && !focused && fill.luminance() > 0.35f) INK else RowInk.text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

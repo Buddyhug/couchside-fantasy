@@ -207,10 +207,10 @@ private fun nextStreamCount(current: Int?): Int? = when {
 private fun ChoiceRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth()) { focused ->
         Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Palette.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text(label, color = RowInk.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
             Text(
                 value,
-                color = if (focused) Palette.accent else Palette.mute,
+                color = if (focused) RowInk.accent else RowInk.mute,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
             )

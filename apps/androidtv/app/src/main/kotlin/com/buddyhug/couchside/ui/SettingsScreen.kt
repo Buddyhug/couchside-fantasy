@@ -1,8 +1,6 @@
 package com.buddyhug.couchside.ui
 
 import android.content.Context
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,15 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,12 +65,9 @@ enum class SettingsCategory(val label: String, val summary: String, val icon: St
     LEAGUES("Leagues Shown", "", "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"),
 }
 
-private const val SETTINGS_ICON =
+internal const val SETTINGS_ICON =
     "M4 8h9M17 8h3M4 16h3M11 16h9M15 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
 
-private val Cream = Color(0xFFF4EAD9)
-private val Ink = Color(0xFF211D18)
-private val RowFill = Color(0x1CFFFFFF)
 private val Soft = Color(0xFFC9C7D0)
 
 enum class StartupDestination(val key: String, val label: String) {
@@ -143,7 +130,7 @@ fun SettingsPageScreen(category: SettingsCategory, model: AppModel, fantasy: Fan
         SettingsCategory.FANTASY -> if (fantasy.paired) "leagues" else "address"
         SettingsCategory.SOURCES -> model.sources.firstOrNull()?.let { "source:${it.id}" } ?: "add:xtream"
         SettingsCategory.PLAYBACK -> "hardware"
-        SettingsCategory.APPEARANCE -> "team-colors"
+        SettingsCategory.APPEARANCE -> "name"
         SettingsCategory.LEAGUES -> "league:${SportsLeagueChoices.all.first().id}"
     }
     val focus = rememberFocusMemory(first)
@@ -451,6 +438,9 @@ private fun AppearanceSettings(
     }
 
     SettingsSection("Theme") {
+        row("name", "Your Name", "For the greeting at the top of the screen", model.viewerName.ifEmpty { "Not set" }) {
+            navigator.push(Screen.EnterText(TextEntry("Your name", model.viewerName) { model.changeViewerName(it) }))
+        }
         val team = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
         row("team-colors", "Team Colors", value = team?.name ?: "Couchside Neon") { navigator.push(Screen.NflThemes) }
         row("league-colors", "Doo Doo & Chuckles Colors", "Gold and brown league look", onOff(fantasy.settings.leagueTheme)) {
@@ -487,13 +477,13 @@ private fun SettingsLayout(
     topSpace: Dp = 48.dp,
     rows: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxSize().colorWash()) {
+    Row(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.width(360.dp).fillMaxHeight().padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            SettingsIcon(icon, 46.dp, Color.White)
+            LineIcon(icon, 46.dp, Color.White)
             Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (note != null) Text(note, color = Soft, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
@@ -546,12 +536,12 @@ private fun SettingsRow(
         modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = RowFill,
+            containerColor = Palette.card,
             contentColor = Color.White,
-            focusedContainerColor = Cream,
-            focusedContentColor = Ink,
-            pressedContainerColor = Cream,
-            pressedContentColor = Ink,
+            focusedContainerColor = Palette.cream,
+            focusedContentColor = Palette.ink,
+            pressedContainerColor = Palette.cream,
+            pressedContentColor = Palette.ink,
         ),
         scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.02f, pressedScale = 0.99f),
     ) {
@@ -562,7 +552,7 @@ private fun SettingsRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
-            if (icon != null) SettingsIcon(icon, 17.dp, color)
+            if (icon != null) LineIcon(icon, 17.dp, color)
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
@@ -583,27 +573,4 @@ private fun SettingsRow(
             Text("›", color = color.copy(alpha = 0.7f), fontSize = 18.sp)
         }
     }
-}
-
-@Composable
-private fun SettingsIcon(pathData: String, size: Dp, color: Color) {
-    val path = remember(pathData) { PathParser().parsePathString(pathData).toPath() }
-    Canvas(Modifier.size(size)) {
-        scale(this.size.width / 24f, pivot = Offset.Zero) {
-            drawPath(path, color, style = Stroke(width = 1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
-}
-
-/** Soft patches of color on a dark ground. */
-private fun Modifier.colorWash(): Modifier = drawBehind {
-    drawRect(Color(0xFF1D2029))
-    fun patch(color: Color, x: Float, y: Float, radius: Float) {
-        val center = Offset(size.width * x, size.height * y)
-        drawRect(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, size.width * radius))
-    }
-    patch(Color(0xFF1F4A5C), 0.08f, 0.18f, 0.34f)
-    patch(Color(0xFF5A2E3C), 0.62f, 0.06f, 0.36f)
-    patch(Color(0xFF4A2850), 0.90f, 0.92f, 0.38f)
-    patch(Color(0xFF3D4A2A), 0.35f, 0.96f, 0.30f)
 }

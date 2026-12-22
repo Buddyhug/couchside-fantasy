@@ -80,7 +80,7 @@ fun GuideLines(nowNext: NowNext, now: Instant, modifier: Modifier = Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     program.title,
-                    color = Palette.mute,
+                    color = RowInk.mute,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -92,11 +92,11 @@ fun GuideLines(nowNext: NowNext, now: Instant, modifier: Modifier = Modifier) {
         }
         nowNext.next?.let { program ->
             Row {
-                Text("Next", color = Palette.dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Next", color = RowInk.dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
-                Text(times.format(program.start), color = Palette.dim, fontSize = 13.sp)
+                Text(times.format(program.start), color = RowInk.dim, fontSize = 13.sp)
                 Spacer(Modifier.width(8.dp))
-                Text(program.title, color = Palette.dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(program.title, color = RowInk.dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
