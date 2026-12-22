@@ -112,7 +112,6 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             },
         )
     }
-    var settingsCategory by remember { mutableStateOf(SettingsCategory.FANTASY) }
     var startupGuideLaunched by rememberSaveable { mutableStateOf(false) }
     val focus = rememberFocusMemory(TAB_LIVE)
     val liveTab = remember { FocusRequester() }
@@ -148,7 +147,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         }
     }
 
-    val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY || tab == SPORTS
+    val isFullBleed = tab == MOVIES || tab == SHOWS || tab == FANTASY || tab == SPORTS || tab == SOURCES
 
     Box(
         Modifier
@@ -171,28 +170,23 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     navigator,
                     focus,
                     TAB_SPORTS,
-                    onOpenSettings = {
-                        settingsCategory = SettingsCategory.FANTASY
-                        tab = SOURCES
-                    },
+                    onOpenSettings = { navigator.push(Screen.Settings(SettingsCategory.FANTASY)) },
                 )
+                SOURCES -> SettingsScreen(fantasy, navigator, focus)
                 else -> FantasyHubScreen(
                     model,
                     fantasy,
                     focus,
                     TAB_FANTASY,
                     navigator,
-                    onOpenFantasySettings = {
-                        settingsCategory = SettingsCategory.FANTASY
-                        tab = SOURCES
-                    },
+                    onOpenFantasySettings = { navigator.push(Screen.Settings(SettingsCategory.FANTASY)) },
                     onOpenSports = { tab = SPORTS },
                 )
             }
         } else {
             Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp)) {
-                when (tab) {
-                    LIVE_TV -> LiveTvHub(
+                if (tab == LIVE_TV) {
+                    LiveTvHub(
                         model,
                         fantasyState,
                         navigator,
@@ -201,12 +195,6 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                         tabKeys = setOf(TAB_LIVE, TAB_GUIDE, TAB_MOVIES, TAB_SHOWS, TAB_SPORTS, TAB_FANTASY, TAB_SEARCH, TAB_SOURCES),
                         fallbackKey = TAB_LIVE,
                         onSearch = { openSearch(navigator, model) },
-                    )
-                    else -> SettingsScreen(
-                        model = model,
-                        fantasy = fantasy,
-                        navigator = navigator,
-                        initialCategory = settingsCategory,
                     )
                 }
             }
