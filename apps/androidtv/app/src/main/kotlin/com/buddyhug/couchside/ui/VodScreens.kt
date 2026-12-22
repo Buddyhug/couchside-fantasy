@@ -1,5 +1,10 @@
 package com.buddyhug.couchside.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -58,6 +63,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.xtream.ShowTag
 import com.buddyhug.couchside.core.xtream.ShowTagKind
 import com.buddyhug.couchside.core.xtream.VodPicks
@@ -68,6 +74,7 @@ import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
 import com.buddyhug.couchside.core.xtream.XtreamVodInfo
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.data.MediaInsights
+import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.model.AppModel
@@ -417,22 +424,24 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
 private const val PLAY = "play"
 private const val FROM_START = "start"
 private const val SAVE = "save"
+private const val TRAILER = "trailer"
 
 /** A movie: what it's about, Play, and its cast. */
 @Composable
-fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Navigator) {
+fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     val source = model.source(screen.sourceId) ?: return
     val movie = screen.movie
     var info by remember(movie.id) { mutableStateOf(model.cachedVodInfo(source, movie.id)) }
     LaunchedEffect(movie.id) {
         if (info == null) info = orNull { model.vodInfo(source, movie.id) } ?: XtreamVodInfo()
     }
+    val extras = rememberVodExtras(fantasy, tv = false, title = cleanDisplayTitle(movie.name), year = VodExtras.year(info?.releaseDate) ?: extractYearFromTitle(movie.name), ready = info != null)
     val focus = rememberFocusMemory(PLAY)
     val progressKey = "movie:${source.id}:${movie.id}"
     val progress = model.progressFor(progressKey)
     val ext = info?.containerExtension ?: movie.containerExtension
     // Finished or never started, there's no Play from start to go back to.
-    FocusFallback(focus, setOfNotNull(PLAY, SAVE, FROM_START.takeIf { progress != null }, focus.castKey()), PLAY)
+    FocusFallback(focus, setOfNotNull(PLAY, SAVE, FROM_START.takeIf { progress != null }, TRAILER.takeIf { extras?.trailer != null }, focus.castKey()), PLAY)
 
     fun launch(startMs: Long) {
         val url = model.vodStreamUrl(source, movie.id, ext) ?: return
@@ -472,7 +481,8 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
                     plot = if (info == null) "Loading details…" else info?.plot,
                 )
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    formatRating(movie.rating)?.let { Fact("Rating", "★ $it") }
+                    extras?.ratingLine?.let { Fact("TMDB", it) } ?: formatRating(movie.rating)?.let { Fact("Rating", "★ $it") }
+                    extras?.certification?.let { Fact("Rated", it) }
                     firstGenre(info?.genre)?.let { Fact("Genre", it) }
                     info?.director?.takeIf { it.isNotBlank() }?.let { Fact("Director", it) }
                     Fact("Source", source.label)
@@ -487,6 +497,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
                     if (progress != null) {
                         PillButton("Play from start", RESTART_ICON, Modifier.remembersFocus(focus, FROM_START)) { launch(0L) }
                     }
+                    TrailerButton(extras, Modifier.remembersFocus(focus, TRAILER))
                     WatchlistButton(
                         WatchlistItem(
                             key = progressKey,
@@ -520,7 +531,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
 /** A show: what it's about, the episode to go on with, and each season's episodes side by side. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: Navigator) {
+fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     val source = model.source(screen.sourceId) ?: return
     val series = screen.series
     var info by remember(series.id) { mutableStateOf(model.cachedSeriesInfo(source, series.id)) }
@@ -528,6 +539,7 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
         if (info == null) info = orNull { model.seriesInfo(source, series.id) } ?: XtreamSeriesInfo()
     }
     val loaded = info
+    val extras = rememberVodExtras(fantasy, tv = true, title = cleanDisplayTitle(series.name), year = VodExtras.year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name), ready = loaded != null)
     val focus = rememberFocusMemory(PLAY)
 
     // The episode watched last, or the first one. Its season shows until another is picked.
@@ -540,9 +552,10 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
         episodePlayer(episode, seasonEpisodes, series, loaded, source, model)?.let(navigator::push)
     }
 
-    val keys = remember(loaded, episodes, next == null) {
+    val keys = remember(loaded, episodes, next == null, extras?.trailer) {
         buildSet {
             add(SAVE)
+            if (extras?.trailer != null) add(TRAILER)
             if (next != null) add(PLAY)
             loaded?.seasons?.forEach { add(seasonKey(it)) }
             episodes.forEach { add(episodeKey(it)) }
@@ -564,7 +577,8 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
                         year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name),
                         loaded?.seasons?.size?.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
                         firstGenre(loaded?.genre ?: series.genre),
-                        formatRating(series.rating)?.let { "★ $it" },
+                        extras?.ratingLine?.let { "TMDB $it" } ?: formatRating(series.rating)?.let { "★ $it" },
+                        extras?.certification,
                     ),
                     plot = loaded?.plot ?: series.plot,
                 )
@@ -580,6 +594,7 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
                                 filled = true,
                             ) { play(episode, loaded.episodesBySeason[nextSeason].orEmpty()) }
                         }
+                        TrailerButton(extras, Modifier.remembersFocus(focus, TRAILER))
                         WatchlistButton(
                             WatchlistItem(
                                 key = "series:${source.id}:${series.id}",
@@ -773,6 +788,33 @@ private fun Fact(label: String, value: String) {
     Column(Modifier.widthIn(max = 200.dp)) {
         Text(label, color = Palette.mute, fontSize = 11.sp, maxLines = 1)
         Text(value, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** TMDB's extras for a page: null until they arrive, and for good when the bridge has none (no token, no match, unpaired). */
+@Composable
+private fun rememberVodExtras(fantasy: FantasyModel, tv: Boolean, title: String, year: String?, ready: Boolean): VodExtras? {
+    val extras by produceState<VodExtras?>(null, title, year, ready) {
+        value = if (ready && title.length >= 2) fantasy.vodExtras(tv, title, year) else null
+    }
+    return extras
+}
+
+/** Watch trailer: hands the YouTube video to the TV's YouTube app (the page can't play YouTube itself). Not drawn without a trailer. */
+@Composable
+private fun TrailerButton(extras: VodExtras?, modifier: Modifier = Modifier) {
+    val key = extras?.trailer?.youtubeKey ?: return
+    val context = LocalContext.current
+    PillButton("Watch trailer", PLAY_ICON, modifier) {
+        val opened = listOf(VodExtras.appUri(key), VodExtras.watchUrl(key)).any { uri ->
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
+        if (!opened) Toast.makeText(context, "Install the YouTube app on this TV to watch trailers.", Toast.LENGTH_LONG).show()
     }
 }
 

@@ -49,6 +49,7 @@ import type { SportsBoard } from './sports/board.js';
 import { isSportsLeague } from './sports/leagues.js';
 import { type SportsDays, sportsDayOf } from './sports/days.js';
 import type { StandingsBook } from './sports/standings.js';
+import type { TmdbExtras } from './vod/extras.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
 import type { Fetch } from './yahoo/oauth.js';
@@ -112,6 +113,8 @@ export type AppDeps = {
   sports?: SportsBoard;
   /** Each league's standings, for the Sports tab. None, as in a replay: GET /sports/standings answers 404. */
   standings?: StandingsBook;
+  /** Trailers and ratings for movie and show pages (TMDB_READ_TOKEN). None: GET /vod/extras answers 404. */
+  tmdb?: TmdbExtras;
   /** Other days' games, for the Sports tab. None, as in a replay: GET /sports/day answers 404. */
   sportsDays?: SportsDays;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
@@ -146,6 +149,7 @@ export async function buildBridge({
   overrides,
   sports,
   standings,
+  tmdb,
   sportsDays,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
@@ -526,6 +530,23 @@ export async function buildBridge({
     } catch (err) {
       req.log.warn({ date, err: String(err) }, "a day's games couldn't be read");
       return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving that day's games right now. Try again in a minute." });
+    }
+  });
+
+  // A movie's or show's score, age rating and trailer from TMDB, for a paired device. The TMDB token stays here.
+  app.get('/vod/extras', async (req, reply) => {
+    if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
+    if (!tmdb) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no TMDB_READ_TOKEN, so no trailers or ratings.' });
+    const query = (req.query ?? {}) as Record<string, unknown>;
+    const title = typeof query.title === 'string' ? query.title.trim() : '';
+    const kind = query.kind === 'tv' ? 'tv' : query.kind === 'movie' ? 'movie' : null;
+    const year = typeof query.year === 'string' && /^\d{4}$/.test(query.year) ? query.year : undefined;
+    if (!kind || title.length < 2 || title.length > 200) return reply.code(400).send({ error: 'bad_request', message: 'kind must be movie or tv, and title 2 to 200 characters.' });
+    try {
+      return await reply.send(await tmdb.read(kind, title, year));
+    } catch (err) {
+      req.log.warn({ err: String(err) }, "TMDB couldn't be read");
+      return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
     }
   });
 
