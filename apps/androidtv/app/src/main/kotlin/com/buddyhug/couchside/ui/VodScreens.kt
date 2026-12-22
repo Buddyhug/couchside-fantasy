@@ -393,7 +393,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
     val progress = model.progressFor(progressKey)
     val ext = info?.containerExtension ?: movie.containerExtension
     // Finished or never started, there's no Play from start to go back to.
-    FocusFallback(focus, setOfNotNull(PLAY, SAVE, FROM_START.takeIf { progress != null }), PLAY)
+    FocusFallback(focus, setOfNotNull(PLAY, SAVE, FROM_START.takeIf { progress != null }, focus.castKey()), PLAY)
 
     fun launch(startMs: Long) {
         val url = model.vodStreamUrl(source, movie.id, ext) ?: return
@@ -471,6 +471,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, navigator: Na
                 showTitle = cleanDisplayTitle(movie.name),
                 rawCast = info?.cast,
                 horizontalPadding = 48,
+                focus = focus,
                 onSelectActor = { navigator.push(Screen.Actor(it.name, it.photoUrl, it.tvmazeId)) },
             )
         }
@@ -508,7 +509,7 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
             episodes.forEach { add(episodeKey(it)) }
         }
     }
-    FocusFallback(focus, keys, if (next != null) PLAY else SAVE, settled = loaded != null)
+    FocusFallback(focus, keys + setOfNotNull(focus.castKey()), if (next != null) PLAY else SAVE, settled = loaded != null)
 
     Backdrop(loaded?.backdropUrl ?: series.backdropUrl ?: series.coverUrl)
     LazyColumn(
@@ -608,12 +609,16 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, navigator: 
                     rawCast = loaded.cast ?: series.cast,
                     director = loaded.director ?: series.director,
                     horizontalPadding = 48,
+                    focus = focus,
                     onSelectActor = { navigator.push(Screen.Actor(it.name, it.photoUrl, it.tvmazeId)) },
                 )
             }
         }
     }
 }
+
+/** The cast member focus was on last, if it was on one. */
+private fun FocusMemory.castKey(): String? = key?.takeIf { it.startsWith(CAST_KEY) }
 
 private fun seasonKey(season: Int) = "season:$season"
 

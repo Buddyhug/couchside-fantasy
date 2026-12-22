@@ -69,6 +69,8 @@ internal fun CastShelf(
     director: String? = null,
     preloaded: List<ActorSummary> = emptyList(),
     horizontalPadding: Int = 0,
+    /** The screen's, so Back from an actor lands on them again. */
+    focus: FocusMemory? = null,
     onSelectActor: (ActorSummary) -> Unit,
 ) {
     val parsedNames = remember(rawCast) { CastParser.parse(rawCast, limit = 16) }
@@ -138,12 +140,19 @@ internal fun CastShelf(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(actors, key = { it.name.lowercase() }) { actor ->
-                    ActorPortraitCard(actor = actor, onClick = { onSelectActor(actor) })
+                    ActorPortraitCard(
+                        actor = actor,
+                        onClick = { onSelectActor(actor) },
+                        modifier = if (focus == null) Modifier else Modifier.remembersFocus(focus, CAST_KEY + actor.name.lowercase()),
+                    )
                 }
             }
         }
     }
 }
+
+/** What a cast member's focus key starts with. The names load late, so a screen can't list them all. */
+internal const val CAST_KEY = "cast:"
 
 /** An actor's picture in a circle, or their initials, with their name under it. */
 @Composable
