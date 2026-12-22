@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +58,8 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.xtream.ShowTag
+import com.buddyhug.couchside.core.xtream.ShowTagKind
 import com.buddyhug.couchside.core.xtream.VodPicks
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamEpisode
@@ -64,6 +67,7 @@ import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
 import com.buddyhug.couchside.core.xtream.XtreamVodInfo
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
+import com.buddyhug.couchside.data.MediaInsights
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.model.AppModel
@@ -87,7 +91,10 @@ internal class PosterItem(
     val screen: Screen,
     /** The source added it, or added to it, in the last two weeks. */
     val isNew: Boolean = false,
-)
+) {
+    /** The title to ask TVmaze about: only a show's. */
+    val tagTitle: String? get() = title.takeIf { screen is Screen.SeriesDetail }
+}
 
 private fun moviePoster(source: SourceConfig, movie: XtreamVodStream, isNew: Boolean = false) =
     PosterItem(movie.id, cleanDisplayTitle(movie.name), movie.iconUrl, movie.rating, Screen.MovieDetail(source.id, movie), isNew)
@@ -240,7 +247,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         if (saved.isNotEmpty()) {
             item("watchlist") {
                 TileShelf("My watchlist", saved, { posterKey(WATCHLIST, it) }, focus) { item, modifier ->
-                    PosterTile(item.title, item.imageUrl, modifier) { navigator.push(item.screen) }
+                    PosterTile(item.title, item.imageUrl, modifier, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                 }
             }
         }
@@ -277,7 +284,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
                             }
                         },
                     ) { item, modifier ->
-                        PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew) { navigator.push(item.screen) }
+                        PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                     }
                 }
             }
@@ -397,6 +404,7 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
                             Modifier.remembersFocus(focus, posterKey(categoryId, item)),
                             badge = formatRating(item.rating)?.let { "★ $it" },
                             isNew = item.isNew,
+                            tagTitle = item.tagTitle,
                             width = null,
                         ) { navigator.push(item.screen) }
                     }
@@ -874,10 +882,15 @@ internal fun PosterTile(
     modifier: Modifier = Modifier,
     badge: String? = null,
     isNew: Boolean = false,
+    /** A show's title, to look up what's coming for it; null for anything that isn't a show. */
+    tagTitle: String? = null,
     width: Dp? = 108.dp,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val showTag by produceState<ShowTag?>(null, tagTitle) {
+        value = if (tagTitle == null) null else MediaInsights.showTag(tagTitle)
+    }
     Column(if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)) {
         FocusSurface(
             onClick = onClick,
@@ -904,7 +917,10 @@ internal fun PosterTile(
             if (isNew) {
                 PosterBadge("NEW", Palette.accent, Color(0xFF06140E), Modifier.align(Alignment.TopStart))
             }
-            if (badge != null) {
+            val tag = showTag
+            if (tag != null) {
+                ShowTagStrip(tag, Modifier.align(Alignment.BottomStart))
+            } else if (badge != null) {
                 PosterBadge(badge, Color(0xCC14161C), Color.White, Modifier.align(Alignment.BottomEnd))
             }
         }
@@ -924,6 +940,26 @@ internal fun PosterTile(
             )
         }
     }
+}
+
+/** What's coming for a show, across the foot of its poster. */
+@Composable
+private fun ShowTagStrip(tag: ShowTag, modifier: Modifier) {
+    val ground = when (tag.kind) {
+        ShowTagKind.NEW_SEASON, ShowTagKind.NEW_EPISODE -> Palette.accent
+        ShowTagKind.FINALE, ShowTagKind.FINAL_SEASON -> Color(0xFFE8B04A)
+    }
+    Text(
+        tag.label,
+        color = Color(0xFF06140E),
+        fontSize = 10.sp,
+        lineHeight = 13.sp,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth().background(ground.copy(alpha = 0.95f)).padding(horizontal = 4.dp, vertical = 3.dp),
+    )
 }
 
 @Composable

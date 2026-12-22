@@ -160,7 +160,7 @@ internal fun HomePage(
         if (saved.isNotEmpty()) {
             item("watchlist") {
                 TileShelf("My watchlist", saved, { savedKey(it.first) }, focus) { (_, poster), modifier ->
-                    PosterTile(poster.title, poster.imageUrl, modifier) { navigator.push(poster.screen) }
+                    PosterTile(poster.title, poster.imageUrl, modifier, tagTitle = poster.tagTitle) { navigator.push(poster.screen) }
                 }
             }
         }
