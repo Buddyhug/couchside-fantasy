@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,6 +36,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -74,7 +77,6 @@ import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.problemText
-import kotlinx.coroutines.CancellationException
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -82,6 +84,11 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+
+/** Where the guide starts, under the top bar. */
+private val BAR_HEIGHT = 82.dp
 
 private val CHANNEL_WIDTH = 190.dp
 private val CHANNEL_GAP = 6.dp
@@ -137,6 +144,8 @@ fun GuideScreen(
     model: AppModel,
     fantasy: FantasyModel,
     onPlay: (List<LiveChannel>, Int) -> Unit,
+    onSearch: () -> Unit,
+    onTab: (HomeTab) -> Unit,
     onClose: () -> Unit,
 ) {
     val fantasyState by fantasy.store.state.collectAsState()
@@ -248,25 +257,16 @@ fun GuideScreen(
     }
     val title = activeCategory.label
 
+    // The grid takes focus as the guide opens, so the bar starts with nothing remembered.
+    val barFocus = rememberFocusMemory(null)
+
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
 
     Box(
         Modifier
             .fillMaxSize(),
     ) {
-        Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 24.dp, top = 22.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "$title · ${source.label}",
-                    color = Palette.text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text("Left for categories · CH± pages", color = Palette.mute, fontSize = 12.sp, maxLines = 1)
-            }
+        Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 24.dp, top = BAR_HEIGHT)) {
             playProblem?.let { ProblemText(it) }
             val shownProblem = problem
             when {
@@ -323,6 +323,7 @@ fun GuideScreen(
                     fantasyState,
                     source,
                     list,
+                    title = "$title · ${source.label}",
                     onPlay = { index ->
                         if (model.streamUrl(list[index], source) == null) {
                             playProblem = "Couldn't make a stream address for this channel."
@@ -333,6 +334,7 @@ fun GuideScreen(
                     },
                     takeFocus = !drawerOpen,
                     onLeftAtStart = { drawerOpen = true },
+                    onUpAtTop = { barFocus.moveTo(HomeTab.GUIDE.key) },
                     onClose = onClose,
                 )
             }
@@ -352,6 +354,17 @@ fun GuideScreen(
                 onDismiss = { drawerOpen = false },
             )
         }
+
+        // Over the categories too, so it's always there.
+        TopBar(
+            HomeTab.GUIDE,
+            model,
+            fantasy,
+            barFocus,
+            onSearch = onSearch,
+            onTab = { if (it == HomeTab.GUIDE) drawerOpen = !drawerOpen else onTab(it) },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 
@@ -369,10 +382,12 @@ private fun GuideCategoriesDrawer(
     val activeFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        withFrameNanos { }
+        // Until the list has laid out its rows there's nothing to give focus to.
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index == activeIndex } }.first { it }
         try {
             activeFocus.requestFocus()
         } catch (_: IllegalStateException) {
+            // The drawer closed first.
         }
     }
 
@@ -394,7 +409,7 @@ private fun GuideCategoriesDrawer(
                 .width(276.dp)
                 .fillMaxHeight()
                 .background(Palette.panel)
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .padding(start = 16.dp, end = 16.dp, top = BAR_HEIGHT + 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Categories", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp))
@@ -439,9 +454,12 @@ private fun GuideGridView(
     fantasyState: FantasyState,
     source: SourceConfig,
     channels: List<LiveChannel>,
+    /** The category and source, at the right over the grid. */
+    title: String,
     onPlay: (Int) -> Unit,
     takeFocus: Boolean = true,
     onLeftAtStart: (() -> Unit)? = null,
+    onUpAtTop: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
 ) {
     val span = SPAN
@@ -502,7 +520,14 @@ private fun GuideGridView(
                 }
             }
             Key.DirectionRight -> if (down) focus().let { move(GuideGrid.right(cellsOf(it.row), it), sideways = true) }
-            Key.DirectionUp -> if (down) move(GuideGrid.vertical(focus(), -1, channels.size), sideways = false)
+            Key.DirectionUp -> if (down) {
+                val next = GuideGrid.vertical(focus(), -1, channels.size)
+                when {
+                    next != null -> move(next, sideways = false)
+                    // A held Up stops at the first channel, and the next press goes to the top bar.
+                    event.nativeKeyEvent.repeatCount == 0 -> onUpAtTop?.invoke()
+                }
+            }
             Key.DirectionDown -> if (down) move(GuideGrid.vertical(focus(), 1, channels.size), sideways = false)
             // On release, as a click is, so the player doesn't see the press end.
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (event.type == KeyEventType.KeyUp) onPlay(focus().row)
@@ -518,6 +543,8 @@ private fun GuideGridView(
     val focusedCell = focusedCells.getOrNull(GuideGrid.cellAt(focusedCells, focus.time))
 
     val requester = remember { FocusRequester() }
+    // Off while the remote is on the top bar, so only one thing on screen is cream. The grid is about to take it as it opens.
+    var hasFocus by remember { mutableStateOf(takeFocus) }
     LaunchedEffect(takeFocus) {
         if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
@@ -561,10 +588,11 @@ private fun GuideGridView(
         ?.let { stakesByGame[it.id] }
         ?: channelStakes(channels[focus.row])
 
-    Column(Modifier.fillMaxSize().focusRequester(requester).focusable().onKeyEvent(::handle)) {
+    Column(Modifier.fillMaxSize().focusRequester(requester).onFocusChanged { hasFocus = it.isFocused }.focusable().onKeyEvent(::handle)) {
         ProgramDetails(
             channels[focus.row],
             focusedCell,
+            title,
             now,
             times,
             zone,
@@ -578,7 +606,7 @@ private fun GuideGridView(
                 LazyColumn(
                     state = listState,
                     userScrollEnabled = false,
-                    contentPadding = PaddingValues(top = 4.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(ROW_GAP),
                 ) {
                     itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
@@ -589,7 +617,7 @@ private fun GuideGridView(
                             from = from,
                             to = to,
                             zone = zone,
-                            focusedTime = if (index == focus.row) focus.time else null,
+                            focusedTime = if (index == focus.row && hasFocus) focus.time else null,
                             viewStart = viewStart,
                             span = span,
                             minute = minute,
@@ -623,6 +651,7 @@ private fun GuideGridView(
 private fun ProgramDetails(
     channel: LiveChannel,
     cell: GuideCell?,
+    place: String,
     now: Instant,
     times: DateTimeFormatter,
     zone: ZoneId,
@@ -630,17 +659,27 @@ private fun ProgramDetails(
 ) {
     val program = cell?.program
     // The same height whatever's in it, so the grid under it stays put.
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).height(100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxWidth().height(92.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(
+                    listOfNotNull(channel.number?.ifBlank { null }, channel.name, cell?.let { whenText(it, now, times, zone) }).joinToString(" · "),
+                    color = Palette.mute,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                StakesPill(stakes)
+            }
             Text(
-                listOfNotNull(channel.number?.ifBlank { null }, channel.name, cell?.let { whenText(it, now, times, zone) }).joinToString(" · "),
-                color = Palette.mute,
-                fontSize = 13.sp,
+                "$place · Left for categories",
+                color = Palette.dim,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.padding(start = 16.dp, end = 24.dp).widthIn(max = 300.dp),
             )
-            StakesPill(stakes)
         }
         Text(
             program?.title ?: "No guide data for this time",
