@@ -207,8 +207,18 @@ object AlertCenter {
         }
 
         // 2. Check for a new scoring play (delta >= MIN_SCORE_DELTA).
-        if (!activeComparable) return AlertDecision()
-        afterMatchup!!
+        return AlertDecision(alert = scoringPlay(before, after, gameOnScreen, now, stakes))
+    }
+
+    /**
+     * The active team's newest scoring play between [before] and [after], or null. [evaluate] shows it
+     * when no red-zone drive outranks it; the score card outside the player asks for it alone, so a
+     * drive starting in the same update doesn't hide the score.
+     */
+    fun scoringPlay(before: FantasyState?, after: FantasyState, gameOnScreen: String?, now: Instant, stakes: Stakes? = null): OverlayAlert? {
+        val afterMatchup = after.matchup ?: return null
+        val beforeMatchup = before?.matchup ?: return null
+        if (before.activeTeamKey != after.activeTeamKey || !Fantasy.sameMatchup(beforeMatchup, afterMatchup)) return null
         val beforeTop = before.changes.firstOrNull()
         val afterTop = after.changes.firstOrNull()
         if (afterTop != null && afterTop != beforeTop && afterTop.delta >= MIN_SCORE_DELTA) {
@@ -221,24 +231,22 @@ object AlertCenter {
                 game?.let { "${it.away.abbr} vs ${it.home.abbr}" },
                 if (onScreen) "on screen now" else null,
             ).joinToString(" · ").ifEmpty { afterTop.nflTeam }
-            return AlertDecision(
-                alert = OverlayAlert(
-                    id = "score-${afterTop.playerId}-${afterTop.at.toEpochMilli()}",
-                    badge = FantasyText.delta(afterTop.delta),
-                    title = "${afterTop.name} (${afterTop.pos} · ${afterTop.nflTeam})",
-                    subtitle = subtitle,
-                    isRedZone = false,
-                    isOpponent = !afterTop.mine,
-                    watchGameId = null,
-                    createdAt = now,
-                    durationMs = 6_000L,
-                    replayGameId = player?.gameId,
-                    replayAt = player?.gameId?.let { InstantReplay.playTime(after, it, afterTop.at) },
-                ),
+            return OverlayAlert(
+                id = "score-${afterTop.playerId}-${afterTop.at.toEpochMilli()}",
+                badge = FantasyText.delta(afterTop.delta),
+                title = "${afterTop.name} (${afterTop.pos} · ${afterTop.nflTeam})",
+                subtitle = subtitle,
+                isRedZone = false,
+                isOpponent = !afterTop.mine,
+                watchGameId = null,
+                createdAt = now,
+                durationMs = 6_000L,
+                replayGameId = player?.gameId,
+                replayAt = player?.gameId?.let { InstantReplay.playTime(after, it, afterTop.at) },
             )
         }
 
-        return AlertDecision()
+        return null
     }
 
     private fun newlyInRedZone(before: FantasyTeam, after: FantasyTeam): List<FantasyPlayer> {

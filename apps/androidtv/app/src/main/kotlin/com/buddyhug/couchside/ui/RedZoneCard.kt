@@ -61,7 +61,14 @@ import kotlinx.coroutines.launch
  * that opens the game's best channel. It waits [RedZonePopup.SHOW_MS] for an answer, then goes.
  */
 @Composable
-internal fun RedZoneWatch(model: AppModel, fantasy: FantasyModel, active: Boolean, onWatch: (SourceConfig, LiveChannel) -> Unit) {
+internal fun RedZoneWatch(
+    model: AppModel,
+    fantasy: FantasyModel,
+    active: Boolean,
+    /** True while the score card is up: one card at a time, and the newer score wins. */
+    giveWay: Boolean = false,
+    onWatch: (SourceConfig, LiveChannel) -> Unit,
+) {
     val state by fantasy.store.state.collectAsState()
     var previous by remember { mutableStateOf<FantasyState?>(null) }
     var card by remember { mutableStateOf<OverlayAlert?>(null) }
@@ -75,9 +82,10 @@ internal fun RedZoneWatch(model: AppModel, fantasy: FantasyModel, active: Boolea
         previous = state
         if (found != null) card = found
     }
-    // Leaving for the player, or turning the setting off, takes the card away.
-    LaunchedEffect(enabled) {
-        if (!enabled) card = null
+    // Leaving for the player, or turning the setting off, takes the card away. So does a score card:
+    // two cards would sit on top of each other in the same corner.
+    LaunchedEffect(enabled, giveWay) {
+        if (!enabled || giveWay) card = null
     }
     val shown = card ?: return
     var notice by remember(shown.id) { mutableStateOf<String?>(null) }
@@ -197,6 +205,8 @@ internal fun ScoreReplayWatch(
     model: AppModel,
     fantasy: FantasyModel,
     active: Boolean,
+    /** Hears whether the card is up, so the red-zone card can make way. */
+    onShowing: (Boolean) -> Unit = {},
     onReplay: (Screen.VodPlayer) -> Unit,
 ) {
     val state by fantasy.store.state.collectAsState()
@@ -208,12 +218,15 @@ internal fun ScoreReplayWatch(
             previous = null
             return@LaunchedEffect
         }
-        val found = com.buddyhug.couchside.core.fantasy.AlertCenter.evaluate(previous, state, null, false, Instant.now()).alert
-            ?.takeIf { it.replayAt != null && it.id.startsWith("score-") && !it.isOpponent }
+        // Asked for the score alone: a red-zone drive starting in the same update would outrank it in AlertCenter.evaluate.
+        val found = com.buddyhug.couchside.core.fantasy.AlertCenter.scoringPlay(previous, state, null, Instant.now())
+            ?.takeIf { it.replayAt != null && !it.isOpponent }
         previous = state
         if (found != null) card = found.copy(durationMs = RedZonePopup.SHOW_MS)
     }
     LaunchedEffect(enabled) { if (!enabled) card = null }
+    val up = card != null
+    LaunchedEffect(up) { onShowing(up) }
     val shown = card ?: return
     var notice by remember(shown.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()

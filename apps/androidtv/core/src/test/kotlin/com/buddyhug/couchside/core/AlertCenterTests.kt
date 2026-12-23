@@ -95,6 +95,29 @@ class AlertCenterTest {
     }
 
     @Test
+    fun `a score in the same update as a red-zone drive still reaches the score card`() {
+        val before = baseState()
+        val matchup = before.matchup!!
+        val scorer = matchup.me.starters.first()
+        val lane = matchup.me.starters.first { it.gameId == "990011" && it.id != scorer.id }
+        val scored = matchup.withPoints(scorer.name to scorer.points + 6.0)
+        val both = scored.copy(
+            me = scored.me.copy(roster = scored.me.roster.map { if (it.id == lane.id) it.copy(state = PlayerState.RedZone) else it }),
+        )
+        val after = Fantasy.reduce(before, ServerMessage.MatchupChanged(both), at)
+
+        // The player's toast shows the drive first...
+        assertTrue(AlertCenter.evaluate(before, after, gameOnScreen = null, autoFollow = false, now = at).alert!!.isRedZone)
+        // ...but the score is still there for the score card to find.
+        val score = AlertCenter.scoringPlay(before, after, gameOnScreen = null, now = at)
+        assertNotNull(score)
+        assertEquals("+6.0", score!!.badge)
+        assertTrue(score.id.startsWith("score-"))
+        assertNull(AlertCenter.scoringPlay(after, after, gameOnScreen = null, now = at))
+        assertNull(AlertCenter.scoringPlay(null, after, gameOnScreen = null, now = at))
+    }
+
+    @Test
     fun `persists autoFollow in BridgeSettings`() {
         val saved = BridgeSettings(autoFollow = true).toJson()
         assertTrue(BridgeSettings.fromJson(saved).autoFollow)

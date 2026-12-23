@@ -233,6 +233,15 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
 
     val background = rememberBackgroundPlayer(model, http)
     val watching = remember { WatchingNow() }
+    // Play goes back to what this viewer watched, not the one before: their movie would land in this one's Continue watching.
+    val profileId = model.profiles.activeId
+    val lastProfile = remember { arrayOf(profileId) }
+    LaunchedEffect(profileId) {
+        if (lastProfile[0] != profileId) {
+            lastProfile[0] = profileId
+            watching.forget()
+        }
+    }
 
     val voice = LocalVoiceInput.current
     voice.incoming?.let { words ->
@@ -286,14 +295,17 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         val quiet = when (entry.screen) {
             is Screen.Player, is Screen.VodPlayer, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
             is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
-            is Screen.GuidePicker, Screen.Pair -> true
+            is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
+            // "Who's watching?" at start-up.
+            Screen.Home -> !model.profileChosen
             else -> false
         }
-        RedZoneWatch(model, fantasy, active = !quiet && !confirmExitApp) { source, channel ->
+        var scoreCardUp by remember { mutableStateOf(false) }
+        RedZoneWatch(model, fantasy, active = !quiet && !confirmExitApp, giveWay = scoreCardUp) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
-        ScoreReplayWatch(model, fantasy, active = !quiet && !confirmExitApp) { navigator.push(it) }
+        ScoreReplayWatch(model, fantasy, active = !quiet && !confirmExitApp, onShowing = { scoreCardUp = it }) { navigator.push(it) }
         SleepTimerWatch(model) {
             confirmExitApp = false
             navigator.popToRoot()
