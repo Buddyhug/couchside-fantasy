@@ -1,0 +1,31 @@
+{
+  "header": { "competitions": [ { "status": { "type": { "state": "in" } } } ] },
+  "drives": {
+    "previous": [
+      { "id": "4011", "description": "8 plays, 75 yards, 4:10", "team": { "abbreviation": "KC" },
+        "start": { "period": { "number": 1 }, "clock": { "displayValue": "15:00" }, "yardLine": 25, "text": "KC 25" },
+        "end": { "period": { "number": 1 }, "clock": { "displayValue": "10:50" }, "yardLine": 0, "text": "PHI 0" },
+        "timeElapsed": { "displayValue": "4:10" }, "yards": 75, "isScore": true, "offensivePlays": 8,
+        "result": "TD", "displayResult": "Touchdown" },
+      { "id": "4012", "description": "3 plays, 5 yards, 1:30", "team": { "abbreviation": "PHI" },
+        "start": { "period": { "number": 1 }, "clock": { "displayValue": "10:44" }, "yardLine": 25, "text": "PHI 25" },
+        "end": { "period": { "number": 1 }, "clock": { "displayValue": "9:14" }, "yardLine": 30, "text": "PHI 30" },
+        "timeElapsed": { "displayValue": "1:30" }, "yards": 5, "isScore": false, "offensivePlays": 3,
+        "result": "PUNT", "displayResult": "Punt" },
+      { "id": "4013", "description": "6 plays, 40 yards, 3:00", "team": { "abbreviation": "KC" },
+        "start": { "period": { "number": 1 }, "clock": { "displayValue": "8:50" }, "text": "KC 40" },
+        "end": { "period": { "number": 1 }, "clock": { "displayValue": "5:50" }, "text": "PHI 20" },
+        "timeElapsed": { "displayValue": "3:00" }, "yards": 40, "isScore": true, "offensivePlays": 6,
+        "result": "MISSED FG", "displayResult": "Missed FG" },
+      { "id": "4014", "description": "4 plays, 20 yards", "team": { "abbreviation": "PHI" },
+        "start": { "period": { "number": 2 }, "clock": { "displayValue": "14:00" }, "text": "50" },
+        "end": { "period": { "number": 2 }, "clock": { "displayValue": "12:00" }, "text": "KC 35" },
+        "timeElapsed": { "displayValue": "2:00" }, "yards": 15, "isScore": false, "offensivePlays": 4,
+        "result": "INT", "displayResult": "Interception" }
+    ],
+    "current": { "id": "4015", "description": "2 plays", "team": { "abbreviation": "KC" },
+      "start": { "period": { "number": 2 }, "clock": { "displayValue": "11:50" }, "text": "KC 20" },
+      "timeElapsed": { "displayValue": "0:45" }, "yards": 12, "offensivePlays": 2,
+      "plays": [ { "end": { "possessionText": "KC 32" } } ] }
+  }
+}

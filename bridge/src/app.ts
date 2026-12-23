@@ -46,9 +46,10 @@ import type { ProjectionSource } from './projections/types.js';
 import { ApnsPusher, ApnsTokenStore, apnsReady } from './push/apns.js';
 import { VERSION } from './version.js';
 import type { SportsBoard } from './sports/board.js';
-import { isSportsLeague } from './sports/leagues.js';
+import { isSportsLeague, SPORTS_LEAGUES } from './sports/leagues.js';
 import { type SportsDays, sportsDayOf } from './sports/days.js';
 import type { StandingsBook } from './sports/standings.js';
+import { isGameId, type DriveBook } from './sports/drives.js';
 import type { TmdbExtras } from './vod/extras.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
@@ -113,6 +114,8 @@ export type AppDeps = {
   sports?: SportsBoard;
   /** Each league's standings, for the Sports tab. None, as in a replay: GET /sports/standings answers 404. */
   standings?: StandingsBook;
+  /** A football game's drives, for the drive chart. None, as in a replay: GET /sports/drives answers 404. */
+  drives?: DriveBook;
   /** Trailers and ratings for movie and show pages (TMDB_READ_TOKEN). None: GET /vod/extras answers 404. */
   tmdb?: TmdbExtras;
   /** Other days' games, for the Sports tab. None, as in a replay: GET /sports/day answers 404. */
@@ -149,6 +152,7 @@ export async function buildBridge({
   overrides,
   sports,
   standings,
+  drives,
   tmdb,
   sportsDays,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
@@ -560,6 +564,21 @@ export async function buildBridge({
     } catch (err) {
       req.log.warn({ league, err: String(err) }, "a league's standings couldn't be read");
       return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving standings right now. Try again in a minute." });
+    }
+  });
+
+  // A football game's drives, ESPN's public summary, for any TV. Kept 15 seconds while the game is on.
+  app.get('/sports/drives', async (req, reply) => {
+    if (!drives) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no drive charts. A replay never does.' });
+    const q = (req.query ?? {}) as Record<string, unknown>;
+    const league = q.league;
+    if (typeof league !== 'string' || !isSportsLeague(league) || !SPORTS_LEAGUES[league].football) return reply.code(400).send({ error: 'bad_request', message: 'league must be nfl or ncaaf.' });
+    if (!isGameId(q.game)) return reply.code(400).send({ error: 'bad_request', message: 'game must be ESPN\'s game id, digits only.' });
+    try {
+      return await reply.send(await drives.read(league, q.game));
+    } catch (err) {
+      req.log.warn({ league, game: q.game, err: String(err) }, "a game's drives couldn't be read");
+      return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving this game's drives yet. Try again in a minute." });
     }
   });
 

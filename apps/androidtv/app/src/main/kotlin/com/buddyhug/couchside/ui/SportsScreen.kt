@@ -313,6 +313,7 @@ fun SportsScreen(
             hidden = hidden,
             onFollow = fantasy::toggleFollowedTeam,
             onHide = fantasy::toggleHiddenSportsTeam,
+            loadDrives = fantasy::sportsDrives,
             onWatch = { match ->
                 picking = null
                 watch(row, match)

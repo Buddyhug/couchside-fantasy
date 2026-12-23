@@ -7,7 +7,9 @@ import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.ServerMessage
+import com.buddyhug.couchside.core.sports.DriveChart
 import com.buddyhug.couchside.core.sports.Sports
+import com.buddyhug.couchside.core.sports.SportsDrives
 import com.buddyhug.couchside.core.sports.ScoreBar
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsDay
@@ -464,5 +466,44 @@ class SportsDayTests {
         assertEquals(SportsFixture.ncaaf.games.size, rows.size)
         assertTrue(rows.first().game.isOn)
         assertTrue(rows.last().game.isDone)
+    }
+}
+
+class SportsDrivesTests {
+    private val drives = SportsDrives.decode(Fixture.text("protocol/sports-drives-nfl.json"))!!
+
+    @Test
+    fun `reads the bridge's drives`() {
+        assertEquals(5, drives.drives.size)
+        assertTrue(drives.live)
+        assertNull(SportsDrives.decode("<html>"))
+    }
+
+    @Test
+    fun `draws each team from its own end, newest first`() {
+        val chart = DriveChart.build(drives, awayAbbr = "KC", homeAbbr = "PHI")
+        assertEquals(listOf("4015", "4014", "4013", "4012", "4011"), chart.bars.map { it.id })
+        val td = chart.bars.last()
+        assertEquals(25 to 100, td.from to td.to)
+        assertTrue(td.scoring)
+        assertEquals("Touchdown", td.headline)
+        assertEquals("Q1 15:00 · 8 plays · 75 yds · 4:10", td.detail)
+        // PHI is the home team: its drive from its own 25 starts 75 yards from the away goal and goes toward it.
+        val punt = chart.bars[3]
+        assertEquals(75 to 70, punt.from to punt.to)
+        assertFalse(punt.isAway)
+    }
+
+    @Test
+    fun `puts the ball where the live drive is`() {
+        val chart = DriveChart.build(drives, "KC", "PHI")
+        assertEquals(32, chart.ball?.to)
+        assertNull(DriveChart.build(drives.copy(live = false), "KC", "PHI").ball)
+    }
+
+    @Test
+    fun `keeps only the latest and skips a team it doesn't know`() {
+        assertEquals(2, DriveChart.build(drives, "KC", "PHI", limit = 2).bars.size)
+        assertEquals(3, DriveChart.build(drives, "KC", "DAL").bars.size)
     }
 }

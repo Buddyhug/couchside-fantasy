@@ -48,6 +48,7 @@ import com.buddyhug.couchside.core.sports.GameCard
 import com.buddyhug.couchside.core.sports.GamePageLeader
 import com.buddyhug.couchside.core.sports.GamePageTeam
 import com.buddyhug.couchside.core.sports.SportsColors
+import com.buddyhug.couchside.core.sports.SportsDrives
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsGamePage
 import com.buddyhug.couchside.core.sports.SportsRow
@@ -73,6 +74,7 @@ internal fun SportsGameScreen(
     hidden: Set<String>,
     onFollow: (String) -> Unit,
     onHide: (String) -> Unit,
+    loadDrives: suspend (league: String, game: String) -> SportsDrives?,
     onWatch: (ChannelMatch?) -> Unit,
     onMultiview: (() -> Unit)?,
     onOpenMultiview: () -> Unit,
@@ -160,6 +162,9 @@ internal fun SportsGameScreen(
                             }
                         }
                     }
+                }
+                if (game.hasDriveChart()) {
+                    item("drives") { DriveChartShelf(game, loadDrives) }
                 }
                 if (page.leaders.isNotEmpty()) {
                     item("leaders") {
