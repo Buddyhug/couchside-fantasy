@@ -729,6 +729,7 @@ class FantasyModel(
 
     fun setChatThreadOnly(on: Boolean) = update { it.copy(chatThreadOnly = on) }
 
+    fun cycleIslandTransparency() = update { it.copy(islandTransparency = it.nextIslandTransparency()) }
     fun cycleScoreBar() = update { it.copy(scoreBar = it.scoreBar.next()) }
 
     fun setShowLines(on: Boolean) = update { it.copy(showLines = on) }
