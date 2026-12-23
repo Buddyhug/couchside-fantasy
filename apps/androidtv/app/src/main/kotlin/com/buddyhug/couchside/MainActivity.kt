@@ -36,13 +36,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val playKey = com.buddyhug.couchside.ui.PlayKeyHook()
+
+    // Play goes back to what was being watched from any screen, whatever has focus (or nothing does).
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        playKey.take(event) || super.dispatchKeyEvent(event)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as CouchsideApplication
         takeSearch(intent)
         setContent {
             CouchsideTheme(teamCode = app.fantasy.settings.nflTeamTheme) {
-                CompositionLocalProvider(LocalVoiceInput provides voice) {
+                CompositionLocalProvider(LocalVoiceInput provides voice, com.buddyhug.couchside.ui.LocalPlayKeyHook provides playKey) {
                     CouchsideApp(app.model, app.fantasy, app.streamHttp)
                 }
             }

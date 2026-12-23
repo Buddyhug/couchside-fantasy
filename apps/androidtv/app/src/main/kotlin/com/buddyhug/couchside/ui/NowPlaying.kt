@@ -146,6 +146,27 @@ class BackgroundPlayer(context: android.content.Context, http: OkHttpClient, mod
 val LocalBackground = compositionLocalOf<BackgroundPlayer?> { null }
 val LocalWatching = compositionLocalOf<WatchingNow?> { null }
 
+/** Opens full screen what [WatchingNow] goes back to, as the remote's Play key does. Null where nothing can. */
+val LocalResumeWatching = compositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * The remote's Play key, taken by the activity before any screen sees it. Compose only hears a key
+ * when something on screen holds focus, so a key handler on a screen can miss it (as on the Shield's
+ * triangle remote, whose middle button sends Play/Pause).
+ */
+class PlayKeyHook {
+    /** Answers true when it used the key. */
+    var handler: ((android.view.KeyEvent) -> Boolean)? = null
+
+    fun take(event: android.view.KeyEvent): Boolean {
+        val play = event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+            event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY
+        return play && handler?.invoke(event) == true
+    }
+}
+
+val LocalPlayKeyHook = compositionLocalOf<PlayKeyHook?> { null }
+
 /** Counts a screen as showing a preview for as long as it's on. */
 @Composable
 fun PreviewHost(background: BackgroundPlayer?) {
@@ -246,11 +267,11 @@ fun BackgroundHost(
                             )
                         }
                     }
-                    ReturnHint("Play for full screen")
+                    ReturnHint("Play/Pause or Now playing for full screen")
                 }
             } else if (watching.resume() != null && !inPlayer && (watching.lastIsVod || !pipOn)) {
                 // A movie or show was left, or the small window is off: only a reminder how to go back.
-                ReturnHint("Play to resume ${watching.title().orEmpty()}")
+                ReturnHint("Play/Pause to resume ${watching.title().orEmpty()}")
             }
         }
     }
