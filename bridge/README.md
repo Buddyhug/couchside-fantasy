@@ -150,7 +150,7 @@ It reads one ESPN fantasy league the way the bridge does and saves the league an
 
 Each league's games come with the channels that show them, from the same guide sources as the NFL's (docs/bridge-api.md, Sports tab): a listing naming both teams and the sport, a channel named for the game, or the network ESPN lists (your `HOME_MARKET`'s station for ABC, CBS, FOX and NBC). `npm run matches` still covers the NFL only.
 
-The Sports tab's NBA, NHL, college and soccer games come from ESPN's public scoreboards (`SPORTS_LEAGUES` in `.env`, default `nba,nhl,ncaaf`; docs/bridge-api.md, Sports tab). A TV can also pick its own leagues in Settings (any of nba, nhl, mlb, ncaaf, ncaab, epl, mls, ucl): the bridge then reads those too, for as long as it runs. To record an evening of them for replay:
+The Sports tab's NBA, NHL, college and soccer games come from ESPN's public scoreboards (`SPORTS_LEAGUES` in `.env`, default `nba,nhl,ncaaf,epl,mls`; docs/bridge-api.md, Sports tab). A TV can also pick its own leagues in Settings (any of nba, nhl, mlb, ncaaf, ncaab, epl, mls, ucl): the bridge then reads those too, for as long as it runs. To record an evening of them for replay:
 
 ```
 npm run record-sports                          # SPORTS_LEAGUES, until tonight's games are over (12 hours at most)

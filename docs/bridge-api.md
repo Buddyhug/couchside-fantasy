@@ -181,7 +181,7 @@ type Presence = { userId: string; name: string; teamName: string; gameId?: strin
 
 ## Sports tab
 
-The Shield's Sports tab shows every game today in the leagues the bridge serves: the NFL, from the same game feed as everything else (or a replay), and `SPORTS_LEAGUES` from `.env` (default `nba,nhl,ncaaf`; any of `nba`, `nhl`, `mlb`, `ncaaf`, `ncaab`, `epl`, `mls`, `ucl`, or `none`), from ESPN's public scoreboards. Not ESPN fantasy: no sign-in, nothing about anyone's league.
+The Shield's Sports tab shows every game today in the leagues the bridge serves: the NFL, from the same game feed as everything else (or a replay), and `SPORTS_LEAGUES` from `.env` (default `nba,nhl,ncaaf,epl,mls`; any of `nba`, `nhl`, `mlb`, `ncaaf`, `ncaab`, `epl`, `mls`, `ucl`, or `none`), from ESPN's public scoreboards. Not ESPN fantasy: no sign-in, nothing about anyone's league.
 
 A league is read only while a TV that sent `hello` `{sports:true}` is connected (or for `GET /sports`): every 30 seconds while it has a game on or starting within 15 minutes, every 10 minutes otherwise. While ESPN fails, each wait doubles up to 5 minutes; after 90 seconds of failures with games on, the league's `staleSince` is set and its last games stay. An answer with no games while games are on counts as a failure.
 

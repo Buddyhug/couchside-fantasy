@@ -253,10 +253,10 @@ class SportsBoardTests {
 class SportsLeagueChoicesTests {
     @Test
     fun `toggling starts from the bridge default and keeps the list order`() {
-        assertEquals(listOf("nba", "nhl", "ncaaf"), SportsLeagueChoices.picked(null))
-        assertEquals(listOf("nba", "nhl", "mlb", "ncaaf"), SportsLeagueChoices.toggle(null, "mlb"))
-        assertEquals(listOf("nhl", "ncaaf"), SportsLeagueChoices.toggle(null, "nba"))
-        assertEquals(listOf("nba", "nhl", "ncaaf"), SportsLeagueChoices.toggle(null, "nfl"))
+        assertEquals(listOf("nba", "nhl", "ncaaf", "epl", "mls"), SportsLeagueChoices.picked(null))
+        assertEquals(listOf("nba", "nhl", "mlb", "ncaaf", "epl", "mls"), SportsLeagueChoices.toggle(null, "mlb"))
+        assertEquals(listOf("nhl", "ncaaf", "epl", "mls"), SportsLeagueChoices.toggle(null, "nba"))
+        assertEquals(listOf("nba", "nhl", "ncaaf", "epl", "mls"), SportsLeagueChoices.toggle(null, "nfl"))
         assertEquals(listOf("epl"), SportsLeagueChoices.toggle(emptyList(), "epl"))
     }
 

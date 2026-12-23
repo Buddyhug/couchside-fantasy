@@ -20,7 +20,7 @@ object SportsLeagueChoices {
     )
 
     /** What the bridge reads when nothing was picked (its default SPORTS_LEAGUES). */
-    val bridgeDefault: List<String> = listOf("nba", "nhl", "ncaaf")
+    val bridgeDefault: List<String> = listOf("nba", "nhl", "ncaaf", "epl", "mls")
 
     /** The picked leagues, or the bridge's default when none were picked yet. */
     fun picked(saved: List<String>?): List<String> = saved ?: bridgeDefault

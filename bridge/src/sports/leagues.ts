@@ -20,7 +20,7 @@ export type SportsLeagueId = keyof typeof SPORTS_LEAGUES;
 export const SPORTS_LEAGUE_IDS = Object.keys(SPORTS_LEAGUES) as SportsLeagueId[];
 
 /** What SPORTS_LEAGUES means when .env leaves it out. The NFL is always on. */
-export const DEFAULT_SPORTS_LEAGUES: readonly SportsLeagueId[] = ['nba', 'nhl', 'ncaaf'];
+export const DEFAULT_SPORTS_LEAGUES: readonly SportsLeagueId[] = ['nba', 'nhl', 'ncaaf', 'epl', 'mls'];
 
 export function isSportsLeague(value: string): value is SportsLeagueId {
   return Object.hasOwn(SPORTS_LEAGUES, value);
