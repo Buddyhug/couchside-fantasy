@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -25,7 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +96,10 @@ internal fun TopBar(
                 .clip(CircleShape)
                 .background(Color(0x73121419))
                 .padding(4.dp)
-                .focusRestorer(requesters.getValue(selected)),
+                // Coming up from a page lands on the tab that's showing. With pages switching on
+                // focus, landing on whichever tab is above would change the page.
+                .focusProperties { enter = { requesters.getValue(selected) } }
+                .focusGroup(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
