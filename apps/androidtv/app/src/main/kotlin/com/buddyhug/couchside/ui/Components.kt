@@ -41,6 +41,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -99,6 +101,7 @@ fun FocusSurface(
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val spot = remember { Any() }
     val cream = focusedColor == Palette.cream
     val focusedBorder = if (cream || !ring) Border.None else Border(BorderStroke(3.dp, Palette.cream), shape = shape)
     val focusedInk = if (cream) Palette.ink else Palette.text
@@ -127,10 +130,13 @@ fun FocusSurface(
     Surface(
         onClick = clicked,
         onLongClick = onLongClick,
-        modifier = modifier.onFocusChanged {
-            focused = it.isFocused
-            if (it.isFocused) onFocused?.invoke()
-        },
+        modifier = modifier
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused?.invoke() else FocusSpot.leave(spot)
+            }
+            // Where focus is, for the small video window to step out of the way.
+            .onGloballyPositioned { if (focused) FocusSpot.at(spot, it.boundsInRoot()) },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (focused) focusedColor else color,
@@ -151,6 +157,25 @@ fun FocusSurface(
         ),
     ) {
         CompositionLocalProvider(LocalOnCream provides (focused && cream)) { content(focused) }
+    }
+}
+
+/** Where the focused [FocusSurface] is on screen, in root coordinates, or null when none has focus. */
+object FocusSpot {
+    private var owner: Any? = null
+    var bounds: androidx.compose.ui.geometry.Rect? by mutableStateOf(null)
+        private set
+
+    fun at(who: Any, rect: androidx.compose.ui.geometry.Rect) {
+        owner = who
+        if (bounds != rect) bounds = rect
+    }
+
+    fun leave(who: Any) {
+        if (owner === who) {
+            owner = null
+            bounds = null
+        }
     }
 }
 

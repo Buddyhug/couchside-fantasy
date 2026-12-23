@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -14,16 +15,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.core.xtream.XtreamSeries
@@ -256,24 +253,31 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     BackHandler(enabled = !navigator.canGoBack) { confirmExitApp = true }
 
     val entry = navigator.current
+    // Play (or Play/Pause) goes back to what was being watched, from any screen but a player, a text box,
+    // or "Who's watching?". The activity hands the key over before any screen sees it.
+    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.EnterText &&
+        !(entry.screen == Screen.Home && !model.profileChosen) && !confirmExitApp
+    val resume: (() -> Unit)? = if (resumable && watching.resume() != null) {
+        { watching.resume()?.let { navigator.push(it.again()) } }
+    } else {
+        null
+    }
+    val currentResume by rememberUpdatedState(resume)
+    val playKey = LocalPlayKeyHook.current
+    DisposableEffect(playKey) {
+        playKey?.handler = { event ->
+            val go = currentResume
+            if (go != null && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) go()
+            go != null
+        }
+        onDispose { playKey?.handler = null }
+    }
     // Black behind video, and the color wash behind everything else.
     val playing = entry.screen is Screen.Player || entry.screen is Screen.VodPlayer
     Box(
         Modifier
             .fillMaxSize()
-            .then(if (playing) Modifier.background(Color.Black) else Modifier.colorWash())
-            // Play goes back to what was being watched, from any screen but a player or a text box.
-            .onPreviewKeyEvent { event ->
-                val playKey = event.key == Key.MediaPlayPause || event.key == Key.MediaPlay
-                val elsewhere = !isPlayerScreen(entry.screen) && entry.screen !is Screen.EnterText
-                val back = if (playKey && elsewhere) watching.resume() else null
-                if (back == null) {
-                    false
-                } else {
-                    if (event.type == KeyEventType.KeyDown) navigator.push(back.again())
-                    true
-                }
-            },
+            .then(if (playing) Modifier.background(Color.Black) else Modifier.colorWash()),
     ) {
         key(entry.id) {
             states.SaveableStateProvider(entry.id) {
@@ -281,6 +285,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
                     LocalPosterTitles provides model.posterTitles,
                     LocalBackground provides background,
                     LocalWatching provides watching,
+                    LocalResumeWatching provides resume,
                 ) {
                     ScreenContent(entry.screen, model, fantasy, http, navigator)
                 }

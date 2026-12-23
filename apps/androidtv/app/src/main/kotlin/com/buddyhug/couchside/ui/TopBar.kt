@@ -113,6 +113,16 @@ internal fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            // Back to full screen, for what's in the small window or was left: the same as the Play key.
+            LocalResumeWatching.current?.let { resume ->
+                TabSurface(false, resume, Modifier.remembersFocus(focus, NOW_PLAYING_KEY)) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.hot))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Now playing", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
             TabIcon(SEARCH_ICON, selected = false, onSearch, Modifier.remembersFocus(focus, HomeTab.SEARCH_KEY))
             HomeTab.entries.forEach { tab ->
                 val place = Modifier
@@ -131,6 +141,8 @@ internal fun TopBar(
         TimeAndScore(if (fantasy.paired) fantasyState.matchup else null, Modifier.weight(1f))
     }
 }
+
+private const val NOW_PLAYING_KEY = "tab:now-playing"
 
 internal const val SEARCH_ICON = "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"
 private const val TV_ICON = "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 20.5h8"
