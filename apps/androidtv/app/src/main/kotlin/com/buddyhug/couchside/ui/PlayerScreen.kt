@@ -587,17 +587,22 @@ fun PlayerScreen(
                 multiviewMode = MultiviewMode.Browse
             }
             liveMultiviewOpen -> closeLiveMultiview()
-            barAt != null -> barAt = null
-            overlay && moving -> moving = false
-            overlay && multiviewOpen -> multiviewOpen = false
-            overlay && toastSpotPicker -> toastSpotPicker = false
-            overlay && leaguePicker != null -> leaguePicker = null
-            overlay && teamPicker -> teamPicker = false
-            overlay && removeTeamPicker -> removeTeamPicker = false
-            overlay && overrideCard != null -> overrideCard = null
-            overlay && guideOpen -> guideOpen = false
-            overlay && chatOpen -> chatOpen = false
-            overlay && panelOpen -> panelOpen = false
+            // The banner's buttons or the banner itself: Back hides them and the stream shows.
+            barAt != null -> {
+                barAt = null
+                bannerVisible = false
+            }
+            moving -> moving = false
+            multiviewOpen -> multiviewOpen = false
+            toastSpotPicker -> toastSpotPicker = false
+            leaguePicker != null -> leaguePicker = null
+            teamPicker -> teamPicker = false
+            removeTeamPicker -> removeTeamPicker = false
+            overrideCard != null -> overrideCard = null
+            guideOpen -> guideOpen = false
+            chatOpen -> chatOpen = false
+            panelOpen -> panelOpen = false
+            bannerVisible && !liveMultiviewOpen -> bannerVisible = false
             else -> onClose()
         }
     }
