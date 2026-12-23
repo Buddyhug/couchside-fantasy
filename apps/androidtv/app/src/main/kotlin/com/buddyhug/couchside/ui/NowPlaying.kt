@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -244,12 +245,39 @@ fun BackgroundHost(
     }
 
     if (!inPlayer && !previewShown && allowed) {
-        Box(Modifier.fillMaxSize().padding(end = 40.dp, bottom = 32.dp), contentAlignment = Alignment.BottomEnd) {
+        // The window sits bottom right, and moves up to the top right (under the bar) while focus is
+        // on something it would cover, such as the end of a row.
+        var screenSize by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val up by remember(density) {
+            androidx.compose.runtime.derivedStateOf {
+                val focus = FocusSpot.bounds ?: return@derivedStateOf false
+                if (screenSize == androidx.compose.ui.geometry.Size.Zero) return@derivedStateOf false
+                with(density) {
+                    val margin = 16.dp.toPx()
+                    val right = screenSize.width - 40.dp.toPx()
+                    val left = right - PIP_WIDTH.toPx()
+                    val bottom = screenSize.height - 32.dp.toPx()
+                    val top = bottom - (PIP_WIDTH.toPx() * 9f / 16f) - 32.dp.toPx()
+                    val low = androidx.compose.ui.geometry.Rect(left - margin, top - margin, right + margin, bottom + margin)
+                    val highTop = PIP_TOP.toPx()
+                    val high = androidx.compose.ui.geometry.Rect(left - margin, highTop - margin, right + margin, highTop + (bottom - top) + margin)
+                    focus.overlaps(low) && !focus.overlaps(high)
+                }
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged { screenSize = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
+                .padding(end = 40.dp, bottom = 32.dp, top = PIP_TOP),
+            contentAlignment = if (up) Alignment.TopEnd else Alignment.BottomEnd,
+        ) {
             if (shown) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         Modifier
-                            .width(240.dp)
+                            .width(PIP_WIDTH)
                             .aspectRatio(16f / 9f)
                             .clip(RoundedCornerShape(12.dp))
                             .border(2.dp, Palette.cream.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
@@ -276,6 +304,12 @@ fun BackgroundHost(
         }
     }
 }
+
+/** The small window's width: small enough to leave most of a row of posters in view. */
+private val PIP_WIDTH = 200.dp
+
+/** Where the window's top goes when it moves up: under the top bar. */
+private val PIP_TOP = 88.dp
 
 @Composable
 private fun ReturnHint(text: String) {
