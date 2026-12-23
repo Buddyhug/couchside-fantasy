@@ -29,7 +29,9 @@ import com.buddyhug.couchside.core.fantasy.CommissionerPollsFeed
 import com.buddyhug.couchside.core.fantasy.CommissionerPost
 import com.buddyhug.couchside.core.fantasy.SideBet
 import com.buddyhug.couchside.core.fantasy.SideBetsFeed
+import com.buddyhug.couchside.core.fantasy.LeagueMoney
 import com.buddyhug.couchside.core.fantasy.LeagueStandings
+import com.buddyhug.couchside.core.fantasy.MoneyRule
 import com.buddyhug.couchside.core.fantasy.FantasyStore
 import com.buddyhug.couchside.core.fantasy.IslandColumn
 import com.buddyhug.couchside.core.fantasy.IslandSpot
@@ -130,6 +132,13 @@ class FantasyModel(
         private set
 
     var leagueStandings by mutableStateOf<LeagueStandings?>(null)
+
+    /** League money (survivor pool, pots, payouts), worked out by the bridge from Yahoo each time. In memory only: Yahoo's numbers in it are never saved. */
+    var leagueMoney by mutableStateOf<LeagueMoney?>(null)
+    var moneyLoading by mutableStateOf(false)
+
+    /** Why there's no league money, in words, when a read fails. */
+    var moneyNote by mutableStateOf<String?>(null)
         private set
 
     /** For sockets: no read timeout, since the bridge can be quiet for minutes, but pings to notice a dead line. */
@@ -492,6 +501,57 @@ class FantasyModel(
             }
         }
         if (fetched != null) leagueStandings = fetched
+    }
+
+    /** Reads the league money from the bridge, which asks Yahoo again every time. */
+    suspend fun refreshMoney() {
+        val base = bridge ?: return
+        if (moneyLoading) return
+        moneyLoading = true
+        val url = base.newBuilder().addPathSegments("api/league/money").build()
+        val (money, note) = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(url).apply {
+                    settings.deviceToken?.let { header("Authorization", "Bearer $it") }
+                }.build()
+                http.newCall(req).execute().use { res ->
+                    val body = res.body.string()
+                    if (res.isSuccessful) {
+                        LeagueMoney.fromJson(body) to null
+                    } else {
+                        val message = runCatching {
+                            (Json.parseToJsonElement(body) as? JsonObject)?.get("message")?.let { (it as? JsonPrimitive)?.content }
+                        }.getOrNull()
+                        null to (message ?: "The bridge couldn't work out the league money (HTTP ${res.code}).")
+                    }
+                }
+            } catch (_: Exception) {
+                null to "Couldn't reach the bridge."
+            }
+        }
+        if (money != null) leagueMoney = money
+        moneyNote = if (money == null) note ?: "The bridge's answer wasn't league money." else null
+        moneyLoading = false
+    }
+
+    /** Saves one money rule on the bridge (the rules are the league's own, not Yahoo's). */
+    suspend fun saveMoneyRule(rule: MoneyRule, value: Double): Boolean {
+        val base = bridge ?: return false
+        val url = base.newBuilder().addPathSegments("api/league/money/rules").build()
+        val payload = buildJsonObject {
+            if (rule.isWeek) put(rule.key, value.toInt()) else put(rule.key, value)
+        }.toString()
+        return withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(url)
+                    .put(payload.toRequestBody(JSON))
+                    .apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }
+                    .build()
+                http.newCall(req).execute().use { it.isSuccessful }
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     /** Saves non-secret TV UI preferences to the bridge's device-authenticated preference store. */

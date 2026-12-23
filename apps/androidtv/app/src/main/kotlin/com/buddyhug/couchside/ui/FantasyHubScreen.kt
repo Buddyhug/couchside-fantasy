@@ -46,7 +46,9 @@ import com.buddyhug.couchside.core.fantasy.FantasyTeam
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
+import com.buddyhug.couchside.core.fantasy.LeagueMoneyText
 import com.buddyhug.couchside.core.fantasy.LiveRecap
+import com.buddyhug.couchside.core.fantasy.MoneyRule
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.MondayRecap
 import com.buddyhug.couchside.core.fantasy.PlayerState
@@ -60,12 +62,12 @@ import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 /** The League row's tiles (mockup's Fantasy page): each opens its section under the row. */
-private enum class LeagueTile { STANDINGS, AROUND, RECAPS, CHAT, ROSTERS, SCOREBOARD }
+private enum class LeagueTile { STANDINGS, AROUND, MONEY, RECAPS, CHAT, ROSTERS, SCOREBOARD }
 
 /** The page's rows, as [FocusMemory] keeps them, so Back from a game or a tile's screen comes back to it. */
 private const val HUB = "hub:"
 private const val HERO = "${HUB}matchup"
-private val TILE_KEYS = listOf("standings", "around", "recaps", "chat", "rosters", "scores", "commish", "leagues", "themes", "settings").map { "${HUB}tile:$it" }
+private val TILE_KEYS = listOf("standings", "around", "money", "recaps", "chat", "rosters", "scores", "commish", "leagues", "themes", "settings").map { "${HUB}tile:$it" }
 
 private fun gameKey(id: String) = "${HUB}game:$id"
 
@@ -169,6 +171,47 @@ fun FantasyHubScreen(
 
     fun toggle(tile: LeagueTile) {
         section = if (section == tile) null else tile
+    }
+
+    // League money: read from the bridge (and so Yahoo) when its tile opens, never kept.
+    var editingRule by remember { mutableStateOf<MoneyRule?>(null) }
+    var rulesChanged by remember { mutableStateOf(false) }
+    LaunchedEffect(section, fantasy.paired) {
+        if (section == LeagueTile.MONEY && fantasy.paired) fantasy.refreshMoney()
+    }
+    // After editing rules, work the numbers out again once the editor closes.
+    LaunchedEffect(editingRule, rulesChanged) {
+        if (editingRule == null && rulesChanged) {
+            rulesChanged = false
+            fantasy.refreshMoney()
+        }
+    }
+    editingRule?.let { rule ->
+        val money = fantasy.leagueMoney
+        if (money != null) {
+            fun change(up: Boolean) {
+                val next = rule.stepped(money.rules, up)
+                scope.launch {
+                    if (fantasy.saveMoneyRule(rule, next)) {
+                        fantasy.leagueMoney = fantasy.leagueMoney?.let { it.copy(rules = rule.withValue(it.rules, next)) }
+                        rulesChanged = true
+                    } else {
+                        notice = "Couldn't save that rule. Check the bridge."
+                    }
+                    editingRule = rule
+                }
+            }
+            val unit = if (rule.isWeek) "1 week" else LeagueMoneyText.usd(rule.step)
+            ActionMenu(
+                "${rule.label}: ${rule.show(money.rules)}",
+                listOf(
+                    MenuAction("More (+$unit)") { change(true) },
+                    MenuAction("Less (−$unit)") { change(false) },
+                    MenuAction("Done") {},
+                ),
+                onDismiss = { editingRule = null },
+            )
+        }
     }
 
     Box(
@@ -303,6 +346,14 @@ fun FantasyHubScreen(
                                 if (n > 0) "$n matchup${if (n == 1) "" else "s"} this week" else "Other matchups",
                                 selected = section == LeagueTile.AROUND,
                             ) { toggle(LeagueTile.AROUND) }
+                        }
+                        item("t-money") {
+                            LeagueTileCard(
+                                Modifier.remembersFocus(focus, "${HUB}tile:money"),
+                                "League money",
+                                LeagueMoneyText.tileLine(fantasy.leagueMoney),
+                                selected = section == LeagueTile.MONEY,
+                            ) { toggle(LeagueTile.MONEY) }
                         }
                         item("t-recaps") {
                             LeagueTileCard(Modifier.remembersFocus(focus, "${HUB}tile:recaps"), "Recaps", "Live and Monday", selected = section == LeagueTile.RECAPS) { toggle(LeagueTile.RECAPS) }
@@ -527,6 +578,14 @@ fun FantasyHubScreen(
                         }
                     }
                 }
+
+                LeagueTile.MONEY -> leagueMoneyItems(
+                    money = fantasy.leagueMoney,
+                    note = fantasy.moneyNote,
+                    loading = fantasy.moneyLoading,
+                    onRefresh = { scope.launch { fantasy.refreshMoney() } },
+                    onEditRule = { editingRule = it },
+                )
 
                 LeagueTile.AROUND -> {
                     if (standingsData == null || standingsData.matchups.isEmpty()) {
