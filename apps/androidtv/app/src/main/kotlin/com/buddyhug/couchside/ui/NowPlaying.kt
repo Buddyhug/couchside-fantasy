@@ -73,6 +73,13 @@ class WatchingNow {
         lastIsVod = true
     }
 
+    /** Nothing to go back to, as when another viewer's profile is picked. */
+    fun forget() {
+        live = null
+        vod = null
+        lastIsVod = false
+    }
+
     /** The screen Play goes back to, or null when nothing has been watched. */
     fun resume(): Screen? = if (lastIsVod) vod ?: live else live ?: vod
 
@@ -181,22 +188,25 @@ fun BackgroundHost(
     val inPlayer = isPlayerScreen(screen)
     val previewShown = background.previewHosts > 0
     val pipOn = model.pipEnabled
+    val allowed = pipAllowed(screen) && !(screen == Screen.Home && background.pipHidden)
+    // A screen with no preview where the window stays away (Settings, editors, catch-up lists):
+    // nothing would show the stream, so it shouldn't hold the provider's connection or the bandwidth.
+    val parked = !inPlayer && !previewShown && !allowed
     // Let go before the full-screen player asks for its own stream.
     SideEffect { if (inPlayer) background.stop() }
 
-    // Leaving a live player: the same channel goes on in the small window.
+    // Leaving a live player, or a screen that parked it: the same channel goes on in the small window.
     // Not while a screen's own preview is up: that one decides when its video starts.
-    LaunchedEffect(inPlayer, pipOn, previewShown) {
-        if (!inPlayer && pipOn && !previewShown && !watching.lastIsVod && background.tuned == null) {
+    LaunchedEffect(inPlayer, pipOn, previewShown, parked) {
+        if (!inPlayer && pipOn && !previewShown && !parked && !watching.lastIsVod && background.tuned == null) {
             watching.liveTuned(model)?.let(background::tune)
         }
     }
-    // Nothing to show it in: no preview on screen and the window turned off.
-    LaunchedEffect(inPlayer, previewShown, pipOn) {
-        if (!inPlayer && !previewShown && !pipOn) background.stop()
+    // Nothing to show it in: no preview on screen and the window turned off or kept away.
+    LaunchedEffect(inPlayer, previewShown, pipOn, parked) {
+        if (!inPlayer && !previewShown && (!pipOn || parked)) background.stop()
     }
 
-    val allowed = pipAllowed(screen) && !(screen == Screen.Home && background.pipHidden)
     val shown = pipOn && !inPlayer && !previewShown && allowed && background.tuned != null
     LaunchedEffect(shown, background.tuned?.key) { playback.setMuted(!shown) }
 
