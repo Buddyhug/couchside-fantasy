@@ -57,12 +57,6 @@ enum class HomeTab(val label: String) {
     SETTINGS("Settings"),
     ;
 
-    /**
-     * Whether moving the remote onto it shows it. The guide is a screen of its own, so it
-     * waits for OK: sliding past it shouldn't open it.
-     */
-    val switchesOnRest: Boolean get() = this != GUIDE
-
     /** What [FocusMemory] calls it. */
     val key: String get() = "tab:$name"
 
@@ -119,7 +113,7 @@ internal fun TopBar(
                     .focusRequester(requesters.getValue(tab))
                     .remembersFocus(focus, tab.key)
                     // Sliding across the bar shows each page at once, no OK needed.
-                    .onFocusChanged { if (it.isFocused && tab != selected && tab.switchesOnRest) onTab(tab) }
+                    .onFocusChanged { if (it.isFocused && tab != selected) onTab(tab) }
                 if (tab == HomeTab.SETTINGS) {
                     TabIcon(SETTINGS_ICON, tab == selected, { onTab(tab) }, place)
                 } else {

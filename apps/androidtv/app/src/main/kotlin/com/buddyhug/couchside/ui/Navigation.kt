@@ -54,6 +54,8 @@ sealed interface Screen {
         val sourceId: String,
         val content: ChannelListContent,
         val startAll: Boolean = false,
+        /** Opened by sliding onto Guide in the top bar: focus stays on the bar until Down. */
+        val barFirst: Boolean = false,
     ) : Screen {
         /** The focused channel: the one played last, or the one that had focus. */
         val focusKey: MutableState<String?> = mutableStateOf(null)
