@@ -126,6 +126,17 @@ class BackgroundPlayer(context: android.content.Context, http: OkHttpClient, mod
     /** A tab with controls where the window would sit, such as Settings, sets this to keep it away. */
     var pipHidden: Boolean by mutableStateOf(false)
 
+    /** The small window is on screen right now (set by [BackgroundHost]); Play/Pause held closes it. */
+    var pipShown: Boolean = false
+
+    /** The viewer closed the small window with a held Play/Pause. It stays closed until a player opens. */
+    var pipDismissed: Boolean by mutableStateOf(false)
+
+    fun dismissPip() {
+        pipDismissed = true
+        stop()
+    }
+
     /** How many screens show a preview now. While there is one, the picture-in-picture window stays away. */
     var previewHosts: Int by mutableIntStateOf(0)
 
@@ -209,7 +220,9 @@ fun BackgroundHost(
 
     val inPlayer = isPlayerScreen(screen)
     val previewShown = background.previewHosts > 0
-    val pipOn = model.pipEnabled
+    val pipOn = model.pipEnabled && !background.pipDismissed
+    // Opening a player starts over: the next time the window comes up it is back.
+    SideEffect { if (inPlayer && background.pipDismissed) background.pipDismissed = false }
     val allowed = pipAllowed(screen) && !(screen == Screen.Home && background.pipHidden)
     // A screen with no preview where the window stays away (Settings, editors, catch-up lists):
     // nothing would show the stream, so it shouldn't hold the provider's connection or the bandwidth.
@@ -230,6 +243,7 @@ fun BackgroundHost(
     }
 
     val shown = pipOn && !inPlayer && !previewShown && allowed && background.tuned != null
+    SideEffect { background.pipShown = shown }
     LaunchedEffect(shown, background.tuned?.key) { playback.setMuted(!shown) }
 
     val target = background.tuned
@@ -295,9 +309,9 @@ fun BackgroundHost(
                             )
                         }
                     }
-                    ReturnHint("Play/Pause or Now playing for full screen")
+                    ReturnHint("Play/Pause for full screen, hold to close")
                 }
-            } else if (watching.resume() != null && !inPlayer && (watching.lastIsVod || !pipOn)) {
+            } else if (watching.resume() != null && !inPlayer && (watching.lastIsVod || !pipOn || background.pipDismissed)) {
                 // A movie or show was left, or the small window is off: only a reminder how to go back.
                 ReturnHint("Play/Pause to resume ${watching.title().orEmpty()}")
             }

@@ -266,11 +266,32 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     }
     val currentResume by rememberUpdatedState(resume)
     val playKey = LocalPlayKeyHook.current
+    // With the small window up, a press goes full screen when the key comes back up, and holding the key
+    // closes the window instead.
     DisposableEffect(playKey) {
+        var windowAtDown = false
+        var held = false
         playKey?.handler = { event ->
             val go = currentResume
-            if (go != null && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) go()
-            go != null
+            val down = event.action == android.view.KeyEvent.ACTION_DOWN
+            if (go == null) {
+                false
+            } else if (down && event.repeatCount == 0) {
+                windowAtDown = background.pipShown
+                held = false
+                if (!windowAtDown) go()
+                true
+            } else if (down && windowAtDown) {
+                if (!held) {
+                    held = true
+                    background.dismissPip()
+                }
+                true
+            } else {
+                if (!down && windowAtDown && !held) go()
+                windowAtDown = false
+                true
+            }
         }
         onDispose { playKey?.handler = null }
     }
