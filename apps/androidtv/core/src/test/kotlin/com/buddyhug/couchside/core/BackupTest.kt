@@ -5,6 +5,7 @@ import com.buddyhug.couchside.core.backup.BackupData
 import com.buddyhug.couchside.core.backup.BackupException
 import com.buddyhug.couchside.core.backup.BackupServer
 import com.buddyhug.couchside.core.backup.BackupSetting
+import com.buddyhug.couchside.core.backup.ProfileBackup
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -33,6 +34,20 @@ class BackupTest {
         assertThrows(BackupException::class.java) { Backup.open(sealed, "correct horse") }
         assertThrows(BackupException::class.java) { Backup.open("hello".toByteArray(), "correct horse") }
         assertThrows(BackupException::class.java) { Backup.seal(data, "short") }
+    }
+
+    @Test
+    fun `every profile's favorites and shelves go in the backup and come back`() {
+        val withProfiles = data.copy(
+            profiles = mapOf(
+                "p2" to ProfileBackup(
+                    channelEdits = mapOf("one" to "{\"favorites\":[\"7\"]}"),
+                    recent = "[]",
+                    settings = mapOf("couchside_watchlist" to mapOf("items" to BackupSetting("string", listOf("[]")))),
+                ),
+            ),
+        )
+        assertEquals(withProfiles, Backup.open(Backup.seal(withProfiles, "correct horse"), "correct horse"))
     }
 
     private class Answer(val status: Int, val body: ByteArray)

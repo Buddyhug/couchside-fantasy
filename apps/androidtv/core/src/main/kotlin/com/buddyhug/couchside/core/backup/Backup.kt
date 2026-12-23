@@ -26,11 +26,25 @@ data class BackupData(
     val recent: String? = null,
     /** Settings files by name, then settings by key. */
     val settings: Map<String, Map<String, BackupSetting>> = emptyMap(),
+    /**
+     * Every viewer profile but the first, by profile id: their own favorites, Recent, watchlist and
+     * Continue watching. The first profile's are the fields above, where they were before profiles.
+     */
+    val profiles: Map<String, ProfileBackup> = emptyMap(),
 ) {
     companion object {
         const val VERSION = 1
     }
 }
+
+/** One extra viewer profile's own data, kept the way [BackupData] keeps the first one's. */
+@Serializable
+data class ProfileBackup(
+    val channelEdits: Map<String, String> = emptyMap(),
+    val recent: String? = null,
+    /** Their watchlist and Continue watching files, by the name the first profile's go by. */
+    val settings: Map<String, Map<String, BackupSetting>> = emptyMap(),
+)
 
 /** What's wrong with a backup, in words for the person restoring it. */
 class BackupException(message: String) : Exception(message)

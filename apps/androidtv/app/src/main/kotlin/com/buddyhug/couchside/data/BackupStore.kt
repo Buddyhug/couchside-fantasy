@@ -7,7 +7,9 @@ import com.buddyhug.couchside.core.backup.BackupData
 import com.buddyhug.couchside.core.backup.BackupException
 import com.buddyhug.couchside.core.backup.BackupSetting
 import com.buddyhug.couchside.core.channels.ChannelEdits
+import com.buddyhug.couchside.core.backup.ProfileBackup
 import com.buddyhug.couchside.core.channels.RecentChannels
+import com.buddyhug.couchside.core.profile.ViewerProfiles
 import java.io.File
 import java.io.IOException
 
@@ -19,27 +21,49 @@ import java.io.IOException
  * The bridge pairing is left out: its token is this TV's sign-in, so pair again.
  */
 class BackupStore(private val context: Context) {
-    private val editFolder = File(context.noBackupFilesDir, "channel-edits")
-    private val recentFile = File(context.noBackupFilesDir, "recent-channels.json")
+    private val editFolder = editFolder(ViewerProfiles.FIRST_ID)
+    private val recentFile = recentFile(ViewerProfiles.FIRST_ID)
+
+    private fun editFolder(profileId: String) = File(context.noBackupFilesDir, ViewerProfiles.scoped("channel-edits", profileId))
+    private fun recentFile(profileId: String) = File(context.noBackupFilesDir, ViewerProfiles.scoped("recent-channels", profileId) + ".json")
+
+    /** The profiles on this TV now, from the file ProfileLibrary keeps. */
+    private fun profilesHere(): ViewerProfiles? = ViewerProfiles.fromJson(prefs(PROFILES_FILE).getString("book", null))
+
+    private fun readEdits(folder: File): Map<String, String> = folder.listFiles { file -> file.name.endsWith(".json") }.orEmpty().associate {
+        it.name.removeSuffix(".json") to String(AtomicFile(it).readFully(), Charsets.UTF_8)
+    }
+
+    private fun readText(file: File): String? = if (file.exists()) String(AtomicFile(file).readFully(), Charsets.UTF_8) else null
+
+    private fun readPrefs(name: String): Map<String, BackupSetting> =
+        prefs(name).all.mapNotNull { (key, value) -> setting(value)?.let { key to it } }.toMap()
 
     fun read(): BackupData = BackupData(
         sources = SourceStore(context).load(),
-        channelEdits = editFolder.listFiles { file -> file.name.endsWith(".json") }.orEmpty().associate {
-            it.name.removeSuffix(".json") to String(AtomicFile(it).readFully(), Charsets.UTF_8)
-        },
-        recent = if (recentFile.exists()) String(AtomicFile(recentFile).readFully(), Charsets.UTF_8) else null,
-        settings = SETTINGS_FILES.associateWith { name ->
-            prefs(name).all.mapNotNull { (key, value) -> setting(value)?.let { key to it } }.toMap()
+        channelEdits = readEdits(editFolder),
+        recent = readText(recentFile),
+        settings = SETTINGS_FILES.associateWith(::readPrefs),
+        profiles = profilesHere()?.profiles.orEmpty().filter { it.id != ViewerProfiles.FIRST_ID }.associate { profile ->
+            profile.id to ProfileBackup(
+                channelEdits = readEdits(editFolder(profile.id)),
+                recent = readText(recentFile(profile.id)),
+                settings = PROFILE_FILES.associateWith { readPrefs(ViewerProfiles.scoped(it, profile.id)) },
+            )
         },
     )
 
     /** Replaces what the TV keeps with [data], after checking all of it can be read. */
     fun write(data: BackupData) {
         // Source ids name the edit files, so nothing that could name a file elsewhere.
-        if (data.channelEdits.keys.any { !SOURCE_ID.matches(it) }) throw BackupException("This backup can't be read.")
+        val allEdits = listOf(data.channelEdits) + data.profiles.values.map { it.channelEdits }
+        if (allEdits.any { edits -> edits.keys.any { !SOURCE_ID.matches(it) } }) throw BackupException("This backup can't be read.")
+        // Profile ids name files too.
+        if (data.profiles.keys.any { !PROFILE_ID.matches(it) || it == ViewerProfiles.FIRST_ID }) throw BackupException("This backup can't be read.")
         try {
-            data.channelEdits.values.forEach { ChannelEdits.fromStorageBytes(it.toByteArray(Charsets.UTF_8)) }
-            data.recent?.let { RecentChannels.fromStorageBytes(it.toByteArray(Charsets.UTF_8)) }
+            allEdits.forEach { edits -> edits.values.forEach { ChannelEdits.fromStorageBytes(it.toByteArray(Charsets.UTF_8)) } }
+            (listOf(data.recent) + data.profiles.values.map { it.recent }).filterNotNull()
+                .forEach { RecentChannels.fromStorageBytes(it.toByteArray(Charsets.UTF_8)) }
         } catch (e: IOException) {
             throw BackupException("This backup can't be read.")
         } catch (e: IllegalArgumentException) {
@@ -48,17 +72,38 @@ class BackupStore(private val context: Context) {
 
         SourceStore(context).save(data.sources)
 
-        editFolder.listFiles().orEmpty().forEach { it.delete() }
-        editFolder.mkdirs()
-        data.channelEdits.forEach { (id, text) -> writeText(File(editFolder, "$id.json"), text) }
-
-        if (data.recent == null) recentFile.delete() else writeText(recentFile, data.recent!!)
-
-        for (name in SETTINGS_FILES) {
-            val editor = prefs(name).edit().clear()
-            data.settings[name].orEmpty().forEach { (key, setting) -> put(editor, key, setting) }
-            if (!editor.commit()) throw BackupException("The TV couldn't save the settings.")
+        // The extra profiles on this TV now go: the backup's list of profiles replaces theirs.
+        for (profile in profilesHere()?.profiles.orEmpty()) {
+            if (profile.id == ViewerProfiles.FIRST_ID) continue
+            editFolder(profile.id).deleteRecursively()
+            recentFile(profile.id).delete()
+            for (name in PROFILE_FILES) prefs(ViewerProfiles.scoped(name, profile.id)).edit().clear().commit()
         }
+
+        writeProfile(ViewerProfiles.FIRST_ID, data.channelEdits, data.recent)
+        for (name in SETTINGS_FILES) writePrefs(name, data.settings[name].orEmpty())
+        // A backup from before profiles has no profile list: the TV then starts with one, as after an update.
+        if (PROFILES_FILE !in data.settings) prefs(PROFILES_FILE).edit().clear().commit()
+
+        for ((id, profile) in data.profiles) {
+            writeProfile(id, profile.channelEdits, profile.recent)
+            for (name in PROFILE_FILES) writePrefs(ViewerProfiles.scoped(name, id), profile.settings[name].orEmpty())
+        }
+    }
+
+    private fun writeProfile(profileId: String, edits: Map<String, String>, recent: String?) {
+        val folder = editFolder(profileId)
+        folder.listFiles().orEmpty().forEach { it.delete() }
+        folder.mkdirs()
+        edits.forEach { (id, text) -> writeText(File(folder, "$id.json"), text) }
+        val recentFile = recentFile(profileId)
+        if (recent == null) recentFile.delete() else writeText(recentFile, recent)
+    }
+
+    private fun writePrefs(name: String, settings: Map<String, BackupSetting>) {
+        val editor = prefs(name).edit().clear()
+        settings.forEach { (key, setting) -> put(editor, key, setting) }
+        if (!editor.commit()) throw BackupException("The TV couldn't save the settings.")
     }
 
     private fun writeText(target: File, text: String) {
@@ -102,7 +147,13 @@ class BackupStore(private val context: Context) {
     }
 
     private companion object {
-        val SETTINGS_FILES = listOf("couchside_app_prefs", "couchside_watchlist", "couchside_watch_progress")
+        /** Where ProfileLibrary keeps the list of profiles. */
+        const val PROFILES_FILE = "couchside_profiles"
+
+        /** Each profile's own preference files, by the first profile's names (see ViewerProfiles.scoped). */
+        val PROFILE_FILES = listOf("couchside_watchlist", "couchside_watch_progress")
+        val SETTINGS_FILES = listOf("couchside_app_prefs") + PROFILE_FILES + PROFILES_FILE
         val SOURCE_ID = Regex("[A-Za-z0-9-]{1,80}")
+        val PROFILE_ID = Regex("[A-Za-z0-9]{1,20}")
     }
 }
