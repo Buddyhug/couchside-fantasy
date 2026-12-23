@@ -1258,7 +1258,7 @@ fun PlayerScreen(
     }
 
     val density = LocalDensity.current
-    val fantasyColors = if (settings.leagueTheme) FantasyColors.League else FantasyColors.Standard
+    val fantasyColors = FantasyColors.forSettings(settings)
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -1656,7 +1656,7 @@ fun PlayerScreen(
         }
         if (overlay && matchup != null) {
             CompositionLocalProvider(
-                LocalFantasyColors provides if (settings.leagueTheme) FantasyColors.League else FantasyColors.Standard,
+                LocalFantasyColors provides fantasyColors,
                 LocalOverlayUnits provides units,
                 // The theme's 24 sp line height is far too tall for the overlay's small
                 // type, and showed when a line wrapped: space lines by their own size.

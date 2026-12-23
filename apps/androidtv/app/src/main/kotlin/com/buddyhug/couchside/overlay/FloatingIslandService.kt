@@ -203,20 +203,20 @@ class FloatingIslandService : Service() {
         scoreView = score
         metaView = meta
         alertView = alert
-        applyAppearance(settings.leagueTheme, settings.nflTeamTheme, settings.islandSpot)
+        applyAppearance(settings.leagueTheme, settings.nflTeamTheme, settings.islandSpot, settings.islandBackdropAlpha)
     }
 
-    private fun applyAppearance(leagueTheme: Boolean, nflTeamCode: String?, spot: IslandSpot) {
-        val themeKey = "$leagueTheme:${nflTeamCode.orEmpty()}"
+    private fun applyAppearance(leagueTheme: Boolean, nflTeamCode: String?, spot: IslandSpot, backdropAlpha: Float) {
+        val themeKey = "$leagueTheme:${nflTeamCode.orEmpty()}:$backdropAlpha"
         if (themeKey != appliedThemeKey) {
             appliedThemeKey = themeKey
             val team = if (leagueTheme) null else NflTeamThemes.byCode(nflTeamCode)
             backgroundDrawable?.apply {
                 setColor(
                     when {
-                        leagueTheme -> Color.argb(230, 24, 15, 9)
-                        team != null -> (team.surfaceTint.toArgb() and 0x00FFFFFF) or (230 shl 24)
-                        else -> Color.argb(224, 6, 8, 12)
+                        leagueTheme -> Color.argb((230 * backdropAlpha).toInt(), 24, 15, 9)
+                        team != null -> (team.surfaceTint.toArgb() and 0x00FFFFFF) or ((230 * backdropAlpha).toInt() shl 24)
+                        else -> Color.argb((224 * backdropAlpha).toInt(), 6, 8, 12)
                     },
                 )
                 setStroke(
@@ -272,7 +272,7 @@ class FloatingIslandService : Service() {
     private fun render(app: CouchsideApplication, raw: FantasyState) {
         val container = rootView ?: return
         val settings = app.fantasy.settings
-        applyAppearance(settings.leagueTheme, settings.nflTeamTheme, settings.islandSpot)
+        applyAppearance(settings.leagueTheme, settings.nflTeamTheme, settings.islandSpot, settings.islandBackdropAlpha)
         val delaySec = if (settings.spoilerShield) {
             if (settings.delayOverrideSec > 0) settings.delayOverrideSec else SpoilerShield.DEFAULT_IPTV_DELAY_SEC
         } else {

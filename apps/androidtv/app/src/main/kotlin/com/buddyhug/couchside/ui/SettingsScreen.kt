@@ -278,6 +278,9 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
                 if (!next) FloatingIslandService.stop(context)
             }
         }
+        row("island-transparency", "Island Transparency", "How see-through the score pill is, so the game shows through", if (settings.islandTransparency == 0) "Solid" else "${settings.islandTransparency}%") {
+            fantasy.cycleIslandTransparency()
+        }
         row("cycle", "Cycle Live Teams", "Every 10 seconds", onOff(settings.cycleTeams)) {
             fantasy.setCycleTeams(!settings.cycleTeams)
         }

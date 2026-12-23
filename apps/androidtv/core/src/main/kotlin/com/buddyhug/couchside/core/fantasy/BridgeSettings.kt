@@ -23,6 +23,8 @@ data class BridgeSettings(
     val islandSpot: IslandSpot = IslandSpot.TopCenter,
     val islandColumn: IslandColumn = IslandColumn.Left,
     val islandOpen: Boolean = false,
+    /** How see-through the island's background is, in percent: 0 is the usual look, up to [MAX_ISLAND_TRANSPARENCY]. */
+    val islandTransparency: Int = 0,
     /** Auto-follow red-zone alerts (the mockup's A): switches channels when your starter enters the red zone. */
     val autoFollow: Boolean = false,
     /** Cycle teams (HANDOFF 4.10, the mockup's island setting): every 10 seconds, the next followed team that's playing. Off by default. */
@@ -71,7 +73,17 @@ data class BridgeSettings(
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 
+    /** The island's background strength, 1.0 (the usual look) down to 0.4, from [islandTransparency]. */
+    val islandBackdropAlpha: Float get() = 1f - islandTransparency.coerceIn(0, MAX_ISLAND_TRANSPARENCY) / 100f
+
+    /** Next step of the island's transparency setting, wrapping back to solid. */
+    fun nextIslandTransparency(): Int =
+        if (islandTransparency >= MAX_ISLAND_TRANSPARENCY) 0 else islandTransparency.coerceAtLeast(0) + ISLAND_TRANSPARENCY_STEP
+
     companion object {
+        const val MAX_ISLAND_TRANSPARENCY = 60
+        const val ISLAND_TRANSPARENCY_STEP = 20
+
         private val json = Json {
             ignoreUnknownKeys = true
             coerceInputValues = true

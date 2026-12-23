@@ -157,6 +157,14 @@ data class FantasyColors(
     }
 }
 
+/** These colors with the island's background (the pill, score bug and alert card) made [alpha] times as strong. */
+fun FantasyColors.withIslandAlpha(alpha: Float): FantasyColors =
+    if (alpha >= 1f) this else copy(island = island.copy(alpha = island.alpha * alpha))
+
+/** The colors for the settings' look: the league's or the standard, with the island's transparency. */
+fun FantasyColors.Companion.forSettings(settings: com.buddyhug.couchside.core.fantasy.BridgeSettings): FantasyColors =
+    (if (settings.leagueTheme) League else Standard).withIslandAlpha(settings.islandBackdropAlpha)
+
 /** The mockup's units (a 1920-wide screen) on this one. */
 @Immutable
 class OverlayUnits(private val perUnit: Float) {
