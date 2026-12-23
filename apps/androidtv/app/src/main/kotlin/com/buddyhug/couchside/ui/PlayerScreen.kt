@@ -2274,6 +2274,14 @@ private fun FantasyLayer(
         island.toastSpot == ToastSpot.BottomRight
     val toastTopPad = if (side) TOAST_TOP_SIDE else if (topBarVisible) FantasyLayout.ISLAND_TOP_WITH_BAR else FantasyLayout.MARGIN
     val toastBottomPad = if (guideOpen) SCOREBUG_ABOVE_GUIDE else FantasyLayout.MARGIN
+    // The island's pill is about 40 units tall: when the toast lands on its edge and column, it goes just past it so the score stays readable.
+    val toastColumn = when (island.toastSpot) {
+        ToastSpot.TopLeft, ToastSpot.BottomLeft -> 0
+        ToastSpot.TopCenter, ToastSpot.BottomCenter -> 1
+        ToastSpot.TopRight, ToastSpot.BottomRight -> 2
+    }
+    val islandTouchesToast = !side && island.islandSpot.column == toastColumn && island.islandSpot.row == (if (toastIsBottom) 2 else 0)
+    val toastClear = if (islandTouchesToast) 46f else 0f
     AnimatedVisibility(
         activeAlert != null,
         Modifier
@@ -2281,8 +2289,8 @@ private fun FantasyLayer(
             .padding(
                 start = units.dp(FantasyLayout.MARGIN),
                 end = units.dp(FantasyLayout.MARGIN),
-                top = units.dp(if (toastIsBottom) 0f else toastTopPad),
-                bottom = units.dp(if (toastIsBottom) toastBottomPad else 0f),
+                top = units.dp(if (toastIsBottom) 0f else toastTopPad + toastClear),
+                bottom = units.dp(if (toastIsBottom) toastBottomPad + toastClear else 0f),
             ),
         enter = fadeIn() + slideInVertically { if (toastIsBottom) it / 2 else -it / 2 },
         exit = fadeOut() + slideOutVertically { if (toastIsBottom) it / 2 else -it / 2 },

@@ -120,7 +120,7 @@ data class FantasyColors(
     companion object {
         val Standard = FantasyColors(
             backdrop = Color(0xFF1D2029),
-            panel = Color(0xEB262730),
+            panel = Color(0xB4262730),
             line = Color(0x24FFFFFF),
             text = Color(0xFFF5F5F8),
             mute = Color(0xFFB6B8C4),
@@ -139,7 +139,7 @@ data class FantasyColors(
         /** Doo Doo & Chuckles: gold for you, brown for your opponent, on dark chocolate glass. The red zone stays red. */
         val League = FantasyColors(
             backdrop = Color(0xFF120B07),
-            panel = Color(0xDE20150D),
+            panel = Color(0xAA20150D),
             line = Color(0x26FFE2BA),
             text = Color(0xFFFFF6E6),
             mute = Color(0xFFC9AE92),
