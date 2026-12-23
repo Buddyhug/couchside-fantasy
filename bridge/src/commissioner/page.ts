@@ -1,3 +1,4 @@
+import { yahooAttributionFooter } from '../attribution.js';
 /** Self-contained dark frosted-glass web UI for the Commissioner's Room (/commissioner). */
 export function commissionerWebPage(opts: { pinRequired: boolean; enabled?: boolean }): string {
   // Everything here needs the PIN, a paired device or a chat sign-in (routes.ts).
@@ -364,6 +365,7 @@ load();
 loadPolls();
 loadBets();
 </script>
+${yahooAttributionFooter()}
 </body>
 </html>`;
 }

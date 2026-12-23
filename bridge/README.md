@@ -75,7 +75,7 @@ npm ci --ignore-scripts   # the first time, and after pulling changes
 npm run record
 ```
 
-Start it in the morning, or the night before. It waits for the first kickoff, records every change to ESPN's NFL scoreboard (scores, clock, who has the ball, down and distance, red zone) and to Yahoo's fantasy matchups ([below](#yahoo-in-the-recording)), keeps your sources' channel lists and NFL listings ([below](#your-guides-in-the-recording)), and stops by itself after the day's last game. Leave the window open. Ctrl+C stops early, and everything recorded until then is kept.
+Start it in the morning, or the night before. It waits for the first kickoff, records every change to ESPN's NFL scoreboard (scores, clock, who has the ball, down and distance, red zone), keeps your sources' channel lists and NFL listings ([below](#your-guides-in-the-recording)), and stops by itself after the day's last game. Leave the window open. Ctrl+C stops early, and everything recorded until then is kept.
 
 - **How often it checks:** every 5 minutes while kickoff is more than 2 hours away, every minute after that, and every 10 seconds from 20 minutes before kickoff until the games end. Answers that haven't changed aren't kept.
 - **When it stops:** once no game is on and the next kickoff is more than 16 hours away. So a recording started for Saturday games carries on into Sunday, and Sunday's stops after the night game instead of waiting for Monday's.
@@ -83,19 +83,11 @@ Start it in the morning, or the night before. It waits for the first kickoff, re
 - **Laptops:** keep it plugged in with the lid open. Closing the lid puts Windows to sleep anyway, and so can a long night on battery, when Windows decides standby has drained enough. To close the lid while it records, set closing the lid to Do nothing while plugged in (Control Panel > Power Options > Choose what closing the lid does). If the PC sleeps, the recorder notes each stretch it missed when it wakes, and the total at the end.
 - **Where it goes:** `data/recordings/<date>_<time>.jsonl.br`, about 10 MB for a Sunday. `--out FILE` picks another place.
 
-On the server instead: `docker compose run -d --rm --name recorder bridge node dist/cli/record.js`, then `docker logs -f recorder` to watch it. The recording lands in the `bridge-data` volume, under `/data/recordings`, and Yahoo is recorded for the devices paired with that bridge.
+On the server instead: `docker compose run -d --rm --name recorder bridge node dist/cli/record.js`, then `docker logs -f recorder` to watch it. The recording lands in the `bridge-data` volume, under `/data/recordings`.
 
 ### Yahoo in the recording
 
-Once `.env` has the four Yahoo values and a paired device has picked its team, the recorder also reads Yahoo as that device, for each team a device follows. It reads the league's settings (once an hour), the scoreboard (every 25 seconds while a game is on or about to start, every 5 minutes otherwise, since lineups and projections change before kickoff too), and both rosters (when the score moves, or every 2 minutes for bench points). Those are the reads the bridge makes live. It prints each change in the score:
-
-```
- 1:47 PM  Fantasy, week 15: Couch Potatoes 23.4, Taco Tuesday 11.2
-```
-
-If `.env` isn't complete or no device follows a team yet, it says so and leaves Yahoo out. `--no-yahoo` asks for that. If Yahoo signs out every device following a team, recording that team's matchup stops with a note to pair again. The rest of the day is still recorded.
-
-Recordings leave out who the managers are: their names, Yahoo ids and email addresses. Team and league names stay, as their owners wrote them. Recordings in `data/` are never committed, and fixtures made from one have to be scrubbed like any other (test/fixtures/README.md).
+Yahoo isn't recorded. The Yahoo Fantasy API Personal Use agreement says the bridge must not store, cache or index Yahoo Fantasy Information, and a recording is a copy on disk. `npm run record` takes ESPN's scoreboard and the guides only. The bridge keeps no Yahoo league, roster or matchup data on disk: only the sealed OAuth tokens and which league and team a device follows. Within a run it reuses the list of leagues in memory for 10 minutes (`LEAGUES_CACHE_MS`), to stay under Yahoo's rate limits. Recordings made before 23 Dec 2026 may still hold Yahoo answers, and replay still plays them: delete any that hold your league's data.
 
 ### Your guides in the recording
 

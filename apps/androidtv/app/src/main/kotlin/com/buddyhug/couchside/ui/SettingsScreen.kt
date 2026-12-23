@@ -41,6 +41,7 @@ import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.PinLock
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
+import com.buddyhug.couchside.core.fantasy.LegalText
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
@@ -315,6 +316,11 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
             },
             countOrNone(reminders.size),
         ) { fantasy.clearRemindTeams() }
+    }
+
+    // Yahoo's Fantasy API agreement asks for this wherever Yahoo Fantasy data is shown.
+    SettingsSection("About & Legal") {
+        row("yahoo-attribution", LegalText.YAHOO_ATTRIBUTION, LegalText.YAHOO_NOTE) {}
     }
 }
 

@@ -177,6 +177,12 @@ struct MatchupView: View {
                     } else {
                         ContentUnavailableView("Waiting for Matchup", systemImage: "antenna.radiowaves.left.and.right", description: Text("Connected to bridge — live matchup data will appear shortly."))
                     }
+
+                    // Yahoo's Fantasy API agreement asks for this wherever Yahoo Fantasy data is shown.
+                    Text("Fantasy data provided by Yahoo Fantasy")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
                 }
                 .padding()
             }
