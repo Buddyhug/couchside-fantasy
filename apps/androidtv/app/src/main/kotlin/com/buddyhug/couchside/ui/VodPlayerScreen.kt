@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -79,6 +80,8 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     var barAt by remember { mutableStateOf<Int?>(null) }
     var trackMenuOpen by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
+    // Signal check: off each time the player opens.
+    var signalCheck by rememberSaveable { mutableStateOf(false) }
     var insightsOpen by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1.0f) }
     var sleepRemainingSec by remember { mutableStateOf<Int?>(null) }
@@ -261,6 +264,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         if (hasNext) add(BarButton("Next episode", BarIcon.NEXT) { playNextEpisode() })
         add(BarButton("Audio & subtitles", BarIcon.CAPTIONS, wide = true) { trackMenuOpen = true })
         add(BarButton("Picture: ${model.pictureSize.label}", BarIcon.SLIDERS, wide = true) { model.changePictureSize(model.pictureSize.next()) })
+        add(BarButton(if (signalCheck) "Signal check: On" else "Signal check: Off", BarIcon.SLIDERS, wide = true) { signalCheck = !signalCheck })
         add(BarButton("Speed & sleep", BarIcon.SLIDERS, wide = true) { speedMenuOpen = true })
         if (screen.kind != CATCHUP_KIND) add(BarButton("Cast", BarIcon.LIST, wide = true) { insightsOpen = true })
     }
@@ -346,6 +350,8 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )
+
+        if (signalCheck) SignalCheckOverlay(playback, Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 48.dp))
 
         when (val st = playback.state) {
             LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))

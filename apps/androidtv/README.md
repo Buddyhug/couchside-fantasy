@@ -245,6 +245,8 @@ In every channel list (Live TV channels and Recent, a folder's channels, Search)
 
 Xtream channels are asked for as MPEG-TS when the provider allows it, since ExoPlayer plays it directly (Apple's player can't). If the server answers with an HLS playlist instead, the player retries the channel as HLS. When a live stream falls behind its window, ends or drops, it reconnects, at most 3 times a minute. Problems show in plain words and never include the stream's address.
 
+**Signal check.** The live player's menu has "Signal check" (the movie player's bar has a button): a card at the top right with the real picture size and frame rate, the screen's refresh rate, dropped frames, rebuffers, buffer length, the stream's bitrate and the measured connection speed, and a plain verdict: Healthy, Stream starving (the feed or your connection), or Shield struggling to render (frames dropped with a full buffer). Off each time a player opens.
+
 ## Audio and captions
 
 When a channel has more than one sound or any captions, the banner says so ("OK for audio and captions", or just one of them), and OK opens the menu. Each list opens on the track in use: pick another, or press Back to go back to the menu. The remote's menu button opens the same menu, and a remote with a CC button opens the captions straight away.

@@ -43,6 +43,8 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import com.buddyhug.couchside.core.SignalReading
+import com.buddyhug.couchside.core.SignalWindow
 import com.buddyhug.couchside.core.TimeShift
 import com.buddyhug.couchside.core.BufferProfile
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
@@ -68,6 +70,8 @@ data class StreamDiagnostics(
     val audioDecoder: String? = null,
     val droppedFrames: Int = 0,
     val rebuffers: Int = 0,
+    /** The video's declared bitrate in bits per second, when the stream says. */
+    val videoBitrate: Int = Format.NO_VALUE,
 ) {
     /** Compact one-line summary, such as `HLS · 1080p60 H.264 (HW) · 5.1 AC-3 (FFmpeg)`. */
     fun summary(): String? {
@@ -304,6 +308,12 @@ class LivePlayback(
     var captionTracks: List<TrackChoice> by mutableStateOf(emptyList())
         private set
 
+    /** Drops and rebuffers with their times, for the Signal check overlay. */
+    private val signal = SignalWindow()
+
+    /** What the network last measured it could deliver, in bits per second; 0 until known. */
+    private var bandwidthBps = 0L
+
     private var url: String? = null
     private var fallbackUrl: String? = null
     private var usedFallbackUrl = false
@@ -328,6 +338,7 @@ class LivePlayback(
                 Player.STATE_BUFFERING -> {
                     if (hasPlayedCurrentStream) {
                         diagnostics = diagnostics.copy(rebuffers = diagnostics.rebuffers + 1)
+                        signal.recordRebuffer(SystemClock.elapsedRealtime())
                     }
                     Log.i(TAG, "BUFFERING buffered=${player.totalBufferedDuration}ms rebuffers=${diagnostics.rebuffers}")
                     if (state !is State.Failed) state = State.Loading
@@ -408,6 +419,7 @@ class LivePlayback(
                 videoHeight = format.height,
                 frameRate = format.frameRate,
                 videoCodec = videoCodecLabel(format.sampleMimeType),
+                videoBitrate = format.bitrate,
             )
             Log.i(TAG, "Video format=${format.width}x${format.height}@${format.frameRate} mime=${format.sampleMimeType}")
         }
@@ -440,7 +452,17 @@ class LivePlayback(
             elapsedMs: Long,
         ) {
             diagnostics = diagnostics.copy(droppedFrames = diagnostics.droppedFrames + droppedFrames)
+            signal.recordDropped(SystemClock.elapsedRealtime(), droppedFrames)
             Log.w(TAG, "Dropped $droppedFrames video frames in ${elapsedMs}ms (total=${diagnostics.droppedFrames})")
+        }
+
+        override fun onBandwidthEstimate(
+            eventTime: AnalyticsListener.EventTime,
+            totalLoadTimeMs: Int,
+            totalBytesLoaded: Long,
+            bitrateEstimate: Long,
+        ) {
+            bandwidthBps = bitrateEstimate
         }
 
         override fun onAudioUnderrun(
@@ -544,6 +566,7 @@ class LivePlayback(
         measuredDelaySec = null
         val uri = url.toUri()
         val isHls = inferIsHls(uri)
+        signal.reset()
         diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "VOD")
         val item = MediaItem.Builder()
             .setUri(uri)
@@ -644,7 +667,32 @@ class LivePlayback(
         }
     }
 
+    /**
+     * One look for the Signal check overlay. [displayHz] is the screen's refresh rate, which the caller
+     * reads from its display, since it follows the stream when Match Frame Rate is on.
+     */
+    fun signalReading(displayHz: Float): SignalReading {
+        val now = SystemClock.elapsedRealtime()
+        val d = diagnostics
+        return SignalReading(
+            playing = state is State.Playing && player.playbackState == Player.STATE_READY,
+            videoWidth = d.videoWidth.coerceAtLeast(0),
+            videoHeight = d.videoHeight.coerceAtLeast(0),
+            frameRate = if (d.frameRate > 0f) d.frameRate else 0f,
+            displayHz = displayHz,
+            recentDropped = signal.recentDropped(now),
+            recentRebuffers = signal.recentRebuffers(now),
+            totalDropped = d.droppedFrames,
+            totalRebuffers = d.rebuffers,
+            bufferMs = player.totalBufferedDuration,
+            buffering = player.playbackState == Player.STATE_BUFFERING,
+            streamBitrateBps = d.videoBitrate.coerceAtLeast(0).toLong(),
+            bandwidthBps = bandwidthBps,
+        )
+    }
+
     private fun load(targetUrl: String, forceHls: Boolean) {
+        signal.reset()
         state = State.Loading
         timeShift = TimeShift()
         measuredDelaySec = null
