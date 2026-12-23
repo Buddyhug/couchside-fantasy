@@ -1,3 +1,4 @@
+import { yahooAttributionFooter } from '../attribution.js';
 /**
  * Mobile companion web page (`GET /chat`, HANDOFF 4.8 & 4.9): lets leaguemates join
  * Trash Talk from a phone browser without installing an app, and gives the paired TV
@@ -303,6 +304,7 @@ if ($('demoJoin')) {
   };
 }
 </script>
+${yahooAttributionFooter()}
 </body>
 </html>`;
 }

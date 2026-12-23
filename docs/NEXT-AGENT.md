@@ -133,7 +133,8 @@ Closed without merging: #130 (Gemini's Shield Sports tab, branch `feat/sports-pa
 7. **Escape user-written text.** League, team and owner names are user-written: escape them in HTML, and show them as plain text on TVs.
 8. **One module per PR**, with tests that use fixtures in `bridge/test/fixtures/`. Update `docs/bridge-api.md` in the same PR that changes the protocol. When Shield `core` logic that mirrors CouchsideKit changes, change both or note the difference in `apps/androidtv/README.md`.
 9. **The Shield is shared.** Before sending adb keys, check that Couchside is in front (`adb shell dumpsys activity activities | grep mResumedActivity`).
-10. Don't open, merge or push to another thread's PR unless that work is handed to you. Check this table first.
+10. **Yahoo API terms (Personal Use, effective 2026-12-29).** Never store, cache or index Yahoo Fantasy data on disk: no recordings, snapshots, DB tables or fixtures made from Yahoo answers (OAuth tokens and which league/team a device follows are fine; short in-memory reuse for rate limits is fine). Show "Fantasy data provided by Yahoo Fantasy" wherever Yahoo data appears (Shield Settings → About & Legal, iPhone matchup page, bridge web pages' footer via `bridge/src/attribution.ts`). Own leagues only, no sharing or commercial use, no Yahoo data into AI training. `npm run record` no longer records Yahoo.
+11. Don't open, merge or push to another thread's PR unless that work is handed to you. Check this table first.
 
 ## Next tasks, in order
 

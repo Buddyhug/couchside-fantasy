@@ -1,3 +1,4 @@
+import { yahooAttributionFooter } from '../attribution.js';
 /** The pages a phone sees while it pairs a TV: small, plain, and readable on any phone. */
 
 const STYLE = [
@@ -128,7 +129,7 @@ export function page(title: string, lines: readonly string[], codeForm?: { probl
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     `<title>${escapeHtml(title)} · Couchside</title><style>${STYLE}</style></head>` +
-    `<body><main><h1>${escapeHtml(title)}</h1>${paragraphs}${form}${steps.sleeper ? sleeperSection(steps.sleeper) : ''}${steps.espn ? espnSection(steps.espn) : ''}</main></body></html>`
+    `<body><main><h1>${escapeHtml(title)}</h1>${paragraphs}${form}${steps.sleeper ? sleeperSection(steps.sleeper) : ''}${steps.espn ? espnSection(steps.espn) : ''}</main>${yahooAttributionFooter()}</body></html>`
   );
 }
 
