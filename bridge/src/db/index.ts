@@ -256,6 +256,19 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE chat_messages ADD COLUMN game_id TEXT;
     `,
   },
+  {
+    id: 15,
+    name: 'league money rules',
+    sql: `
+      -- A league's money rules (fees, survivor pool weeks, payouts), as JSON. They are the league's
+      -- own rules, not Yahoo's data: scores and transactions are read live and never kept.
+      CREATE TABLE league_rules (
+        league_id  TEXT PRIMARY KEY,
+        rules      TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */
