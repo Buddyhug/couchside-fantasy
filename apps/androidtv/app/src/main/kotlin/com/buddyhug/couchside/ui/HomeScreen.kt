@@ -60,7 +60,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     }
     val fantasyState by fantasy.store.state.collectAsState()
 
-    fun openTopGuide() {
+    fun openTopGuide(fromBar: Boolean = false) {
         val src = model.sources.firstOrNull { it.kind != SourceKind.APP } ?: model.sources.firstOrNull()
         if (src == null) {
             tab = HomeTab.SETTINGS
@@ -69,10 +69,12 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         val firstFolder = model.cachedFolders(src)
             ?.let { EditedChannelList(ChannelList(it), model.edits(src)).shownFolders.firstOrNull() }
         val screen = when {
-            model.edits(src).favorites.isNotEmpty() -> Screen.Guide(src.id, ChannelListContent.Favorites)
-            firstFolder != null -> Screen.Guide(src.id, ChannelListContent.Folder(SourceFolder(firstFolder.id, firstFolder.sourceName)))
-            else -> Screen.Guide(src.id, ChannelListContent.Favorites, startAll = true)
+            model.edits(src).favorites.isNotEmpty() -> Screen.Guide(src.id, ChannelListContent.Favorites, barFirst = fromBar)
+            firstFolder != null -> Screen.Guide(src.id, ChannelListContent.Folder(SourceFolder(firstFolder.id, firstFolder.sourceName)), barFirst = fromBar)
+            else -> Screen.Guide(src.id, ChannelListContent.Favorites, startAll = true, barFirst = fromBar)
         }
+        // Back from the guide lands on the tab that was showing, not on Guide, which would open it again.
+        if (fromBar) focus.moveTo(tab.key)
         navigator.push(screen)
     }
 
@@ -173,7 +175,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             fantasy,
             focus,
             onSearch = { openSearch(navigator, model) },
-            onTab = { if (it == HomeTab.GUIDE) openTopGuide() else tab = it },
+            onTab = { if (it == HomeTab.GUIDE) openTopGuide(fromBar = true) else tab = it },
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }

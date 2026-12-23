@@ -272,7 +272,10 @@ fun GuideScreen(
     }
 
     // The grid takes focus as the guide opens, so the bar starts with nothing remembered.
-    val barFocus = rememberFocusMemory(null)
+    val barFocus = rememberFocusMemory(if (screen.barFirst) HomeTab.GUIDE.key else null)
+    // Opened from the bar: the grid doesn't take focus, so the remote can slide on along the bar.
+    var barFirst by remember { mutableStateOf(screen.barFirst) }
+    LaunchedEffect(drawerOpen) { if (drawerOpen) barFirst = false }
 
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
 
@@ -346,7 +349,7 @@ fun GuideScreen(
                             onPlay(list, index)
                         }
                     },
-                    takeFocus = !drawerOpen,
+                    takeFocus = !drawerOpen && !barFirst,
                     onLeftAtStart = { drawerOpen = true },
                     onUpAtTop = { barFocus.moveTo(HomeTab.GUIDE.key) },
                     onClose = onClose,
