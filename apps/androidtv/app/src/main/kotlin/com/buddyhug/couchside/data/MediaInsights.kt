@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import com.buddyhug.couchside.core.xtream.ShowTag
 import com.buddyhug.couchside.core.xtream.ShowTags
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -255,17 +256,52 @@ object MediaInsights {
 
 
     /** A show's poster tag with when it was looked up, so a title is asked about once in a while, not on every scroll. */
-    private class TaggedShow(val tag: ShowTag?, val at: Long)
+    private class TaggedShow(val tag: ShowTag?, val at: Long, val failed: Boolean = false)
 
     private val tagCache = object : LinkedHashMap<String, TaggedShow>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TaggedShow>?): Boolean = size > 400
     }
 
-    /** TVmaze allows about 20 calls in 10 seconds, so a screen of posters asks two at a time. */
+    /** TVmaze allows about 20 calls in 10 seconds, so a screen of posters asks two at a time... */
     private val tagLimit = Semaphore(2)
+
+    /** ...and no faster than one call every [TAG_GAP_MS] between them, or TVmaze answers 429 and the tags go missing. */
+    private val tagPace = kotlinx.coroutines.sync.Mutex()
+    private var lastTagCallAt = 0L
+    private const val TAG_GAP_MS = 600L
 
     private const val TAG_FRESH_MS = 6L * 60 * 60 * 1000
     private const val TAG_MISS_MS = 30L * 60 * 1000
+
+    /** A call that failed (429, no network): tried again soon, not after half an hour like a show TVmaze doesn't know. */
+    private const val TAG_FAIL_MS = 2L * 60 * 1000
+
+    private suspend fun pacedTagFetch(url: String): Fetched {
+        tagPace.withLock {
+            val wait = lastTagCallAt + TAG_GAP_MS - System.currentTimeMillis()
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            lastTagCallAt = System.currentTimeMillis()
+        }
+        return withContext(Dispatchers.IO) { fetchStatus(url) }
+    }
+
+    /** A body, or why there isn't one: [missing] is TVmaze saying it doesn't know the title (404). */
+    private class Fetched(val body: String?, val missing: Boolean)
+
+    private fun fetchStatus(url: String): Fetched = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", "CouchsideTV/1.0 (AndroidTV)")
+            .header("Accept", "application/json")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            when {
+                resp.isSuccessful -> Fetched(resp.body.string(), missing = false)
+                resp.code == 404 -> Fetched(null, missing = true)
+                else -> Fetched(null, missing = false)
+            }
+        }
+    }.getOrElse { Fetched(null, missing = false) }
 
     /**
      * What's coming for a show: "New season soon", "New episode Friday", "Season finale" or "Final season".
@@ -278,28 +314,37 @@ object MediaInsights {
         val key = clean.lowercase()
         val now = System.currentTimeMillis()
         synchronized(tagCache) { tagCache[key] }?.let { hit ->
-            if (now - hit.at < (if (hit.tag == null) TAG_MISS_MS else TAG_FRESH_MS)) return hit.tag
+            val keep = when {
+                hit.failed -> TAG_FAIL_MS
+                hit.tag == null -> TAG_MISS_MS
+                else -> TAG_FRESH_MS
+            }
+            if (now - hit.at < keep) return hit.tag
         }
         return tagLimit.withPermit {
-            withContext(Dispatchers.IO) {
-                val encoded = URLEncoder.encode(clean, "UTF-8")
-                val body = fetch("https://api.tvmaze.com/singlesearch/shows?q=$encoded&embed%5B%5D=nextepisode&embed%5B%5D=previousepisode")
-                val facts = body?.let(ShowTags::parseShow)
-                val today = LocalDate.now()
-                val tag = if (facts == null) {
-                    null
+            // Another poster of the same show may have asked while this one waited.
+            synchronized(tagCache) { tagCache[key] }?.takeIf { !it.failed && System.currentTimeMillis() - it.at < TAG_MISS_MS }?.let { return@withPermit it.tag }
+            val encoded = URLEncoder.encode(clean, "UTF-8")
+            val show = pacedTagFetch("https://api.tvmaze.com/singlesearch/shows?q=$encoded&embed%5B%5D=nextepisode&embed%5B%5D=previousepisode")
+            val body = show.body
+            val facts = body?.let(ShowTags::parseShow)
+            val today = LocalDate.now()
+            var failed = body == null && !show.missing
+            val tag = if (facts == null) {
+                null
+            } else {
+                val seasons = if (ShowTags.needsSeasons(facts, today)) {
+                    val id = runCatching { json.parseToJsonElement(body).jsonObject.int("id") }.getOrNull()
+                    val answer = id?.let { pacedTagFetch("https://api.tvmaze.com/shows/$it/seasons") }
+                    if (answer != null && answer.body == null) failed = true
+                    answer?.body?.let(ShowTags::parseSeasons).orEmpty()
                 } else {
-                    val seasons = if (ShowTags.needsSeasons(facts, today)) {
-                        val id = runCatching { json.parseToJsonElement(body).jsonObject.int("id") }.getOrNull()
-                        id?.let { fetch("https://api.tvmaze.com/shows/$it/seasons") }?.let(ShowTags::parseSeasons).orEmpty()
-                    } else {
-                        emptyMap()
-                    }
-                    ShowTags.tag(facts, seasons, today)
+                    emptyMap()
                 }
-                synchronized(tagCache) { tagCache[key] = TaggedShow(tag, System.currentTimeMillis()) }
-                tag
+                ShowTags.tag(facts, seasons, today)
             }
+            synchronized(tagCache) { tagCache[key] = TaggedShow(tag, System.currentTimeMillis(), failed) }
+            tag
         }
     }
 
