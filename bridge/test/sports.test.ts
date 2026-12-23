@@ -189,7 +189,7 @@ describe("a game's page", () => {
 
 describe('SPORTS_LEAGUES', () => {
   it('defaults to the NBA, NHL and college football, and takes none or a list', () => {
-    expect(parseSportsLeagues(undefined)).toEqual({ leagues: ['nba', 'nhl', 'ncaaf'] });
+    expect(parseSportsLeagues(undefined)).toEqual({ leagues: ['nba', 'nhl', 'ncaaf', 'epl', 'mls'] });
     expect(parseSportsLeagues('none')).toEqual({ leagues: [] });
     // The NFL is the game feed's, never polled twice.
     expect(parseSportsLeagues(' NBA, epl,nba , nfl')).toEqual({ leagues: ['nba', 'epl'] });
@@ -197,7 +197,7 @@ describe('SPORTS_LEAGUES', () => {
   });
 
   it('is read from .env, and a wrong one is named without its value', () => {
-    expect(loadConfig({}).sportsLeagues).toEqual(['nba', 'nhl', 'ncaaf']);
+    expect(loadConfig({}).sportsLeagues).toEqual(['nba', 'nhl', 'ncaaf', 'epl', 'mls']);
     expect(loadConfig({ SPORTS_LEAGUES: 'mlb,mls' }).sportsLeagues).toEqual(['mlb', 'mls']);
     expect(() => loadConfig({ SPORTS_LEAGUES: 'curling' })).toThrow(/SPORTS_LEAGUES: doesn't know curling/);
   });
