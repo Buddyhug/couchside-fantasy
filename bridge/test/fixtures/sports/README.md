@@ -28,3 +28,5 @@ seen them on real Sundays. The Dec 21 captures confirmed the shapes (every event
 Replace the hand-edited ones with real captures of halftime and a red-zone drive when there are some:
 `npm run record-sports -- --once` on an evening with games on saves each league's
 scoreboard to `DATA_DIR/sports-samples/`.
+
+`football-drives-edited.json` is **hand-made** in the shape of ESPN's game summary (`/apis/site/v2/sports/football/nfl/summary?event=ID`, its `drives.previous` and `drives.current`), from how ESPN's drive objects are known to look. No real capture of it exists yet: the container can't reach ESPN. Replace it with a real one from a game day, and check that `start.text` and `end.text` read like "KC 25" and that `result` is one of TD, FG, PUNT, INT, FUMBLE, DOWNS, MISSED FG, END OF HALF.

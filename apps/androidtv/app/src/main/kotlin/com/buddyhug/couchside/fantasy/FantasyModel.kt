@@ -7,6 +7,7 @@ import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
+import com.buddyhug.couchside.core.sports.SportsDrives
 import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.sports.SportsState
@@ -448,6 +449,21 @@ class FantasyModel(
                 val url = BridgeHttp.endpoint(base, "sports/standings").newBuilder().addQueryParameter("league", league).build()
                 http.newCall(Request.Builder().url(url).build()).execute().use { res ->
                     if (res.isSuccessful) SportsStandings.decode(res.body.string()) else null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /** A football game's drives from the bridge, paired or not. Null when it gave none (before kickoff, an older bridge, a replay). */
+    suspend fun sportsDrives(league: String, game: String): SportsDrives? {
+        val base = bridge ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "sports/drives").newBuilder().addQueryParameter("league", league).addQueryParameter("game", game).build()
+                http.newCall(Request.Builder().url(url).build()).execute().use { res ->
+                    if (res.isSuccessful) SportsDrives.decode(res.body.string()) else null
                 }
             } catch (_: Exception) {
                 null
