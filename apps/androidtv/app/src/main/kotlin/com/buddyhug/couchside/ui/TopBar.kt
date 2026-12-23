@@ -16,9 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,13 +40,9 @@ import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
-import kotlinx.coroutines.delay
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-/** How long the remote rests on a tab before its page shows. */
-internal const val TAB_REST_MS = 300L
 
 /** The tabs along the top. The guide is a screen of its own, with the same bar. */
 enum class HomeTab(val label: String) {
@@ -63,7 +57,7 @@ enum class HomeTab(val label: String) {
     ;
 
     /**
-     * Whether resting the remote on it shows it. The guide is a screen of its own, so it
+     * Whether moving the remote onto it shows it. The guide is a screen of its own, so it
      * waits for OK: sliding past it shouldn't open it.
      */
     val switchesOnRest: Boolean get() = this != GUIDE
@@ -91,14 +85,6 @@ internal fun TopBar(
 ) {
     val fantasyState by fantasy.store.state.collectAsState()
     val requesters = remember { HomeTab.entries.associateWith { FocusRequester() } }
-    // Sliding across the bar shows each page once the remote rests on it, no OK needed.
-    var resting by remember { mutableStateOf<HomeTab?>(null) }
-    LaunchedEffect(resting, selected) {
-        val tab = resting ?: return@LaunchedEffect
-        if (tab == selected || !tab.switchesOnRest) return@LaunchedEffect
-        delay(TAB_REST_MS)
-        onTab(tab)
-    }
     Row(
         modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -128,9 +114,8 @@ internal fun TopBar(
                 val place = Modifier
                     .focusRequester(requesters.getValue(tab))
                     .remembersFocus(focus, tab.key)
-                    .onFocusChanged {
-                        if (it.isFocused) resting = tab else if (resting == tab) resting = null
-                    }
+                    // Sliding across the bar shows each page at once, no OK needed.
+                    .onFocusChanged { if (it.isFocused && tab != selected && tab.switchesOnRest) onTab(tab) }
                 if (tab == HomeTab.SETTINGS) {
                     TabIcon(SETTINGS_ICON, tab == selected, { onTab(tab) }, place)
                 } else {

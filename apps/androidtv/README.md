@@ -234,7 +234,7 @@ Resize, Move the small window and Change channel turn the arrows over to that jo
 In every channel list (Live TV channels and Recent, a folder's channels, Search), a double press on OK adds or removes the channel from Favorites (the first press then waits for the window before it plays).
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
-- **Top bar:** left and right across the tabs show each page once the remote has rested on a tab for about a third of a second, so there's no need to press OK (OK still switches at once). Down goes into the page. Guide waits for OK, and Live TV starts no preview video until focus is in the page.
+- **Top bar:** left and right across the tabs show each page the moment the remote lands on a tab, so there's no need to press OK (OK still works). Down goes into the page. Guide waits for OK, and Live TV starts no preview video until focus is in the page.
 - **Recent:** left and right move along the cards. OK plays a channel, and holding down OK opens its menu.
 - **Guide:** left and right move from program to program, up and down from channel to channel, and up from the first one to the top bar. Left at the start opens the categories. Channel Up/Down page, Rewind/Fast-forward jump an hour. OK plays the channel.
 - **Search:** the keyboard comes up as Search opens. In the results, OK plays a channel or opens a folder, and holding down OK on a channel opens its menu.
