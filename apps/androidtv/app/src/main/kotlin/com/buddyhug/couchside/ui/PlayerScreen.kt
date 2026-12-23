@@ -208,6 +208,8 @@ fun PlayerScreen(
         LivePlayback(context, http, model.trackPreferences, preferSoftwareDecoders = preferSoftwareDecoders, bufferProfile = bufferProfile)
     }
     FrameRateMatch(playback.player, model.frameRateMatching == FrameRateMatching.ALL)
+    // Signal check: off each time the player opens, turned on from the menu.
+    var signalCheck by rememberSaveable { mutableStateOf(false) }
     var sleepMenu by remember { mutableStateOf(false) }
     var replayMenu by remember { mutableStateOf(false) }
     // The menus open, the top one last: Back closes the top one.
@@ -683,6 +685,7 @@ fun PlayerScreen(
             )
         }
         add(MenuAction("Picture size: ${model.pictureSize.label}") { model.changePictureSize(model.pictureSize.next()) })
+        add(MenuAction(if (signalCheck) "Signal check: On (hide)" else "Signal check: Off (show)") { signalCheck = !signalCheck; menus = emptyList() })
         add(
             MenuAction(sleepLabel(model.sleepAt)) {
                 menus = emptyList()
@@ -1733,6 +1736,9 @@ fun PlayerScreen(
             CompositionLocalProvider(LocalFantasyColors provides fantasyColors, LocalOverlayUnits provides units) {
                 AlertToast(sportsToast, Modifier.align(Alignment.TopCenter).padding(top = units.dp(FantasyLayout.MARGIN)))
             }
+        }
+        if (signalCheck && !liveMultiviewOpen) {
+            SignalCheckOverlay(playback, Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 48.dp))
         }
         // Over the banner's lines, or the scorebug's place along the bottom.
         BehindLive(playback, Modifier.align(Alignment.BottomCenter).padding(bottom = if (bannerVisible) 176.dp else if (guideOpen) 134.dp else 72.dp))
