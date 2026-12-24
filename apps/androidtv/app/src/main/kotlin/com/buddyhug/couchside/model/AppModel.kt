@@ -62,7 +62,9 @@ import com.buddyhug.couchside.core.xtream.XtreamFileKind
 import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
+import com.buddyhug.couchside.core.profile.BannerTeam
 import com.buddyhug.couchside.core.profile.CustomPage
+import com.buddyhug.couchside.core.profile.TeamList
 import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.fantasy.TeamGamesAnswer
 import com.buddyhug.couchside.core.vod.AskedTitles
@@ -493,9 +495,20 @@ class AppModel(
     }
 
     /** Where a team's games come from (the bridge); set by the app once it has one. */
-    var teamGamesSource: (suspend (team: String, kind: String) -> TeamGamesAnswer)? = null
+    var teamGamesSource: (suspend (team: String, kind: String, id: String?) -> TeamGamesAnswer)? = null
 
-    suspend fun teamGames(team: String, kind: String): TeamGamesAnswer = teamGamesSource?.invoke(team, kind) ?: TeamGamesAnswer(null, "Schedules are not available yet.")
+    /** Where the teams to pick for banners come from (the bridge): the leagues for null, else that league's teams. */
+    var teamListSource: (suspend (league: String?) -> TeamList?)? = null
+
+    suspend fun teamList(league: String?): TeamList? = teamListSource?.invoke(league)
+
+    /** The games of a banner's team, on a page that follows [club] for Richard Ríos. */
+    suspend fun teamGames(team: BannerTeam, club: String): TeamGamesAnswer =
+        when (team.kind) {
+            BannerTeam.RIOS -> teamGamesSource?.invoke(club, BannerTeam.CLUB, null)
+            BannerTeam.LEAGUE -> teamGamesSource?.invoke(team.id ?: team.name, BannerTeam.LEAGUE, null)
+            else -> teamGamesSource?.invoke(team.name, team.kind, team.id)
+        } ?: TeamGamesAnswer(null, "Schedules are not available yet.")
 
     /** The source that is Spanish through and through, by its folder and category names. Null when none is. */
     private var spanishFoundId: String? by mutableStateOf(null)
@@ -606,6 +619,11 @@ class AppModel(
 
     fun renamePage(slot: Int, title: String) {
         keepProfiles(profiles.renamingPage(profiles.activeId, slot, title))
+    }
+
+    /** Puts a team on a page's banners, or takes it off. */
+    fun toggleBanner(slot: Int, team: BannerTeam) {
+        keepProfiles(profiles.togglingBanner(profiles.activeId, slot, team))
     }
 
     fun setPageClub(slot: Int, club: String) {

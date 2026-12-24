@@ -143,6 +143,12 @@ sealed interface Screen {
     /** Which sources a profile shows. */
     data class ProfileSources(val profileId: String) : Screen
 
+    /** The teams on the banners of the page in [slot]. */
+    data class BannerTeams(val slot: Int) : Screen
+
+    /** A league's teams, to put on those banners. */
+    data class PickTeam(val slot: Int, val league: String, val name: String) : Screen
+
     /** The page for saving and restoring a backup. */
     data object Backup : Screen
 
@@ -269,7 +275,8 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
         model.askSource = { text -> fantasy.askTitles(text) }
         model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
-        model.teamGamesSource = { team, kind -> fantasy.teamGames(team, kind) }
+        model.teamGamesSource = { team, kind, id -> fantasy.teamGames(team, kind, id) }
+        model.teamListSource = { league -> fantasy.teamList(league) }
     }
     LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }
     val background = rememberBackgroundPlayer(model, http)
@@ -492,6 +499,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
         Screen.Profiles -> ProfilesScreen(model, navigator, onDone = { navigator.pop() })
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
+        is Screen.BannerTeams -> BannerTeamsScreen(screen.slot, model, navigator)
+        is Screen.PickTeam -> PickTeamScreen(screen, model)
         is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })

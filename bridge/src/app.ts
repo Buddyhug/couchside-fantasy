@@ -55,7 +55,8 @@ import { VERSION } from './version.js';
 import type { SportsBoard } from './sports/board.js';
 import { isSportsLeague, SPORTS_LEAGUES } from './sports/leagues.js';
 import { type SportsDays, sportsDayOf } from './sports/days.js';
-import type { TeamGamesBook, TeamKind } from './sports/teamgames.js';
+import { isTeamLeague, type TeamGamesBook, type TeamKind } from './sports/teamgames.js';
+import { isPickable, PICKABLE, type TeamLists } from './sports/teamlists.js';
 import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
 import { askProblem, type AskTitles } from './vod/ask.js';
@@ -142,6 +143,8 @@ export type AppDeps = {
   sportsDays?: SportsDays;
   /** A team's next games, for the Colombia page's banners. None, as in a replay: GET /sports/team answers 404. */
   teamGames?: TeamGamesBook;
+  /** The teams those banners can follow. None in a replay: GET /sports/teams answers 404. */
+  teamLists?: TeamLists;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -180,6 +183,7 @@ export async function buildBridge({
   scores,
   sportsDays,
   teamGames,
+  teamLists,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -569,14 +573,32 @@ export async function buildBridge({
     if (!teamGames) return reply.code(404).send({ error: 'not_found', message: "This bridge doesn't read team schedules. A replay never does." });
     const query = (req.query ?? {}) as Record<string, unknown>;
     const team = typeof query.team === 'string' ? query.team.trim() : '';
-    const kind: TeamKind | null = query.kind === 'national' ? 'national' : query.kind === 'club' ? 'club' : null;
-    if (!kind || team.length < 3 || team.length > 60) return reply.code(400).send({ error: 'bad_request', message: 'kind must be national or club, and team 3 to 60 characters.' });
+    const kind: TeamKind | null = query.kind === 'national' || query.kind === 'club' || query.kind === 'league' ? query.kind : null;
+    const id = query.id;
+    if (!kind || team.length < 3 || team.length > 60) return reply.code(400).send({ error: 'bad_request', message: 'kind must be national, club or league, and team 3 to 60 characters.' });
+    if (kind === 'league' && !isTeamLeague(team)) return reply.code(400).send({ error: 'bad_request', message: 'That league has no schedule here.' });
+    if (id !== undefined && (typeof id !== 'string' || !/^\d{1,9}$/.test(id))) return reply.code(400).send({ error: 'bad_request', message: 'id must be a number.' });
     try {
-      const answer = await teamGames.read(team, kind);
+      const answer = await teamGames.read(team, kind, id);
       return await reply.send(paired ? answer : { ...answer, matches: [] });
     } catch (err) {
       req.log.warn({ team, err: String(err) }, "a team's games couldn't be read");
       return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving that team's games right now. Try again in a minute." });
+    }
+  });
+
+  // The teams a TV can put on a page's banners: the competitions to pick from, and one's teams when asked for.
+  app.get('/sports/teams', async (req, reply) => {
+    if (!teamLists) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no team lists. A replay never does.' });
+    const leagues = Object.entries(PICKABLE).map(([id, name]) => ({ id, name }));
+    const league = (req.query as Record<string, unknown> | undefined)?.league;
+    if (league === undefined) return reply.send({ leagues, teams: [] });
+    if (typeof league !== 'string' || !isPickable(league)) return reply.code(400).send({ error: 'bad_request', message: 'league must be one of the listed ones.' });
+    try {
+      return await reply.send({ leagues, league, teams: await teamLists.read(league) });
+    } catch (err) {
+      req.log.warn({ league, err: String(err) }, "a league's teams couldn't be read");
+      return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving that league's teams right now. Try again in a minute." });
     }
   });
 

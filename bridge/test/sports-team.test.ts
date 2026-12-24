@@ -61,6 +61,23 @@ describe('team games', () => {
     expect(hasTeam(game('México', 'Perú'), 'Peru', 'national')).toBe(true);
   });
 
+  it('goes by the id when there is one, and a league has all its games', async () => {
+    const game = (home: string, id: string) => ({ home: { id, displayName: home, name: home }, away: { id: '1', displayName: 'Junior', name: 'Junior' } }) as unknown as SportsGame;
+    expect(hasTeam(game('Atlético Nacional', '5264'), 'Nacional', 'club', '5264')).toBe(true);
+    expect(hasTeam(game('CD Nacional', '99'), 'Nacional', 'club', '5264')).toBe(false);
+    const calls: string[] = [];
+    const book = new TeamGamesBook({
+      now: () => NOW,
+      fetch: (async (url: string) => {
+        calls.push(url);
+        return Response.json({ events: url.includes('dates=202603') ? [event('1', 'Millonarios', 'Junior', '2026-03-22T01:30:00Z', 'pre')] : [] });
+      }) as unknown as typeof fetch,
+    });
+    const answer = await book.read('col.1', 'league');
+    expect(answer.games.map((g) => [g.id, g.note])).toEqual([['col.1:1', 'Liga BetPlay']]);
+    expect(calls.every((c) => c.includes('/soccer/col.1/'))).toBe(true);
+  });
+
   it('reads each month once for every team asked for, and again after 15 minutes', async () => {
     const calls: string[] = [];
     let now = NOW;
