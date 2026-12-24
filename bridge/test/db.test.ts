@@ -46,7 +46,7 @@ describe('openDb', () => {
   it("makes the bridge's tables", () => {
     const db = track(openDb(newDataDir()));
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all();
-    expect(tables).toEqual(['apns_tokens', 'channel_overrides', 'chat_messages', 'chat_reactions', 'cloud_backups', 'commissioner_polls', 'commissioner_posts', 'commissioner_votes', 'device_settings', 'device_teams', 'devices', 'espn_cookies', 'espn_leagues', 'league_rules', 'pairings', 'schema_migrations', 'side_bets', 'sleeper_accounts', 'yahoo_tokens']);
+    expect(tables).toEqual(['apns_tokens', 'channel_overrides', 'chat_messages', 'chat_reactions', 'cloud_backups', 'commissioner_polls', 'commissioner_posts', 'commissioner_votes', 'device_settings', 'device_teams', 'devices', 'espn_cookies', 'espn_leagues', 'league_rules', 'pairings', 'schema_migrations', 'side_bets', 'sleeper_accounts', 'spotify_tokens', 'yahoo_tokens']);
     expect(db.prepare('SELECT id FROM schema_migrations').pluck().all()).toEqual(MIGRATIONS.map((m) => m.id));
   });
 

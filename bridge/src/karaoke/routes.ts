@@ -44,6 +44,8 @@ export function registerKaraokeRoutes(
     stems?: StemMaker;
     /** Karaoke videos on YouTube. None, or no key: no YouTube search. */
     youtube?: YouTubeKaraoke;
+    /** Spotify playlists can be picked from (spotify.ts). */
+    spotify?: boolean;
   },
 ): KaraokeRooms {
   const now = opts.now ?? Date.now;
@@ -131,7 +133,7 @@ export function registerKaraokeRoutes(
 
   const songsAnswer = async (q: unknown) => {
     const songs = opts.library ? await opts.library.search(typeof q === 'string' ? q.slice(0, 100) : '') : [];
-    return { songs: songs.map(summary), folder: opts.library?.dir ?? null, problem: opts.library?.problem ?? (opts.library ? null : 'No songs folder is set.'), youtube: opts.youtube?.on ?? false };
+    return { songs: songs.map(summary), folder: opts.library?.dir ?? null, problem: opts.library?.problem ?? (opts.library ? null : 'No songs folder is set.'), youtube: opts.youtube?.on ?? false, spotify: opts.spotify ?? false };
   };
 
   /** The library song [id] for a paired TV, or null after answering. */

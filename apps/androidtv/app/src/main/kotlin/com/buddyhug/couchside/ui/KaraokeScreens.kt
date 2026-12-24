@@ -164,8 +164,9 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
             )
             if (query.isNotBlank() && list?.youtube == true) ActionButton(if (searching) "Searching YouTube…" else "Find on YouTube", onClick = { findVideos() })
             if (query.isNotBlank()) ActionButton("Show all", onClick = { query = "" })
-            // The folder's own buttons wait while a search is on: six don't fit the row.
+            // The folder's own buttons wait while a search is on: they don't all fit the row.
             if (query.isBlank()) {
+                if (list?.spotify == true) ActionButton("From Spotify", onClick = { navigator.push(Screen.KaraokeSpotify { query = it }) })
                 ActionButton("Read the folder again", onClick = {
                     query = ""
                     attempt++

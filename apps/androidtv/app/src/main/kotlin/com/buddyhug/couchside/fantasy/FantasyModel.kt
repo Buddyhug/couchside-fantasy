@@ -20,6 +20,12 @@ import com.buddyhug.couchside.core.karaoke.KaraokeSongList
 import com.buddyhug.couchside.core.karaoke.KaraokeVideo
 import com.buddyhug.couchside.core.karaoke.KaraokeVideoList
 import com.buddyhug.couchside.core.karaoke.KaraokeVocals
+import com.buddyhug.couchside.core.karaoke.SpotifyLink
+import com.buddyhug.couchside.core.karaoke.SpotifyPlaylist
+import com.buddyhug.couchside.core.karaoke.SpotifyPlaylists
+import com.buddyhug.couchside.core.karaoke.SpotifySong
+import com.buddyhug.couchside.core.karaoke.SpotifySongs
+import com.buddyhug.couchside.core.karaoke.SpotifyStatus
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
@@ -493,6 +499,21 @@ class FantasyModel(
     /** Reads the songs folder again now, for files just added. */
     suspend fun karaokeRescan(): KaraokeSongList =
         call("karaoke/songs/rescan", "POST") { KaraokeSongList.decode(it) ?: throw IllegalArgumentException("not a song list") }
+
+    /** Whether this TV is signed in to Spotify, for song names from playlists. */
+    suspend fun spotifyStatus(): SpotifyStatus = call("karaoke/spotify") { SpotifyStatus.decode(it) ?: throw IllegalArgumentException("not a status") }
+
+    /** A link that signs this TV in to Spotify from a phone, good for ten minutes. */
+    suspend fun spotifyConnect(): String = call("karaoke/spotify/connect", "POST") { SpotifyLink.decode(it)?.url ?: throw IllegalArgumentException("not a link") }
+
+    /** Forgets this TV's Spotify sign-in on the bridge. */
+    suspend fun spotifyDisconnect(): SpotifyStatus = call("karaoke/spotify", "DELETE") { SpotifyStatus.decode(it) ?: throw IllegalArgumentException("not a status") }
+
+    suspend fun spotifyPlaylists(): List<SpotifyPlaylist> =
+        call("karaoke/spotify/playlists") { SpotifyPlaylists.decode(it)?.playlists ?: throw IllegalArgumentException("not playlists") }
+
+    suspend fun spotifySongs(playlistId: String): List<SpotifySong> =
+        call("karaoke/spotify/playlists/$playlistId") { SpotifySongs.decode(it)?.songs ?: throw IllegalArgumentException("not songs") }
 
     /** Karaoke videos on YouTube for [query]. The bridge's key allows 100 searches a day, so ask only when told to. */
     suspend fun karaokeVideos(query: String): List<KaraokeVideo> =

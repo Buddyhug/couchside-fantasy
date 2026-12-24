@@ -155,6 +155,12 @@ sealed interface Screen {
         val query: MutableState<String> = mutableStateOf("")
     }
 
+    /** The owner's Spotify playlists, to take a song's name from. [onPick] gets what to search for. */
+    class KaraokeSpotify(val onPick: (String) -> Unit) : Screen
+
+    /** One playlist's songs. [onPick] gets what to search for. */
+    class KaraokeSpotifySongs(val id: String, val name: String, val onPick: (String) -> Unit) : Screen
+
     /** A songs-folder song playing full screen with its timed words. */
     class KaraokeStage(val songId: String, val title: String, val artist: String, val singerName: String) : Screen
 
@@ -491,6 +497,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.KaraokeSongs -> KaraokeSongsScreen(screen, fantasy, model.profiles.active.name, navigator)
         is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
+        is Screen.KaraokeSpotify -> SpotifyPlaylistsScreen(screen, fantasy, navigator)
+        is Screen.KaraokeSpotifySongs -> SpotifySongsScreen(screen, fantasy, navigator)
         is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, fantasy, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.Posters -> PostersScreen(screen, navigator)

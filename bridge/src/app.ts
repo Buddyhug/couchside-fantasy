@@ -20,6 +20,7 @@ import { registerKaraokeRoutes } from './karaoke/routes.js';
 import { SongLibrary } from './karaoke/library.js';
 import { LrclibLyrics } from './karaoke/lyrics.js';
 import { demucs, StemMaker } from './karaoke/stems.js';
+import { registerSpotifyRoutes, SpotifyPlaylists } from './karaoke/spotify.js';
 import { YouTubeKaraoke } from './karaoke/youtube.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
@@ -87,6 +88,7 @@ export type AppDeps = {
         | 'karaokeSongsDir'
         | 'karaokeDemucsPython'
         | 'youtubeApiKey'
+        | 'spotifyClientId'
       >
     >;
   db: Db;
@@ -675,6 +677,7 @@ export async function buildBridge({
   const songs = new SongLibrary(config.karaokeSongsDir, now);
   const stems = new StemMaker(songs, config.karaokeDemucsPython ? demucs(config.karaokeDemucsPython) : null, (m) => app.log.warn(m));
   app.addHook('onClose', () => stems.stop());
+  const spotify = new SpotifyPlaylists({ db, key: config.tokenEncryptionKey, clientId: config.spotifyClientId, publicUrl: config.publicUrl, now });
   registerKaraokeRoutes(app, {
     authenticate: authenticateDevice,
     guestBaseUrl: config.karaokeGuestUrl ?? config.publicUrl,
@@ -683,7 +686,9 @@ export async function buildBridge({
     stems,
     lyrics: new LrclibLyrics(fetch, now),
     youtube: new YouTubeKaraoke(config.youtubeApiKey, fetch, now),
+    spotify: spotify.on,
   });
+  registerSpotifyRoutes(app, { authenticate: authenticateDevice, spotify });
 
   if (groupme) {
     app.post('/webhooks/groupme', async (req, reply) => {
