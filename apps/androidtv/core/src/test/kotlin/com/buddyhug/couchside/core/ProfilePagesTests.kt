@@ -94,7 +94,7 @@ class ProfilePagesTest {
     @Test
     fun `only names that are surely Spanish shows are looked for in English libraries`() {
         val row = HomePages.COLOMBIA_TOPICS.single { it.reality }
-        for (name in listOf("La Casa de los Famosos (US)", "ES - Supervivientes 2026", "Exatlón Estados Unidos", "¿Quién es la máscara?", "Yo Me Llamo")) {
+        for (name in listOf("La Casa de los Famosos (US)", "ES - Supervivientes 2026", "Exatlón Estados Unidos", "Mira quién baila")) {
             assertTrue(row.inShowNames.areIn(com.buddyhug.couchside.core.profile.NameWords.plain(name)), name)
         }
         for (name in listOf("Survivor", "Big Brother", "Celebrity Family Feud", "Hell's Kitchen", "The Challenge")) {

@@ -106,6 +106,7 @@ internal fun HomePage(
         watching.forEach { add(watchingKey(it)) }
         recent.rows.forEach { add(it.key) }
         saved.forEach { add(savedKey(it.first)) }
+        add(seeAllKey(WATCHLIST))
         addAll(listOf(START_LIVE, START_MOVIES, START_FANTASY))
     }
     FocusFallback(focus, keys, tabKey, settled = recent.settled && spotlight != null)
@@ -152,7 +153,13 @@ internal fun HomePage(
         }
         if (saved.isNotEmpty()) {
             item("watchlist") {
-                TileShelf("My watchlist", saved, { savedKey(it.first) }, focus) { (_, poster), modifier ->
+                TileShelf(
+                    "My watchlist",
+                    saved,
+                    { savedKey(it.first) },
+                    focus,
+                    end = seeAll(saved.size, seeAllKey(WATCHLIST), focus) { navigator.push(Screen.Posters("My watchlist", saved.map { it.second })) },
+                ) { (_, poster), modifier ->
                     PosterTile(poster.title, poster.imageUrl, modifier, tagTitle = poster.tagTitle) { navigator.push(poster.screen) }
                 }
             }

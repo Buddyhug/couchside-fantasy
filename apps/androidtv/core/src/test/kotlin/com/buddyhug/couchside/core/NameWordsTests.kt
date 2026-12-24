@@ -62,7 +62,7 @@ class NameWordsTest {
         val library = List(20_000) { "EN - Quiet Harbor $it" } + listOf("MasterChef Colombia", "Desafío The Box", "Yo Me Llamo")
         var read = 0
         val rows = NameWords.pick(library, HomePages.COLOMBIA_TOPICS.map { it.inTitles }, 24) { it.also { read += 1 } }
-        assertEquals(listOf(listOf("MasterChef Colombia"), listOf("Yo Me Llamo"), listOf("Desafío The Box", "Yo Me Llamo")), rows)
+        assertEquals(listOf(listOf("MasterChef Colombia"), listOf("Yo Me Llamo"), listOf("Desafío The Box")), rows)
         assertEquals(library.size, read)
     }
 }

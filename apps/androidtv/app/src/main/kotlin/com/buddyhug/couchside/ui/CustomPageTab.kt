@@ -89,7 +89,13 @@ internal fun CustomPageTab(
         for (row in hot + topics) {
             if (row.posters.isNotEmpty()) {
                 item(row.key) {
-                    TileShelf(row.title, row.posters, { rowPosterKey(row, it) }, focus) { item, modifier ->
+                    TileShelf(
+                        row.title,
+                        row.shown,
+                        { rowPosterKey(row, it) },
+                        focus,
+                        end = seeAll(row.posters.size, seeAllKey(row.key), focus) { navigator.push(Screen.Posters(row.title, row.posters)) },
+                    ) { item, modifier ->
                         PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                     }
                 }
@@ -132,15 +138,7 @@ internal fun CustomPageTab(
                     shelf.posters,
                     { posterKey(shelf.key, it) },
                     focus,
-                    end = if (shelf.size == shelf.posters.size) {
-                        null
-                    } else {
-                        {
-                            SeeAllTile(shelf.size, Modifier.remembersFocus(focus, seeAllKey(shelf.key))) {
-                                navigator.push(Screen.Browse(source.id, shelf.kind, shelf.category.id))
-                            }
-                        }
-                    },
+                    end = seeAll(shelf.size, seeAllKey(shelf.key), focus) { navigator.push(Screen.Browse(source.id, shelf.kind, shelf.category.id)) },
                 ) { item, modifier ->
                     PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                 }
@@ -166,7 +164,8 @@ private fun rememberTopics(content: PageContent, focus: FocusMemory): List<PageR
 /** What the remote can be on in [rows]. */
 private fun rowKeys(rows: List<PageRow>): Set<String> = buildSet {
     for (row in rows) {
-        row.posters.forEach { add(rowPosterKey(row, it)) }
+        row.shown.forEach { add(rowPosterKey(row, it)) }
+        add(seeAllKey(row.key))
         row.channels.forEach { add(rowChannelKey(row, it)) }
     }
 }
