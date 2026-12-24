@@ -102,6 +102,16 @@ describe('POST /pair', () => {
     expect((await app.inject({ method: 'GET', url: '/pair/ABCDEFGH' })).statusCode).toBe(503);
   });
 
+  it('starts no pairing while PAIRING_LOCKED is on, and says how to unlock', async () => {
+    const db = memoryDb();
+    app = await buildApp({ config: { ...PAIRING_CONFIG, pairingLocked: true }, db });
+    const res = await app.inject({ method: 'POST', url: '/pair' });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toMatchObject({ error: 'pairing_locked' });
+    expect(res.json<{ message: string }>().message).toContain('PAIRING_LOCKED=false');
+    expect(db.prepare('SELECT COUNT(*) FROM pairings').pluck().get()).toBe(0);
+  });
+
   it('gives the TV a code, a link for the QR code, an expiry and a pairing token', async () => {
     const clock = testClock();
     const { db } = await bridge([], { now: clock.now });

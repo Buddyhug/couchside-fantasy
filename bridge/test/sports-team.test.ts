@@ -55,6 +55,25 @@ describe('team games', () => {
     expect(hasTeam(game('Colombia U20', 'Peru U20'), 'Colombia', 'national')).toBe(false);
     expect(hasTeam(game('SL Benfica', 'Porto'), 'Benfica', 'club')).toBe(true);
     expect(hasTeam(game('Colombia', 'Chile'), 'Co', 'club')).toBe(false);
+    // However the club was typed on the TV.
+    expect(hasTeam(game('Atlético Nacional', 'Millonarios'), 'Atletico Nacional', 'club')).toBe(true);
+    expect(hasTeam(game('Atletico Nacional', 'Millonarios'), 'Atlético Nacional', 'club')).toBe(true);
+    expect(hasTeam(game('México', 'Perú'), 'Peru', 'national')).toBe(true);
+  });
+
+  it('reads each month once for every team asked for, and again after 15 minutes', async () => {
+    const calls: string[] = [];
+    let now = NOW;
+    const book = new TeamGamesBook({ fetch: fake(calls), now: () => now });
+    await book.read('Benfica', 'club');
+    const n = calls.length;
+    expect(n).toBeGreaterThan(0);
+    // Whatever names come in, ESPN hears nothing more.
+    for (const team of ['Porto', 'Sporting', 'Real Madrid', 'made up fc']) await book.read(team, 'club');
+    expect(calls).toHaveLength(n);
+    now += 16 * 60_000;
+    await book.read('Porto', 'club');
+    expect(calls).toHaveLength(2 * n);
   });
 
   it('lists what is on now and next, the latest finished game, skips a competition ESPN refuses, and keeps it', async () => {

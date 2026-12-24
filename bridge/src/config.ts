@@ -128,6 +128,8 @@ export const envSchema = z.object({
   COMMISSIONER_PIN: z.string().optional(),
   // Optional Admin Dashboard token for Cloud Management (/admin)
   ADMIN_TOKEN: z.string().optional(),
+  // true once your own TVs and phones are paired: no new device can pair until it's false again
+  PAIRING_LOCKED: z.enum(['true', 'false'], { message: 'must be true or false' }).optional(),
 });
 
 export type Config = {
@@ -190,6 +192,8 @@ export type Config = {
   };
   commissionerPin: string | undefined;
   adminToken: string | undefined;
+  /** PAIRING_LOCKED: no new device can pair. */
+  pairingLocked: boolean;
 };
 
 export class ConfigError extends Error {
@@ -268,5 +272,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     commissionerPin: e.COMMISSIONER_PIN,
     adminToken: e.ADMIN_TOKEN,
+    pairingLocked: e.PAIRING_LOCKED === 'true',
   };
 }

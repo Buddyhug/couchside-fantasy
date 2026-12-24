@@ -16,6 +16,13 @@ describe('loadConfig', () => {
     expect(config.apns.env).toBe('development');
   });
 
+  it('locks pairing only when PAIRING_LOCKED says true', () => {
+    expect(loadConfig({}).pairingLocked).toBe(false);
+    expect(loadConfig({ PAIRING_LOCKED: 'false' }).pairingLocked).toBe(false);
+    expect(loadConfig({ PAIRING_LOCKED: 'true' }).pairingLocked).toBe(true);
+    expect(() => loadConfig({ PAIRING_LOCKED: 'yes' })).toThrow('PAIRING_LOCKED: must be true or false');
+  });
+
   it('treats empty values as unset', () => {
     const config = loadConfig({ PORT: '', YAHOO_CLIENT_ID: '', PUBLIC_URL: '   ' });
     expect(config.port).toBe(8787);
