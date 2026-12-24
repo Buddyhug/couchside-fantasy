@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made up for the bridge's tests. -->
+<tv generator-info-name="Made up for the bridge's tests: end tags too many and too few, around Sunday 20 December 2026">
+  <channel id="a.example"><display-name>Channel A</display-name></b></channel>
+  <channel id="b.example"><display-name>Channel B</display-name>
+  <channel id="c.example"><display-name>Channel C</display-name></channel>
+
+  <!-- End tags that nothing opened. -->
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><title>Friday Football</title></programme>
+  <programme start="20261220180000 +0000" stop="20261220190000 +0000" channel="a.example"><title>A stray end tag</title><desc>The coach said </b> no more.</desc><category>Football</category></programme>
+  <programme start="20261220190000 +0000" stop="20261220200000 +0000" channel="a.example"><title>After a stray end tag</title><desc>All of it.</desc></programme>
+  <programme start="20261225180000 +0000" stop="20261225190000 +0000" channel="a.example"><title>Christmas Football</title></programme>
+  <programme start="20261220200000 +0000" stop="20261220210000 +0000" channel="a.example"><title>Ended twice</title></programme></programme>
+  <programme start="20261220210000 +0000" stop="20261220220000 +0000" channel="a.example"><title>After one that ended twice</title></programme>
+
+  <!-- End tags that are missing. -->
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="b.example"><title>Friday Football</title></programme>
+  <programme start="20261220180000 +0000" stop="20261220190000 +0000" channel="b.example"><title>Never ended</title>
+  <programme start="20261220190000 +0000" stop="20261220200000 +0000" channel="b.example"><title>After one that never ended</title><desc>All of it.</desc></programme>
+  <programme start="20261220200000 +0000" stop="20261220210000 +0000" channel="b.example"><desc>No title, and never ended</desc>
+  <programme start="20261225180000 +0000" stop="20261225190000 +0000" channel="b.example"><title>Christmas Football</title></programme>
+  <programme start="20261220210000 +0000" stop="20261220220000 +0000" channel="b.example"><title>Inside, never ended</title><credits><actor>A. Quarterback</programme>
+  <programme start="20261220220000 +0000" stop="20261220230000 +0000" channel="b.example"><title>Before a channel, and never ended</title>
+  <channel id="d.example"><display-name>Channel D</display-name></channel>
+</tv>
+<!-- Another guide in the same file. -->
+<tv>
+  <channel id="e.example"><display-name>Channel E</display-name></channel>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="e.example"><title>Friday Football</title></programme>
+  <programme start="20261220180000 +0000" stop="20261220190000 +0000" channel="d.example"><title>In the other guide</title></programme>
+  <programme start="20261220190000 +0000" stop="20261220200000 +0000" channel="e.example"><title>In the other guide too</title></programme>
+</tv>
