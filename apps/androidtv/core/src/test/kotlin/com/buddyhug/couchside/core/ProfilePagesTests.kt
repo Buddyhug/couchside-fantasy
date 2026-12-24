@@ -67,6 +67,20 @@ class ProfilePagesTest {
     }
 
     @Test
+    fun `the Colombia page picks cooking, singing, competition and national team rows by name`() {
+        val topics = book.addingColombia(wife).find(wife)!!.pages.single().topics.associateBy { it.title }
+        assertTrue(topics.getValue("Cooking shows").matchesTitle("MasterChef Colombia S03E01"))
+        assertTrue(topics.getValue("Cooking shows").matchesTitle("Top Chef VIP"))
+        assertFalse(topics.getValue("Cooking shows").matchesTitle("Chefs Table of Death"))
+        assertTrue(topics.getValue("Singing and talent shows").matchesTitle("La Voz Kids"))
+        assertTrue(topics.getValue("Competition and celebrity shows").matchesTitle("Desafío The Box"))
+        val team = topics.getValue("Seleccion Colombia and football")
+        assertTrue(team.matchesChannel("CO| WIN SPORTS+ HD"))
+        assertTrue(team.matchesTitle("Richard Ríos: el camino"))
+        assertTrue(book.addingPage(wife, "Mine", listOf("anime")).find(wife)!!.pages.single().topics.isEmpty())
+    }
+
+    @Test
     fun `profiles saved before pages still read`() {
         val old = """{"profiles":[{"id":"main","name":"Me","color":0}],"activeId":"main"}"""
         val read = ViewerProfiles.fromJson(old)!!

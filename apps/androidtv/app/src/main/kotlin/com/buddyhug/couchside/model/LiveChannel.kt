@@ -101,6 +101,9 @@ class LoadedChannels(
     /** A folder's channels as the source gives them, in its order. */
     fun channels(folderId: String): List<LiveChannel> = list.channels(folderId).mapNotNull { channels[it.id] }
 
+    /** Every channel the list shows, folder by folder, as the source gives them. */
+    fun all(): List<LiveChannel> = list.folders.flatMap { channels(it.id) }
+
     /** The channel with this key, as the source gives it. */
     fun channel(id: String): LiveChannel? = channels[id]
 
