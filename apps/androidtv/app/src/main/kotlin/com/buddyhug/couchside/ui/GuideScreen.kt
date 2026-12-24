@@ -278,12 +278,21 @@ fun GuideScreen(
     LaunchedEffect(drawerOpen) { if (drawerOpen) barFirst = false }
 
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
+    // Back from the grid goes up to the Guide pill first; Back from the bar leaves the guide.
+    val barRequesters = remember { HomeTab.entries.associateWith { FocusRequester() } }
+    var gridFocused by remember { mutableStateOf(false) }
+    BackHandler(enabled = gridFocused && !drawerOpen) {
+        try {
+            barRequesters.getValue(HomeTab.GUIDE).requestFocus()
+        } catch (_: IllegalStateException) {
+        }
+    }
 
     Box(
         Modifier
             .fillMaxSize(),
     ) {
-        Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 24.dp, top = BAR_HEIGHT)) {
+        Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 24.dp, top = BAR_HEIGHT).onFocusChanged { gridFocused = it.hasFocus }) {
             playProblem?.let { ProblemText(it) }
             val shownProblem = problem
             when {
@@ -381,6 +390,7 @@ fun GuideScreen(
             barFocus,
             onSearch = onSearch,
             onTab = { if (it == HomeTab.GUIDE) drawerOpen = !drawerOpen else onTab(it) },
+            requesters = barRequesters,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }

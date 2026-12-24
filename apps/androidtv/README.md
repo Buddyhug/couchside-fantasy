@@ -54,7 +54,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 .\gradlew :core:test :app:assembleRelease
 ```
 
-The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on the Shield: it's shrunk and optimized by R8 and not debuggable, so Compose runs much faster than in a debug build, and Android compiles the libraries' baseline profiles ahead of time. It's signed with the PC's debug key (there's no release key yet), so it installs over an earlier debug build and keeps the saved sources. `:app:assembleDebug` still makes `app\build\outputs\apk\debug\app-debug.apk`, for Android Studio's debugger. The first build downloads the Android SDK platform 37.1 by itself, because Compose 1.13 and Coil 3.7 are built against it.
+The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on the Shield: it's shrunk and optimized by R8 and not debuggable, so Compose runs much faster than in a debug build. Next to it, `baselineProfiles\1\app-release.dm` is the profile that has Android 9 to 11 compile the app at install (`app/src/main/baseline-prof.txt`). It's signed with the PC's debug key (there's no release key yet), so it installs over an earlier debug build and keeps the saved sources. `:app:assembleDebug` still makes `app\build\outputs\apk\debug\app-debug.apk`, for Android Studio's debugger. The first build downloads the Android SDK platform 37.1 by itself, because Compose 1.13 and Coil 3.7 are built against it.
 
 [androidtv.yml](../../.github/workflows/androidtv.yml) runs the same on Linux, plus the debug build, for every push and pull request that touches `apps/androidtv/` or the shared fixtures. It keeps the release APK as the run's `couchside-androidtv-release` artifact, signed with that run's throwaway key, so installing it means uninstalling the PC's build first. To read a failure:
 
@@ -68,20 +68,25 @@ The Shield is plugged into the PC by USB, with USB debugging on. Install and sta
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb install -r app\build\outputs\apk\release\app-release.apk
+& $adb install-multiple -r app\build\outputs\apk\release\app-release.apk app\build\outputs\apk\release\baselineProfiles\1\app-release.dm
 & $adb shell am start -n com.buddyhug.couchside/.MainActivity
 ```
 
 Couchside then has its own banner in the Shield's apps row. Both builds are signed with the PC's own debug key, so a build from another machine won't install over it until Couchside is uninstalled, and uninstalling forgets the saved sources.
-After an install, Android only compiles the app ahead of time when the Shield sits idle, maybe a day later, so the first runs are slower than they will be. To compile it now, start Couchside once, wait ten seconds (it hands Android its baseline profile on the first start), then:
+
+**Install the `.dm` along with the APK.** It's the app's profile, and with it Android compiles the app during the install. A plain `adb install -r app-release.apk` leaves nearly all of it uncompiled until the Shield has sat idle, maybe a day later, and until then every list and menu is interpreted or compiled while you use it. The install takes a little longer for it. To see that it worked, look for `status=speed-profile` and `reason=install-dm`:
 
 ```powershell
-& $adb shell cmd package compile -m speed-profile -f com.buddyhug.couchside
-& $adb shell am force-stop com.buddyhug.couchside
-& $adb shell am start -n com.buddyhug.couchside/.MainActivity
+& $adb shell dumpsys package dexopt | Select-String -Context 0,2 com.buddyhug.couchside
 ```
 
-These send no keys, so they're safe while the Shield is shared, but the force-stop closes Couchside if someone is watching it.
+If it says something else, this compiles all of it, without the profile, and closes Couchside if someone is watching it:
+
+```powershell
+& $adb shell cmd package compile -m speed -f com.buddyhug.couchside
+```
+
+To see where time goes on the Shield, the release build can be profiled over adb (`profileable` in the manifest): `adb shell simpleperf record --app com.buddyhug.couchside -g --duration 20 -o /data/local/tmp/perf.data`, or a Perfetto trace with `atrace_apps: "com.buddyhug.couchside"`. `adb shell dumpsys gfxinfo com.buddyhug.couchside` counts the slow frames.
 
 **The Shield is shared.** Other apps run on it, and other tools may drive it over adb too. Keys from adb go to whatever app is in front, so before sending any, check that Couchside is:
 

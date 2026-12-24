@@ -24,11 +24,11 @@ android {
 
     buildTypes {
         // The build to install on the Shield. A debug build runs Compose much slower:
-        // it's debuggable, so Android interprets more of it and skips the libraries' baseline
-        // profiles, and nothing is shrunk. This one is shrunk and optimized by R8, and Android
-        // compiles the startup and scrolling paths ahead of time from the profiles that Compose,
-        // TV Material and Media3 ship (androidx.profileinstaller, which Compose brings along,
-        // installs them on a sideload, where there's no Play Store to do it).
+        // it's debuggable, so Android interprets more of it and skips the baseline
+        // profiles, and nothing is shrunk. This one is shrunk and optimized by R8, and
+        // src/main/baseline-prof.txt has Android compile all of it at install, as long as it's
+        // installed together with its profile (README, Installing on the Shield): without the
+        // Play Store, a plain adb install compiles next to nothing.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -36,6 +36,9 @@ android {
             // There's no release key yet. Signed with this machine's debug key, so it installs
             // over a debug build made on the same PC (adb install -r) and keeps the saved sources.
             signingConfig = signingConfigs.getByName("debug")
+            // Android TV boxes are ARM. The FFmpeg decoders for PCs were 32 MB of the APK, and
+            // only an emulator needs them: the debug build keeps them.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 

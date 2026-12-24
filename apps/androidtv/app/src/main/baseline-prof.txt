@@ -1,0 +1,30 @@
+# What Android turns into machine code when Couchside is installed, instead of interpreting it and
+# compiling bits of it while someone is using the remote.
+#
+# Compose, TV Material, Coil and AndroidX ship lists like this for their own busiest code. Couchside
+# had none, and neither do the player, the network, JSON and coroutine libraries: only 181 of
+# Couchside's own methods were compiled at install. Android learns the rest by watching the app and
+# compiles it while the TV sits idle, but a reinstall starts that over.
+#
+# So these rules take whole packages. R8 renames them along with the code, and drops what it removed.
+# https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure
+
+HSPLcom/buddyhug/couchside/**->**(**)**
+Lcom/buddyhug/couchside/**;
+
+HSPLandroidx/activity/**->**(**)**
+HSPLandroidx/collection/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLandroidx/core/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLandroidx/media3/**->**(**)**
+HSPLandroidx/savedstate/**->**(**)**
+HSPLandroidx/tv/**->**(**)**
+
+HSPLcoil3/**->**(**)**
+HSPLcom/google/common/**->**(**)**
+HSPLio/github/anilbeesetti/nextlib/**->**(**)**
+HSPLkotlin/**->**(**)**
+HSPLkotlinx/**->**(**)**
+HSPLokhttp3/**->**(**)**
+HSPLokio/**->**(**)**
