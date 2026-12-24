@@ -23,6 +23,7 @@ Read `docs/NEXT-AGENT.md` first (current state, open PRs, next tasks), then `HAN
 
 ## Commands (fill in as they become real)
 - Bridge (Node 24 LTS): `cd bridge && npm ci --ignore-scripts && npm test`, then `npm run dev` for a local server at http://localhost:8787/health
+- Bridge starting with Windows, on David's PC: `cd bridge && npm run autostart` (a Startup-folder shortcut to `scripts/run-bridge.ps1`; `-- -Restart` after a pull, `-- -Status`, `-- -Remove`; log in `bridge/data/autostart.log`).
 - Bridge in Docker: `cd bridge && cp .env.example .env && docker compose up --build -d`
 - Bridge type check: `npm run typecheck` (also covers the tests)
 - Record a game day: `cd bridge && npm run record`. It waits for kickoff and stops after the day's last game. It records ESPN's scoreboard, Yahoo for each team a paired device follows once `.env` has the Yahoo values, and the channel lists and NFL listings of the guide sources David puts in `.env` (`XTREAM_*`, `M3U_URL`, `XMLTV_URL`; never ask for their values). Recordings go to `bridge/data/recordings/` and hold real league data: never commit them. `npm run matches -- <recording>` then shows which channel the matcher picks for each game, from the recorded guides.

@@ -113,7 +113,7 @@ fun SettingsScreen(fantasy: FantasyModel, navigator: Navigator, focus: FocusMemo
         note = when (state.link) {
             BridgeLink.Live -> "Bridge connected"
             BridgeLink.Connecting -> "Connecting to the bridge…"
-            is BridgeLink.Retrying -> "Reconnecting to the bridge…"
+            is BridgeLink.Retrying -> (state.link as BridgeLink.Retrying).reason
             else -> "Bridge not paired"
         },
         topSpace = 96.dp,

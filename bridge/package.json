@@ -16,6 +16,7 @@
     "pair": "tsx src/cli/pair.ts",
     "follow": "tsx src/cli/follow.ts",
     "check": "tsx src/cli/check.ts",
+    "autostart": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/autostart.ps1",
     "matches": "tsx src/cli/matches.ts",
     "espn-sample": "tsx src/cli/espn-sample.ts",
     "record-sports": "tsx src/cli/record-sports.ts",

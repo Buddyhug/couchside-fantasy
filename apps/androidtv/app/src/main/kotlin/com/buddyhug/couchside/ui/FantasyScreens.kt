@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.buddyhug.couchside.core.fantasy.BridgeHttp
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.fantasy.BridgeLink
+import com.buddyhug.couchside.core.fantasy.BridgeTrouble
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.LeagueInfo
@@ -362,7 +363,11 @@ private fun status(fantasy: FantasyModel, state: FantasyState): Pair<String, Str
     val problem = state.problem
     return when {
         link is BridgeLink.Retrying && matchup == null ->
-            "Can't reach the bridge" to "${link.reason} Trying again at ${clockTime.format(link.at.atZone(ZoneId.systemDefault()))}."
+            "Can't reach the bridge" to listOfNotNull(
+                link.reason,
+                BridgeTrouble.hint(link.reason),
+                "Trying again at ${clockTime.format(link.at.atZone(ZoneId.systemDefault()))}.",
+            ).joinToString(" ")
         link == BridgeLink.Connecting && matchup == null -> "Connecting to the bridge…" to null
         matchup != null -> {
             val score = "${matchup.me.teamName} ${FantasyText.points(matchup.me.points)} – " +
