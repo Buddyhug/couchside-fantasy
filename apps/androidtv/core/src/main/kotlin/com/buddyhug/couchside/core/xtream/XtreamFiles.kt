@@ -222,6 +222,10 @@ class XtreamFiles(private val folder: File, private val now: () -> Instant = Ins
         }
     }
 
+    /** When what's kept of one [part] of a source came, or null when nothing is, without reading it. */
+    fun cameAt(kind: XtreamFileKind<*>, sourceId: String, part: String? = null): Instant? =
+        file(kind, sourceId, part).lastModified().takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+
     /** Keeps an answer that just came. [password] is the source's. */
     fun <T : Any> write(kind: XtreamFileKind<T>, sourceId: String, part: String?, rows: List<T>, password: String?) {
         try {

@@ -136,6 +136,29 @@ class TimedLoads<K : Any, V : Any>(
         return entry.value?.takeIf { it !== before }
     }
 
+    /**
+     * Takes up what's on [shelf] in place of what's here, where it's newer: something else than this,
+     * as the refresh while the app is closed, put it there.
+     */
+    suspend fun takeNewer() {
+        if (shelf == null) return
+        for ((key, entry) in entries.toList()) {
+            if (entry.value == null) continue
+            val kept = shelf.read(key) ?: continue
+            val before = entry.value ?: continue
+            if (kept.at <= entry.at) continue
+            val unchanged = withContext(comparing) { same(before, kept.value) }
+            // Forgotten, or loaded again, meanwhile.
+            if (entries[key] !== entry || kept.at <= entry.at) continue
+            entry.at = kept.at
+            entry.failedAt = null
+            if (!unchanged) {
+                entry.value = kept.value
+                onReplaced()
+            }
+        }
+    }
+
     fun forget(matching: (K) -> Boolean) {
         for ((key, entry) in entries) if (matching(key)) entry.reload?.cancel()
         entries.keys.removeAll(matching)

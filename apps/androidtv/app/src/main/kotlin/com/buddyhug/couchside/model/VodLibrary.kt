@@ -249,6 +249,12 @@ internal class VodLibrary(
         }
     }
 
+    /** Takes up the lists that were asked for while the app was closed ([TimedLoads.takeNewer]). */
+    suspend fun takeNewer() {
+        categories.takeNewer()
+        lists.takeNewer()
+    }
+
     fun forget(sourceId: String) {
         categories.forget { it.second == sourceId }
         lists.forget { it.sourceId == sourceId }
