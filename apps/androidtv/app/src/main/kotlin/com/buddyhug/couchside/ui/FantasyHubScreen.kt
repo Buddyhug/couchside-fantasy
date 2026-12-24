@@ -140,7 +140,7 @@ fun FantasyHubScreen(
     /** Opens the existing 2×2 Live Multiview on the games that matter now, as the Sports tab does. */
     fun multiview(cards: List<FantasyGuideCard>) {
         scope.launch {
-            val found = cards.mapNotNull { card -> card.matches.firstNotNullOfOrNull { model.resolveMatch(it) } }
+            val found = cards.mapNotNull { model.resolveFirst(it.matches) }
             if (found.isEmpty()) {
                 notice = "Couldn't find these games' channels on your sources."
                 return@launch

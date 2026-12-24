@@ -59,6 +59,7 @@ import androidx.compose.ui.zIndex
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.RemoteGestures
+import kotlinx.coroutines.delay
 
 /** The space TVs may crop at the edges. */
 val ScreenPadding = Modifier.padding(horizontal = 48.dp, vertical = 27.dp)
@@ -328,9 +329,28 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
+/** How long a load takes before it shows. What's kept on the Shield is there sooner, and a spinner would only flash. */
+private const val SLOW_MS = 150L
+
+/** False at first, and true once whatever is loading has taken [SLOW_MS]. */
+@Composable
+private fun isSlow(): Boolean {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SLOW_MS)
+        slow = true
+    }
+    return slow
+}
+
 /** A turning arc, for while something loads. */
 @Composable
 fun Spinner(modifier: Modifier = Modifier.size(28.dp)) {
+    if (isSlow()) TurningArc(modifier) else Spacer(modifier)
+}
+
+@Composable
+private fun TurningArc(modifier: Modifier) {
     val turning = rememberInfiniteTransition(label = "spinner")
     val angle = turning.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
     // The angle is read while drawing, so the spinner redraws each frame without recomposing.
@@ -344,8 +364,9 @@ fun Spinner(modifier: Modifier = Modifier.size(28.dp)) {
 /** A spinner with a word, in place of a list that's loading. */
 @Composable
 fun Loading(text: String = "Loading…") {
+    if (!isSlow()) return
     Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spinner(Modifier.size(22.dp))
+        TurningArc(Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Text(text, color = Palette.mute, fontSize = 15.sp)
     }

@@ -34,6 +34,12 @@ sealed class PosterItem(
         is Show -> show.name
     }
 
+    /** Whether the source says the same of this as of [other]. */
+    fun isSameAs(other: PosterItem): Boolean = isNew == other.isNew && when (this) {
+        is Movie -> other is Movie && movie == other.movie
+        is Show -> other is Show && show == other.show
+    }
+
     /** The title to ask TVmaze about: only a show's. */
     val tagTitle: String? get() = title.takeIf { this is Show }
 

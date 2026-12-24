@@ -57,9 +57,7 @@ import com.buddyhug.couchside.model.LoadedChannels
 import com.buddyhug.couchside.model.PosterItem
 import com.buddyhug.couchside.model.ProgramHit
 import com.buddyhug.couchside.model.VodKind
-import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
+import com.buddyhug.couchside.model.orNull
 import com.buddyhug.couchside.model.problemText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +66,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** The search field's row. */
 internal const val SEARCH_FIELD = "field"
@@ -144,9 +145,16 @@ internal sealed interface Found {
 
 /**
  * What a search found: the rows to show, and how many there were in all.
- * [searched] holds the sources whose channels it looked through.
+ * [searched] holds the sources whose channels it looked through, and
+ * [titles] the movies and shows it found.
  */
-internal class SearchResults(val query: String, val rows: List<Found>, val total: Int, val searched: Set<String>)
+internal class SearchResults(
+    val query: String,
+    val rows: List<Found>,
+    val total: Int,
+    val searched: Set<String>,
+    val titles: Map<VodKind, List<PosterItem>> = emptyMap(),
+)
 
 /**
  * Finds channels by name or number, and folders by name, in every source,
@@ -162,7 +170,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val uiScope = rememberCoroutineScope()
     var scopeFilter by remember { mutableStateOf(SearchScope.ALL) }
     var vodVersion by remember { mutableIntStateOf(0) }
-    // Shown at once when they loaded a moment ago, such as on the way back from a channel.
+    // Shown at once when they're here already, such as on the way back from a channel.
     val lists = remember {
         mutableStateMapOf<String, LoadedChannels>().apply {
             for (source in sources) model.cachedWholeList(source)?.let { put(source.id, it) }
@@ -183,47 +191,49 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val times = rememberTimeFormatter()
     val voice = LocalVoiceInput.current
 
-    LaunchedEffect(sources, attempt) {
+    LaunchedEffect(sources, attempt, model.channelChanges) {
         for (source in sources) {
-            if (lists.containsKey(source.id) || problems.containsKey(source.id)) continue
+            if (problems.containsKey(source.id)) continue
             // Each source on its own, so a slow one doesn't hold up the rest. Folders come first: they're quicker.
             launch {
                 try {
-                    if (!folders.containsKey(source.id)) folders[source.id] = model.folders(source)
+                    folders[source.id] = model.folders(source)
                     lists[source.id] = model.wholeList(source)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    problems[source.id] = problemText(e)
-                }
-            }
-            if (source.kind == SourceKind.XTREAM) {
-                launch {
-                    try {
-                        if (model.vod.loaded(VodKind.MOVIES, source.id).isEmpty()) {
-                            val cats = model.vod.categories(VodKind.MOVIES, source).take(3)
-                            for (c in cats) model.vod.posters(VodKind.MOVIES, source, c.id)
-                            vodVersion += 1
-                        }
-                        if (model.vod.loaded(VodKind.SHOWS, source.id).isEmpty()) {
-                            val scats = model.vod.categories(VodKind.SHOWS, source).take(3)
-                            for (c in scats) model.vod.posters(VodKind.SHOWS, source, c.id)
-                            vodVersion += 1
-                        }
-                    } catch (_: Exception) {
-                        // VOD search is best-effort alongside Live TV.
-                    }
+                    if (!lists.containsKey(source.id)) problems[source.id] = problemText(e)
                 }
             }
         }
+    }
+    LaunchedEffect(sources, attempt) {
+        for (source in sources) {
+            if (source.kind != SourceKind.XTREAM) continue
+            launch {
+                for (kind in VodKind.entries) {
+                    if (model.vod.loaded(kind, source.id).isNotEmpty()) continue
+                    // Finding movies and shows is best-effort alongside Live TV.
+                    orNull {
+                        for (category in model.vod.categories(kind, source).take(3)) model.vod.posters(kind, source, category.id)
+                    }
+                    vodVersion += 1
+                }
+            }
+        }
+    }
+    // What's loaded so far of each source's movies and shows.
+    val libraries = remember(sources, vodVersion, model.vod.changes) {
+        val from = sources.filter { it.kind == SourceKind.XTREAM }
+        VodKind.entries.associateWith { kind -> from.map { model.vod.loaded(kind, it.id) } }
     }
 
     val edits = sources.associate { it.id to model.edits(it) }
     val loadedLists = lists.toMap()
     val loadedFolders = folders.toMap()
     // Starts with the last results, so they're there at once on the way back from a channel.
-    val results by produceState(screen.results.value, query, sources, edits, loadedLists, loadedFolders) {
-        val found = withContext(Dispatchers.Default) { find(query, sources, loadedLists, loadedFolders, edits) }
+    val results by produceState(screen.results.value, query, sources, edits, loadedLists, loadedFolders, libraries) {
+        val found = withContext(Dispatchers.Default) { find(query, sources, loadedLists, loadedFolders, edits, libraries) }
         value = found
         screen.results.value = found
     }
@@ -234,17 +244,8 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val loading = sources.filter { !lists.containsKey(it.id) && !problems.containsKey(it.id) }
     val several = sources.size > 1
 
-    // Of the titles loaded so far, the first 15 on each source with this in the name, or in a show's cast.
-    fun titles(kind: VodKind): List<PosterItem> {
-        if (query.length < 2) return emptyList()
-        return sources.filter { it.kind == SourceKind.XTREAM }.flatMap { source ->
-            model.vod.loaded(kind, source.id).asSequence()
-                .filter { it.name.contains(query, ignoreCase = true) || (it is PosterItem.Show && CastParser.matches(it.show.cast, query)) }
-                .take(15)
-        }
-    }
-    val movieMatches = remember(query, sources, vodVersion) { titles(VodKind.MOVIES) }
-    val showMatches = remember(query, sources, vodVersion) { titles(VodKind.SHOWS) }
+    val movieMatches = current?.titles?.get(VodKind.MOVIES).orEmpty()
+    val showMatches = current?.titles?.get(VodKind.SHOWS).orEmpty()
     val titleKeys = remember(movieMatches, showMatches) { (movieMatches + showMatches).map(::titleKey) }
     // Shows in the sources' guides with this in their titles. It waits for typing to stop:
     // a source's guide can take a while to come the first time.
@@ -635,6 +636,7 @@ private suspend fun find(
     lists: Map<String, LoadedChannels>,
     folders: Map<String, List<SourceFolder>>,
     edits: Map<String, ChannelEdits>,
+    libraries: Map<VodKind, List<List<List<PosterItem>>>>,
 ): SearchResults {
     val query = SearchQuery(text)
     if (query.isEmpty) return SearchResults(text, emptyList(), 0, lists.keys)
@@ -661,5 +663,21 @@ private suspend fun find(
     }
     // A stable sort, so each source's matches keep their order.
     val sorted = hits.sortedWith(compareBy<Hit>({ it.match }, { it.isFolder }, { it.sourceIndex }))
-    return SearchResults(text, sorted.asSequence().mapNotNull { it.make() }.take(LIMIT).toList(), hits.size, lists.keys)
+    return SearchResults(
+        text,
+        sorted.asSequence().mapNotNull { it.make() }.take(LIMIT).toList(),
+        hits.size,
+        lists.keys,
+        libraries.mapValues { (_, sources) -> sources.flatMap { titlesWith(text, it) } },
+    )
+}
+
+/** The first 15 titles in a source's [lists] with [text] in the name, or in a show's cast. */
+private fun titlesWith(text: String, lists: List<List<PosterItem>>): List<PosterItem> {
+    if (text.length < 2) return emptyList()
+    return lists.asSequence().flatten()
+        .filter { it.name.contains(text, ignoreCase = true) || (it is PosterItem.Show && CastParser.matches(it.show.cast, text)) }
+        .distinctBy { it.id }
+        .take(15)
+        .toList()
 }

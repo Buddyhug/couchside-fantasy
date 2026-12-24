@@ -5,11 +5,21 @@ import com.buddyhug.couchside.core.ResponseTooLargeException
 import com.buddyhug.couchside.core.TurnedAwayException
 import com.buddyhug.couchside.core.m3u.M3UException
 import com.buddyhug.couchside.core.xtream.XtreamException
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
+
+/** What [load] gives, or null when the source can't be reached or answers with something else. */
+internal suspend fun <T> orNull(load: suspend () -> T): T? = try {
+    load()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
 
 /**
  * What went wrong, for the person at the TV. Network errors get written

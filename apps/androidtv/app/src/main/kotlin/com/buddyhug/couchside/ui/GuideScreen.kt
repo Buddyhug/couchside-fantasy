@@ -80,7 +80,7 @@ import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
-import com.buddyhug.couchside.model.problemText
+import com.buddyhug.couchside.model.orNull
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -88,7 +88,6 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -187,14 +186,8 @@ fun GuideScreen(
     var folders by remember(source.id) { mutableStateOf(model.cachedFolders(source)) }
     val recent = rememberRecent(model)
 
-    LaunchedEffect(source.id) {
-        if (folders == null) {
-            folders = try {
-                model.folders(source)
-            } catch (_: Exception) {
-                emptyList()
-            }
-        }
+    LaunchedEffect(source.id, model.channelChanges) {
+        folders = orNull { model.folders(source) } ?: folders.orEmpty()
     }
 
     val drawerCategories: List<GuideCategory> = remember(folders, edits) {
@@ -215,40 +208,10 @@ fun GuideScreen(
         GuideCategory.All -> null
         is GuideCategory.Folder -> ChannelListContent.Folder(cat.folder)
     }
-    val needsWhole = when (activeCategory) {
-        GuideCategory.All -> true
-        GuideCategory.Recent -> false
-        else -> contentForLoad?.let { model.needsWholeList(source, it) } ?: false
-    }
-    var loaded by remember(activeCategory.key) {
-        mutableStateOf(
-            when (activeCategory) {
-                GuideCategory.Recent -> null
-                GuideCategory.All -> model.cachedWholeList(source)
-                else -> contentForLoad?.let { model.cachedChannels(source, it) }
-            },
-        )
-    }
-    var problem by remember(activeCategory.key) { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    val load = if (activeCategory == GuideCategory.Recent) null else rememberChannels(model, source, contentForLoad, attempt)
+    val loaded = load?.channels
     var playProblem by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(activeCategory.key, attempt, needsWhole) {
-        if (activeCategory == GuideCategory.Recent) return@LaunchedEffect
-        val current = loaded
-        if (current != null && (current.isWhole || !needsWhole)) return@LaunchedEffect
-        try {
-            loaded = when (activeCategory) {
-                GuideCategory.All -> model.wholeList(source)
-                else -> contentForLoad?.let { model.channels(source, it) }
-            }
-            problem = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = problemText(e)
-        }
-    }
 
     // Every channel a source has can be tens of thousands, so that list isn't put together on the main thread.
     val all by produceState<List<LiveChannel>?>(null, loaded.takeIf { activeCategory == GuideCategory.All }, edits) {
@@ -305,7 +268,7 @@ fun GuideScreen(
     ) {
         Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 24.dp, top = BAR_HEIGHT).onFocusChanged { gridFocused = it.hasFocus }) {
             playProblem?.let { ProblemText(it) }
-            val shownProblem = problem
+            val shownProblem = load?.problem
             when {
                 shownProblem != null -> {
                     val retry = remember { FocusRequester() }
@@ -323,7 +286,7 @@ fun GuideScreen(
                         ActionButton(
                             "Try again",
                             onClick = {
-                                problem = null
+                                load.problem = null
                                 attempt += 1
                             },
                             modifier = Modifier.focusRequester(retry),

@@ -85,7 +85,28 @@ data class ChannelFilter(
         }
 
         /** Whether a name marks adult content. "Adult Swim" isn't. */
-        fun isAdult(name: String): Boolean = ADULT.containsMatchIn(NOT_ADULT.replace(name, " "))
+        fun isAdult(name: String): Boolean = canBeAdult(name) && ADULT.containsMatchIn(NOT_ADULT.replace(name, " "))
+
+        /**
+         * Whether a word of [ADULT] is anywhere in the name. The patterns are slow over a source's
+         * thousands of names, and this spares them nearly all of those.
+         */
+        private fun canBeAdult(name: String): Boolean {
+            for (i in name.indices) {
+                val words = ADULT_WORDS.getOrNull(name[i].code) ?: continue
+                if (words.any { name.regionMatches(i, it, 0, it.length, ignoreCase = true) }) return true
+            }
+            return false
+        }
+
+        /** What the words of [ADULT] start with, by the code of their first letter. */
+        private val ADULT_WORDS = arrayOfNulls<List<String>>(128).also { byLetter ->
+            val words = listOf("xxx", "porn", "adult", "18", "erotic", "hustler", "brazzers", "playboy", "redlight", "private spice")
+            for ((letter, starts) in words.groupBy { it[0] }) {
+                byLetter[letter.code] = starts
+                byLetter[letter.uppercaseChar().code] = starts
+            }
+        }
 
         /** The country or language a folder's name starts with, upper case, or null when it has none. */
         fun countryMark(name: String): String? {

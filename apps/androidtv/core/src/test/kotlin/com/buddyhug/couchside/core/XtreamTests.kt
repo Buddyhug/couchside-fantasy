@@ -391,13 +391,13 @@ class XtreamDecodingTest {
 
     @Test
     fun `category ids come as text or numbers and one without an id is skipped`() {
-        val categories = Json.decodeFromString(LossyListSerializer(XtreamCategory::fromJson), Fixture.text("xtream/live-categories.json"))
+        val categories = XtreamCategory.ROWS.read(Fixture.data("xtream/live-categories.json").inputStream())
         assertEquals(listOf(XtreamCategory("1", "Sports"), XtreamCategory("2", "News")), categories)
     }
 
     @Test
     fun `live streams with mixed types, and an entry without a stream_id is skipped`() {
-        val streams = Json.decodeFromString(LossyListSerializer(XtreamLiveStream::fromJson), Fixture.text("xtream/live-streams.json"))
+        val streams = XtreamLiveStream.ROWS.read(Fixture.data("xtream/live-streams.json").inputStream())
         assertEquals(listOf(101, 102, 201), streams.map { it.id })
 
         val first = streams[0]

@@ -8,7 +8,6 @@ import com.buddyhug.couchside.core.m3u.M3UChannel
 import com.buddyhug.couchside.core.m3u.M3UPlaylist
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
-import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -19,8 +18,8 @@ class ChannelListTest {
 
     @Test
     fun `an Xtream source's list - its categories as folders, and its streams keyed by stream id`() {
-        val categories = Json.decodeFromString(LossyListSerializer(XtreamCategory::fromJson), Fixture.text("xtream/live-categories.json"))
-        val streams = Json.decodeFromString(LossyListSerializer(XtreamLiveStream::fromJson), Fixture.text("xtream/live-streams.json"))
+        val categories = XtreamCategory.ROWS.read(Fixture.data("xtream/live-categories.json").inputStream())
+        val streams = XtreamLiveStream.ROWS.read(Fixture.data("xtream/live-streams.json").inputStream())
         val list = ChannelList.of(categories, streams)
         assertEquals(listOf("1", "2"), list.folders.map { it.id })
         assertEquals(listOf("Sports", "News"), list.folders.map { it.name })

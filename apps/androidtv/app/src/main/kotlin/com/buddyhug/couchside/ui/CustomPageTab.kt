@@ -39,6 +39,7 @@ import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.PosterItem
 import com.buddyhug.couchside.model.VodKind
+import com.buddyhug.couchside.model.orNull
 
 /** One shelf of a page: a movie or show category whose name matched the page's words. */
 private class PageShelf(val kind: VodKind, val category: XtreamCategory) {

@@ -169,7 +169,7 @@ fun SportsScreen(
         val rows = picks.mapNotNull { key -> shelves.rowByKey(key) }
         if (rows.isEmpty()) return
         scope.launch {
-            val found = rows.mapNotNull { row -> row.channels.firstNotNullOfOrNull { model.resolveMatch(it) } }
+            val found = rows.mapNotNull { model.resolveFirst(it.channels) }
             if (found.isEmpty()) {
                 notice = "Couldn't find the picked games' channels on your sources."
                 return@launch

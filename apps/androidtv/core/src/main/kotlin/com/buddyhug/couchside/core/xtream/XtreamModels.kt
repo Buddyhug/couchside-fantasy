@@ -1,13 +1,14 @@
 package com.buddyhug.couchside.core.xtream
 
+import com.buddyhug.couchside.core.RowFormat
 import com.buddyhug.couchside.core.lenientBool
 import com.buddyhug.couchside.core.lenientDate
 import com.buddyhug.couchside.core.lenientInt
 import com.buddyhug.couchside.core.lenientString
+import com.buddyhug.couchside.core.webAddress
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.time.Instant
 
 /** The account behind an Xtream login, from `player_api.php` with no action. */
@@ -85,6 +86,8 @@ data class XtreamCategory(
     companion object {
         private val LEADING_MARKS = Regex("""^[^\p{L}\p{N}]+""")
 
+        internal val ROWS = RowFormat(arrayOf("category_id", "category_name"), ::fromJson)
+
         /** Null for a category without an id. */
         internal fun fromJson(json: JsonObject): XtreamCategory? {
             val id = json.lenientString("category_id") ?: return null
@@ -109,6 +112,11 @@ data class XtreamLiveStream(
     val archiveDays: Int = 0,
 ) {
     companion object {
+        internal val ROWS = RowFormat(
+            arrayOf("stream_id", "name", "num", "stream_icon", "epg_channel_id", "category_id", "tv_archive", "tv_archive_duration"),
+            ::fromJson,
+        )
+
         /** Null for a stream without a stream id. */
         internal fun fromJson(json: JsonObject): XtreamLiveStream? {
             val id = json.lenientInt("stream_id") ?: return null
@@ -116,7 +124,7 @@ data class XtreamLiveStream(
                 id = id,
                 name = json.lenientString("name") ?: "Channel $id",
                 number = json.lenientInt("num"),
-                iconUrl = json.lenientString("stream_icon")?.toHttpUrlOrNull()?.toString(),
+                iconUrl = json.lenientString("stream_icon")?.let(::webAddress),
                 epgChannelId = json.lenientString("epg_channel_id"),
                 categoryId = json.lenientString("category_id"),
                 archiveDays = if (json.lenientBool("tv_archive") == true) {
@@ -140,12 +148,17 @@ data class XtreamVodStream(
     val added: Long? = null,
 ) {
     companion object {
+        internal val ROWS = RowFormat(
+            arrayOf("stream_id", "name", "stream_icon", "rating", "category_id", "container_extension", "added"),
+            ::fromJson,
+        )
+
         internal fun fromJson(json: JsonObject): XtreamVodStream? {
             val id = json.lenientInt("stream_id") ?: return null
             return XtreamVodStream(
                 id = id,
                 name = json.lenientString("name") ?: "Movie $id",
-                iconUrl = json.lenientString("stream_icon")?.toHttpUrlOrNull()?.toString(),
+                iconUrl = json.lenientString("stream_icon")?.let(::webAddress),
                 rating = json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" },
                 categoryId = json.lenientString("category_id"),
                 containerExtension = json.lenientString("container_extension"),
@@ -179,7 +192,7 @@ data class XtreamVodInfo(
                 director = info?.lenientString("director"),
                 releaseDate = info?.lenientString("releasedate") ?: info?.lenientString("release_date"),
                 duration = info?.lenientString("duration"),
-                backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("movie_image")?.toHttpUrlOrNull()?.toString(),
+                backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("movie_image")?.let(::webAddress),
                 containerExtension = movieData?.lenientString("container_extension"),
                 wideUrl = firstHttpUrl(info?.get("backdrop_path")),
             )
@@ -204,12 +217,20 @@ data class XtreamSeries(
     val updated: Long? = null,
 ) {
     companion object {
+        internal val ROWS = RowFormat(
+            arrayOf(
+                "series_id", "name", "cover", "backdrop_path", "plot", "genre", "cast", "director", "rating",
+                "releaseDate", "release_date", "category_id", "last_modified",
+            ),
+            ::fromJson,
+        )
+
         internal fun fromJson(json: JsonObject): XtreamSeries? {
             val id = json.lenientInt("series_id") ?: return null
             return XtreamSeries(
                 id = id,
                 name = json.lenientString("name") ?: "Series $id",
-                coverUrl = json.lenientString("cover")?.toHttpUrlOrNull()?.toString(),
+                coverUrl = json.lenientString("cover")?.let(::webAddress),
                 backdropUrl = firstHttpUrl(json["backdrop_path"]),
                 plot = json.lenientString("plot"),
                 genre = json.lenientString("genre"),
@@ -271,7 +292,7 @@ data class XtreamSeriesInfo(
                                 containerExtension = obj.lenientString("container_extension"),
                                 plot = epInfo?.lenientString("plot"),
                                 duration = epInfo?.lenientString("duration"),
-                                coverUrl = epInfo?.lenientString("movie_image")?.toHttpUrlOrNull()?.toString(),
+                                coverUrl = epInfo?.lenientString("movie_image")?.let(::webAddress),
                             ),
                         )
                     }
@@ -286,7 +307,7 @@ data class XtreamSeriesInfo(
                 cast = info?.lenientString("cast"),
                 director = info?.lenientString("director"),
                 releaseDate = info?.lenientString("releaseDate") ?: info?.lenientString("release_date"),
-                backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("cover")?.toHttpUrlOrNull()?.toString(),
+                backdropUrl = firstHttpUrl(info?.get("backdrop_path")) ?: info?.lenientString("cover")?.let(::webAddress),
                 episodesBySeason = sorted,
             )
         }
@@ -324,6 +345,6 @@ object CastParser {
 
 private fun firstHttpUrl(element: kotlinx.serialization.json.JsonElement?): String? = when (element) {
     is kotlinx.serialization.json.JsonArray -> element.firstNotNullOfOrNull { firstHttpUrl(it) }
-    is kotlinx.serialization.json.JsonPrimitive -> if (element.isString) element.content.trim().toHttpUrlOrNull()?.toString() else null
+    is kotlinx.serialization.json.JsonPrimitive -> if (element.isString) webAddress(element.content.trim()) else null
     else -> null
 }

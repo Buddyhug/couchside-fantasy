@@ -33,8 +33,8 @@ import com.buddyhug.couchside.core.channels.RecentChannel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.LoadedChannels
+import com.buddyhug.couchside.model.orNull
 import java.time.Instant
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** The focus key of a channel in Recent. */
@@ -77,19 +77,14 @@ internal fun rememberRecent(model: AppModel): RecentState {
         }
     }
     val failed = remember { mutableStateMapOf<RecentChannel, Boolean>() }
-    LaunchedEffect(model.recent, model.sources) {
+    LaunchedEffect(model.recent, model.sources, model.channelChanges) {
         for (entry in model.recent.entries) {
-            if (lists.containsKey(entry) || failed.containsKey(entry)) continue
+            if (failed.containsKey(entry)) continue
             val source = model.source(entry.sourceId) ?: continue
             launch {
-                try {
-                    lists[entry] = model.recentList(source, entry)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Left out until Live TV opens again: its source can't be reached now.
-                    failed[entry] = true
-                }
+                // Left out until Live TV opens again when its source can't be reached now.
+                val list = orNull { model.recentList(source, entry) }
+                if (list != null) lists[entry] = list else if (!lists.containsKey(entry)) failed[entry] = true
             }
         }
     }

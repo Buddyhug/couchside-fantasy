@@ -150,18 +150,17 @@ private fun guideSummary(channel: EditedChannel, model: AppModel, source: Source
     is GuideChoice.GuideChannel -> guide.id
 }
 
-/** A source's folders, from a moment ago if they loaded then. Null while they load, or if they don't. */
+/** A source's folders, the ones that are here first. Null while they load, or if they don't. */
 @Composable
 private fun rememberFolders(model: AppModel, source: SourceConfig, attempt: Int = 0, onProblem: (String) -> Unit = {}) =
     remember(source.id) { mutableStateOf(model.cachedFolders(source)) }.also { folders ->
         LaunchedEffect(source.id, attempt) {
-            if (folders.value != null) return@LaunchedEffect
             try {
                 folders.value = model.folders(source)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onProblem(problemText(e))
+                if (folders.value == null) onProblem(problemText(e))
             }
         }
     }

@@ -107,6 +107,14 @@ class LoadedChannels(
     /** The channel with this key, as the source gives it. */
     fun channel(id: String): LiveChannel? = channels[id]
 
+    /** Whether the source says the same in [other]. */
+    fun isSameAs(other: LoadedChannels): Boolean =
+        isWhole == other.isWhole && list.folders == other.list.folders && list.channels == other.list.channels && channels == other.channels
+
+    /** An Xtream source's streams, in its order: all of them, or one folder's. */
+    fun streams(folderId: String? = null): List<XtreamLiveStream> =
+        (if (folderId == null) list.channels else list.channels(folderId)).mapNotNull { (channels[it.id]?.origin as? LiveChannel.Origin.Xtream)?.stream }
+
     /** The channels to play for these, with their edits. */
     fun live(edited: List<EditedChannel>): List<LiveChannel> = edited.mapNotNull { channel -> channels[channel.id]?.withEdits(channel) }
 

@@ -45,8 +45,6 @@ import com.buddyhug.couchside.core.channels.SourceChannel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
-import com.buddyhug.couchside.model.problemText
-import kotlinx.coroutines.CancellationException
 import java.time.Instant
 
 private const val RETRY = "retry"
@@ -74,29 +72,14 @@ fun ChannelListScreen(
         return
     }
     val content = screen.content
-    val needsWhole = model.needsWholeList(source, content)
-    var loaded by remember { mutableStateOf(model.cachedChannels(source, content)) }
-    var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    val load = rememberChannels(model, source, content, attempt)
+    val loaded = load.channels
     var playProblem by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<LiveChannel?>(null) }
     val focus = remember { FocusMemory(screen.focusKey) }
     val listState = rememberLazyListState()
     val clock = rememberMinuteClock()
-
-    // Again when a channel is moved into the folder: only the source's whole list has it.
-    LaunchedEffect(attempt, needsWhole) {
-        val current = loaded
-        if (current != null && (current.isWhole || !needsWhole)) return@LaunchedEffect
-        try {
-            loaded = model.channels(source, content)
-            problem = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = problemText(e)
-        }
-    }
 
     val edits = model.edits(source)
     val list = remember(loaded, edits) {
@@ -114,7 +97,7 @@ fun ChannelListScreen(
         ChannelListContent.Favorites -> "Favorites"
         is ChannelListContent.Folder -> edits.folderNames[content.folder.id] ?: content.folder.name
     }
-    val shownProblem = problem
+    val shownProblem = load.problem
     val keys = remember(list, shownProblem) {
         buildSet {
             if (!list.isNullOrEmpty()) add(GUIDE)
@@ -150,7 +133,7 @@ fun ChannelListScreen(
                 ActionButton(
                     "Try again",
                     onClick = {
-                        problem = null
+                        load.problem = null
                         attempt += 1
                     },
                     modifier = Modifier.remembersFocus(focus, RETRY),

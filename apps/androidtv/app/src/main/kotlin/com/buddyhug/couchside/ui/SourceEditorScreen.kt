@@ -63,14 +63,13 @@ fun SourceEditorScreen(sourceId: String, model: AppModel, navigator: Navigator) 
     val listState = rememberLazyListState()
 
     LaunchedEffect(attempt) {
-        if (folders != null) return@LaunchedEffect
         try {
             folders = model.folders(source)
             problem = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            problem = problemText(e)
+            if (folders == null) problem = problemText(e)
         }
     }
 

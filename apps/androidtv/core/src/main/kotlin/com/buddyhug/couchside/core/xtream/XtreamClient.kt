@@ -1,25 +1,22 @@
 package com.buddyhug.couchside.core.xtream
 
 import com.buddyhug.couchside.core.HttpGetting
-import com.buddyhug.couchside.core.LossyListSerializer
 import com.buddyhug.couchside.core.PlayerAnswer
+import com.buddyhug.couchside.core.RowFormat
 import com.buddyhug.couchside.core.askAsPlayers
 import com.buddyhug.couchside.core.guide.CatchupShow
 import com.buddyhug.couchside.core.guide.GuideProgram
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.DecodeSequenceMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.decodeFromStream
-import kotlinx.serialization.json.decodeToSequence
-import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.InputStream
 
 /** Talks to one Xtream Codes server through `player_api.php`. */
 class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGetting) {
@@ -48,25 +45,15 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
 
     /** The live TV categories, in the server's order. */
     suspend fun liveCategories(): List<XtreamCategory> =
-        list(listOf("action" to "get_live_categories"), XtreamCategory::fromJson)
+        list("get_live_categories", XtreamCategory.ROWS)
 
     /** The VOD movie categories, in the server's order. */
     suspend fun vodCategories(): List<XtreamCategory> =
-        list(listOf("action" to "get_vod_categories"), XtreamCategory::fromJson)
+        list("get_vod_categories", XtreamCategory.ROWS)
 
     /** VOD movies in [categoryId], or all of them when null. */
-    suspend fun vodStreams(categoryId: String? = null): List<XtreamVodStream> {
-        if (categoryId != null) {
-            return list(listOf("action" to "get_vod_streams", "category_id" to categoryId), XtreamVodStream::fromJson)
-        }
-        val download = http.download(credentials.apiUrl(listOf("action" to "get_vod_streams")))
-        try {
-            checkStatus(download.status)
-            return readList(download.file, XtreamVodStream::fromJson)
-        } finally {
-            download.file.delete()
-        }
-    }
+    suspend fun vodStreams(categoryId: String? = null): List<XtreamVodStream> =
+        inCategory("get_vod_streams", categoryId, XtreamVodStream.ROWS)
 
     /** Movie details (plot, backdrop, cast, duration) from `get_vod_info`. */
     suspend fun vodInfo(vodId: Int): XtreamVodInfo {
@@ -77,21 +64,11 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
 
     /** The TV series categories, in the server's order. */
     suspend fun seriesCategories(): List<XtreamCategory> =
-        list(listOf("action" to "get_series_categories"), XtreamCategory::fromJson)
+        list("get_series_categories", XtreamCategory.ROWS)
 
     /** TV series in [categoryId], or all of them when null. */
-    suspend fun series(categoryId: String? = null): List<XtreamSeries> {
-        if (categoryId != null) {
-            return list(listOf("action" to "get_series", "category_id" to categoryId), XtreamSeries::fromJson)
-        }
-        val download = http.download(credentials.apiUrl(listOf("action" to "get_series")))
-        try {
-            checkStatus(download.status)
-            return readList(download.file, XtreamSeries::fromJson)
-        } finally {
-            download.file.delete()
-        }
-    }
+    suspend fun series(categoryId: String? = null): List<XtreamSeries> =
+        inCategory("get_series", categoryId, XtreamSeries.ROWS)
 
     /** Series seasons and episodes from `get_series_info`. */
     suspend fun seriesInfo(seriesId: Int): XtreamSeriesInfo {
@@ -100,25 +77,9 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
         return XtreamSeriesInfo.fromJson(root)
     }
 
-    /**
-     * The live channels in one category, or all of them when [categoryId] is
-     * null. All of them can run to tens of thousands of channels and tens of
-     * megabytes, more than [HttpGetting.get] holds in memory, so they're
-     * saved to a file and read a channel at a time. Prefer a category when
-     * one will do.
-     */
-    suspend fun liveStreams(categoryId: String? = null): List<XtreamLiveStream> {
-        if (categoryId != null) {
-            return list(listOf("action" to "get_live_streams", "category_id" to categoryId), XtreamLiveStream::fromJson)
-        }
-        val download = http.download(credentials.apiUrl(listOf("action" to "get_live_streams")))
-        try {
-            checkStatus(download.status)
-            return readList(download.file, XtreamLiveStream::fromJson)
-        } finally {
-            download.file.delete()
-        }
-    }
+    /** The live channels in one category, or all of them when [categoryId] is null. Prefer a category when one will do. */
+    suspend fun liveStreams(categoryId: String? = null): List<XtreamLiveStream> =
+        inCategory("get_live_streams", categoryId, XtreamLiveStream.ROWS)
 
     /**
      * A channel's guide from `get_short_epg`: the program on now and the ones
@@ -152,43 +113,34 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
         return download.file
     }
 
-    @OptIn(ExperimentalSerializationApi::class)
-    private suspend fun <T : Any> list(query: List<Pair<String, String>>, convert: (JsonObject) -> T?): List<T> {
-        val body = get(query)
-        val skip = bomLength(body)
-        // Off the caller's thread: a whole server's channels can take a while.
-        return withContext(Dispatchers.Default) {
-            try {
-                json.decodeFromStream(LossyListSerializer(convert), ByteArrayInputStream(body, skip, body.size - skip))
-            } catch (e: SerializationException) {
-                throw XtreamException.UnexpectedResponse
-            } catch (e: IllegalArgumentException) {
-                throw XtreamException.UnexpectedResponse
-            }
+    /**
+     * What a category has, or the whole server for a null [categoryId]. All of it can run to tens of
+     * thousands of rows and tens of megabytes, more than [HttpGetting.get] holds in memory, so that's
+     * saved to a file and read a row at a time.
+     */
+    private suspend fun <T : Any> inCategory(action: String, categoryId: String?, rows: RowFormat<T>): List<T> {
+        if (categoryId != null) return list(action, rows, "category_id" to categoryId)
+        val download = http.download(credentials.apiUrl(listOf("action" to action)))
+        try {
+            checkStatus(download.status)
+            return withContext(Dispatchers.IO) { download.file.inputStream().use { read(it, rows) } }
+        } finally {
+            download.file.delete()
         }
     }
 
-    /**
-     * A list saved to a file, read an element at a time so a long one never
-     * sits in memory whole. Elements [convert] turns down are skipped, as
-     * [list] does.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    private suspend fun <T : Any> readList(file: File, convert: (JsonObject) -> T?): List<T> = withContext(Dispatchers.IO) {
-        BufferedInputStream(file.inputStream()).use { input ->
-            skipBom(input)
-            try {
-                val kept = ArrayList<T>()
-                for (element in json.decodeToSequence(input, JsonElement.serializer(), DecodeSequenceMode.ARRAY_WRAPPED)) {
-                    ensureActive()
-                    (element as? JsonObject)?.let(convert)?.let(kept::add)
-                }
-                kept
-            } catch (e: SerializationException) {
-                throw XtreamException.UnexpectedResponse
-            } catch (e: IllegalArgumentException) {
-                throw XtreamException.UnexpectedResponse
-            }
+    private suspend fun <T : Any> list(action: String, rows: RowFormat<T>, vararg query: Pair<String, String>): List<T> {
+        val body = get(listOf("action" to action, *query))
+        // Off the caller's thread: a big category can take a while.
+        return withContext(Dispatchers.Default) { read(ByteArrayInputStream(body), rows) }
+    }
+
+    private suspend fun <T : Any> read(input: InputStream, rows: RowFormat<T>): List<T> {
+        val context = currentCoroutineContext()
+        return try {
+            rows.read(input) { context.ensureActive() }
+        } catch (e: SerializationException) {
+            throw XtreamException.UnexpectedResponse
         }
     }
 
@@ -212,14 +164,6 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
         /** 3 when the body starts with a UTF-8 byte-order mark, which JSON readers trip over. */
         fun bomLength(body: ByteArray): Int =
             if (body.size >= 3 && body[0] == 0xEF.toByte() && body[1] == 0xBB.toByte() && body[2] == 0xBF.toByte()) 3 else 0
-
-        /** Reads past a UTF-8 byte-order mark at the start of [input], if there is one. */
-        fun skipBom(input: BufferedInputStream) {
-            input.mark(3)
-            // Byte by byte: Android 11 has no readNBytes.
-            val start = ByteArray(3) { input.read().toByte() }
-            if (bomLength(start) == 0) input.reset()
-        }
 
         /** Turns an HTTP status other than 2xx into the error it means. */
         fun checkStatus(status: Int) {

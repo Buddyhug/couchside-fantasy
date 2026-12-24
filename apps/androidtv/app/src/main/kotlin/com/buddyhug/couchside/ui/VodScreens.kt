@@ -67,6 +67,7 @@ import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.xtream.ShowTag
 import com.buddyhug.couchside.core.xtream.ShowTagKind
 import com.buddyhug.couchside.core.xtream.TitleText
+import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamEpisode
 import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
@@ -79,8 +80,8 @@ import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.PosterItem
 import com.buddyhug.couchside.model.VodKind
+import com.buddyhug.couchside.model.orNull
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** The page its poster opens. */
@@ -89,15 +90,6 @@ internal val PosterItem.screen: Screen
         is PosterItem.Movie -> Screen.MovieDetail(sourceId, movie)
         is PosterItem.Show -> Screen.SeriesDetail(sourceId, show)
     }
-
-/** What [load] gives, or null when the source can't be reached or answers with something else. */
-internal suspend fun <T> orNull(load: suspend () -> T): T? = try {
-    load()
-} catch (e: CancellationException) {
-    throw e
-} catch (_: Exception) {
-    null
-}
 
 /** How many categories get a shelf of their own. The rest are a press away, in the category buttons. */
 private const val SHELVES = 6
@@ -132,19 +124,20 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     }
     var failed by remember(source.id, kind) { mutableStateOf(false) }
 
-    LaunchedEffect(source.id, kind) {
-        val loaded = categories ?: orNull { model.vod.categories(kind, source) }
-        if (loaded == null) {
-            failed = true
-            return@LaunchedEffect
-        }
+    LaunchedEffect(source.id, kind, model.vod.changes) {
+        val loaded = orNull { model.vod.categories(kind, source) }
+        failed = loaded == null && categories == null
+        if (loaded == null) return@LaunchedEffect
         categories = loaded
-        val missing = loaded.take(SHELVES).filterNot { shelves.containsKey(it.id) }
-        // The first one alone, since it's the one on screen, then the others together.
-        missing.firstOrNull()?.let { shelves[it.id] = orNull { model.vod.posters(kind, source, it.id) }.orEmpty() }
-        for (category in missing.drop(1)) {
-            launch { shelves[category.id] = orNull { model.vod.posters(kind, source, category.id) }.orEmpty() }
+
+        suspend fun fill(category: XtreamCategory) {
+            val posters = orNull { model.vod.posters(kind, source, category.id) }
+            if (posters != null || !shelves.containsKey(category.id)) shelves[category.id] = posters.orEmpty()
         }
+        // The first one alone, since it's the one on screen, then the others together.
+        val shelved = loaded.take(SHELVES)
+        shelved.firstOrNull()?.let { fill(it) }
+        for (category in shelved.drop(1)) launch { fill(category) }
     }
 
     val shown = categories
@@ -303,16 +296,15 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
     val source = model.source(screen.sourceId) ?: return
     val kind = screen.kind
     val categoryId by screen.categoryId
-    val categories = remember { model.vod.cachedCategories(kind, source).orEmpty() }
+    var categories by remember { mutableStateOf(model.vod.cachedCategories(kind, source).orEmpty()) }
     var posters by remember(categoryId) { mutableStateOf(model.vod.cachedPosters(kind, source, categoryId)) }
     var failed by remember(categoryId) { mutableStateOf(false) }
     val focus = rememberFocusMemory(categoryKey(categoryId))
 
-    LaunchedEffect(categoryId) {
-        if (posters != null) return@LaunchedEffect
-        val loaded = orNull { model.vod.posters(kind, source, categoryId) }
-        posters = loaded
-        failed = loaded == null
+    LaunchedEffect(categoryId, model.vod.changes) {
+        launch { orNull { model.vod.categories(kind, source) }?.let { categories = it } }
+        orNull { model.vod.posters(kind, source, categoryId) }?.let { posters = it }
+        failed = posters == null
     }
 
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
@@ -382,8 +374,8 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
     val source = model.source(screen.sourceId) ?: return
     val movie = screen.movie
     var info by remember(movie.id) { mutableStateOf(model.vod.cachedMovie(source, movie.id)) }
-    LaunchedEffect(movie.id) {
-        if (info == null) info = orNull { model.vod.movie(source, movie.id) } ?: XtreamVodInfo()
+    LaunchedEffect(movie.id, model.vod.changes) {
+        info = orNull { model.vod.movie(source, movie.id) } ?: info ?: XtreamVodInfo()
     }
     val extras = rememberVodExtras(fantasy, tv = false, title = TitleText.shown(movie.name), year = VodExtras.year(info?.releaseDate) ?: extractYearFromTitle(movie.name), ready = info != null)
     val focus = rememberFocusMemory(PLAY)
@@ -485,8 +477,8 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: Fa
     val source = model.source(screen.sourceId) ?: return
     val series = screen.series
     var info by remember(series.id) { mutableStateOf(model.vod.cachedShow(source, series.id)) }
-    LaunchedEffect(series.id) {
-        if (info == null) info = orNull { model.vod.show(source, series.id) } ?: XtreamSeriesInfo()
+    LaunchedEffect(series.id, model.vod.changes) {
+        info = orNull { model.vod.show(source, series.id) } ?: info ?: XtreamSeriesInfo()
     }
     val loaded = info
     val extras = rememberVodExtras(fantasy, tv = true, title = TitleText.shown(series.name), year = VodExtras.year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name), ready = loaded != null)
