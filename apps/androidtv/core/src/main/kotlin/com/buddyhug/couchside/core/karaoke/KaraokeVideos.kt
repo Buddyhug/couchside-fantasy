@@ -79,6 +79,7 @@ events:{onReady:function(){ready=true;player.playVideo()},onError:function(e){er
 function couchsideStatus(){return ready?{state:player.getPlayerState(),at:player.getCurrentTime()||0,length:player.getDuration()||0,error:err}:{error:err}}
 function play(){if(ready)player.playVideo()}
 function pause(){if(ready)player.pauseVideo()}
+function buttons(){if(ready)player.getIframe().focus()}
 </script><script src="https://www.youtube.com/iframe_api" onerror="err=${YouTubeStatus.NO_NETWORK}"></script></body></html>"""
     }
 }

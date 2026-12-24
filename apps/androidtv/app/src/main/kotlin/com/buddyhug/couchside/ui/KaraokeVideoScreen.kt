@@ -6,6 +6,11 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -242,6 +247,8 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         if (inPlayer && web != null) {
             playerFocus.requestFocus()
             if (!web.hasFocus()) web.requestFocus()
+            web.evaluateJavascript("buttons()", null)
+            showButtons(web)
         } else {
             focus.requestFocus()
         }
@@ -262,7 +269,11 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
                 .background(STAGE)
                 .focusRequester(focus)
                 .onKeyEvent { event ->
-                    if (inPlayer) return@onKeyEvent false
+                    if (inPlayer) {
+                        // Tab past the player's last button leaves it: any key goes back in.
+                        if (web?.hasFocus() == false) web.requestFocus()
+                        return@onKeyEvent false
+                    }
                     if (!showResults && mixer.takes(event)) return@onKeyEvent true
                     val run = { js: String -> web?.evaluateJavascript(js, null) }
                     val up = event.type == KeyEventType.KeyUp
@@ -394,6 +405,18 @@ private fun VideoClock(status: State<YouTubeStatus>) {
     Text(shown, fontSize = 13.sp, color = Palette.mute)
 }
 
+/** YouTube's buttons hide while a video plays, until a pointer moves over it. */
+private fun showButtons(web: WebView) {
+    val now = SystemClock.uptimeMillis()
+    // Two places, since a pointer that stays put hasn't moved.
+    for (share in listOf(0.45f, 0.5f)) {
+        val move = MotionEvent.obtain(now, now, MotionEvent.ACTION_HOVER_MOVE, web.width * share, web.height * share, 0)
+        move.source = InputDevice.SOURCE_MOUSE
+        web.dispatchGenericMotionEvent(move)
+        move.recycle()
+    }
+}
+
 /** YouTube's player in a web view that opens nothing else, or null when the TV has no web view. */
 @SuppressLint("SetJavaScriptEnabled")
 private fun youTubeView(context: Context, videoId: String, onCrash: () -> Unit): WebView? {
@@ -403,6 +426,9 @@ private fun youTubeView(context: Context, videoId: String, onCrash: () -> Unit):
         // The web view package is missing, off, or being updated.
         return null
     }
+    // Without a size of its own a web view counts as "as tall as its page", and the page is told it has no
+    // height at all: the player, set to fill it, played its sound with nothing to see.
+    web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     web.setBackgroundColor(android.graphics.Color.BLACK)
     web.isFocusable = false
     web.settings.javaScriptEnabled = true
@@ -411,6 +437,17 @@ private fun youTubeView(context: Context, videoId: String, onCrash: () -> Unit):
     web.settings.mediaPlaybackRequiresUserGesture = false
     web.settings.allowFileAccess = false
     web.settings.allowContentAccess = false
+    // The player's buttons follow a keyboard's Tab, not a remote's arrows. Up and Left go back through them.
+    web.setOnKeyListener { _, code, event ->
+        val (key, meta) = when (code) {
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> KeyEvent.KEYCODE_TAB to 0
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> KeyEvent.KEYCODE_TAB to (KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
+            KeyEvent.KEYCODE_DPAD_CENTER -> KeyEvent.KEYCODE_ENTER to 0
+            else -> return@setOnKeyListener false
+        }
+        web.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, key, event.repeatCount, meta))
+        true
+    }
     web.webViewClient = object : WebViewClient() {
         /** A link in the player (an ad, the YouTube logo) opens in its own app, never in place of the player. */
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
