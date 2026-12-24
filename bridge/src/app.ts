@@ -20,6 +20,7 @@ import { registerKaraokeRoutes } from './karaoke/routes.js';
 import { SongLibrary } from './karaoke/library.js';
 import { LrclibLyrics } from './karaoke/lyrics.js';
 import { demucs, StemMaker } from './karaoke/stems.js';
+import { YouTubeKaraoke } from './karaoke/youtube.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
@@ -83,6 +84,7 @@ export type AppDeps = {
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
         | 'karaokeDemucsPython'
+        | 'youtubeApiKey'
       >
     >;
   db: Db;
@@ -648,6 +650,7 @@ export async function buildBridge({
     library: songs,
     stems,
     lyrics: new LrclibLyrics(fetch, now),
+    youtube: new YouTubeKaraoke(config.youtubeApiKey, fetch, now),
   });
 
   if (groupme) {

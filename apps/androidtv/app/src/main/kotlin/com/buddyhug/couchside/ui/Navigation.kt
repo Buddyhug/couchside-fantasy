@@ -150,6 +150,9 @@ sealed interface Screen {
     /** A songs-folder song playing full screen with its timed words. */
     class KaraokeStage(val songId: String, val title: String, val artist: String, val singerName: String) : Screen
 
+    /** A karaoke video in YouTube's own player, with the singer and a party score beside it. */
+    class KaraokeVideo(val videoId: String, val title: String, val channel: String, val singerName: String) : Screen
+
     /** Every movie or show in a category, as a grid of posters, with the other categories over it. */
     class Browse(val sourceId: String, val kind: VodKind, categoryId: String) : Screen {
         val categoryId: MutableState<String> = mutableStateOf(categoryId)
@@ -282,7 +285,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val entry = navigator.current
     // Play (or Play/Pause) goes back to what was being watched, from any screen but a player, a text box,
     // or "Who's watching?". The activity hands the key over before any screen sees it.
-    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.EnterText &&
+    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.KaraokeVideo && entry.screen !is Screen.EnterText &&
         !(entry.screen == Screen.Home && !model.profileChosen) && !confirmExitApp
     val resume: (() -> Unit)? = if (resumable && watching.resume() != null) {
         { watching.resume()?.let { navigator.push(it.again()) } }
@@ -340,14 +343,14 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             }
         }
         BackgroundHost(model, background, watching, entry.screen)
-        UpdateStatusPill(model, hidden = playing || entry.screen is Screen.KaraokeStage)
+        UpdateStatusPill(model, hidden = playing || entry.screen is Screen.KaraokeStage || entry.screen is Screen.KaraokeVideo)
         ReminderWatch(model) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
         // Outside the player (it has its own toast) and not while typing or editing.
         val quiet = when (entry.screen) {
-            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
+            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.KaraokeVideo, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
             is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
             is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
             // "Who's watching?" at start-up.
@@ -475,6 +478,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         Screen.KaraokeSongs -> KaraokeSongsScreen(fantasy, model.profiles.active.name, navigator)
         is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
+        is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, fantasy, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, fantasy, navigator)

@@ -171,8 +171,9 @@ export class SongLibrary {
       const kind = AUDIO.has(ext) ? 'audio' : VIDEO.has(ext) ? 'video' : null;
       if (!kind) continue;
       const us = ultra.get(f.toLowerCase());
-      // An UltraStar song with both audio and video is one song: its audio.
-      if (us && kind === 'video' && us.header.audio && byPath.has(join(dirname(us.txt), us.header.audio).toLowerCase())) continue;
+      // An UltraStar song with both audio and video is one song: its audio. The audio may be the video file itself.
+      const sound = us?.header.audio ? join(dirname(us.txt), us.header.audio).toLowerCase() : null;
+      if (kind === 'video' && sound && sound !== f.toLowerCase() && byPath.has(sound)) continue;
       if (us) seenUltra.add(us.txt);
       const lrc = f.slice(0, -ext.length) + '.lrc';
       const lrcFile = files.find((x) => x.toLowerCase() === lrc.toLowerCase());

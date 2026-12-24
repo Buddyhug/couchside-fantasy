@@ -9,6 +9,7 @@ import { notesFromVoice } from './melody.js';
 import { lyricsFromNotes, parseUltraStar, type SongNotes } from './notes.js';
 import { guestPage } from './page.js';
 import type { StemMaker } from './stems.js';
+import { YouTubeError, type YouTubeKaraoke } from './youtube.js';
 import { KaraokeRooms, RoomError, songSchema, type KaraokeRoom, type QueueEntry, type RoomView } from './room.js';
 
 /**
@@ -22,6 +23,10 @@ const addSchema = songSchema.extend({ code: z.string().regex(/^\d{4}$/) });
 /** Wrong room codes allowed from one address in a window, so the 9,000 codes can't simply be tried in turn. */
 const MAX_MISSES = 15;
 const MISS_WINDOW_MS = 10 * 60_000;
+
+/** YouTube searches one guest may make in an hour: the whole house shares 100 a day. */
+const MAX_GUEST_SEARCHES = 10;
+const SEARCH_WINDOW_MS = 60 * 60_000;
 
 export function registerKaraokeRoutes(
   app: FastifyInstance,
@@ -37,11 +42,14 @@ export function registerKaraokeRoutes(
     lyrics?: LrclibLyrics;
     /** Splits the singer from the music. None: songs only play as they are. */
     stems?: StemMaker;
+    /** Karaoke videos on YouTube. None, or no key: no YouTube search. */
+    youtube?: YouTubeKaraoke;
   },
 ): KaraokeRooms {
   const now = opts.now ?? Date.now;
   const rooms = opts.rooms ?? new KaraokeRooms(now);
   const misses = new Map<string, number[]>();
+  const searches = new Map<string, number[]>();
 
   const tvView = (room: KaraokeRoom) => ({
     ...room.view(),
@@ -123,7 +131,7 @@ export function registerKaraokeRoutes(
 
   const songsAnswer = async (q: unknown) => {
     const songs = opts.library ? await opts.library.search(typeof q === 'string' ? q.slice(0, 100) : '') : [];
-    return { songs: songs.map(summary), folder: opts.library?.dir ?? null, problem: opts.library?.problem ?? (opts.library ? null : 'No songs folder is set.') };
+    return { songs: songs.map(summary), folder: opts.library?.dir ?? null, problem: opts.library?.problem ?? (opts.library ? null : 'No songs folder is set.'), youtube: opts.youtube?.on ?? false };
   };
 
   /** The library song [id] for a paired TV, or null after answering. */
@@ -278,10 +286,34 @@ export function registerKaraokeRoutes(
     return sendLyrics(reply, () => lyricsFor(title, artist, durationOf(q)));
   });
 
-  /** A queued song as the room keeps it: a library song takes the library's names, and must exist. */
+  // ---- Karaoke videos on YouTube ----
+
+  const sendVideos = async (reply: FastifyReply, q: unknown) => {
+    try {
+      const videos = (await opts.youtube?.search(typeof q === 'string' ? q : '')) ?? [];
+      return await reply.send({ videos });
+    } catch (err) {
+      return youtubeFailed(reply, err);
+    }
+  };
+
+  const youtubeFailed = (reply: FastifyReply, err: unknown) => {
+    if (!(err instanceof YouTubeError)) throw err;
+    const status = err.code === 'youtube_off' ? 409 : err.code === 'youtube_limit' ? 429 : 502;
+    return reply.code(status).send({ error: err.code, message: err.message });
+  };
+
+  app.get('/karaoke/youtube', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    return sendVideos(reply, (req.query as Record<string, unknown> | undefined)?.q);
+  });
+
+  /** A queued song as the room keeps it: a library song or a video takes its own names, and must exist. */
   const resolveSong = async (song: z.infer<typeof songSchema>): Promise<z.infer<typeof songSchema> | null> => {
-    // Video ids come with the YouTube step; until then such a song is just its name.
-    if (song.source === 'youtube') return { title: song.title, artist: song.artist, source: 'request' };
+    if (song.source === 'youtube') {
+      const video = song.ref ? await opts.youtube?.find(song.ref) : null;
+      return video ? { title: video.title.slice(0, 120), artist: video.channel.slice(0, 120), source: 'youtube', ref: video.id } : null;
+    }
     if (song.source !== 'library') return song;
     const found = song.ref ? await opts.library?.find(song.ref) : null;
     return found ? { title: found.title, artist: found.artist, source: 'library', ref: found.id } : null;
@@ -290,12 +322,17 @@ export function registerKaraokeRoutes(
   app.post('/karaoke/room/queue', async (req, reply) => {
     const room = tv(req, reply);
     if (!room) return reply;
-    // A library song needs only its id: the title comes from the library.
+    // A library song or a video needs only its id: the title comes with it.
     const body = songSchema.extend({ title: z.string().trim().max(120).default(''), singerName: z.string().max(60).default('') }).safeParse(req.body);
-    if (!body.success || (body.data.source !== 'library' && !body.data.title)) return reply.code(400).send({ error: 'bad_request', message: 'Which song, and who sings it?' });
+    if (!body.success || (body.data.source === 'request' && !body.data.title)) return reply.code(400).send({ error: 'bad_request', message: 'Which song, and who sings it?' });
     const { singerName, ...asked } = body.data;
-    const song = await resolveSong(asked);
-    if (!song) return reply.code(404).send({ error: 'not_found', message: "That song isn't in your songs folder any more." });
+    let song: Awaited<ReturnType<typeof resolveSong>>;
+    try {
+      song = await resolveSong(asked);
+    } catch (err) {
+      return youtubeFailed(reply, err);
+    }
+    if (!song) return reply.code(404).send({ error: 'not_found', message: asked.source === 'youtube' ? NO_VIDEO : "That song isn't in your songs folder any more." });
     try {
       room.addAs(singerName, song);
       await splitSoon(song);
@@ -373,8 +410,25 @@ export function registerKaraokeRoutes(
     const room = roomByCode(req, reply, code);
     if (!room) return reply;
     if (!room.singerFor(guestToken(req))) return reply.code(401).send({ error: 'join_first', message: 'Join the room first.' });
-    const { songs } = await songsAnswer(q.q);
-    return reply.send({ songs: songs.slice(0, 30) });
+    const { songs, youtube } = await songsAnswer(q.q);
+    return reply.send({ songs: songs.slice(0, 30), youtube });
+  });
+
+  app.get('/sing/youtube', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const q = (req.query ?? {}) as Record<string, unknown>;
+    const code = String(q.code ?? '');
+    if (!/^\d{4}$/.test(code)) return reply.code(400).send({ error: 'bad_request', message: 'Which room?' });
+    const room = roomByCode(req, reply, code);
+    if (!room) return reply;
+    const me = room.singerFor(guestToken(req));
+    if (!me) return reply.code(401).send({ error: 'join_first', message: 'Join the room first.' });
+    const t = now();
+    for (const [id, times] of searches) if (times.every((at) => at <= t - SEARCH_WINDOW_MS)) searches.delete(id);
+    const recent = (searches.get(me.id) ?? []).filter((at) => at > t - SEARCH_WINDOW_MS);
+    if (recent.length >= MAX_GUEST_SEARCHES) return reply.code(429).send({ error: 'slow_down', message: "That's a lot of YouTube searches. Try again in a while, or type the song's name." });
+    searches.set(me.id, [...recent, t]);
+    return sendVideos(reply, q.q);
   });
 
   app.post('/sing/queue', async (req, reply) => {
@@ -386,8 +440,14 @@ export function registerKaraokeRoutes(
     const me = room.singerFor(guestToken(req));
     if (!me) return reply.code(401).send({ error: 'join_first', message: 'Join the room first.' });
     const { code: _code, ...asked } = body.data;
-    const song = await resolveSong(asked);
-    if (!song) return reply.code(404).send({ error: 'not_found', message: "That song isn't on the list any more." });
+    let song: Awaited<ReturnType<typeof resolveSong>>;
+    try {
+      song = await resolveSong(asked);
+    } catch (err) {
+      return youtubeFailed(reply, err);
+    }
+    // Not a 404: the guest page takes that to mean the room is gone.
+    if (!song) return reply.code(409).send({ error: 'song_gone', message: asked.source === 'youtube' ? NO_VIDEO : "That song isn't on the list any more." });
     try {
       room.add(me.id, song);
       await splitSoon(song);
@@ -415,6 +475,8 @@ export function registerKaraokeRoutes(
 
   return rooms;
 }
+
+const NO_VIDEO = "That video is gone, or its owner doesn't let it play here. Pick another one.";
 
 /** What phones see: the same queue, without the library and video ids the TV plays from. */
 function guestView(view: RoomView) {

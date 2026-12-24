@@ -16,6 +16,8 @@ import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeRoom
 import com.buddyhug.couchside.core.karaoke.KaraokeSongList
+import com.buddyhug.couchside.core.karaoke.KaraokeVideo
+import com.buddyhug.couchside.core.karaoke.KaraokeVideoList
 import com.buddyhug.couchside.core.karaoke.KaraokeVocals
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStore
@@ -490,11 +492,15 @@ class FantasyModel(
     suspend fun karaokeRescan(): KaraokeSongList =
         call("karaoke/songs/rescan", "POST") { KaraokeSongList.decode(it) ?: throw IllegalArgumentException("not a song list") }
 
-    /** Puts the songs-folder song [songId] in the queue for [singerName], from the TV. */
-    suspend fun karaokeAdd(singerName: String, songId: String): KaraokeRoom {
+    /** Karaoke videos on YouTube for [query]. The bridge's key allows 100 searches a day, so ask only when told to. */
+    suspend fun karaokeVideos(query: String): List<KaraokeVideo> =
+        call("karaoke/youtube", query = "q" to query) { KaraokeVideoList.decode(it)?.videos ?: throw IllegalArgumentException("not a video list") }
+
+    /** Puts the songs-folder song [songId] in the queue for [singerName], from the TV; a YouTube video with [source] `youtube`. */
+    suspend fun karaokeAdd(singerName: String, songId: String, source: String = "library"): KaraokeRoom {
         val body = buildJsonObject {
             put("singerName", singerName)
-            put("source", "library")
+            put("source", source)
             put("ref", songId)
         }.toString()
         return call("karaoke/room/queue", "POST", body) { KaraokeRoom.decode(it) ?: throw IllegalArgumentException("not a karaoke room") }

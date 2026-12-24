@@ -7,7 +7,7 @@ import { z } from 'zod';
  * and nobody's name or song list is kept on disk.
  */
 
-/** Where a queued song plays from. Only `request` exists until the song library and YouTube land. */
+/** Where a queued song plays from: `request` is only a name somebody typed. */
 export const SONG_SOURCES = ['request', 'library', 'youtube'] as const;
 export type SongSource = (typeof SONG_SOURCES)[number];
 
@@ -15,7 +15,7 @@ export const songSchema = z.object({
   title: z.string().trim().min(1).max(120),
   artist: z.string().trim().max(120).default(''),
   source: z.enum(SONG_SOURCES).default('request'),
-  /** The library song's id or the YouTube video id, once those sources exist. */
+  /** The library song's id or the YouTube video id. */
   ref: z.string().trim().max(200).optional(),
 });
 export type Song = z.infer<typeof songSchema>;

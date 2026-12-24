@@ -22,6 +22,7 @@ import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeWords
 import com.buddyhug.couchside.core.karaoke.SingScorer
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.core.karaoke.KaraokeVideo
 import com.buddyhug.couchside.core.karaoke.KaraokeVocals
 import com.buddyhug.couchside.core.karaoke.VocalMix
 import com.buddyhug.couchside.playback.VocalMixProcessor
@@ -80,7 +81,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
-import com.buddyhug.couchside.core.karaoke.KaraokeLibrarySong
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.KaraokeSongList
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -91,7 +91,7 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** Couchside green: the sung part of a lyric line. */
-private val SUNG = Color(0xFF3CF0A0)
+internal val SUNG = Color(0xFF3CF0A0)
 
 /**
  * The songs in the bridge's songs folder, to search and put in the queue under [singerName]
@@ -106,6 +106,9 @@ internal fun KaraokeSongsScreen(fantasy: FantasyModel, singerName: String, navig
     var attempt by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    // Asked for with a button, since the bridge has 100 YouTube searches a day.
+    var videos by remember(query) { mutableStateOf<List<KaraokeVideo>?>(null) }
+    var searching by remember(query) { mutableStateOf(false) }
 
     LaunchedEffect(query, attempt) {
         try {
@@ -117,10 +120,24 @@ internal fun KaraokeSongsScreen(fantasy: FantasyModel, singerName: String, navig
     }
     LaunchedEffect(Unit) { first.requestFocus() }
 
-    fun add(song: KaraokeLibrarySong) {
+    fun findVideos() {
+        if (searching) return
+        searching = true
+        note = null
         scope.launch {
             try {
-                fantasy.karaokeAdd(singerName, song.id)
+                videos = fantasy.karaokeVideos(query)
+            } catch (e: BridgeHttpException) {
+                note = e.message
+            }
+            searching = false
+        }
+    }
+
+    fun add(id: String, source: String = "library") {
+        scope.launch {
+            try {
+                fantasy.karaokeAdd(singerName, id, source)
                 navigator.pop()
             } catch (e: BridgeHttpException) {
                 note = e.message
@@ -140,21 +157,25 @@ internal fun KaraokeSongsScreen(fantasy: FantasyModel, singerName: String, navig
                 primary = true,
                 modifier = Modifier.focusRequester(first),
             )
+            if (query.isNotBlank() && list?.youtube == true) ActionButton(if (searching) "Searching YouTube…" else "Find on YouTube", onClick = { findVideos() })
             if (query.isNotBlank()) ActionButton("Show all", onClick = { query = "" })
-            ActionButton("Read the folder again", onClick = {
-                query = ""
-                attempt++
-            })
-            ActionButton("Split all vocals", onClick = {
-                scope.launch {
-                    note = try {
-                        fantasy.karaokeSplitAll()
-                        "Your PC is splitting the singers from the music, a few minutes a song. Leave the bridge running."
-                    } catch (e: BridgeHttpException) {
-                        e.message
+            // The folder's own buttons wait while a search is on: six don't fit the row.
+            if (query.isBlank()) {
+                ActionButton("Read the folder again", onClick = {
+                    query = ""
+                    attempt++
+                })
+                ActionButton("Split all vocals", onClick = {
+                    scope.launch {
+                        note = try {
+                            fantasy.karaokeSplitAll()
+                            "Your PC is splitting the singers from the music, a few minutes a song. Leave the bridge running."
+                        } catch (e: BridgeHttpException) {
+                            e.message
+                        }
                     }
-                }
-            })
+                })
+            }
         }
         Spacer(Modifier.height(10.dp))
         note?.let { Text(it, color = Palette.gold, fontSize = 14.sp) }
@@ -163,19 +184,40 @@ internal fun KaraokeSongsScreen(fantasy: FantasyModel, singerName: String, navig
             problem != null -> Message(problem.orEmpty())
             list == null -> Loading("Reading your songs folder…")
             list?.problem != null -> Message(list?.problem.orEmpty())
-            songs.isEmpty() && query.isNotBlank() -> Message("No song in your folder matches \"$query\".")
+            videos != null -> Unit
+            songs.isEmpty() && query.isNotBlank() -> Message("No song in your folder matches \"$query\"." + if (list?.youtube == true) " Try Find on YouTube." else "")
             songs.isEmpty() -> Message(
                 "Your songs folder is empty. Put song files (mp3, m4a, mp4, mkv…) in ${list?.folder ?: "the folder set in the bridge's .env"}, " +
                     "with a .lrc of the same name for timed words, then Read the folder again.",
             )
         }
         if (list?.folder != null && songs.isNotEmpty()) {
-            Text("From ${list?.folder}", color = Palette.dim, fontSize = 12.sp)
+            if (videos == null) Text("From ${list?.folder}", color = Palette.dim, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.widthIn(max = 900.dp)) {
+            videos?.let { found ->
+                item(key = "youtube") {
+                    Text(
+                        if (found.isEmpty()) "No karaoke video found on YouTube. Try the singer's name too." else "Karaoke videos on YouTube · youtube.com/t/terms",
+                        color = Palette.mute, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+                items(found, key = { "youtube:${it.id}" }) { video ->
+                    FocusSurface(onClick = { add(video.id, "youtube") }, modifier = Modifier.fillMaxWidth(), color = Palette.card) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(video.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(video.line, fontSize = 13.sp, maxLines = 1, color = if (LocalOnCream.current) RowInk.text else Palette.mute)
+                            }
+                            Text("YouTube", fontSize = 12.sp, color = if (LocalOnCream.current) RowInk.text else Palette.dim)
+                        }
+                    }
+                }
+                if (songs.isNotEmpty()) item(key = "folder") { Text("In your songs folder", color = Palette.mute, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
+            }
             items(songs, key = { it.id }) { song ->
-                FocusSurface(onClick = { add(song) }, modifier = Modifier.fillMaxWidth(), color = Palette.card) {
+                FocusSurface(onClick = { add(song.id) }, modifier = Modifier.fillMaxWidth(), color = Palette.card) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(song.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -425,10 +467,10 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 Box(Modifier.fillMaxWidth(share).height(4.dp).background(SUNG, RoundedCornerShape(2.dp)))
             }
             Row {
-                Text(clock(positionMs), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(karaokeClock(positionMs), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 if (!playing && !ended && player != null && failed == null && durationMs > 0) Text("Paused · OK to go on", color = Palette.mute, fontSize = 12.sp)
                 Spacer(Modifier.width(12.dp))
-                Text(if (durationMs > 0) clock(durationMs) else "", color = Palette.dim, fontSize = 12.sp)
+                Text(if (durationMs > 0) karaokeClock(durationMs) else "", color = Palette.dim, fontSize = 12.sp)
             }
         }
 
@@ -537,7 +579,7 @@ private fun TimedLines(lyrics: KaraokeLyrics, positionMs: Long, before: Boolean)
     Text((next ?: if (current == null) lyrics.lines.firstOrNull() else null)?.text.orEmpty(), fontSize = 26.sp, color = Palette.mute, textAlign = TextAlign.Center, maxLines = 2)
 }
 
-private fun clock(ms: Long): String {
+internal fun karaokeClock(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
     return "%d:%02d".format(s / 60, s % 60)
 }

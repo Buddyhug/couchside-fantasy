@@ -9,7 +9,7 @@ import kotlinx.serialization.SerializationException
 data class KaraokeSong(
     val title: String,
     val artist: String = "",
-    /** `request` (a typed song name), later `library` or `youtube`. */
+    /** `request` (a typed song name), `library` or `youtube`. */
     val source: String = "request",
     val ref: String? = null,
 ) {

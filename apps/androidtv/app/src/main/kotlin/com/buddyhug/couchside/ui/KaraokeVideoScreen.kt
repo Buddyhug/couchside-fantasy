@@ -1,0 +1,320 @@
+package com.buddyhug.couchside.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.IntState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.buddyhug.couchside.core.fantasy.BridgeHttpException
+import com.buddyhug.couchside.core.karaoke.PartyScorer
+import com.buddyhug.couchside.core.karaoke.SingScorer
+import com.buddyhug.couchside.core.karaoke.YouTubePage
+import com.buddyhug.couchside.core.karaoke.YouTubeStatus
+import com.buddyhug.couchside.fantasy.FantasyModel
+import com.buddyhug.couchside.fantasy.FantasyModel.KaraokeAsk
+import com.buddyhug.couchside.playback.MicPitch
+import com.buddyhug.couchside.playback.MicUnavailable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * A karaoke video from YouTube, in YouTube's own player with its own ads. YouTube allows nothing over the
+ * player and no sound without the picture, so the singer and the score sit beside it, and leaving the app
+ * pauses it. Down hands the remote to the player's own buttons (to skip an ad); Back takes it back.
+ */
+@Composable
+internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, fantasy: FantasyModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val focus = remember { FocusRequester() }
+    val playerFocus = remember { FocusRequester() }
+    // Read ten times a second, so only the clock and the key handler look at it whole.
+    val status = remember { mutableStateOf(YouTubeStatus()) }
+    val playing by remember { derivedStateOf { status.value.playing } }
+    val videoEnded by remember { derivedStateOf { status.value.ended } }
+    val refused by remember { derivedStateOf { status.value.problem } }
+    var crashed by remember { mutableStateOf(false) }
+    var inPlayer by remember { mutableStateOf(false) }
+    var ended by remember { mutableStateOf(false) }
+    var showResults by remember { mutableStateOf(false) }
+    val score = remember { mutableIntStateOf(0) }
+    val scored by remember { derivedStateOf { score.intValue > 0 } }
+    var micNote by remember { mutableStateOf<String?>(null) }
+    val scorer = remember { PartyScorer() }
+    // Null when the TV has no web view to play it in.
+    val web = remember(screen.videoId) {
+        if (YouTubePage.isVideoId(screen.videoId)) youTubeView(context, screen.videoId, onCrash = { crashed = true }) else null
+    }
+    DisposableEffect(web) {
+        onDispose { web?.destroy() }
+    }
+
+    var onScreen by remember { mutableStateOf(false) }
+    LifecycleStartEffect(web) {
+        onScreen = true
+        web?.onResume()
+        onStopOrDispose {
+            onScreen = false
+            web?.evaluateJavascript("pause()", null)
+            web?.onPause()
+        }
+    }
+    val view = LocalView.current
+    DisposableEffect(view, playing) {
+        view.keepScreenOn = playing
+        onDispose { view.keepScreenOn = false }
+    }
+
+    LaunchedEffect(web) {
+        while (web != null && !crashed) {
+            web.evaluateJavascript("window.couchsideStatus ? couchsideStatus() : null") { answer -> YouTubeStatus.decode(answer)?.let { status.value = it } }
+            delay(100)
+        }
+    }
+    LaunchedEffect(videoEnded) { if (videoEnded) ended = true }
+
+    var micAllowed by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micAllowed = granted
+        if (!granted) micNote = "Without the mic there's no score. You can allow it in the TV's settings, under Apps."
+    }
+    LaunchedEffect(Unit) {
+        focus.requestFocus()
+        if (!micAllowed) askMic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    LaunchedEffect(micAllowed, onScreen, ended) {
+        if (!micAllowed || !onScreen || ended) return@LaunchedEffect
+        // Without a USB mic there's nothing worth scoring: the remote's mic only does voice search.
+        if (MicPitch.usbMic(context) == null) {
+            micNote = "No USB mic found. Plug one in for a party score."
+            return@LaunchedEffect
+        }
+        try {
+            var heardAt = -1L
+            MicPitch.pitches(context).collect { midi ->
+                val now = status.value
+                // The player's clock moves ten times a second, and stands still during ads.
+                if (!now.playing || now.positionMs == heardAt) return@collect
+                heardAt = now.positionMs
+                scorer.hear(now.positionMs, midi)
+                score.intValue = scorer.score(now.durationMs)
+            }
+        } catch (e: MicUnavailable) {
+            micNote = e.message
+        }
+    }
+    LaunchedEffect(ended) {
+        if (!ended) return@LaunchedEffect
+        inPlayer = false
+        if (score.intValue > 0) {
+            showResults = true
+            withTimeoutOrNull(20_000) { while (showResults) delay(100) }
+        }
+        try {
+            fantasy.karaoke(KaraokeAsk.NEXT)
+        } catch (_: BridgeHttpException) {
+        }
+        onClose()
+    }
+
+    // The player's own buttons take the remote only when asked, or every key would go to YouTube.
+    LaunchedEffect(inPlayer) {
+        web?.isFocusable = inPlayer
+        web?.isFocusableInTouchMode = inPlayer
+        if (inPlayer && web != null) {
+            playerFocus.requestFocus()
+            if (!web.hasFocus()) web.requestFocus()
+        } else {
+            focus.requestFocus()
+        }
+    }
+    BackHandler(enabled = inPlayer) { inPlayer = false }
+
+    val problem = when {
+        !YouTubePage.isVideoId(screen.videoId) -> "That isn't a YouTube video."
+        web == null -> "This TV has no web view to play YouTube in. Update Android System WebView in the Play Store."
+        crashed -> "YouTube's player stopped. Go back and press Sing again."
+        else -> refused
+    }
+
+    Row(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF261B3A), Color(0xFF12141C))))
+            .focusRequester(focus)
+            .onKeyEvent { event ->
+                if (inPlayer) return@onKeyEvent false
+                val run = { js: String -> web?.evaluateJavascript(js, null) }
+                val up = event.type == KeyEventType.KeyUp
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter, Key.MediaPlayPause, Key.Spacebar -> {
+                        if (up) {
+                            if (showResults) showResults = false else run(if (status.value.playing) "pause()" else "play()")
+                        }
+                        true
+                    }
+                    Key.DirectionDown -> {
+                        if (up && problem == null && !ended) inPlayer = true
+                        true
+                    }
+                    Key.MediaPlay -> {
+                        if (up) run("play()")
+                        true
+                    }
+                    Key.MediaPause -> {
+                        if (up) run("pause()")
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .focusable()
+            .padding(horizontal = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(640.dp, 360.dp).background(Color.Black), contentAlignment = Alignment.Center) {
+            if (web != null && problem == null) AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().focusRequester(playerFocus))
+            problem?.let { Text(it, fontSize = 17.sp, color = Palette.mute, modifier = Modifier.padding(40.dp)) }
+        }
+        Column(Modifier.weight(1f).height(360.dp)) {
+            Text(screen.singerName.ifBlank { "You" }, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(screen.title, fontSize = 14.sp, lineHeight = 18.sp, color = Palette.mute, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(listOf("YouTube", screen.channel).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                Text("Party score", fontSize = 13.sp, color = Palette.mute)
+                PartyScore(score, final = showResults)
+                Text(
+                    if (showResults) SingScorer.rating(score.intValue) else "Just for fun: sing out and hold your notes.",
+                    fontSize = if (showResults) 18.sp else 12.sp,
+                    lineHeight = if (showResults) 24.sp else 16.sp,
+                    fontWeight = if (showResults) FontWeight.Bold else FontWeight.Medium,
+                    color = if (showResults) Palette.text else Palette.dim,
+                )
+                micNote?.takeIf { !scored }?.let { Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.gold) }
+            }
+            Spacer(Modifier.weight(1f))
+            if (problem == null) VideoClock(status)
+            Text(
+                when {
+                    showResults -> "OK for the next singer"
+                    problem != null -> "Back to the queue, then Next singer or Stop."
+                    inPlayer -> "The remote moves YouTube's own buttons. Back when you're done."
+                    else -> "OK to pause or go on. Down for YouTube's own buttons, such as Skip ad."
+                },
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = Palette.dim,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PartyScore(score: IntState, final: Boolean) {
+    Text("%,d".format(score.intValue), fontSize = if (final) 46.sp else 34.sp, fontWeight = FontWeight.Bold, color = if (final) SUNG else Palette.cream)
+}
+
+/** "1:05 / 4:13", drawn again once a second. */
+@Composable
+private fun VideoClock(status: State<YouTubeStatus>) {
+    val shown by remember(status) {
+        derivedStateOf { status.value.let { if (it.durationMs > 0) "${karaokeClock(it.positionMs)} / ${karaokeClock(it.durationMs)}" else "" } }
+    }
+    Text(shown, fontSize = 13.sp, color = Palette.mute)
+}
+
+/** YouTube's player in a web view that opens nothing else, or null when the TV has no web view. */
+@SuppressLint("SetJavaScriptEnabled")
+private fun youTubeView(context: Context, videoId: String, onCrash: () -> Unit): WebView? {
+    val web = try {
+        WebView(context)
+    } catch (_: RuntimeException) {
+        // The web view package is missing, off, or being updated.
+        return null
+    }
+    web.setBackgroundColor(android.graphics.Color.BLACK)
+    web.isFocusable = false
+    web.settings.javaScriptEnabled = true
+    web.settings.domStorageEnabled = true
+    // The singer already pressed Sing: the video starts by itself.
+    web.settings.mediaPlaybackRequiresUserGesture = false
+    web.settings.allowFileAccess = false
+    web.settings.allowContentAccess = false
+    web.webViewClient = object : WebViewClient() {
+        /** A link in the player (an ad, the YouTube logo) opens in its own app, never in place of the player. */
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (!request.isForMainFrame) return false
+            if (request.hasGesture() && request.url.scheme == "https") {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                } catch (_: ActivityNotFoundException) {
+                    // Nothing on this TV opens it.
+                }
+            }
+            return true
+        }
+
+        /** Without this, a crash in the web view would take the whole app with it. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            onCrash()
+            return true
+        }
+    }
+    web.loadDataWithBaseURL(YouTubePage.ORIGIN, YouTubePage.html(videoId), "text/html", "utf-8", null)
+    return web
+}

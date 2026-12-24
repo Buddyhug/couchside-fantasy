@@ -168,7 +168,11 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                                 tab.key,
                                 onAddSong = { navigator.push(Screen.KaraokeSongs) },
                                 onSing = { entry ->
-                                    navigator.push(Screen.KaraokeStage(entry.song.ref ?: "", entry.song.title, entry.song.artist, entry.singerName))
+                                    val song = entry.song
+                                    navigator.push(
+                                        if (song.source == "youtube") Screen.KaraokeVideo(song.ref ?: "", song.title, song.artist, entry.singerName)
+                                        else Screen.KaraokeStage(song.ref ?: "", song.title, song.artist, entry.singerName),
+                                    )
                                 },
                             )
                         } else {

@@ -120,6 +120,17 @@ describe('UltraStar notes', () => {
   });
 });
 
+describe('a video with UltraStar notes', () => {
+  it('stays on the list when the notes name the video as their sound', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'couchside-songs-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'harbor.mp4'), 'video');
+    writeFileSync(join(dir, 'harbor.txt'), ULTRA.replace('harbor.mp3', 'harbor.mp4\n#VIDEO:harbor.mp4'));
+    const songs = await new SongLibrary(dir).list();
+    expect(songs).toMatchObject([{ title: 'Neon Harbor', kind: 'video', notesPath: 'harbor.txt' }]);
+  });
+});
+
 describe('karaoke song routes', () => {
   const setup = () => {
     const app = Fastify();
@@ -170,7 +181,8 @@ describe('karaoke song routes', () => {
     const added = await app.inject({ method: 'POST', url: '/sing/queue', headers, payload: { code, title: 'whatever', source: 'library', ref: found.songs[0].id } });
     expect(added.json().room.queue[0]).toMatchObject({ title: 'Neon Harbor', source: 'library' });
     const bad = await app.inject({ method: 'POST', url: '/sing/queue', headers, payload: { code, title: 'x', source: 'library', ref: 'nope' } });
-    expect(bad.statusCode).toBe(404);
+    // Not 404: the guest page would take that for a closed room and send the guest back to joining.
+    expect(bad.statusCode).toBe(409);
     const room = (await app.inject({ method: 'GET', url: '/karaoke/room', headers: tv })).json();
     expect(room.queue[0].song.ref).toBe(found.songs[0].id);
   });
