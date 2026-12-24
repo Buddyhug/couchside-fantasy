@@ -28,14 +28,15 @@ import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.PageContent
+import com.buddyhug.couchside.model.PageFolder
 import com.buddyhug.couchside.model.PageRow
 import com.buddyhug.couchside.model.PosterItem
 import kotlinx.coroutines.flow.first
 
 /**
  * A page of the viewer's own, such as Colombia: what's hot, Colombia's rows picked by name, the live
- * folders, and the movie and show categories from the first Xtream source whose names hold any of the
- * page's words. The first titles of those turn in a hero, as on Movies and Shows.
+ * folders, and the movie and show categories whose names hold any of the page's words. Colombia takes
+ * those from the viewer's Spanish service first, all of it. The first titles of those turn in a hero, as on Movies and Shows.
  *
  * The model fills it ([com.buddyhug.couchside.model.PageLibrary]) and keeps it for the next visit.
  */
@@ -48,13 +49,16 @@ internal fun CustomPageTab(
     tabKeys: Set<String>,
     tabKey: String,
 ) {
-    val source = model.xtreamFor(spanish = true)
+    // The Colombia page looks to the Spanish service first. The viewer's other pages are about something else.
+    val spanish = page.topics.isNotEmpty()
+    val live = if (spanish) model.spanishLiveSources else listOfNotNull(model.xtreamFor(false))
+    val source = model.xtreamFor(spanish) ?: live.firstOrNull()
     if (source == null) {
-        EmptyState("Add an Xtream source in Settings to fill ${page.title}.")
+        EmptyState("Add a source in Settings to fill ${page.title}.")
         return
     }
-    val content = remember(source.id, page, model.channelFilter) { model.pages.content(source, page) }
-    LaunchedEffect(content, model.channelChanges, model.vod.changes) { model.pages.load(source, page, content) }
+    val content = remember(source.id, live, model.spanishHome?.id, page, model.channelFilter) { model.pages.content(source, live, page) }
+    LaunchedEffect(content, model.channelChanges, model.vod.changes) { model.pages.load(source, live, page, content) }
 
     val picks = remember(content.hero) { content.hero?.mapIndexed { i, item -> HeroPick(source, item, i + 1, page.title) } }
     val topics = rememberTopics(content, focus)
@@ -99,25 +103,25 @@ internal fun CustomPageTab(
             }
         }
         for (row in content.folders.orEmpty()) {
-            item("channels:${row.folder.id}") {
+            item("channels:${row.source.id}:${row.folder.id}") {
                 TileShelf(
                     tileName(row.folder),
                     row.channels,
-                    { channelKey(row.folder, it) },
+                    { channelKey(row, it) },
                     focus,
                     end = {
-                        SeeAllTile(row.size, Modifier.remembersFocus(focus, liveKey(row.folder))) { navigator.push(everything(source, row.folder)) }
+                        SeeAllTile(row.size, Modifier.remembersFocus(focus, liveKey(row))) { navigator.push(everything(row.source, row.folder)) }
                     },
                 ) { channel, modifier ->
-                    ChannelTile(channel, modifier) { navigator.push(playing(source, row.channels, channel)) }
+                    ChannelTile(channel, modifier) { navigator.push(playing(row.source, row.channels, channel)) }
                 }
             }
         }
         val more = content.moreFolders.orEmpty()
         if (more.isNotEmpty()) {
             item("live") {
-                TileShelf("More Live TV", more.withIndex().toList(), { liveKey(it.value) }, focus, spacing = 10.dp) { (index, folder), modifier ->
-                    CategoryTile(tileName(folder), index, null, modifier) { navigator.push(everything(source, folder)) }
+                TileShelf("More Live TV", more.withIndex().toList(), { liveKey(it.value) }, focus, spacing = 10.dp) { (index, row), modifier ->
+                    CategoryTile(tileName(row.folder), index, null, modifier) { navigator.push(everything(row.source, row.folder)) }
                 }
             }
         }
@@ -170,8 +174,8 @@ private fun rowKeys(rows: List<PageRow>): Set<String> = buildSet {
 /** What it can be on in the rows under the ones picked by name. */
 private fun lowerKeys(content: PageContent): Set<String> = buildSet {
     for (row in content.folders.orEmpty()) {
-        row.channels.forEach { add(channelKey(row.folder, it)) }
-        add(liveKey(row.folder))
+        row.channels.forEach { add(channelKey(row, it)) }
+        add(liveKey(row))
     }
     content.moreFolders?.forEach { add(liveKey(it)) }
     for (shelf in content.shelves.orEmpty()) {
@@ -185,9 +189,9 @@ private fun rowPosterKey(row: PageRow, item: PosterItem) = posterKey("${row.key}
 
 private fun rowChannelKey(row: PageRow, channel: LiveChannel) = "tch:${row.key}:${channel.id}"
 
-private fun channelKey(folder: SourceFolder, channel: LiveChannel) = "ch:${folder.id}:${channel.id}"
+private fun channelKey(row: PageFolder, channel: LiveChannel) = "ch:${row.source.id}:${row.folder.id}:${channel.id}"
 
-private fun liveKey(folder: SourceFolder) = "live:${folder.id}"
+private fun liveKey(row: PageFolder) = "live:${row.source.id}:${row.folder.id}"
 
 private fun tileName(folder: SourceFolder) = folder.name.trimStart('|', '★', '-', ' ')
 
