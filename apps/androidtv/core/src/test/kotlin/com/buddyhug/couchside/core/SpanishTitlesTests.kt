@@ -24,6 +24,12 @@ class SpanishTitlesTest {
     }
 
     @Test
+    fun `by Spanish names alone, the English name isn't found`() {
+        assertTrue(list.inSpanish().has("La casa de papel"))
+        assertFalse(list.inSpanish().has("Money Heist"))
+    }
+
+    @Test
     fun `pick keeps the order of TMDB's list, one of each name, up to the limit`() {
         val library = listOf("Roma", "Heat", "La Casa de Papel", "LA CASA DE PAPEL 4K", "Pablo Escobar, el patrón del mal")
         assertEquals(
