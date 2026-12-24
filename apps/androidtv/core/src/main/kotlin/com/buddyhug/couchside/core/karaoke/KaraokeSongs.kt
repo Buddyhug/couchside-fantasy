@@ -124,7 +124,7 @@ data class KaraokeLyrics(
     }
 }
 
-private fun <T> decodeOrNull(serializer: KSerializer<T>, body: String): T? = try {
+internal fun <T> decodeOrNull(serializer: KSerializer<T>, body: String): T? = try {
     BridgeProtocol.json.decodeFromString(serializer, body)
 } catch (_: SerializationException) {
     null

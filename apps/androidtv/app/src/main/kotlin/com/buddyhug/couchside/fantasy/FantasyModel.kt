@@ -14,6 +14,7 @@ import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.AskedTitles
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.vod.VodExtras
+import com.buddyhug.couchside.core.karaoke.KaraokeBackdrop
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeRoom
@@ -570,10 +571,23 @@ class FantasyModel(
     suspend fun karaokeSplitAll() = call("karaoke/songs/split", "POST") { }
 
     /** Where the player streams [songId] from ([split]: its music and singer apart), and the header it needs. Null while the TV isn't paired. */
-    fun karaokeMedia(songId: String, split: Boolean = false): Pair<String, Map<String, String>>? {
+    fun karaokeMedia(songId: String, split: Boolean = false): Pair<String, Map<String, String>>? =
+        karaokeStream("karaoke/songs/$songId/${if (split) "split" else "media"}")
+
+    /** What plays behind [songId]'s words. */
+    suspend fun karaokeBackdrop(songId: String): KaraokeBackdrop =
+        call("karaoke/songs/$songId/backdrop") { KaraokeBackdrop.decode(it) ?: throw IllegalArgumentException("not a backdrop") }
+
+    /** [songId]'s own video, as [karaokeMedia]. */
+    fun karaokeBackdropMedia(songId: String) = karaokeStream("karaoke/songs/$songId/backdrop/media")
+
+    /** The video [id] of the Backgrounds folder, as [karaokeMedia]. */
+    fun karaokeBackgroundMedia(id: String) = karaokeStream("karaoke/backgrounds/$id/media")
+
+    private fun karaokeStream(path: String): Pair<String, Map<String, String>>? {
         val base = bridge ?: return null
         val token = settings.deviceToken ?: return null
-        return BridgeHttp.endpoint(base, "karaoke/songs/$songId/${if (split) "split" else "media"}").toString() to mapOf("Authorization" to "Bearer $token")
+        return BridgeHttp.endpoint(base, path).toString() to mapOf("Authorization" to "Bearer $token")
     }
 
     /** A team's games on now and next from the bridge, with channels when this TV is paired. [TeamGamesAnswer.problem] says why there are none. */
