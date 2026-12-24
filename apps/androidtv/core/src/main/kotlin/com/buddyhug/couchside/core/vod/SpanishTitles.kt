@@ -32,6 +32,12 @@ class SpanishTitles(val titles: List<SpanishTitle>) {
         }
     }
 
+    /**
+     * The same list by its Spanish names alone. "Gran Hermano" is also "Big Brother" on TMDB, and an English
+     * library has one of its own.
+     */
+    fun inSpanish() = SpanishTitles(titles.map { it.copy(title = it.original) })
+
     /** True when [name] (as a provider writes it) is one of the titles. */
     fun has(name: String): Boolean = key(name) in rank
 

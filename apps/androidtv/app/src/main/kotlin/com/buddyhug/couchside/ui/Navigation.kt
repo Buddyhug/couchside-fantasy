@@ -28,6 +28,7 @@ import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.PosterItem
 import com.buddyhug.couchside.model.VodKind
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
@@ -155,6 +156,9 @@ sealed interface Screen {
         val categoryId: MutableState<String> = mutableStateOf(categoryId)
     }
 
+    /** All of a row's titles, as a grid of posters: what See all opens for a row that isn't one category. */
+    class Posters(val title: String, val posters: List<PosterItem>) : Screen
+
     /** A movie: what it's about, its cast, and Play. */
     class MovieDetail(val sourceId: String, val movie: XtreamVodStream) : Screen
 
@@ -247,6 +251,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     // TMDB's Spanish-language titles come through the bridge.
     SideEffect {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
+        model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
         model.teamGamesSource = { team, kind -> fantasy.teamGames(team, kind) }
     }
     LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }
@@ -476,6 +481,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.KaraokeSongs -> KaraokeSongsScreen(fantasy, model.profiles.active.name, navigator)
         is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
+        is Screen.Posters -> PostersScreen(screen, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, fantasy, navigator)
         is Screen.Actor -> ActorScreen(screen, model, navigator)

@@ -23,6 +23,8 @@ export type SpanishTitle = { title: string; original: string; year?: string; col
 
 const SPANISH_MS = 12 * 60 * 60_000;
 const SPANISH_PAGES = 4;
+/** TMDB's number for the Reality genre of TV shows. */
+const REALITY_GENRE = '10764';
 const discoverAnswer = z.object({
   results: z
     .array(
@@ -151,6 +153,43 @@ export class TmdbExtras {
     });
     this.spanish.set(kind, { at: this.now(), titles });
     return titles;
+  }
+
+  /**
+   * Spanish-language reality and competition shows on TMDB, most popular first, Colombian ones first of
+   * all, then Mexican. Many have hardly any votes, so none are needed. Kept 12 hours. Throws when TMDB can't be read.
+   */
+  async spanishReality(): Promise<SpanishTitle[]> {
+    const kept = this.spanish.get('reality');
+    if (kept && this.now() - kept.at < SPANISH_MS) return kept.titles;
+    const titles = new Map<string, SpanishTitle>();
+    for (const [country, pages] of [['CO', 2], ['MX', 2], ['', SPANISH_PAGES]] as const) {
+      for (let page = 1; page <= pages; page++) {
+        const answer = discoverAnswer.parse(
+          await this.get('/discover/tv', {
+            include_adult: 'false',
+            language: 'en-US',
+            sort_by: 'popularity.desc',
+            page: String(page),
+            with_genres: REALITY_GENRE,
+            with_original_language: 'es',
+            ...(country ? { with_origin_country: country } : {}),
+          }),
+        );
+        for (const r of answer.results) {
+          const title = r.name ?? r.original_name;
+          if (!title) continue;
+          const original = r.original_name ?? title;
+          const key = norm(original);
+          if (!titles.has(key)) titles.set(key, { title, original, ...(r.first_air_date ? { year: r.first_air_date.slice(0, 4) } : {}), ...(country === 'CO' ? { colombian: true } : {}) });
+        }
+        // Past the last page TMDB answers with nothing.
+        if (answer.results.length === 0) break;
+      }
+    }
+    const list = [...titles.values()];
+    this.spanish.set('reality', { at: this.now(), titles: list });
+    return list;
   }
 
   private remember(key: string, answer: VodExtrasAnswer | null): void {
