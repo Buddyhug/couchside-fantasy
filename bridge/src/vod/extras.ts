@@ -18,6 +18,26 @@ export type VodExtras = {
 };
 export type VodExtrasAnswer = VodExtras | { found: false };
 
+/** A Spanish-language title on TMDB, for matching against a provider's library by name (docs/bridge-api.md, GET /vod/spanish). */
+export type SpanishTitle = { title: string; original: string; year?: string; colombian?: boolean };
+
+const SPANISH_MS = 12 * 60 * 60_000;
+const SPANISH_PAGES = 4;
+const discoverAnswer = z.object({
+  results: z
+    .array(
+      z.object({
+        title: z.string().optional(),
+        name: z.string().optional(),
+        original_title: z.string().optional(),
+        original_name: z.string().optional(),
+        release_date: z.string().optional(),
+        first_air_date: z.string().optional(),
+      }),
+    )
+    .catch([]),
+});
+
 const HIT_MS = 24 * 60 * 60_000;
 const MISS_MS = 60 * 60_000;
 const FAIL_MS = 2 * 60_000;
@@ -94,6 +114,43 @@ export class TmdbExtras {
       .finally(() => this.inflight.delete(key));
     this.inflight.set(key, job);
     return job;
+  }
+
+  private readonly spanish = new Map<string, { at: number; titles: SpanishTitle[] }>();
+
+  /**
+   * The most popular Spanish-language movies or shows on TMDB, most popular first, with Colombian shows
+   * (origin country CO) first of all. Kept 12 hours. Throws when TMDB can't be read.
+   */
+  async spanishTitles(kind: 'movie' | 'tv'): Promise<SpanishTitle[]> {
+    const kept = this.spanish.get(kind);
+    if (kept && this.now() - kept.at < SPANISH_MS) return kept.titles;
+    const read = async (extra: Record<string, string>, pages: number): Promise<SpanishTitle[]> => {
+      const out: SpanishTitle[] = [];
+      for (let page = 1; page <= pages; page++) {
+        const answer = discoverAnswer.parse(
+          await this.get(`/discover/${kind}`, { include_adult: 'false', language: 'en-US', sort_by: 'popularity.desc', page: String(page), 'vote_count.gte': '5', ...extra }),
+        );
+        for (const r of answer.results) {
+          const title = r.title ?? r.name;
+          if (!title) continue;
+          const date = r.release_date || r.first_air_date;
+          out.push({ title, original: r.original_title ?? r.original_name ?? title, ...(date ? { year: date.slice(0, 4) } : {}) });
+        }
+      }
+      return out;
+    };
+    const colombian = kind === 'tv' ? (await read({ with_origin_country: 'CO' }, 2)).map((t) => ({ ...t, colombian: true })) : [];
+    const all = await read({ with_original_language: 'es' }, SPANISH_PAGES);
+    const seen = new Set<string>();
+    const titles = [...colombian, ...all].filter((t) => {
+      const k = norm(t.original);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    this.spanish.set(kind, { at: this.now(), titles });
+    return titles;
   }
 
   private remember(key: string, answer: VodExtrasAnswer | null): void {

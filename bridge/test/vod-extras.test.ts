@@ -32,6 +32,37 @@ function fake(calls: string[], fail = false) {
   }) as unknown as typeof fetch;
 }
 
+describe('TMDB Spanish titles', () => {
+  it('lists Colombian shows first, then Spanish-language ones once each, and keeps them 12 hours', async () => {
+    const calls: string[] = [];
+    let now = 0;
+    const fetchFn = (async (url: string) => {
+      calls.push(url);
+      const co = url.includes('with_origin_country=CO');
+      return Response.json({
+        results: co
+          ? [{ name: 'Pablo', original_name: 'Pablo Escobar, el patrón del mal', first_air_date: '2012-05-28' }]
+          : [
+              { name: 'Pablo', original_name: 'Pablo Escobar, el patrón del mal', first_air_date: '2012-05-28' },
+              { title: 'Roma', original_title: 'Roma', release_date: '2018-11-21' },
+            ],
+      });
+    }) as unknown as typeof fetch;
+    const tmdb = new TmdbExtras({ token: 'SECRET-TOKEN-0123456789', fetch: fetchFn, now: () => now });
+    const titles = await tmdb.spanishTitles('tv');
+    expect(titles.map((t) => t.original)).toEqual(['Pablo Escobar, el patrón del mal', 'Roma']);
+    expect(titles[0]?.colombian).toBe(true);
+    expect(calls.some((c) => c.includes('with_original_language=es'))).toBe(true);
+    const n = calls.length;
+    now += 11 * 3_600_000;
+    await tmdb.spanishTitles('tv');
+    expect(calls).toHaveLength(n);
+    now += 2 * 3_600_000;
+    await tmdb.spanishTitles('tv');
+    expect(calls.length).toBeGreaterThan(n);
+  });
+});
+
 describe('TMDB extras', () => {
   it('prefers an official YouTube trailer over a teaser, and any trailer over none', () => {
     expect(pickTrailer(DETAIL.videos.results)).toEqual({ youtubeKey: 'good', name: 'Official Trailer' });
