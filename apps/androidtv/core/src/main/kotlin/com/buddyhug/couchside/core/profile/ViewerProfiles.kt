@@ -33,7 +33,14 @@ data class CustomPage(
     /** True when [category] (a category or folder name) belongs on this page. */
     fun matches(category: String): Boolean {
         val name = HomePages.normalize(category)
-        return words.any { it.isNotBlank() && name.contains(HomePages.normalize(it)) }
+        val tokens = name.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        // The ready-made Colombia page saved before its word list grew gets the new words too.
+        val all = if (HomePages.isColombiaList(words)) (words + HomePages.COLOMBIA_WORDS).distinct() else words
+        return all.any { raw ->
+            val word = HomePages.normalize(raw).trim()
+            // A short word ("cine", "rcn") must be a whole word, so "cine" doesn't find "cinema".
+            word.isNotEmpty() && if (word.length <= 4) word in tokens else name.contains(word)
+        }
     }
 }
 
@@ -50,7 +57,11 @@ object HomePages {
     val COLOMBIA_WORDS = listOf(
         "colombia", "colombiano", "colombiana", "latino", "latina", "latin", "latam", "hispan", "spanish",
         "espanol", "telenovela", "novela", "vallenato", "salsa", "reggaeton", "caracol", "rcn",
+        "mexic", "telemundo", "univision", "cine", "peliculas", "tv colombia", "spain", "lat",
     )
+
+    /** True for a word list that starts as the ready-made Colombia one does. */
+    fun isColombiaList(words: List<String>): Boolean = words.take(3) == COLOMBIA_WORDS.take(3)
 
     /** Lower case, no accents, so "Español" finds "espanol". */
     fun normalize(text: String): String =

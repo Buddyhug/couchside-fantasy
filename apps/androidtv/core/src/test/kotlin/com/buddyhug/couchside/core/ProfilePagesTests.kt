@@ -49,6 +49,24 @@ class ProfilePagesTest {
     }
 
     @Test
+    fun `provider names like USA Latin match, and a short word needs a whole word`() {
+        val page = book.addingColombia(wife).find(wife)!!.pages.single()
+        assertTrue(page.matches("USA| Latin"))
+        assertTrue(page.matches("USA| Latino Cinema"))
+        assertTrue(page.matches("Cine Clasico"))
+        assertTrue(page.matches("Telemundo HD"))
+        assertFalse(page.matches("USA| Cinema Hits"))
+        assertFalse(page.matches("USA| Drama Series"))
+    }
+
+    @Test
+    fun `a Colombia page saved with the first word list gets the new words`() {
+        val old = com.buddyhug.couchside.core.profile.CustomPage(1, "Colombia", listOf("colombia", "colombiano", "colombiana", "latino"))
+        assertTrue(old.matches("Mexico | Peliculas"))
+        assertFalse(com.buddyhug.couchside.core.profile.CustomPage(1, "Mine", listOf("anime")).matches("Latino"))
+    }
+
+    @Test
     fun `profiles saved before pages still read`() {
         val old = """{"profiles":[{"id":"main","name":"Me","color":0}],"activeId":"main"}"""
         val read = ViewerProfiles.fromJson(old)!!
