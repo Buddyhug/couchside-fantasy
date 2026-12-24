@@ -40,6 +40,7 @@ import com.buddyhug.couchside.core.fantasy.BridgeHttp
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.BridgeProtocol
+import com.buddyhug.couchside.core.fantasy.BridgeTrouble
 import com.buddyhug.couchside.core.fantasy.CommissionerFeed
 import com.buddyhug.couchside.core.fantasy.EspnLeague
 import com.buddyhug.couchside.core.fantasy.EspnLeagueHttp
@@ -97,9 +98,6 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.io.IOException
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -1594,13 +1592,7 @@ class FantasyModel(
         /** Seconds between asking the main address whether it answers again, while on the fallback. */
         const val PROBE_SECONDS = 20
 
-        fun reason(t: Throwable, status: Int?): String = when {
-            status != null -> "The bridge answered HTTP $status."
-            t is UnknownHostException -> "Can't find the bridge's address."
-            t is ConnectException -> "The bridge isn't answering."
-            t is SocketTimeoutException -> "The bridge took too long to answer."
-            else -> "The connection to the bridge dropped."
-        }
+        fun reason(t: Throwable, status: Int?): String = BridgeTrouble.reason(t, status)
     }
 }
 

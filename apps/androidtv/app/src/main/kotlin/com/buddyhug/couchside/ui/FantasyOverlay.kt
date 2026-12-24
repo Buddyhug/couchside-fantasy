@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.buddyhug.couchside.core.fantasy.BridgeLink
+import com.buddyhug.couchside.core.fantasy.BridgeTrouble
 import com.buddyhug.couchside.core.fantasy.ChatKind
 import com.buddyhug.couchside.core.fantasy.ChatMessage
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
@@ -393,7 +394,7 @@ private fun TeamStrip(state: FantasyState) {
 /** What's wrong with the scores, or null while they're coming in. */
 private fun syncTrouble(state: FantasyState): String? = when {
     state.problem != null -> state.problem?.let { "${it.provider}: ${if (it.needsPairing) "pair again" else "problem"}" }
-    state.link is BridgeLink.Retrying -> "Reconnecting…"
+    state.link is BridgeLink.Retrying -> BridgeTrouble.short((state.link as BridgeLink.Retrying).reason)
     state.link == BridgeLink.Connecting -> "Connecting…"
     state.scoresDelayed != null -> "Scores delayed"
     else -> null

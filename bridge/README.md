@@ -17,6 +17,23 @@ npm run dev        # then open http://localhost:8787/health
 
 Install with `--ignore-scripts`, as the Dockerfile and CI do. better-sqlite3 13 ships prebuilt binaries for macOS, Windows and Linux inside the package, and esbuild's comes in its platform package, so nothing needs compiling. Without the flag, npm 11.19 compiles better-sqlite3 anyway, which fails on a PC without Python and C++ build tools (seen on 11 Dec 2026).
 
+### Starting with Windows
+
+`npm run dev` stops when its window closes or the PC restarts, and the TV then shows no matchup. To have the bridge start by itself, once, in PowerShell from `bridge/`:
+
+```powershell
+npm run autostart
+```
+
+It puts one shortcut in your own Startup folder (no administrator rights) and starts the bridge now, hidden. From then on it starts when you sign in to Windows, and starts again if it stops (`scripts/run-bridge.ps1`). What it prints goes to `data\autostart.log`. Close any `npm run dev` window: while one holds the port, the hidden one waits and takes over within a minute of it closing.
+
+- After `git pull`, `npm ci` or a change to `.env`: `npm run autostart -- -Restart`. Stop it first if `npm ci` says a file is in use (`-Remove`, then `npm run autostart` again).
+- `npm run autostart -- -Status` says whether it's on and running; `-- -Remove` turns it off and stops it.
+- If npm doesn't pass the switch on, run the script itself: `powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1 -Restart`.
+- It runs only while you're signed in and the PC is awake. A PC that sleeps runs no bridge: set Sleep to Never while plugged in (Settings > System > Power) if the TV should always find it.
+
+The scripts parse cleanly but haven't been run on a Windows PC yet (Dec 24, 2026).
+
 ## Run it with Docker (the server)
 
 ```sh
