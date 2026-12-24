@@ -52,13 +52,15 @@ class PlayerExtrasTest {
 
     @Test
     fun keepsThePinAsASaltedHash() {
-        val sealed = PinLock.seal("4821")
-        assertTrue(PinLock.matches("4821", sealed))
-        assertFalse(PinLock.matches("4822", sealed))
+        // Eight digits: one random salt and hash in 700 has any given four in it.
+        val pin = "48213957"
+        val sealed = PinLock.seal(pin)
+        assertTrue(PinLock.matches(pin, sealed))
+        assertFalse(PinLock.matches("48213958", sealed))
         assertFalse(PinLock.matches("", sealed))
-        assertFalse(PinLock.matches("4821", "nonsense"))
-        assertFalse(sealed.contains("4821"))
-        assertNotEquals(sealed, PinLock.seal("4821"))
+        assertFalse(PinLock.matches(pin, "nonsense"))
+        assertFalse(sealed.contains(pin))
+        assertNotEquals(sealed, PinLock.seal(pin))
         assertFalse(PinLock.isValid("123"))
         assertFalse(PinLock.isValid("12a4"))
     }
