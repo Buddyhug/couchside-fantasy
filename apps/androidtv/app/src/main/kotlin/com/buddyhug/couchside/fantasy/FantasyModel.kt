@@ -511,16 +511,23 @@ class FantasyModel(
         return BridgeHttp.endpoint(base, "karaoke/songs/$songId/media").toString() to mapOf("Authorization" to "Bearer $token")
     }
 
-    /** A team's games on now and next from the bridge, with channels when this TV is paired. Null when it gave none (an older bridge, no ESPN). */
-    suspend fun teamGames(team: String, kind: String): TeamGames? {
-        val base = bridge ?: return null
+    /** A team's games on now and next from the bridge, with channels when this TV is paired. [TeamGamesAnswer.problem] says why there are none. */
+    suspend fun teamGames(team: String, kind: String): TeamGamesAnswer {
+        val base = bridge ?: return TeamGamesAnswer(null, "No bridge is set up on this TV. Add it in Settings.")
         return withContext(Dispatchers.IO) {
             try {
                 val url = BridgeHttp.endpoint(base, "sports/team").newBuilder().addQueryParameter("team", team).addQueryParameter("kind", kind).build()
                 val req = Request.Builder().url(url).apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }.build()
-                http.newCall(req).execute().use { res -> if (res.isSuccessful) TeamGames.decode(res.body.string()) else null }
+                http.newCall(req).execute().use { res ->
+                    when {
+                        res.isSuccessful -> TeamGamesAnswer(TeamGames.decode(res.body.string()), null)
+                        res.code == 404 -> TeamGamesAnswer(null, "The bridge doesn't have team schedules yet. Update and restart it on your PC.")
+                        res.code == 502 -> TeamGamesAnswer(null, "The bridge couldn't get this schedule from ESPN. Try again in a minute.")
+                        else -> TeamGamesAnswer(null, "The bridge answered with an error (${res.code}).")
+                    }
+                }
             } catch (_: Exception) {
-                null
+                TeamGamesAnswer(null, "Can't reach the bridge. Is it running on your PC?")
             }
         }
     }
@@ -1403,3 +1410,6 @@ class FantasyModel(
         }
     }
 }
+
+/** A team's games from the bridge, or why there are none. */
+data class TeamGamesAnswer(val games: TeamGames?, val problem: String?)

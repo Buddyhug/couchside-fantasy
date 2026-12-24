@@ -28,7 +28,7 @@ internal data class PageRow(
 )
 
 /** A page's banner for a team's games: its title, and what the bridge says (null while loading or when it can't be reached). */
-internal data class PageBanner(val key: String, val title: String, val games: com.buddyhug.couchside.core.sports.TeamGames?)
+internal data class PageBanner(val key: String, val title: String, val games: com.buddyhug.couchside.core.sports.TeamGames?, val problem: String? = null)
 
 /** A page's live folder: its first channels, and how many it has. */
 internal data class PageFolder(val folder: SourceFolder, val channels: List<LiveChannel>, val size: Int)
@@ -199,8 +199,8 @@ internal class PageLibrary(private val model: AppModel) {
         val national = async { model.teamGames("Colombia", "national") }
         val club = async { model.teamGames(page.club, "club") }
         content.banners = listOf(
-            PageBanner("banner:national", "Selección Colombia", national.await()),
-            PageBanner("banner:club", "Richard Ríos · ${page.club}", club.await()),
+            national.await().let { PageBanner("banner:national", "Selección Colombia", it.games, it.problem) },
+            club.await().let { PageBanner("banner:club", "Richard Ríos · ${page.club}", it.games, it.problem) },
         )
     }
 
