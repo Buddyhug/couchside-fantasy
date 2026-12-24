@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { buildBridge } from './app.js';
@@ -24,6 +25,7 @@ import type { SportsLeagueId } from './sports/leagues.js';
 import { StandingsBook } from './sports/standings.js';
 import { DriveBook } from './sports/drives.js';
 import { AskTitles } from './vod/ask.js';
+import { MovieCollections } from './vod/collections.js';
 import { TmdbExtras } from './vod/extras.js';
 import { MdbListScores } from './vod/scores.js';
 import type { SportsGame } from './sports/types.js';
@@ -144,7 +146,7 @@ const bridge = await buildBridge({
   overrides: replay ? new MemoryOverrides() : undefined,
   sports,
   ...(config.mdblistKey ? { scores: new MdbListScores({ key: config.mdblistKey }) } : {}),
-  ...(config.tmdbToken ? { tmdb: new TmdbExtras({ token: config.tmdbToken }) } : {}),
+  ...(config.tmdbToken ? { tmdb: new TmdbExtras({ token: config.tmdbToken }), collections: new MovieCollections({ token: config.tmdbToken, file: join(config.dataDir, 'movie-collections.json') }) } : {}),
   ...(config.anthropicKey ? { ask: new AskTitles({ apiKey: config.anthropicKey }) } : {}),
   ...(replay ? {} : { standings: new StandingsBook(), teamLists: new TeamLists(), teamFeeds: new TeamFeeds(), drives: new DriveBook(), teamGames: new TeamGamesBook(matcher ? { matcher: (games) => matcher('epl', games) } : {}), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
 });
