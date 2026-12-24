@@ -64,6 +64,13 @@ class VodPicksTest {
     }
 
     @Test
+    fun `a title listed twice counts with its better rating, and no adult one gets in`() {
+        val items = listOf("Low Tide" to "6.1", "Redline" to "7", "XXX Nights" to "9.9", "LOW TIDE" to " 8.2 ", "Undertow" to "n/a")
+        val top = VodPicks.top(items, ranked = false, title = { it.first }, rating = { it.second }).map { it.first }
+        assertEquals(listOf("LOW TIDE", "Redline", "Undertow"), top)
+    }
+
+    @Test
     fun `new is the last two weeks, and at most twenty titles`() {
         val now = Instant.parse("2026-12-22T04:00:00Z")
         fun daysAgo(days: Long) = now.epochSecond - days * 86_400

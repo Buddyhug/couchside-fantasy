@@ -37,14 +37,21 @@ object VodPicks {
 
     /**
      * The first [count] of [items]: in their own order when [ranked], else the best rated first.
-     * A title the source lists twice, such as in HD and in 4K, counts once.
+     * A title the source lists twice, such as in HD and in 4K, counts once, where it comes first.
      */
     fun <T> top(items: List<T>, ranked: Boolean, count: Int = 10, title: (T) -> String, rating: (T) -> String?): List<T> {
-        val once = items.filterNot { ChannelFilter.isAdult(title(it)) }.distinctBy { title(it).lowercase() }
-        // Ratings are out of 10, and a source that sends more than that means something else by it.
-        val sorted = if (ranked) once else once.sortedByDescending { item -> rating(item)?.trim()?.toDoubleOrNull()?.takeIf { it <= 10 } ?: 0.0 }
-        return sorted.take(count)
+        // Each rating is read once, since a sort compares every one of them many times.
+        val sorted = if (ranked) items else items.map { it to score(rating(it)) }.sortedByDescending { it.second }.map { it.first }
+        // Only as far as it takes to find [count]: telling adult titles apart is slow over thousands.
+        return sorted.asSequence()
+            .filterNot { ChannelFilter.isAdult(title(it)) }
+            .distinctBy { title(it).lowercase() }
+            .take(count)
+            .toList()
     }
+
+    /** Ratings are out of 10, and a source that sends more than that means something else by it. */
+    private fun score(rating: String?): Double = rating?.trim()?.toDoubleOrNull()?.takeIf { it <= 10 } ?: 0.0
 
     /** The ids of the titles to mark as new, from when the source [added] each one, in seconds. */
     fun newIds(added: List<Pair<Int, Long?>>, now: Instant): Set<Int> {

@@ -66,8 +66,7 @@ import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.xtream.ShowTag
 import com.buddyhug.couchside.core.xtream.ShowTagKind
-import com.buddyhug.couchside.core.xtream.VodPicks
-import com.buddyhug.couchside.core.xtream.XtreamCategory
+import com.buddyhug.couchside.core.xtream.TitleText
 import com.buddyhug.couchside.core.xtream.XtreamEpisode
 import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
@@ -78,67 +77,18 @@ import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.model.AppModel
-import java.time.Instant
+import com.buddyhug.couchside.model.PosterItem
+import com.buddyhug.couchside.model.VodKind
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** The two kinds of title an Xtream source has besides channels. */
-enum class VodKind(val label: String, val one: String) {
-    MOVIES("Movies", "movie"),
-    SHOWS("Shows", "show"),
-}
-
-/** A movie or show as its poster shows it, and the screen the poster opens. */
-internal class PosterItem(
-    val id: Int,
-    val title: String,
-    val imageUrl: String?,
-    val rating: String?,
-    val screen: Screen,
-    /** The source added it, or added to it, in the last two weeks. */
-    val isNew: Boolean = false,
-) {
-    /** The title to ask TVmaze about: only a show's. */
-    val tagTitle: String? get() = title.takeIf { screen is Screen.SeriesDetail }
-}
-
-private fun moviePoster(source: SourceConfig, movie: XtreamVodStream, isNew: Boolean = false) =
-    PosterItem(movie.id, cleanDisplayTitle(movie.name), movie.iconUrl, movie.rating, Screen.MovieDetail(source.id, movie), isNew)
-
-private fun showPoster(source: SourceConfig, show: XtreamSeries, isNew: Boolean = false) =
-    PosterItem(show.id, cleanDisplayTitle(show.name), show.coverUrl, show.rating, Screen.SeriesDetail(source.id, show), isNew)
-
-// Sources sometimes list a title twice in a category, and a list can't show two rows with one key.
-private fun moviePosters(source: SourceConfig, movies: List<XtreamVodStream>): List<PosterItem> {
-    val new = VodPicks.newIds(movies.map { it.id to it.added }, Instant.now())
-    return movies.distinctBy { it.id }.map { moviePoster(source, it, it.id in new) }
-}
-
-private fun showPosters(source: SourceConfig, shows: List<XtreamSeries>): List<PosterItem> {
-    val new = VodPicks.newIds(shows.map { it.id to it.updated }, Instant.now())
-    return shows.distinctBy { it.id }.map { showPoster(source, it, it.id in new) }
-}
-
-internal fun AppModel.cachedCategories(kind: VodKind, source: SourceConfig): List<XtreamCategory>? = when (kind) {
-    VodKind.MOVIES -> cachedVodCategories(source)
-    VodKind.SHOWS -> cachedSeriesCategories(source)
-}
-
-internal suspend fun AppModel.categories(kind: VodKind, source: SourceConfig): List<XtreamCategory> = when (kind) {
-    VodKind.MOVIES -> vodCategories(source)
-    VodKind.SHOWS -> seriesCategories(source)
-}
-
-internal fun AppModel.cachedPosters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem>? = when (kind) {
-    VodKind.MOVIES -> cachedVodStreams(source, categoryId)?.let { moviePosters(source, it) }
-    VodKind.SHOWS -> cachedSeries(source, categoryId)?.let { showPosters(source, it) }
-}
-
-internal suspend fun AppModel.posters(kind: VodKind, source: SourceConfig, categoryId: String): List<PosterItem> = when (kind) {
-    VodKind.MOVIES -> moviePosters(source, vodStreams(source, categoryId))
-    VodKind.SHOWS -> showPosters(source, series(source, categoryId))
-}
+/** The page its poster opens. */
+internal val PosterItem.screen: Screen
+    get() = when (this) {
+        is PosterItem.Movie -> Screen.MovieDetail(sourceId, movie)
+        is PosterItem.Show -> Screen.SeriesDetail(sourceId, show)
+    }
 
 /** What [load] gives, or null when the source can't be reached or answers with something else. */
 internal suspend fun <T> orNull(load: suspend () -> T): T? = try {
@@ -172,18 +122,18 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         EmptyState("Add an Xtream source in Settings to browse ${kind.label}.")
         return
     }
-    var categories by remember(source.id, kind) { mutableStateOf(model.cachedCategories(kind, source)) }
+    var categories by remember(source.id, kind) { mutableStateOf(model.vod.cachedCategories(kind, source)) }
     val shelves = remember(source.id, kind) {
         mutableStateMapOf<String, List<PosterItem>>().apply {
             for (category in categories.orEmpty().take(SHELVES)) {
-                model.cachedPosters(kind, source, category.id)?.let { put(category.id, it) }
+                model.vod.cachedPosters(kind, source, category.id)?.let { put(category.id, it) }
             }
         }
     }
     var failed by remember(source.id, kind) { mutableStateOf(false) }
 
     LaunchedEffect(source.id, kind) {
-        val loaded = categories ?: orNull { model.categories(kind, source) }
+        val loaded = categories ?: orNull { model.vod.categories(kind, source) }
         if (loaded == null) {
             failed = true
             return@LaunchedEffect
@@ -191,9 +141,9 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         categories = loaded
         val missing = loaded.take(SHELVES).filterNot { shelves.containsKey(it.id) }
         // The first one alone, since it's the one on screen, then the others together.
-        missing.firstOrNull()?.let { shelves[it.id] = orNull { model.posters(kind, source, it.id) }.orEmpty() }
+        missing.firstOrNull()?.let { shelves[it.id] = orNull { model.vod.posters(kind, source, it.id) }.orEmpty() }
         for (category in missing.drop(1)) {
-            launch { shelves[category.id] = orNull { model.posters(kind, source, category.id) }.orEmpty() }
+            launch { shelves[category.id] = orNull { model.vod.posters(kind, source, category.id) }.orEmpty() }
         }
     }
 
@@ -311,8 +261,8 @@ private fun seeAllKey(id: String) = "all:$id"
 
 internal fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem =
     if (item.kind == "movie") {
-        moviePoster(
-            source,
+        PosterItem.Movie(
+            source.id,
             XtreamVodStream(
                 id = item.itemId,
                 name = item.title,
@@ -322,7 +272,7 @@ internal fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem 
             ),
         )
     } else {
-        showPoster(source, XtreamSeries(id = item.itemId, name = item.title, coverUrl = item.imageUrl, rating = item.rating))
+        PosterItem.Show(source.id, XtreamSeries(id = item.itemId, name = item.title, coverUrl = item.imageUrl, rating = item.rating))
     }
 
 /** The player for something in Continue watching, from where it was left. */
@@ -353,14 +303,14 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
     val source = model.source(screen.sourceId) ?: return
     val kind = screen.kind
     val categoryId by screen.categoryId
-    val categories = remember { model.cachedCategories(kind, source).orEmpty() }
-    var posters by remember(categoryId) { mutableStateOf(model.cachedPosters(kind, source, categoryId)) }
+    val categories = remember { model.vod.cachedCategories(kind, source).orEmpty() }
+    var posters by remember(categoryId) { mutableStateOf(model.vod.cachedPosters(kind, source, categoryId)) }
     var failed by remember(categoryId) { mutableStateOf(false) }
     val focus = rememberFocusMemory(categoryKey(categoryId))
 
     LaunchedEffect(categoryId) {
         if (posters != null) return@LaunchedEffect
-        val loaded = orNull { model.posters(kind, source, categoryId) }
+        val loaded = orNull { model.vod.posters(kind, source, categoryId) }
         posters = loaded
         failed = loaded == null
     }
@@ -431,11 +381,11 @@ private const val TRAILER = "trailer"
 fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     val source = model.source(screen.sourceId) ?: return
     val movie = screen.movie
-    var info by remember(movie.id) { mutableStateOf(model.cachedVodInfo(source, movie.id)) }
+    var info by remember(movie.id) { mutableStateOf(model.vod.cachedMovie(source, movie.id)) }
     LaunchedEffect(movie.id) {
-        if (info == null) info = orNull { model.vodInfo(source, movie.id) } ?: XtreamVodInfo()
+        if (info == null) info = orNull { model.vod.movie(source, movie.id) } ?: XtreamVodInfo()
     }
-    val extras = rememberVodExtras(fantasy, tv = false, title = cleanDisplayTitle(movie.name), year = VodExtras.year(info?.releaseDate) ?: extractYearFromTitle(movie.name), ready = info != null)
+    val extras = rememberVodExtras(fantasy, tv = false, title = TitleText.shown(movie.name), year = VodExtras.year(info?.releaseDate) ?: extractYearFromTitle(movie.name), ready = info != null)
     val focus = rememberFocusMemory(PLAY)
     val progressKey = "movie:${source.id}:${movie.id}"
     val progress = model.progressFor(progressKey)
@@ -472,7 +422,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
         item("about") {
             Column(Modifier.padding(horizontal = SIDE)) {
                 TitleBlock(
-                    title = cleanDisplayTitle(movie.name),
+                    title = TitleText.shown(movie.name),
                     facts = listOfNotNull(
                         year(info?.releaseDate) ?: extractYearFromTitle(movie.name),
                         formatDuration(info?.duration),
@@ -518,7 +468,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
         item("cast") {
             CastShelf(
                 title = "Cast",
-                showTitle = cleanDisplayTitle(movie.name),
+                showTitle = TitleText.shown(movie.name),
                 rawCast = info?.cast,
                 horizontalPadding = 48,
                 focus = focus,
@@ -534,12 +484,12 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
 fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     val source = model.source(screen.sourceId) ?: return
     val series = screen.series
-    var info by remember(series.id) { mutableStateOf(model.cachedSeriesInfo(source, series.id)) }
+    var info by remember(series.id) { mutableStateOf(model.vod.cachedShow(source, series.id)) }
     LaunchedEffect(series.id) {
-        if (info == null) info = orNull { model.seriesInfo(source, series.id) } ?: XtreamSeriesInfo()
+        if (info == null) info = orNull { model.vod.show(source, series.id) } ?: XtreamSeriesInfo()
     }
     val loaded = info
-    val extras = rememberVodExtras(fantasy, tv = true, title = cleanDisplayTitle(series.name), year = VodExtras.year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name), ready = loaded != null)
+    val extras = rememberVodExtras(fantasy, tv = true, title = TitleText.shown(series.name), year = VodExtras.year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name), ready = loaded != null)
     val focus = rememberFocusMemory(PLAY)
 
     // The episode watched last, or the first one. Its season shows until another is picked.
@@ -572,7 +522,7 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: Fa
         item("about") {
             Column(Modifier.padding(horizontal = SIDE)) {
                 TitleBlock(
-                    title = cleanDisplayTitle(series.name),
+                    title = TitleText.shown(series.name),
                     facts = listOfNotNull(
                         year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name),
                         loaded?.seasons?.size?.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
@@ -659,7 +609,7 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: Fa
             item("cast") {
                 CastShelf(
                     title = "Cast",
-                    showTitle = cleanDisplayTitle(series.name),
+                    showTitle = TitleText.shown(series.name),
                     rawCast = loaded.cast ?: series.cast,
                     director = loaded.director ?: series.director,
                     horizontalPadding = 48,
@@ -1087,7 +1037,7 @@ internal fun WatchingCard(item: WatchProgress, modifier: Modifier, onClick: () -
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xD9101217))))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 11.dp, vertical = 9.dp)) {
             Text(
-                cleanDisplayTitle(item.title),
+                TitleText.shown(item.title),
                 color = Color.White,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -1209,10 +1159,3 @@ private fun detectQualityBadge(name: String, extension: String?): String? {
         else -> extension?.uppercase()?.takeIf { it.length in 2..4 }
     }
 }
-
-/** A title without the country prefix (`EN - `) or the year that IPTV sources put around it. */
-internal fun cleanDisplayTitle(name: String): String = name
-    .replace(Regex("""^\s*(?:[A-Z]{2,3}\s*[-|:]\s*)"""), "")
-    .replace(Regex("""\s*\((?:19|20)\d{2}\)\s*$"""), "")
-    .trim()
-    .ifBlank { name.trim() }

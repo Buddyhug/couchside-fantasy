@@ -37,6 +37,7 @@ import com.buddyhug.couchside.core.sports.rightNow
 import com.buddyhug.couchside.data.WatchlistItem
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.VodKind
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 

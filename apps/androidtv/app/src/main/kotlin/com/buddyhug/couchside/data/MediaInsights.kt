@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.buddyhug.couchside.core.xtream.ShowTag
 import com.buddyhug.couchside.core.xtream.ShowTags
+import com.buddyhug.couchside.core.xtream.TitleText
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
@@ -145,7 +146,7 @@ object MediaInsights {
      * falling back to Wikipedia summary when TVMaze doesn't know the title (e.g. a movie).
      */
     suspend fun programInsights(rawTitle: String): ProgramInsights = withContext(Dispatchers.IO) {
-        val clean = stripTitleNoise(rawTitle)
+        val clean = TitleText.plain(rawTitle)
         if (clean.length < 2) return@withContext ProgramInsights(rawTitle)
         val key = clean.lowercase()
         synchronized(showCastCache) { showCastCache[key] }?.let { return@withContext it }
@@ -309,7 +310,7 @@ object MediaInsights {
      * hour, so a failed call isn't repeated as the poster scrolls back into view.
      */
     suspend fun showTag(rawTitle: String): ShowTag? {
-        val clean = stripTitleNoise(rawTitle)
+        val clean = TitleText.plain(rawTitle)
         if (clean.length < 2) return null
         val key = clean.lowercase()
         val now = System.currentTimeMillis()
@@ -347,15 +348,6 @@ object MediaInsights {
             tag
         }
     }
-
-    /** Strips IPTV prefixes, years, and quality tags so TVMaze/Wikipedia queries match cleanly. */
-    fun stripTitleNoise(raw: String): String = raw
-        .replace(Regex("^(?:EN|US|UK|4K|UHD|FHD|HD|SD|MULTI)\\s*[-:|]\\s*", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("\\(\\d{4}\\)"), "")
-        .replace(Regex("\\[[^\\]]*]"), "")
-        .replace(Regex("\\b(2160p|1080p|720p|4K|UHD|HDR|HEVC|NEW)\\b", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("\\s+"), " ")
-        .trim()
 
     private fun fetch(url: String): String? = runCatching {
         val req = Request.Builder()

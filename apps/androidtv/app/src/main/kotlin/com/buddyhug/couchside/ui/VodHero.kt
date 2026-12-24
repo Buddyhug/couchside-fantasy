@@ -47,14 +47,14 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.buddyhug.couchside.core.SourceConfig
-import com.buddyhug.couchside.core.xtream.VodPicks
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.PosterItem
+import com.buddyhug.couchside.model.TopTen
+import com.buddyhug.couchside.model.VodKind
 import kotlinx.coroutines.delay
 
 /** The hero's place in a screen's [FocusMemory]. */
 internal const val VOD_HERO = "hero"
-
-private const val HERO_SIZE = 10
 
 /** How long each title stays, while the remote is somewhere else. */
 private const val TURN_AFTER_MS = 9_000L
@@ -69,37 +69,28 @@ private val GROUND = Color(0xFF171A22)
 
 /** One title in a hero: its place in its list, and what the list is, such as "Top 10 · Trending right now". */
 internal class HeroPick(val source: SourceConfig, val item: PosterItem, val rank: Int, val label: String) {
-    val key: String get() = "${source.id}:${item.screen::class.simpleName}:${item.id}"
+    val key: String get() = "${source.id}:${if (item is PosterItem.Movie) "movie" else "show"}:${item.id}"
 }
 
 /** What a hero says about a title, over its picture. */
 private class HeroDetails(val wideUrl: String?, val facts: List<String>, val plot: String?)
 
 /**
- * The top ten of [kind] on [source] ([VodPicks]): null while it loads, and empty when there's
+ * The top ten of [kind] on [source]: null while it loads, and empty when there's
  * none, or no [source] with movies and shows.
  */
 @Composable
 internal fun rememberTopTen(kind: VodKind, model: AppModel, source: SourceConfig?): List<HeroPick>? {
     val filter = model.channelFilter
 
-    fun picks(name: String, ranked: Boolean, posters: List<PosterItem>): List<HeroPick> {
-        val top = VodPicks.top(posters, ranked, HERO_SIZE, PosterItem::title, PosterItem::rating)
-        return top.mapIndexed { i, item -> HeroPick(source!!, item, i + 1, "Top ${top.size} ${kind.label.lowercase()} · $name") }
-    }
+    fun picks(top: TopTen): List<HeroPick> =
+        top.items.mapIndexed { i, item -> HeroPick(source!!, item, i + 1, "Top ${top.items.size} ${kind.label.lowercase()} · ${top.category}") }
 
     var top by remember(source?.id, kind, filter) {
-        val category = source?.let { model.cachedCategories(kind, it) }?.let { VodPicks.topCategory(it, filter) }
-        val posters = category?.let { model.cachedPosters(kind, source, it.id) }
-        mutableStateOf(if (source == null) emptyList() else posters?.let { picks(category.label, VodPicks.isRanked(category), it) })
+        mutableStateOf(if (source == null) emptyList() else model.vod.cachedTopTen(kind, source, filter)?.let(::picks))
     }
     LaunchedEffect(source?.id, kind, filter) {
-        if (top != null || source == null) return@LaunchedEffect
-        top = orNull {
-            VodPicks.topCategory(model.categories(kind, source), filter)?.let { category ->
-                picks(category.label, VodPicks.isRanked(category), model.posters(kind, source, category.id))
-            }
-        }.orEmpty()
+        if (top == null && source != null) top = orNull { picks(model.vod.topTen(kind, source, filter)) }.orEmpty()
     }
     return top
 }
@@ -168,24 +159,23 @@ internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory
 
 private suspend fun heroDetails(pick: HeroPick, model: AppModel): HeroDetails {
     val rating = formatRating(pick.item.rating)?.let { "★ $it" }
-    return when (val screen = pick.item.screen) {
-        is Screen.MovieDetail -> {
-            val info = orNull { model.vodInfo(pick.source, screen.movie.id) }
+    return when (val item = pick.item) {
+        is PosterItem.Movie -> {
+            val info = orNull { model.vod.movie(pick.source, item.id) }
             HeroDetails(
                 info?.wideUrl,
-                listOfNotNull(year(info?.releaseDate) ?: extractYearFromTitle(screen.movie.name), firstGenre(info?.genre), formatDuration(info?.duration), rating),
+                listOfNotNull(year(info?.releaseDate) ?: extractYearFromTitle(item.name), firstGenre(info?.genre), formatDuration(info?.duration), rating),
                 info?.plot,
             )
         }
-        is Screen.SeriesDetail -> {
-            val show = screen.series
+        is PosterItem.Show -> {
+            val show = item.show
             HeroDetails(
                 show.backdropUrl,
                 listOfNotNull(year(show.releaseDate) ?: extractYearFromTitle(show.name), firstGenre(show.genre), rating),
                 show.plot,
             )
         }
-        else -> HeroDetails(null, listOfNotNull(rating), null)
     }
 }
 

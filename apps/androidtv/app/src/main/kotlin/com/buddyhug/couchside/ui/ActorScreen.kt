@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -42,15 +43,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.xtream.CastParser
-import com.buddyhug.couchside.core.xtream.XtreamSeries
-import com.buddyhug.couchside.core.xtream.XtreamVodStream
+import com.buddyhug.couchside.core.xtream.TitleText
 import com.buddyhug.couchside.data.ActorProfile
 import com.buddyhug.couchside.data.ActorSummary
 import com.buddyhug.couchside.data.MediaInsights
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.PosterItem
+import com.buddyhug.couchside.model.VodKind
 import kotlinx.coroutines.launch
 
 /**
@@ -253,7 +254,7 @@ internal fun TvInsightsOverlay(
                         Text(subtitle, color = Palette.mute, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(
-                        MediaInsights.stripTitleNoise(title),
+                        TitleText.plain(title),
                         color = Palette.text,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
@@ -338,36 +339,17 @@ fun ActorScreen(
         profile?.credits?.map { it.title.lowercase() }?.toSet().orEmpty()
     }
 
-    val matchedSeries: List<Pair<SourceConfig, XtreamSeries>> = remember(
-        screen.name,
-        creditTitles,
-        catalogScanDone,
-        model.sources,
-    ) {
-        model.allCachedSeries().filter { (src, s) ->
-            CastParser.matches(s.cast, screen.name) ||
-                CastParser.matches(model.cachedSeriesInfo(src, s.id)?.cast, screen.name) ||
-                MediaInsights.stripTitleNoise(s.name).lowercase() in creditTitles
-        }.distinctBy { it.first.id to it.second.id }
+    val found by produceState(emptyList<PosterItem>(), screen.name, creditTitles, catalogScanDone, model.sources) {
+        value = model.vod.withActor(screen.name, creditTitles, model.sources)
     }
-
-    val matchedMovies: List<Pair<SourceConfig, XtreamVodStream>> = remember(
-        screen.name,
-        creditTitles,
-        catalogScanDone,
-        model.sources,
-    ) {
-        model.allCachedVodMovies().filter { (src, m) ->
-            CastParser.matches(model.cachedVodInfo(src, m.id)?.cast, screen.name) ||
-                MediaInsights.stripTitleNoise(m.name).lowercase() in creditTitles
-        }.distinctBy { it.first.id to it.second.id }
-    }
+    val matchedMovies = remember(found) { found.filterIsInstance<PosterItem.Movie>() }
+    val matchedSeries = remember(found) { found.filterIsInstance<PosterItem.Show>() }
 
     val seriesByTitle = remember(matchedSeries) {
-        matchedSeries.associateBy { MediaInsights.stripTitleNoise(it.second.name).lowercase() }
+        matchedSeries.associateBy { TitleText.plain(it.name).lowercase() }
     }
     val moviesByTitle = remember(matchedMovies) {
-        matchedMovies.associateBy { MediaInsights.stripTitleNoise(it.second.name).lowercase() }
+        matchedMovies.associateBy { TitleText.plain(it.name).lowercase() }
     }
 
     val photoUrl = profile?.photoUrl ?: screen.photoUrl
@@ -438,7 +420,7 @@ fun ActorScreen(
                                         scope.launch {
                                             for (src in xtreamSources) {
                                                 try {
-                                                    model.allSeries(src)
+                                                    model.vod.posters(VodKind.SHOWS, src, categoryId = null)
                                                 } catch (_: Exception) {
                                                 }
                                             }
@@ -462,20 +444,15 @@ fun ActorScreen(
                             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            items(matchedMovies, key = { "m:${it.first.id}:${it.second.id}" }) { (src, movie) ->
-                                PosterTile(
-                                    MediaInsights.stripTitleNoise(movie.name),
-                                    movie.iconUrl,
-                                    badge = "Movie",
-                                    onClick = { navigator.push(Screen.MovieDetail(src.id, movie)) },
-                                )
+                            items(matchedMovies, key = { "m:${it.sourceId}:${it.id}" }) { item ->
+                                PosterTile(TitleText.plain(item.name), item.imageUrl, badge = "Movie", onClick = { navigator.push(item.screen) })
                             }
-                            items(matchedSeries, key = { "s:${it.first.id}:${it.second.id}" }) { (src, show) ->
+                            items(matchedSeries, key = { "s:${it.sourceId}:${it.id}" }) { item ->
                                 PosterTile(
-                                    MediaInsights.stripTitleNoise(show.name),
-                                    show.coverUrl ?: show.backdropUrl,
+                                    TitleText.plain(item.name),
+                                    item.imageUrl ?: item.show.backdropUrl,
                                     badge = "Show",
-                                    onClick = { navigator.push(Screen.SeriesDetail(src.id, show)) },
+                                    onClick = { navigator.push(item.screen) },
                                 )
                             }
                         }
@@ -510,8 +487,8 @@ fun ActorScreen(
                                     badge = if (localSeries != null || localMovie != null) "Watch" else credit.year?.takeIf { it.isNotBlank() },
                                     onClick = {
                                         when {
-                                            localSeries != null -> navigator.push(Screen.SeriesDetail(localSeries.first.id, localSeries.second))
-                                            localMovie != null -> navigator.push(Screen.MovieDetail(localMovie.first.id, localMovie.second))
+                                            localSeries != null -> navigator.push(localSeries.screen)
+                                            localMovie != null -> navigator.push(localMovie.screen)
                                         }
                                     },
                                 )
