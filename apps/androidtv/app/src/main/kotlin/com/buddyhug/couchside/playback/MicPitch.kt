@@ -2,22 +2,28 @@ package com.buddyhug.couchside.playback
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import com.buddyhug.couchside.core.karaoke.HitFinder
 import com.buddyhug.couchside.core.karaoke.PitchDetector
 import com.buddyhug.couchside.core.karaoke.VoiceMix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -50,6 +56,22 @@ object MicPitch {
 
     /** The first USB sound input plugged into the TV, if there is one. */
     fun usbMic(context: Context): AudioDeviceInfo? = usbMics(context).firstOrNull()
+
+    /** The USB sound inputs plugged in, by number and name, told again whenever one goes in or comes out. */
+    fun plugged(context: Context): Flow<List<Pair<Int, String>>> = callbackFlow {
+        fun tell() {
+            trySend(usbMics(context).map { it.id to it.productName?.toString().orEmpty() })
+        }
+        tell()
+        val audio = context.getSystemService(AudioManager::class.java)
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = tell()
+
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = tell()
+        }
+        audio?.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+        awaitClose { audio?.unregisterAudioDeviceCallback(callback) }
+    }.distinctUntilChanged()
 
     private fun usbMics(context: Context): List<AudioDeviceInfo> {
         val audio = context.getSystemService(AudioManager::class.java) ?: return emptyList()

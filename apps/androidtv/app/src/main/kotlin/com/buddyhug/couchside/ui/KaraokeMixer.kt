@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,6 +142,12 @@ private fun MixerPart(name: String, chosen: Boolean, value: @Composable (chosen:
         Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (chosen) Palette.ink else Palette.text)
         value(chosen)
     }
+}
+
+/** The USB mics plugged in, by number and name; null until the TV has said. It follows one going in or coming out. */
+@Composable
+internal fun rememberUsbMics(context: Context): State<List<Pair<Int, String>>?> = produceState(null, context) {
+    MicPitch.plugged(context).collect { value = it }
 }
 
 /** Why the voice isn't in the speakers although it's turned up, or null when nothing's wrong. */

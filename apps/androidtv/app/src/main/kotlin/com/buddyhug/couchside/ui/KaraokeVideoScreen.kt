@@ -173,7 +173,13 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         focus.requestFocus()
         if (!micAllowed && !screen.casual) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
-    LaunchedEffect(voiced) {
+    // A mic plugged in during the video is used from then on.
+    val usbMics by rememberUsbMics(context)
+    LaunchedEffect(usbMics) {
+        voiceFailed = null
+        if (!usbMics.isNullOrEmpty() && micNote == NO_USB_MIC) micNote = null
+    }
+    LaunchedEffect(voiced, usbMics) {
         // Turning the mic up is asking to be heard. A score asks for the mic by itself.
         if (voiced && !micAllowed && (screen.casual || mixer.open) && MicPitch.usbMic(context) != null) {
             mixer.keep()
@@ -182,7 +188,7 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
     }
     // Turned off and up again, a voice that failed gets another try.
     LaunchedEffect(mixer.mix.mic == 0) { if (mixer.mix.mic == 0) voiceFailed = null }
-    LaunchedEffect(micAllowed, onScreen, ended, voiced) {
+    LaunchedEffect(micAllowed, onScreen, ended, voiced, usbMics) {
         if (!micAllowed || !onScreen || ended) return@LaunchedEffect
         if (screen.casual) {
             if (!voiced || MicPitch.usbMic(context) == null) return@LaunchedEffect
@@ -195,7 +201,7 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         }
         // Without a USB mic there's nothing worth scoring: the remote's mic only does voice search.
         if (MicPitch.usbMic(context) == null) {
-            micNote = "No USB mic found. Plug one in for a party score."
+            micNote = NO_USB_MIC
             return@LaunchedEffect
         }
         val voice = { mixer.mix }.takeIf { voiced }
@@ -353,6 +359,8 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         }
     }
 }
+
+private const val NO_USB_MIC = "No USB mic found. Plug one in for a party score."
 
 /** One press of Left or Right on a music video's words. */
 private const val SHIFT_STEP_MS = 500
