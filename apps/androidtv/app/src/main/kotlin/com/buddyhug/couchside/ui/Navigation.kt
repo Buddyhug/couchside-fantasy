@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -234,6 +235,9 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val activity = LocalContext.current as? Activity
     var confirmExitApp by remember { mutableStateOf(false) }
 
+    // TMDB's Spanish-language titles come through the bridge.
+    SideEffect { model.spanishSource = { tv -> fantasy.spanishTitles(tv) } }
+    LaunchedEffect(model.sources) { model.findSpanishHome() }
     val background = rememberBackgroundPlayer(model, http)
     val watching = remember { WatchingNow() }
     // Play goes back to what this viewer watched, not the one before: their movie would land in this one's Continue watching.

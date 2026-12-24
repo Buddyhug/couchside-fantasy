@@ -555,6 +555,21 @@ export async function buildBridge({
     }
   });
 
+  // The most popular Spanish-language movies or shows on TMDB, to pick them out of a provider's library by name.
+  app.get('/vod/spanish', async (req, reply) => {
+    if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
+    if (!tmdb) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no TMDB_READ_TOKEN.' });
+    const query = (req.query ?? {}) as Record<string, unknown>;
+    const kind = query.kind === 'tv' ? 'tv' : query.kind === 'movie' ? 'movie' : null;
+    if (!kind) return reply.code(400).send({ error: 'bad_request', message: 'kind must be movie or tv.' });
+    try {
+      return await reply.send({ kind, titles: await tmdb.spanishTitles(kind) });
+    } catch (err) {
+      req.log.warn({ err: String(err) }, "TMDB couldn't be read");
+      return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
+    }
+  });
+
   // A league's standings, ESPN's public ones, for any TV. Read when asked and kept 15 minutes.
   app.get('/sports/standings', async (req, reply) => {
     if (!standings) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no standings. A replay never does.' });

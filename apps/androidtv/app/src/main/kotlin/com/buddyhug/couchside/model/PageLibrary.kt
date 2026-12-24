@@ -65,6 +65,9 @@ internal class PageContent {
     /** Every title in the categories that matched the page's words, by kind: the Spanish-language part of the library. */
     var matched: Map<VodKind, List<List<PosterItem>>> = emptyMap()
 
+    /** What TMDB lists as Spanish-language, found in the library by name, by kind. */
+    var spanishPicks: Map<VodKind, List<PosterItem>> = emptyMap()
+
     /** The lists that [topics] were picked from. */
     var pickedFrom: List<WeakReference<Any>> = emptyList()
 }
@@ -104,6 +107,13 @@ internal class PageLibrary(private val model: AppModel) {
             val foldersCame = folders.await()
             content.failed = !shelves.await() && !foldersCame
         }
+        // Spanish-language titles by TMDB, found in the library by name, whatever the categories are called.
+        content.spanishPicks = coroutineScope {
+            VodKind.entries.map { kind -> async { kind to model.spanishPicks(source, kind, ROW) } }.awaitAll().toMap()
+        }
+        content.matched = content.matched + content.spanishPicks.filterValues { it.isNotEmpty() }.mapValues { (kind, picks) ->
+            content.matched[kind].orEmpty() + listOf(picks)
+        }
         // No category matched the words: the page falls back to the whole library, so it is never bare.
         if (content.matched.values.all { lists -> lists.all { it.isEmpty() } }) {
             content.matched = coroutineScope {
@@ -112,7 +122,10 @@ internal class PageLibrary(private val model: AppModel) {
         }
         // What's hot, and the hero, come out of the page's own categories: a page of Spanish content never shows English top tens.
         content.hot = hotOf(content)
-        if (content.shelves.isNullOrEmpty()) firstOf(content.hot)?.let { content.hero = it }
+        // The hero turns through TMDB's popular Spanish titles when there are any, else the first matched categories.
+        val popular = VodKind.entries.flatMap { content.spanishPicks[it].orEmpty().take(HERO / 2) }.take(HERO)
+        if (popular.isNotEmpty()) content.hero = popular
+        else if (content.shelves.isNullOrEmpty()) firstOf(content.hot)?.let { content.hero = it }
         loadTopics(source, page, content)
         if (content.hero == null) content.hero = firstOf(content.topics).orEmpty()
         content.settled = true
@@ -124,9 +137,14 @@ internal class PageLibrary(private val model: AppModel) {
     /** The best-rated titles of the matched categories, a row for movies and one for shows. */
     private fun hotOf(content: PageContent): List<PageRow> =
         VodKind.entries.mapNotNull { kind ->
-            val all = content.matched[kind].orEmpty().flatten().distinctBy { it.id }
-            val top = VodPicks.top(all, false, ROW, PosterItem::title, PosterItem::rating)
-            if (top.isEmpty()) null else PageRow("hot:${kind.name}", "What's hot · ${kind.label}", top)
+            val picks = content.spanishPicks[kind].orEmpty()
+            if (picks.isNotEmpty()) {
+                PageRow("hot:${kind.name}", "Popular in Spanish · ${kind.label}", picks)
+            } else {
+                val all = content.matched[kind].orEmpty().flatten().distinctBy { it.id }
+                val top = VodPicks.top(all, false, ROW, PosterItem::title, PosterItem::rating)
+                if (top.isEmpty()) null else PageRow("hot:${kind.name}", "What's hot · ${kind.label}", top)
+            }
         }
 
     /** False when the source's folders couldn't be had. */

@@ -113,13 +113,13 @@ internal val SIDE = 48.dp
  */
 @Composable
 internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus: FocusMemory, tabKeys: Set<String>, tabKey: String) {
-    val source = model.sources.firstOrNull { it.kind == SourceKind.XTREAM }
+    val spanish = model.profiles.active.spanishOnly
+    val source = model.xtreamFor(spanish)
     if (source == null) {
         EmptyState("Add an Xtream source in Settings to browse ${kind.label}.")
         return
     }
     // A profile can keep to Spanish-language categories (Settings, Appearance, Tabs & Pages).
-    val spanish = model.profiles.active.spanishOnly
     fun kept(all: List<XtreamCategory>?) = if (spanish) spanishOr(all) else all
     var categories by remember(source.id, kind, spanish) { mutableStateOf(kept(model.vod.cachedCategories(kind, source))) }
     val shelves = remember(source.id, kind, spanish) {
@@ -145,6 +145,11 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         val shelved = loaded.take(SHELVES)
         shelved.firstOrNull()?.let { fill(it) }
         for (category in shelved.drop(1)) launch { fill(category) }
+    }
+
+    // TMDB's popular Spanish-language titles, found in the library by name.
+    val popular by produceState<List<PosterItem>?>(null, source.id, kind, spanish) {
+        value = if (spanish) model.spanishPicks(source, kind, SHELF_LENGTH) else emptyList()
     }
 
     val shown = categories
@@ -182,6 +187,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         addAll(tabKeys)
         watching.forEach { add(watchingKey(it)) }
         saved.forEach { add(posterKey(WATCHLIST, it)) }
+        popular?.forEach { add(posterKey(POPULAR_SPANISH, it)) }
         shown.forEach { add(categoryKey(it.id)) }
         for (category in shelved) {
             shelves[category.id]?.take(SHELF_LENGTH)?.forEach { add(posterKey(category.id, it)) }
@@ -190,7 +196,9 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     }
     val englishTop = rememberTopTen(kind, model, source)
     // Spanish only: the hero turns through the first Spanish categories instead of the provider's top ten.
-    val top = if (spanish) {
+    val top = if (spanish && !popular.isNullOrEmpty()) {
+        popular.orEmpty().take(10).mapIndexed { i, item -> HeroPick(source, item, i + 1, "Popular in Spanish") }
+    } else if (spanish) {
         if (shelved.all { shelves.containsKey(it.id) }) {
             shelved.flatMap { shelves[it.id].orEmpty().take(4) }.take(10)
                 .mapIndexed { i, item -> HeroPick(source, item, i + 1, "Spanish ${kind.label.lowercase()}") }
@@ -217,6 +225,13 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
             item("watchlist") {
                 TileShelf("My watchlist", saved, { posterKey(WATCHLIST, it) }, focus) { item, modifier ->
                     PosterTile(item.title, item.imageUrl, modifier, tagTitle = item.tagTitle) { navigator.push(item.screen) }
+                }
+            }
+        }
+        if (!popular.isNullOrEmpty()) {
+            item("popular-spanish") {
+                TileShelf("Popular in Spanish", popular.orEmpty(), { posterKey(POPULAR_SPANISH, it) }, focus) { item, modifier ->
+                    PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                 }
             }
         }
@@ -262,6 +277,8 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
 }
 
 internal const val WATCHLIST = "watchlist"
+
+private const val POPULAR_SPANISH = "popular-spanish"
 
 internal fun watchingKey(item: WatchProgress) = "watching:${item.key}"
 

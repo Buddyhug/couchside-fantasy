@@ -61,6 +61,7 @@ import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.profile.CustomPage
+import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.ProfileLibrary
@@ -396,6 +397,48 @@ class AppModel(
     /** Shows or hides a tab for the profile watching now. */
     fun setTabHidden(name: String, hidden: Boolean) {
         keepProfiles(profiles.settingHidden(profiles.activeId, name, hidden))
+    }
+
+    /** Where TMDB's Spanish-language titles come from (the bridge); set by the app once it has one. */
+    var spanishSource: (suspend (tv: Boolean) -> SpanishTitles?)? = null
+    private val spanishKept = HashMap<Boolean, SpanishTitles>()
+
+    /** TMDB's Spanish-language titles, kept after the first read. Null when it can't be had. */
+    suspend fun spanishTitles(tv: Boolean): SpanishTitles? =
+        spanishKept[tv] ?: spanishSource?.invoke(tv)?.also { spanishKept[tv] = it }
+
+    /**
+     * The movies or shows of [source] that TMDB lists as Spanish-language, most popular first, found by name in
+     * the provider's whole library, whatever it calls its categories. Empty when TMDB isn't reachable.
+     */
+    suspend fun spanishPicks(source: SourceConfig, kind: VodKind, limit: Int): List<PosterItem> {
+        val titles = spanishTitles(kind == VodKind.SHOWS) ?: return emptyList()
+        val library = orNull { vod.posters(kind, source, null) } ?: return emptyList()
+        return withContext(Dispatchers.Default) { titles.pick(library, limit) { it.title } }
+    }
+
+    /** Which Xtream source has the most Spanish-language titles, once there are two or more to choose from. */
+    var spanishHomeId: String? by mutableStateOf(null)
+        private set
+
+    /** The Xtream source the Spanish pages and tabs read: the Spanish one when the viewer has added one, else the first. */
+    fun xtreamFor(spanish: Boolean): SourceConfig? {
+        val xtream = sources.filter { it.kind == SourceKind.XTREAM }
+        return if (spanish) xtream.firstOrNull { it.id == spanishHomeId } ?: xtream.firstOrNull() else xtream.firstOrNull()
+    }
+
+    /** Looks through every Xtream source for the one TMDB's Spanish-language titles are most found in. */
+    suspend fun findSpanishHome() {
+        val xtream = sources.filter { it.kind == SourceKind.XTREAM }
+        if (xtream.size < 2) {
+            spanishHomeId = null
+            return
+        }
+        val counts = xtream.map { source ->
+            source to VodKind.entries.sumOf { spanishPicks(source, it, SPANISH_SCAN).size }
+        }
+        val best = counts.maxByOrNull { it.second }
+        spanishHomeId = best?.takeIf { it.second > 0 }?.first?.id
     }
 
     /** Keeps Movies and Shows to Spanish-language categories for the profile watching now, or lifts that. */
@@ -1241,3 +1284,6 @@ private data class GuideKey(val source: String, val stream: Int)
 
 /** The saved sources couldn't be written. The message is for the person at the TV. */
 class StoreException(message: String, cause: Throwable) : Exception(message, cause)
+
+/** How many Spanish-language titles per kind are looked for in each source, to see which source is the Spanish one. */
+private const val SPANISH_SCAN = 30
