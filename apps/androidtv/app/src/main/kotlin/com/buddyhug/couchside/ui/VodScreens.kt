@@ -120,7 +120,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     }
     // A profile can keep to Spanish-language categories (Settings, Appearance, Tabs & Pages).
     val spanish = model.profiles.active.spanishOnly
-    fun kept(all: List<XtreamCategory>?) = if (spanish) all?.filter { HomePages.isSpanish(it.name) } else all
+    fun kept(all: List<XtreamCategory>?) = if (spanish) spanishOr(all) else all
     var categories by remember(source.id, kind, spanish) { mutableStateOf(kept(model.vod.cachedCategories(kind, source))) }
     val shelves = remember(source.id, kind, spanish) {
         mutableStateMapOf<String, List<PosterItem>>().apply {
@@ -308,6 +308,10 @@ internal fun resume(item: WatchProgress, source: SourceConfig, model: AppModel):
     )
 }
 
+/** The Spanish-looking categories of [all], or all of them when none look Spanish, so a tab is never bare. */
+private fun spanishOr(all: List<XtreamCategory>?): List<XtreamCategory>? =
+    all?.filter { HomePages.isSpanish(it.name) }?.ifEmpty { all }
+
 /** Every title in a category as a grid, with the source's other categories along the top. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -317,14 +321,14 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
     val categoryId by screen.categoryId
     val spanish = model.profiles.active.spanishOnly
     var categories by remember {
-        mutableStateOf(model.vod.cachedCategories(kind, source).orEmpty().filter { !spanish || HomePages.isSpanish(it.name) })
+        mutableStateOf(model.vod.cachedCategories(kind, source).let { if (spanish) spanishOr(it) else it }.orEmpty())
     }
     var posters by remember(categoryId) { mutableStateOf(model.vod.cachedPosters(kind, source, categoryId)) }
     var failed by remember(categoryId) { mutableStateOf(false) }
     val focus = rememberFocusMemory(categoryKey(categoryId))
 
     LaunchedEffect(categoryId, model.vod.changes) {
-        launch { orNull { model.vod.categories(kind, source) }?.let { all -> categories = all.filter { !spanish || HomePages.isSpanish(it.name) } } }
+        launch { orNull { model.vod.categories(kind, source) }?.let { all -> categories = if (spanish) spanishOr(all).orEmpty() else all } }
         orNull { model.vod.posters(kind, source, categoryId) }?.let { posters = it }
         failed = posters == null
     }

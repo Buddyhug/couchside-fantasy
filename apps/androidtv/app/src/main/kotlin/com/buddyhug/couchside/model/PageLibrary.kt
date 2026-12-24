@@ -104,6 +104,12 @@ internal class PageLibrary(private val model: AppModel) {
             val foldersCame = folders.await()
             content.failed = !shelves.await() && !foldersCame
         }
+        // No category matched the words: the page falls back to the whole library, so it is never bare.
+        if (content.matched.values.all { lists -> lists.all { it.isEmpty() } }) {
+            content.matched = coroutineScope {
+                VodKind.entries.map { kind -> async { kind to listOf(orNull { model.vod.posters(kind, source, null) }.orEmpty()) } }.awaitAll().toMap()
+            }
+        }
         // What's hot, and the hero, come out of the page's own categories: a page of Spanish content never shows English top tens.
         content.hot = hotOf(content)
         if (content.shelves.isNullOrEmpty()) firstOf(content.hot)?.let { content.hero = it }
