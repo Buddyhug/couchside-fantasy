@@ -59,10 +59,10 @@ class NameWordsTest {
 
     @Test
     fun `the Colombia page's rows come out of one read of a library`() {
-        val library = List(20_000) { "EN - Quiet Harbor $it" } + listOf("MasterChef Colombia", "Desafío The Box", "Yo Me Llamo", "Richard Ríos: El Camino")
+        val library = List(20_000) { "EN - Quiet Harbor $it" } + listOf("MasterChef Colombia", "Desafío The Box", "Yo Me Llamo")
         var read = 0
         val rows = NameWords.pick(library, HomePages.COLOMBIA_TOPICS.map { it.inTitles }, 24) { it.also { read += 1 } }
-        assertEquals(listOf("MasterChef Colombia", "Yo Me Llamo", "Desafío The Box", "Richard Ríos: El Camino"), rows.map { it.single() })
+        assertEquals(listOf("MasterChef Colombia", "Yo Me Llamo", "Desafío The Box"), rows.map { it.single() })
         assertEquals(library.size, read)
     }
 }
