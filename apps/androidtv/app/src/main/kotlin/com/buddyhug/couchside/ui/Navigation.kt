@@ -27,6 +27,7 @@ import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.VodKind
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import java.time.Instant

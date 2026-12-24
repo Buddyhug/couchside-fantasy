@@ -50,6 +50,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.InstantReplay
+import com.buddyhug.couchside.core.xtream.TitleText
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.core.FrameRateMatching
@@ -357,7 +358,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
             is LivePlayback.State.Failed -> {
                 Panel(Modifier.align(Alignment.Center).widthIn(max = 600.dp)) {
-                    Text(cleanDisplayTitle(currentTitle), color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(TitleText.shown(currentTitle), color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(st.message, color = Palette.mute, fontSize = 16.sp, lineHeight = 22.sp)
                     Text("Press OK to try again, or Back to leave.", color = Palette.dim, fontSize = 13.sp)
                 }
@@ -446,7 +447,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    cleanDisplayTitle(currentTitle),
+                    TitleText.shown(currentTitle),
                     color = Palette.text,
                     fontSize = 25.sp,
                     lineHeight = 30.sp,

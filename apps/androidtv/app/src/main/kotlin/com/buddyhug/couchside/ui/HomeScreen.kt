@@ -29,6 +29,7 @@ import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.VodKind
 import com.buddyhug.couchside.model.ChannelListContent
 import okhttp3.OkHttpClient
 

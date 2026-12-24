@@ -47,8 +47,6 @@ import com.buddyhug.couchside.core.channels.searchFolders
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.xtream.CastParser
-import com.buddyhug.couchside.core.xtream.XtreamSeries
-import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.data.ActorSummary
 import com.buddyhug.couchside.data.MediaInsights
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -56,7 +54,9 @@ import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.LoadedChannels
+import com.buddyhug.couchside.model.PosterItem
 import com.buddyhug.couchside.model.ProgramHit
+import com.buddyhug.couchside.model.VodKind
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
@@ -200,14 +200,14 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             if (source.kind == SourceKind.XTREAM) {
                 launch {
                     try {
-                        if (model.cachedVodMovies(source.id).isEmpty()) {
-                            val cats = model.vodCategories(source).take(3)
-                            for (c in cats) model.vodStreams(source, c.id)
+                        if (model.vod.loaded(VodKind.MOVIES, source.id).isEmpty()) {
+                            val cats = model.vod.categories(VodKind.MOVIES, source).take(3)
+                            for (c in cats) model.vod.posters(VodKind.MOVIES, source, c.id)
                             vodVersion += 1
                         }
-                        if (model.cachedSeriesList(source.id).isEmpty()) {
-                            val scats = model.seriesCategories(source).take(3)
-                            for (c in scats) model.series(source, c.id)
+                        if (model.vod.loaded(VodKind.SHOWS, source.id).isEmpty()) {
+                            val scats = model.vod.categories(VodKind.SHOWS, source).take(3)
+                            for (c in scats) model.vod.posters(VodKind.SHOWS, source, c.id)
                             vodVersion += 1
                         }
                     } catch (_: Exception) {
@@ -234,27 +234,18 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val loading = sources.filter { !lists.containsKey(it.id) && !problems.containsKey(it.id) }
     val several = sources.size > 1
 
-    val movieMatches: List<Pair<SourceConfig, XtreamVodStream>> = remember(query, sources, vodVersion) {
-        if (query.length < 2) emptyList()
-        else sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
-            model.cachedVodMovies(src.id)
-                .filter { it.name.contains(query, ignoreCase = true) }
+    // Of the titles loaded so far, the first 15 on each source with this in the name, or in a show's cast.
+    fun titles(kind: VodKind): List<PosterItem> {
+        if (query.length < 2) return emptyList()
+        return sources.filter { it.kind == SourceKind.XTREAM }.flatMap { source ->
+            model.vod.loaded(kind, source.id).asSequence()
+                .filter { it.name.contains(query, ignoreCase = true) || (it is PosterItem.Show && CastParser.matches(it.show.cast, query)) }
                 .take(15)
-                .map { src to it }
         }
     }
-    val showMatches: List<Pair<SourceConfig, XtreamSeries>> = remember(query, sources, vodVersion) {
-        if (query.length < 2) emptyList()
-        else sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
-            model.cachedSeriesList(src.id)
-                .filter { it.name.contains(query, ignoreCase = true) || CastParser.matches(it.cast, query) }
-                .take(15)
-                .map { src to it }
-        }
-    }
-    val titleKeys = remember(movieMatches, showMatches) {
-        movieMatches.map { (src, movie) -> foundMovie(src, movie).key } + showMatches.map { (src, show) -> foundShow(src, show).key }
-    }
+    val movieMatches = remember(query, sources, vodVersion) { titles(VodKind.MOVIES) }
+    val showMatches = remember(query, sources, vodVersion) { titles(VodKind.SHOWS) }
+    val titleKeys = remember(movieMatches, showMatches) { (movieMatches + showMatches).map(::titleKey) }
     // Shows in the sources' guides with this in their titles. It waits for typing to stop:
     // a source's guide can take a while to come the first time.
     var programHits by remember { mutableStateOf<List<ProgramHit>>(emptyList()) }
@@ -410,8 +401,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                     contentPadding = PaddingValues(top = 14.dp, bottom = 27.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val titles = (if (showMovies) movieMatches.map { (src, movie) -> foundMovie(src, movie) } else emptyList()) +
-                        (if (showShows) showMatches.map { (src, show) -> foundShow(src, show) } else emptyList())
+                    val titles = (if (showMovies) movieMatches else emptyList()) + (if (showShows) showMatches else emptyList())
                     if (titles.isNotEmpty()) {
                         item(key = "hdr:titles") {
                             ShelfLabel(
@@ -427,8 +417,8 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                items(titles, key = { it.key }) { found ->
-                                    PosterTile(found.title, found.imageUrl, Modifier.remembersFocus(focus, found.key)) {
+                                items(titles, key = ::titleKey) { found ->
+                                    PosterTile(found.title, found.imageUrl, Modifier.remembersFocus(focus, titleKey(found))) {
                                         navigator.push(found.screen)
                                     }
                                 }
@@ -596,14 +586,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     }
 }
 
-/** A movie or show found, as its poster shows it. */
-private class FoundTitle(val key: String, val title: String, val imageUrl: String?, val screen: Screen)
-
-private fun foundMovie(source: SourceConfig, movie: XtreamVodStream) =
-    FoundTitle("mv:${source.id}:${movie.id}", cleanDisplayTitle(movie.name), movie.iconUrl, Screen.MovieDetail(source.id, movie))
-
-private fun foundShow(source: SourceConfig, show: XtreamSeries) =
-    FoundTitle("sh:${source.id}:${show.id}", cleanDisplayTitle(show.name), show.coverUrl, Screen.SeriesDetail(source.id, show))
+private fun titleKey(item: PosterItem) = "${if (item is PosterItem.Movie) "mv" else "sh"}:${item.sourceId}:${item.id}"
 
 /** What's being searched for, in a wide pill. Clicking it opens the keyboard. */
 @Composable

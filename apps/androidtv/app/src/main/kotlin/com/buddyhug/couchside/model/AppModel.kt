@@ -48,15 +48,10 @@ import com.buddyhug.couchside.core.sports.SportsListing
 import com.buddyhug.couchside.core.sports.SportsSource
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
 import com.buddyhug.couchside.core.xtream.XtreamAccount
-import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
 import com.buddyhug.couchside.core.xtream.XtreamException
-import com.buddyhug.couchside.core.xtream.XtreamSeries
-import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
-import com.buddyhug.couchside.core.xtream.XtreamVodInfo
-import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.ProfileLibrary
@@ -473,6 +468,9 @@ class AppModel(
     /** Each M3U source's playlist, so opening one group after another doesn't fetch it every time. */
     private val playlists = TimedLoads<String, LoadedChannels>(scope, KEEP_LISTS)
 
+    /** The sources' movies and shows. */
+    internal val vod = VodLibrary(scope) { xtreamClient(it) }
+
     /** Each M3U source's whole XMLTV guide, loaded once for all its channels. */
     private val xmltvGuides = HashMap<String, SharedValue<XMLTVGuide>>()
 
@@ -547,12 +545,7 @@ class AppModel(
         xtreamLists.forget { it == source.id }
         playlists.forget { it == source.id }
         xmltvGuides.remove(source.id)
-        vodCatCache.remove(source.id)
-        vodListCache.keys.removeAll { it.first == source.id }
-        vodInfoCache.keys.removeAll { it.first == source.id }
-        seriesCatCache.remove(source.id)
-        seriesListCache.keys.removeAll { it.first == source.id }
-        seriesInfoCache.keys.removeAll { it.first == source.id }
+        vod.forget(source.id)
         watchProgressStore.let { store ->
             val cleaned = watchProgress.filterNot { it.sourceId == source.id }
             if (cleaned.size != watchProgress.size) {
@@ -966,78 +959,9 @@ class AppModel(
         return ChannelGuide(guide?.let(programs) ?: emptyList(), again)
     }
 
-    private val vodCatCache = mutableMapOf<String, List<XtreamCategory>>()
-    private val vodListCache = mutableMapOf<Pair<String, String>, List<XtreamVodStream>>()
-    private val vodInfoCache = object : LinkedHashMap<Pair<String, Int>, XtreamVodInfo>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Int>, XtreamVodInfo>?): Boolean = size > 80
-    }
-    private val seriesCatCache = mutableMapOf<String, List<XtreamCategory>>()
-    private val seriesListCache = mutableMapOf<Pair<String, String>, List<XtreamSeries>>()
-    private val seriesInfoCache = object : LinkedHashMap<Pair<String, Int>, XtreamSeriesInfo>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Int>, XtreamSeriesInfo>?): Boolean = size > 80
-    }
-
-    suspend fun vodCategories(source: SourceConfig): List<XtreamCategory> =
-        vodCatCache[source.id] ?: xtreamClient(source).vodCategories().also { vodCatCache[source.id] = it }
-
-    /** The movie categories already loaded, to show at once on the way back from a movie. */
-    fun cachedVodCategories(source: SourceConfig): List<XtreamCategory>? = vodCatCache[source.id]
-
-    fun cachedVodStreams(source: SourceConfig, categoryId: String): List<XtreamVodStream>? = vodListCache[source.id to categoryId]
-
-    suspend fun vodStreams(source: SourceConfig, categoryId: String): List<XtreamVodStream> =
-        vodListCache[source.id to categoryId] ?: xtreamClient(source).vodStreams(categoryId).also { vodListCache[source.id to categoryId] = it }
-
-    fun cachedVodMovies(sourceId: String): List<XtreamVodStream> =
-        vodListCache.entries.filter { it.key.first == sourceId }.flatMap { it.value }.distinctBy { it.id }
-
-    /** Every cached VOD movie across all Xtream sources, paired with its source. */
-    fun allCachedVodMovies(): List<Pair<SourceConfig, XtreamVodStream>> =
-        sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
-            cachedVodMovies(src.id).map { src to it }
-        }
-
-    fun cachedVodInfo(source: SourceConfig, vodId: Int): XtreamVodInfo? = vodInfoCache[source.id to vodId]
-
-    suspend fun vodInfo(source: SourceConfig, vodId: Int): XtreamVodInfo =
-        vodInfoCache[source.id to vodId] ?: xtreamClient(source).vodInfo(vodId).also { vodInfoCache[source.id to vodId] = it }
-
-    suspend fun seriesCategories(source: SourceConfig): List<XtreamCategory> =
-        seriesCatCache[source.id] ?: xtreamClient(source).seriesCategories().also { seriesCatCache[source.id] = it }
-
-    fun cachedSeriesCategories(source: SourceConfig): List<XtreamCategory>? = seriesCatCache[source.id]
-
-    fun cachedSeries(source: SourceConfig, categoryId: String): List<XtreamSeries>? = seriesListCache[source.id to categoryId]
-
-    suspend fun series(source: SourceConfig, categoryId: String): List<XtreamSeries> =
-        seriesListCache[source.id to categoryId] ?: xtreamClient(source).series(categoryId).also { seriesListCache[source.id to categoryId] = it }
-
-    fun cachedSeriesList(sourceId: String): List<XtreamSeries> =
-        seriesListCache.entries.filter { it.key.first == sourceId }.flatMap { it.value }.distinctBy { it.id }
-
-    /** Every cached TV series across all Xtream sources, paired with its source. */
-    fun allCachedSeries(): List<Pair<SourceConfig, XtreamSeries>> =
-        sources.filter { it.kind == SourceKind.XTREAM }.flatMap { src ->
-            cachedSeriesList(src.id).map { src to it }
-        }
-
-    /** Loads every series on [source] (when the person wants full-catalog actor filmography). */
-    suspend fun allSeries(source: SourceConfig): List<XtreamSeries> =
-        seriesListCache[source.id to "__ALL__"] ?: xtreamClient(source).series(null).also { seriesListCache[source.id to "__ALL__"] = it }
-
-    fun cachedSeriesInfo(source: SourceConfig, seriesId: Int): XtreamSeriesInfo? = seriesInfoCache[source.id to seriesId]
-
-    suspend fun seriesInfo(source: SourceConfig, seriesId: Int): XtreamSeriesInfo =
-        seriesInfoCache[source.id to seriesId] ?: xtreamClient(source).seriesInfo(seriesId).also { seriesInfoCache[source.id to seriesId] = it }
-
     /** Clears cached EPG, channel lists, and VOD/series metadata so fresh data is loaded. */
     fun clearCaches() {
-        vodCatCache.clear()
-        vodListCache.clear()
-        vodInfoCache.clear()
-        seriesCatCache.clear()
-        seriesListCache.clear()
-        seriesInfoCache.clear()
+        vod.clear()
         xmltvGuides.clear()
         guideFiles.values.forEach { it.first.delete() }
         guideFiles.clear()
