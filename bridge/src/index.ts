@@ -133,6 +133,7 @@ const sports = replay
   : new SportsBoard({ leagues: config.sportsLeagues, feed: sportsFeed, ...(matcher ? { matcher } : {}) });
 
 const tmdb = config.tmdbToken ? new TmdbExtras({ token: config.tmdbToken }) : null;
+const collections = tmdb ? new VodCollections({ tmdb }) : null;
 const bridge = await buildBridge({
   config,
   db,
@@ -146,7 +147,8 @@ const bridge = await buildBridge({
   overrides: replay ? new MemoryOverrides() : undefined,
   sports,
   ...(config.mdblistKey ? { scores: new MdbListScores({ key: config.mdblistKey }) } : {}),
-  ...(tmdb ? { tmdb, collections: new VodCollections({ tmdb }) } : {}),
+  ...(tmdb ? { tmdb } : {}),
+  ...(collections ? { collections } : {}),
   ...(config.anthropicKey ? { ask: new AskTitles({ apiKey: config.anthropicKey }) } : {}),
   ...(replay ? {} : { standings: new StandingsBook(), teamLists: new TeamLists(), teamFeeds: new TeamFeeds(), drives: new DriveBook(), teamGames: new TeamGamesBook(matcher ? { matcher: (games) => matcher('epl', games) } : {}), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
 });
@@ -190,6 +192,8 @@ if (replay) {
 if (!stopping) {
   try {
     await app.listen({ host: config.host, port: config.port });
+    // The first read takes TMDB a while, so it's done before a TV opens Search.
+    if (!replay) collections?.read().catch((err: unknown) => app.log.warn({ err: String(err) }, "the search collections couldn't be read; they're tried again when a TV asks"));
   } catch (err) {
     app.log.error(err, 'could not start the bridge');
     db.close();

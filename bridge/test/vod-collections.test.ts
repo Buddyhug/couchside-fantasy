@@ -11,7 +11,7 @@ const JULY = Date.parse('2027-07-04T18:00:00Z');
 
 const SPECS: CollectionSpec[] = [
   { id: 'xmas', title: 'Christmas', tint: '#111111', months: [12], movie: { params: { with_genres: '1' } } },
-  { id: 'spies', title: 'Spies', tint: '#222222', movie: { keywords: ['spy', 'no such keyword'], pages: 2 }, tv: { keywords: ['spy'] } },
+  { id: 'spies', title: 'Spies', tint: '#222222', leaveOut: ['Ronin', 'Sky'], movie: { keywords: ['spy', 'no such keyword'], pages: 2 }, tv: { keywords: ['spy'] } },
   { id: 'office', title: 'Office', tint: '#333333', order: 'revenue', movie: { params: { 'primary_release_date.gte': '$year-ago' }, pages: 1 } },
   { id: 'nothing', title: 'Nothing', tint: '#444444', movie: { keywords: ['no such keyword'] } },
   { id: 'winners', title: 'Winners', tint: '#555555', films: [['Hamlet', 1948], ['Not On TMDB', 1950]] },
@@ -54,16 +54,16 @@ describe('search collections', () => {
     const answer = await collections.read();
     expect(names(answer)).toEqual({
       xmas: ['Elf'],
-      spies: ['Skyfall', 'La vida de los otros', 'Ronin', 'The Americans'],
+      spies: ['Skyfall', 'The Americans', 'La vida de los otros'],
       office: ['Low Votes, Most Money', 'Skyfall'],
       winners: ['Hamlet', 'Not On TMDB'],
     });
-    expect(answer.titles.map((t) => t.title)).toEqual(['Skyfall', 'Elf', 'La vida de los otros', 'Ronin', 'The Americans', 'Hamlet', 'Low Votes, Most Money', 'Not On TMDB']);
+    expect(answer.titles.map((t) => t.title)).toEqual(['Skyfall', 'Elf', 'La vida de los otros', 'The Americans', 'Hamlet', 'Low Votes, Most Money', 'Not On TMDB']);
     expect(answer.titles[0]).toEqual({ kind: 'movie', title: 'Skyfall', year: '2010', backdrop: '/b1.jpg' });
     expect(answer.titles[2]).toEqual({ kind: 'movie', title: 'La vida de los otros', original: 'Das Leben der Anderen', backdrop: '/b2.jpg' });
-    expect(answer.titles[4]).toEqual({ kind: 'tv', title: 'The Americans', year: '2013' });
+    expect(answer.titles[3]).toEqual({ kind: 'tv', title: 'The Americans', year: '2013' });
     // The 1948 Hamlet, not the one more people have seen.
-    expect(answer.titles[5]).toMatchObject({ year: '1948', backdrop: '/b48.jpg' });
+    expect(answer.titles[4]).toMatchObject({ year: '1948', backdrop: '/b48.jpg' });
 
     const spies = calls.find((c) => c.path === '/discover/movie' && c.params.with_keywords !== undefined);
     expect(spies?.params).toMatchObject({ with_keywords: '470', sort_by: 'vote_count.desc', language: 'en-US', include_adult: 'false' });

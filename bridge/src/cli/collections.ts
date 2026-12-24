@@ -13,7 +13,7 @@ const book = new VodCollections({ tmdb: new TmdbExtras({ token: tmdbToken }) });
 const started = Date.now();
 const answer = await book.read(process.argv.includes('--es') ? 'es' : 'en').catch((err: unknown) => fail(`TMDB can't be read: ${String(err)}`));
 for (const c of answer.collections) {
-  console.log(`${c.title} (${c.titles.length}): ${c.titles.slice(0, 6).map((i) => answer.titles[i]?.title).join(' · ')}`);
+  console.log(`${c.title} (${c.titles.length}): ${c.titles.slice(0, 12).map((i) => answer.titles[i]?.title).join(' · ')}`);
 }
 const { requests, failures, unknownKeywords } = book.report;
 console.log(`\n${answer.collections.length} collections, ${answer.titles.length} titles, ${Math.round(JSON.stringify(answer).length / 1024)} KB, ${requests} requests in ${((Date.now() - started) / 1000).toFixed(1)} s`);

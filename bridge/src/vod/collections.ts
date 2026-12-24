@@ -47,8 +47,6 @@ const found = z.object({
   release_date: maybeText,
   first_air_date: maybeText,
   backdrop_path: maybeText,
-  popularity: number,
-  vote_average: number,
   vote_count: number,
 });
 const page = z.object({
@@ -57,15 +55,8 @@ const page = z.object({
 });
 const keywordPage = z.object({ results: z.array(z.object({ id: z.number(), name: z.string() })) });
 
-/** A title and what collections order it by. `place` is where TMDB had it, for what isn't in its answers (revenue). */
-type Hit = { key: string; title: CollectionTitle; votes: number; popularity: number; average: number; place: number };
-
-const BY: Record<Order, (a: Hit, b: Hit) => number> = {
-  votes: (a, b) => b.votes - a.votes,
-  popularity: (a, b) => b.popularity - a.popularity,
-  average: (a, b) => b.average - a.average,
-  revenue: (a, b) => a.place - b.place,
-};
+/** A title, how well known it is, and where TMDB had it. */
+type Hit = { key: string; title: CollectionTitle; votes: number; place: number };
 
 /**
  * Themed collections of movies and shows out of TMDB, for the tiles under the TV's search bar. The bridge
@@ -132,7 +123,7 @@ export class VodCollections {
     // Each title once, the best known first: of two with one name, that's the one a library most likely means.
     const all = new Map<string, Hit>();
     for (const hits of loaded) for (const hit of hits) if (!all.has(hit.key)) all.set(hit.key, hit);
-    const titles = [...all.values()].sort(BY.votes);
+    const titles = [...all.values()].sort((a, b) => b.votes - a.votes);
     const places = new Map(titles.map((hit, i) => [hit.key, i]));
     const answer: CollectionsAnswer = {
       titles: titles.map((hit) => hit.title),
@@ -157,7 +148,13 @@ export class VodCollections {
       spec.movie ? this.discover('movie', spec.movie, order, language, report) : [],
       spec.tv ? this.discover('tv', spec.tv, order, language, report) : [],
     ]);
-    return unique(both.flat().sort(BY[order])).slice(0, MOST);
+    const left = both.map((hits) => unique(hits).filter((h) => !spec.leaveOut?.some((name) => isNamed(h.title.original ?? h.title.title, name))));
+    // Shows get fewer votes than movies, so each kind keeps its own order and they're dealt out evenly.
+    return left
+      .flatMap((hits) => hits.map((hit, i) => ({ hit, at: (i + 0.5) / hits.length })))
+      .sort((a, b) => a.at - b.at)
+      .slice(0, MOST)
+      .map((x) => x.hit);
   }
 
   private async discover(kind: 'movie' | 'tv', what: Discover, order: Order, language: string, report: CollectionsReport): Promise<Hit[]> {
@@ -171,7 +168,7 @@ export class VodCollections {
     const params: Record<string, string> = {
       include_adult: 'false',
       language,
-      sort_by: { votes: 'vote_count.desc', popularity: 'popularity.desc', average: 'vote_average.desc', revenue: 'revenue.desc' }[order],
+      sort_by: { votes: 'vote_count.desc', average: 'vote_average.desc', revenue: 'revenue.desc' }[order],
       'vote_count.gte': MIN_VOTES[kind],
       ...Object.fromEntries(Object.entries(what.params ?? {}).map(([k, v]) => [k, v === '$year-ago' ? yearAgo : v])),
       ...(keywords.length > 0 ? { with_keywords: keywords.join('|') } : {}),
@@ -194,7 +191,7 @@ export class VodCollections {
     // In Spanish it has another name, which is no reason to doubt it.
     const best = (named.length > 0 ? named : near).sort((a, b) => b.vote_count - a.vote_count)[0];
     const [known] = best ? hit('movie', best, place) : [];
-    return known ?? { key: `film:${norm(title)}:${year}`, title: { kind: 'movie', title, year: String(year) }, votes: 0, popularity: 0, average: 0, place };
+    return known ?? { key: `film:${norm(title)}:${year}`, title: { kind: 'movie', title, year: String(year) }, votes: 0, place };
   }
 
   /** TMDB's number for a keyword, by its exact name. Null when it has none. */
@@ -255,12 +252,13 @@ function hit(kind: 'movie' | 'tv', r: z.infer<typeof found>, place: number): Hit
         ...(r.backdrop_path ? { backdrop: r.backdrop_path } : {}),
       },
       votes: r.vote_count,
-      popularity: r.popularity,
-      average: r.vote_average,
       place,
     },
   ];
 }
+
+/** Whether a title is `name`, or goes on after it: "Up" isn't "Upgrade". */
+const isNamed = (title: string, name: string): boolean => title.startsWith(name) && !/^[\p{L}\d]/u.test(title.slice(name.length));
 
 function unique(hits: Hit[]): Hit[] {
   const seen = new Set<string>();
