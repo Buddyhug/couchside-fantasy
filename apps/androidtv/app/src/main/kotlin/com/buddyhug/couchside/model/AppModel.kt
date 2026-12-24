@@ -417,6 +417,30 @@ class AppModel(
         return withContext(Dispatchers.Default) { titles.pick(library, limit) { it.title } }
     }
 
+    /** Which Xtream source has the most Spanish-language titles, once there are two or more to choose from. */
+    var spanishHomeId: String? by mutableStateOf(null)
+        private set
+
+    /** The Xtream source the Spanish pages and tabs read: the Spanish one when the viewer has added one, else the first. */
+    fun xtreamFor(spanish: Boolean): SourceConfig? {
+        val xtream = sources.filter { it.kind == SourceKind.XTREAM }
+        return if (spanish) xtream.firstOrNull { it.id == spanishHomeId } ?: xtream.firstOrNull() else xtream.firstOrNull()
+    }
+
+    /** Looks through every Xtream source for the one TMDB's Spanish-language titles are most found in. */
+    suspend fun findSpanishHome() {
+        val xtream = sources.filter { it.kind == SourceKind.XTREAM }
+        if (xtream.size < 2) {
+            spanishHomeId = null
+            return
+        }
+        val counts = xtream.map { source ->
+            source to VodKind.entries.sumOf { spanishPicks(source, it, SPANISH_SCAN).size }
+        }
+        val best = counts.maxByOrNull { it.second }
+        spanishHomeId = best?.takeIf { it.second > 0 }?.first?.id
+    }
+
     /** Keeps Movies and Shows to Spanish-language categories for the profile watching now, or lifts that. */
     fun setSpanishOnly(on: Boolean) {
         keepProfiles(profiles.settingSpanish(profiles.activeId, on))
@@ -1260,3 +1284,6 @@ private data class GuideKey(val source: String, val stream: Int)
 
 /** The saved sources couldn't be written. The message is for the person at the TV. */
 class StoreException(message: String, cause: Throwable) : Exception(message, cause)
+
+/** How many Spanish-language titles per kind are looked for in each source, to see which source is the Spanish one. */
+private const val SPANISH_SCAN = 30

@@ -237,6 +237,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
 
     // TMDB's Spanish-language titles come through the bridge.
     SideEffect { model.spanishSource = { tv -> fantasy.spanishTitles(tv) } }
+    LaunchedEffect(model.sources) { model.findSpanishHome() }
     val background = rememberBackgroundPlayer(model, http)
     val watching = remember { WatchingNow() }
     // Play goes back to what this viewer watched, not the one before: their movie would land in this one's Continue watching.

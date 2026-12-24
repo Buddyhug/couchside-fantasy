@@ -113,13 +113,13 @@ internal val SIDE = 48.dp
  */
 @Composable
 internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus: FocusMemory, tabKeys: Set<String>, tabKey: String) {
-    val source = model.sources.firstOrNull { it.kind == SourceKind.XTREAM }
+    val spanish = model.profiles.active.spanishOnly
+    val source = model.xtreamFor(spanish)
     if (source == null) {
         EmptyState("Add an Xtream source in Settings to browse ${kind.label}.")
         return
     }
     // A profile can keep to Spanish-language categories (Settings, Appearance, Tabs & Pages).
-    val spanish = model.profiles.active.spanishOnly
     fun kept(all: List<XtreamCategory>?) = if (spanish) spanishOr(all) else all
     var categories by remember(source.id, kind, spanish) { mutableStateOf(kept(model.vod.cachedCategories(kind, source))) }
     val shelves = remember(source.id, kind, spanish) {

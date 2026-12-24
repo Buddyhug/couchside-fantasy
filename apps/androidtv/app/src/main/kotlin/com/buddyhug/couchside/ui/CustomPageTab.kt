@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.buddyhug.couchside.core.SourceConfig
-import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.model.AppModel
@@ -49,7 +48,7 @@ internal fun CustomPageTab(
     tabKeys: Set<String>,
     tabKey: String,
 ) {
-    val source = model.sources.firstOrNull { it.kind == SourceKind.XTREAM }
+    val source = model.xtreamFor(spanish = true)
     if (source == null) {
         EmptyState("Add an Xtream source in Settings to fill ${page.title}.")
         return
