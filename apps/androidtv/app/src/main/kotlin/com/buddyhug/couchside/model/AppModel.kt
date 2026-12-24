@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.model
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -129,9 +130,15 @@ class AppModel(
     private val watchProgressStore: WatchProgressStore get() = stores.watchProgress
     private val watchlistStore: WatchlistStore get() = stores.watchlist
 
-    /** The saved sources, in priority order. */
-    var sources: List<SourceConfig> by mutableStateOf(saved.sources.orEmpty())
+    /** Every saved source, in priority order, whoever is watching: for Settings and the editors. */
+    var savedSources: List<SourceConfig> by mutableStateOf(saved.sources.orEmpty())
         private set
+
+    /** The saved sources that the profile watching now shows. Everything there is to watch comes from these. */
+    val sources: List<SourceConfig> by derivedStateOf { savedSources.filter { profiles.active.showsSource(it.id) } }
+
+    /** What a search looks through: [sources], and the ones the profile turned off when it asks for those too. */
+    val searchSources: List<SourceConfig> by derivedStateOf { if (profiles.active.searchesHidden) savedSources else sources }
 
     /** Set when the saved sources couldn't be read or written. */
     var storeProblem: String? by mutableStateOf(if (saved.sources == null) "Couldn't read your saved sources. Add them again." else null)
@@ -226,7 +233,7 @@ class AppModel(
 
     /** The channel a reminder or a search result is on, with its edits, if its source still has it. */
     suspend fun findChannel(sourceId: String, channelId: String): Pair<SourceConfig, LiveChannel>? {
-        val source = source(sourceId) ?: return null
+        val source = searchSources.firstOrNull { it.id == sourceId } ?: return null
         val find = { list: LoadedChannels -> list.channel(channelId)?.let { playable(source, list, it) } }
         return find(wholeList(source)) ?: reloadedList(source)?.let(find)
     }
@@ -383,7 +390,7 @@ class AppModel(
     private fun problemReading(edits: ChannelEditStore.Loaded) =
         if (edits.unreadable > 0) "Couldn't read some of your channel changes. Make them again." else null
 
-    private fun ofSavedSources(recent: RecentChannels) = recent.onlySources(sources.mapTo(HashSet()) { it.id })
+    private fun ofSavedSources(recent: RecentChannels) = recent.onlySources(savedSources.mapTo(HashSet()) { it.id })
 
     /** True unless the profile watching now hid the top-bar tab [name] ([com.buddyhug.couchside.ui.HomeTab] names). */
     fun tabShown(name: String): Boolean {
@@ -400,6 +407,19 @@ class AppModel(
     /** Shows or hides a tab for the profile watching now. */
     fun setTabHidden(name: String, hidden: Boolean) {
         keepProfiles(profiles.settingHidden(profiles.activeId, name, hidden))
+    }
+
+    /** Shows or hides a source for the profile [profileId]. False when it's the last one that shows there, which stays. */
+    fun setSourceHidden(profileId: String, source: SourceConfig, hidden: Boolean): Boolean {
+        val updated = profiles.settingSourceHidden(profileId, source.id, hidden, savedSources.map { it.id })
+        if (updated == profiles) return false
+        keepProfiles(updated)
+        return true
+    }
+
+    /** Whether searches by the profile [profileId] look in the sources it turned off too. */
+    fun setSearchesHidden(profileId: String, on: Boolean) {
+        keepProfiles(profiles.settingSearchHidden(profileId, on))
     }
 
     /** Where TMDB's Spanish-language titles come from (the bridge); set by the app once it has one. */
@@ -646,7 +666,7 @@ class AppModel(
     var wholeListChanges: Int by mutableIntStateOf(0)
         private set
 
-    private val shelves = XtreamShelves(files, scope, ::source)
+    private val shelves = XtreamShelves(files, scope, ::savedSource)
 
     /** What's loading again in the background, for the small status text. */
     val updates = UpdateStatus()
@@ -747,7 +767,7 @@ class AppModel(
 
     init {
         first?.let(::startWith)
-        shelves.tidy { sources }
+        shelves.tidy { savedSources }
     }
 
     private fun startWith(first: FirstLists) {
@@ -759,7 +779,11 @@ class AppModel(
         }
     }
 
+    /** A source the profile watching now shows. */
     fun source(id: String): SourceConfig? = sources.firstOrNull { it.id == id }
+
+    /** Any saved source, shown or not. */
+    fun savedSource(id: String): SourceConfig? = savedSources.firstOrNull { it.id == id }
 
     /**
      * Checks an Xtream login with its server, then saves it as a new source.
@@ -771,7 +795,7 @@ class AppModel(
      */
     suspend fun addXtreamSource(server: String, username: String, password: String, link: String?) {
         val credentials = XtreamCredentials.create(server, username, password)
-        save(sources + newSource(checkXtreamSource(credentials, link?.takeIf { it.isNotBlank() }, http), "", null))
+        save(savedSources + newSource(checkXtreamSource(credentials, link?.takeIf { it.isNotBlank() }, http), "", null))
     }
 
     /**
@@ -783,7 +807,7 @@ class AppModel(
      * that works ([checkM3USource]).
      */
     suspend fun addM3USource(name: String, playlist: String, guide: String, maxStreams: Int?) {
-        save(sources + newSource(checkM3USource(M3UAddress.create(playlist, guide), http), name, maxStreams))
+        save(savedSources + newSource(checkM3USource(M3UAddress.create(playlist, guide), http), name, maxStreams))
     }
 
     /** A source to save for one its server answered, named [name] unless that's empty. */
@@ -812,7 +836,8 @@ class AppModel(
 
     /** Forgets a source, with its login or addresses, and its channel edits. */
     suspend fun remove(source: SourceConfig) {
-        save(sources.filter { it.id != source.id })
+        save(savedSources.filter { it.id != source.id })
+        keepProfiles(profiles.withoutSource(source.id))
         xtreamFolders.forget { it == source.id }
         xtreamFolderLists.forget { it.first == source.id }
         xtreamLists.forget { it == source.id }
@@ -1008,7 +1033,7 @@ class AppModel(
 
     /** Kept [streams] as the list they were: all of a source's, or a folder's. Null when the source is gone, or its folders can't be had. */
     private suspend fun xtreamList(sourceId: String, streams: List<XtreamLiveStream>, folderId: String?): LoadedChannels? {
-        val source = source(sourceId) ?: return null
+        val source = savedSource(sourceId) ?: return null
         val folders = orNull { sourceFolders(source) } ?: return null
         return loadedXtream(folders, streams, folderId)
     }
@@ -1081,10 +1106,19 @@ class AppModel(
 
     /**
      * Each game's channels on this TV's own sources, by [com.buddyhug.couchside.core.sports.SportsRow.key],
-     * for the Sports tab. Kept here so the tab has them at once when it opens again.
+     * for the Sports tab. Kept here so the tab has them at once when it opens again. A game found
+     * only on sources the profile watching now hides isn't in it.
      */
-    var sportsChannels: Map<String, List<ChannelMatch>> by mutableStateOf(emptyMap())
-        private set
+    val sportsChannels: Map<String, List<ChannelMatch>> by derivedStateOf {
+        val found = foundSportsChannels
+        val shown = sources.mapTo(HashSet()) { it.id }
+        if (found.values.all { matches -> matches.all { it.sourceId in shown } }) {
+            found
+        } else {
+            found.mapValues { (_, matches) -> matches.filter { it.sourceId in shown } }.filterValues { it.isNotEmpty() }
+        }
+    }
+    private var foundSportsChannels: Map<String, List<ChannelMatch>> by mutableStateOf(emptyMap())
 
     /** Each loaded list as [SportsChannels] reads it, kept while the list is. */
     private val sportsIndexes = java.util.WeakHashMap<LoadedChannels, SportsChannelIndex>()
@@ -1105,7 +1139,7 @@ class AppModel(
         }
         suspend fun publish(from: List<SportsSource>) {
             val found = withContext(Dispatchers.Default) { SportsChannels.find(games, from) }
-            sportsChannels = sportsChannels - keys + found
+            foundSportsChannels = foundSportsChannels - keys + found
         }
         // A game that already has channels keeps them until the guide has been read too.
         if (keys.none { it in sportsChannels }) publish(loaded.map { SportsSource(it.third) })
@@ -1209,7 +1243,7 @@ class AppModel(
      * tried again when it's asked for.
      */
     fun prefetchWholeLists() {
-        for (source in sources) scope.launch { orNull { wholeList(source) } }
+        for (source in searchSources) scope.launch { orNull { wholeList(source) } }
     }
 
     /**
@@ -1319,7 +1353,7 @@ class AppModel(
     }
 
     private val nextPriority: Int
-        get() = (sources.maxOfOrNull { it.priority } ?: -1) + 1
+        get() = (savedSources.maxOfOrNull { it.priority } ?: -1) + 1
 
     private fun xtreamClient(source: SourceConfig): XtreamClient =
         XtreamClient(source.xtream ?: throw XtreamException.MissingLogin, http.askingAs(source.player))
@@ -1354,7 +1388,7 @@ class AppModel(
             storeProblem = problem
             throw StoreException(problem, e)
         }
-        sources = updated
+        savedSources = updated
         storeProblem = null
     }
 

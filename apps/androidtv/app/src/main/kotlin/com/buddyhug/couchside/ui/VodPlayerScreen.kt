@@ -67,7 +67,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     val watching = LocalWatching.current
     val playback = remember { LivePlayback(context, http, model.trackPreferences, isVod = true) }
     val player = playback.player
-    val sourceUserAgent = remember(screen.sourceId, model.sources) { model.source(screen.sourceId)?.player?.userAgent }
+    val sourceUserAgent = remember(screen.sourceId, model.savedSources) { model.savedSource(screen.sourceId)?.player?.userAgent }
     var controlsVisible by remember { mutableStateOf(true) }
     var controlsTick by remember { mutableStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }

@@ -27,11 +27,12 @@ internal fun ReminderWatch(model: AppModel, onWatch: (SourceConfig, LiveChannel)
     var due by remember { mutableStateOf<ProgramReminder?>(null) }
     val scope = rememberCoroutineScope()
     val reminders = model.reminders
-    LaunchedEffect(reminders, due) {
+    LaunchedEffect(reminders, due, model.searchSources) {
         if (due != null) return@LaunchedEffect
+        // One on a source this profile hides waits for a profile that shows it, or passes.
         while (reminders.isNotEmpty()) {
             val now = Instant.now()
-            val next = ProgramReminders.due(reminders, now)
+            val next = ProgramReminders.due(reminders.filter { r -> model.searchSources.any { it.id == r.sourceId } }, now)
             if (next != null) {
                 due = next
                 // Told once.

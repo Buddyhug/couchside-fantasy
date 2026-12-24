@@ -128,7 +128,7 @@ fun SettingsPageScreen(category: SettingsCategory, model: AppModel, fantasy: Fan
     var notice by remember { mutableStateOf<String?>(null) }
     val first = when (category) {
         SettingsCategory.FANTASY -> if (fantasy.paired) "leagues" else "address"
-        SettingsCategory.SOURCES -> model.sources.firstOrNull()?.let { "source:${it.id}" } ?: "add:xtream"
+        SettingsCategory.SOURCES -> model.savedSources.firstOrNull()?.let { "source:${it.id}" } ?: "add:xtream"
         SettingsCategory.PLAYBACK -> "hardware"
         SettingsCategory.APPEARANCE -> "name"
         SettingsCategory.LEAGUES -> "league:${SportsLeagueChoices.all.first().id}"
@@ -352,11 +352,11 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
     // A source removed on its own screen leaves no row to come back to.
     FocusFallback(
         focus,
-        model.sources.map { "source:${it.id}" }.toSet() + setOf("add:xtream", "add:m3u", "adult", "english", "pin", "startup", "tv-backup"),
+        model.savedSources.map { "source:${it.id}" }.toSet() + setOf("shown", "add:xtream", "add:m3u", "adult", "english", "pin", "startup", "tv-backup"),
         "add:xtream",
     )
     SettingsSection("Connected Sources") {
-        model.sources.forEach { source ->
+        model.savedSources.forEach { source ->
             row(
                 "source:${source.id}",
                 source.label,
@@ -365,7 +365,14 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
                     SourceKind.M3U -> "M3U playlist and XMLTV"
                     SourceKind.APP -> "App source"
                 },
+                if (model.source(source.id) == null) "Off for ${model.profiles.active.name}" else null,
             ) { navigator.push(Screen.SourceDetail(source.id)) }
+        }
+        if (model.savedSources.size > 1) {
+            val name = model.profiles.active.name
+            row("shown", "Sources for $name", "Turn sources on or off for this profile only", "${model.sources.size} of ${model.savedSources.size} on") {
+                navigator.push(Screen.ProfileSources(model.profiles.activeId))
+            }
         }
         row("add:xtream", "Add Xtream Login") { navigator.push(Screen.AddXtream()) }
         row("add:m3u", "Add M3U or Channels DVR") { navigator.push(Screen.AddM3U()) }
