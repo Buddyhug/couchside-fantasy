@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -62,8 +64,16 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     val fantasyState by fantasy.store.state.collectAsState()
 
     // Back from a page goes up to its pill in the top bar first; Back from the bar is the app's (exit question).
-    val onBar = focus.key.let { it != null && (it in HomeTab.KEYS || it == NOW_PLAYING_KEY) }
-    BackHandler(enabled = !onBar) { focus.moveTo(tab.key) }
+    // Real focus decides, not the focus memory: a page's first row can share the pill's key.
+    val barRequesters = remember { HomeTab.entries.associateWith { FocusRequester() } }
+    var contentFocused by remember { mutableStateOf(false) }
+    BackHandler(enabled = contentFocused) {
+        try {
+            barRequesters.getValue(tab).requestFocus()
+        } catch (_: IllegalStateException) {
+            // The bar isn't laid out yet.
+        }
+    }
 
     fun openTopGuide(fromBar: Boolean = false) {
         val src = model.sources.firstOrNull { it.kind != SourceKind.APP } ?: model.sources.firstOrNull()
@@ -108,6 +118,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             .fillMaxSize(),
     ) {
         // Content layer: Movies, Shows, and Fantasy Hub bleed edge-to-edge behind the floating top bar.
+        Box(Modifier.fillMaxSize().onFocusChanged { contentFocused = it.hasFocus }) {
         if (isFullBleed) {
             when (tab) {
                 HomeTab.HOME -> HomePage(
@@ -164,6 +175,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             }
         }
 
+        }
+
         // Sports and Fantasy scroll behind the bar, so it gets a shade to read on.
         if (tab == HomeTab.SPORTS || tab == HomeTab.FANTASY) {
             Box(
@@ -181,6 +194,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             focus,
             onSearch = { openSearch(navigator, model) },
             onTab = { if (it == HomeTab.GUIDE) openTopGuide(fromBar = true) else tab = it },
+            requesters = barRequesters,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
