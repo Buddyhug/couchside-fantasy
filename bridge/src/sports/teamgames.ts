@@ -14,6 +14,9 @@ const NATIONAL: Record<string, string> = {
 const CLUB: Record<string, string> = {
   'col.1': 'Liga BetPlay',
   'col.copa': 'Copa Colombia',
+  'ksa.1': 'Saudi Pro League',
+  'ksa.kings.cup': "Saudi King's Cup",
+  'afc.champions': 'AFC Champions League',
   'por.1': 'Primeira Liga',
   'por.taca.portugal': 'Taça de Portugal',
   'uefa.champions': 'Champions League',

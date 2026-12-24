@@ -17,6 +17,7 @@ import { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SportsBoard } from './sports/board.js';
 import { SportsDays } from './sports/days.js';
 import { TeamGamesBook } from './sports/teamgames.js';
+import { TeamFeeds } from './sports/teamfeed.js';
 import { TeamLists } from './sports/teamlists.js';
 import { EspnSportsFeed } from './sports/espn.js';
 import type { SportsLeagueId } from './sports/leagues.js';
@@ -145,7 +146,7 @@ const bridge = await buildBridge({
   ...(config.mdblistKey ? { scores: new MdbListScores({ key: config.mdblistKey }) } : {}),
   ...(config.tmdbToken ? { tmdb: new TmdbExtras({ token: config.tmdbToken }) } : {}),
   ...(config.anthropicKey ? { ask: new AskTitles({ apiKey: config.anthropicKey }) } : {}),
-  ...(replay ? {} : { standings: new StandingsBook(), teamLists: new TeamLists(), drives: new DriveBook(), teamGames: new TeamGamesBook(matcher ? { matcher: (games) => matcher('epl', games) } : {}), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
+  ...(replay ? {} : { standings: new StandingsBook(), teamLists: new TeamLists(), teamFeeds: new TeamFeeds(), drives: new DriveBook(), teamGames: new TeamGamesBook(matcher ? { matcher: (games) => matcher('epl', games) } : {}), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
 });
 const { app } = bridge;
 live = bridge.live;

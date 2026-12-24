@@ -21,6 +21,13 @@ class BannerTeamTest {
     }
 
     @Test
+    fun `a page that was never given a club moves with Richard Ríos`() {
+        val saved = book.toJson()
+        assertEquals(false, "club" in saved)
+        assertEquals("Al Ittihad", ViewerProfiles.fromJson(saved)!!.find(me)!!.pages.single().club)
+    }
+
+    @Test
     fun `teams go on and off, are kept, and four is the most`() {
         val on = book.togglingBanner(me, 1, nacional)
         assertEquals(BannerTeam.STARTING + nacional, ViewerProfiles.fromJson(on.toJson())!!.banners())

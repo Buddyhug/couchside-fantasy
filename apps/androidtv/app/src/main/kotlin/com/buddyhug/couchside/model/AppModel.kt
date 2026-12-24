@@ -66,6 +66,7 @@ import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.profile.BannerTeam
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.TeamList
+import com.buddyhug.couchside.core.sports.TeamFeed
 import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.fantasy.TeamGamesAnswer
 import com.buddyhug.couchside.core.vod.AskedTitles
@@ -497,6 +498,11 @@ class AppModel(
 
     /** Where a team's games come from (the bridge); set by the app once it has one. */
     var teamGamesSource: (suspend (team: String, kind: String, id: String?) -> TeamGamesAnswer)? = null
+
+    /** Where headlines and clips about a banner's team come from (the bridge). */
+    var teamFeedSource: (suspend (about: String) -> TeamFeed?)? = null
+
+    suspend fun teamFeed(about: String): TeamFeed? = teamFeedSource?.invoke(about)
 
     /** Where the teams to pick for banners come from (the bridge): the leagues for null, else that league's teams. */
     var teamListSource: (suspend (league: String?) -> TeamList?)? = null

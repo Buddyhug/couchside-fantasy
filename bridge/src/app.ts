@@ -57,6 +57,7 @@ import type { SportsBoard } from './sports/board.js';
 import { isSportsLeague, SPORTS_LEAGUES } from './sports/leagues.js';
 import { type SportsDays, sportsDayOf } from './sports/days.js';
 import { isTeamLeague, type TeamGamesBook, type TeamKind } from './sports/teamgames.js';
+import type { TeamFeeds } from './sports/teamfeed.js';
 import { isPickable, PICKABLE, type TeamLists } from './sports/teamlists.js';
 import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
@@ -149,6 +150,8 @@ export type AppDeps = {
   teamGames?: TeamGamesBook;
   /** The teams those banners can follow. None in a replay: GET /sports/teams answers 404. */
   teamLists?: TeamLists;
+  /** Headlines and clips for the Colombia page. None in a replay: GET /sports/feed answers 404. */
+  teamFeeds?: TeamFeeds;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -188,6 +191,7 @@ export async function buildBridge({
   sportsDays,
   teamGames,
   teamLists,
+  teamFeeds,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -611,6 +615,19 @@ export async function buildBridge({
     } catch (err) {
       req.log.warn({ league, err: String(err) }, "a league's teams couldn't be read");
       return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving that league's teams right now. Try again in a minute." });
+    }
+  });
+
+  // Spanish headlines and clips about Richard Ríos or Selección Colombia, from public feeds.
+  app.get('/sports/feed', async (req, reply) => {
+    if (!teamFeeds) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no news feeds. A replay never does.' });
+    const about = (req.query as Record<string, unknown> | undefined)?.about;
+    if (about !== 'colombia' && about !== 'rios') return reply.code(400).send({ error: 'bad_request', message: 'about must be colombia or rios.' });
+    try {
+      return await reply.send(await teamFeeds.read(about));
+    } catch (err) {
+      req.log.warn({ about, err: String(err) }, "a team's news couldn't be read");
+      return reply.code(502).send({ error: 'news_unavailable', message: 'None of the news feeds are answering right now. Try again in a minute.' });
     }
   });
 
