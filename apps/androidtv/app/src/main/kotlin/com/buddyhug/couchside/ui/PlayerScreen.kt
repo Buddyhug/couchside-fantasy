@@ -77,7 +77,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.ChannelRecall
 import com.buddyhug.couchside.core.ChannelHops
 import com.buddyhug.couchside.core.DoublePressDetector
@@ -2063,7 +2062,7 @@ private fun BehindLive(playback: LivePlayback, modifier: Modifier = Modifier) {
             color = Palette.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            modifier = modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xE6262730)).padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = modifier.background(Color(0xE6262730), RoundedCornerShape(999.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }
 }
@@ -2516,8 +2515,7 @@ private fun CapacityNotice(text: String, modifier: Modifier = Modifier) {
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .widthIn(max = 720.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xE6262730))
+            .background(Color(0xE6262730), RoundedCornerShape(999.dp))
             .padding(horizontal = 18.dp, vertical = 10.dp),
     )
 }

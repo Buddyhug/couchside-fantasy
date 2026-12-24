@@ -39,7 +39,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyText
@@ -126,8 +125,7 @@ fun MultiviewView(
                     key("empty-$idx") {
                         Box(
                             slotModifier
-                                .clip(RoundedCornerShape(u.dp(8f)))
-                                .background(c.panel.copy(alpha = 0.4f))
+                                .background(c.panel.copy(alpha = 0.4f), RoundedCornerShape(u.dp(8f)))
                                 .border(1.dp, c.line, RoundedCornerShape(u.dp(8f))),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -219,8 +217,7 @@ private fun MultiviewTileBox(
                             fontSize = u.sp(10.5f),
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(u.dp(6f)))
-                                .background(c.accent)
+                                .background(c.accent, RoundedCornerShape(u.dp(6f)))
                                 .padding(horizontal = u.dp(7f), vertical = u.dp(2f)),
                         )
                     }
@@ -231,8 +228,7 @@ private fun MultiviewTileBox(
                             fontSize = u.sp(10.5f),
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(u.dp(6f)))
-                                .background(c.hot)
+                                .background(c.hot, RoundedCornerShape(u.dp(6f)))
                                 .padding(horizontal = u.dp(7f), vertical = u.dp(2f)),
                         )
                     }
@@ -260,8 +256,7 @@ private fun MultiviewTileBox(
                                 fontSize = u.sp(10.5f),
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(u.dp(6f)))
-                                    .background(c.accent.copy(alpha = 0.18f))
+                                    .background(c.accent.copy(alpha = 0.18f), RoundedCornerShape(u.dp(6f)))
                                     .padding(horizontal = u.dp(6f), vertical = u.dp(2f)),
                             )
                         }
@@ -272,8 +267,7 @@ private fun MultiviewTileBox(
                                 fontSize = u.sp(10.5f),
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(u.dp(6f)))
-                                    .background(c.opp.copy(alpha = 0.18f))
+                                    .background(c.opp.copy(alpha = 0.18f), RoundedCornerShape(u.dp(6f)))
                                     .padding(horizontal = u.dp(6f), vertical = u.dp(2f)),
                             )
                         }
@@ -402,7 +396,7 @@ fun LiveMultiviewView(
             for (slot in state.visible.size until rects.size) {
                 val shape = RoundedCornerShape(10.dp)
                 Box(
-                    place(rects[slot]).clip(shape).background(Color(0x55121826)).border(1.dp, Color(0x22FFFFFF), shape),
+                    place(rects[slot]).background(Color(0x55121826), shape).border(1.dp, Color(0x22FFFFFF), shape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Hold OK to add a channel", color = Palette.mute, fontSize = 13.sp)
@@ -434,8 +428,7 @@ private fun MultiviewHint(state: LiveMultiview, mode: MultiviewMode, pending: Li
     Row(
         modifier
             .zIndex(2f)
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xE60E1420))
+            .background(Color(0xE60E1420), RoundedCornerShape(999.dp))
             .border(1.dp, if (mode == MultiviewMode.Browse) Color(0x33FFFFFF) else Palette.accent, RoundedCornerShape(999.dp))
             .padding(horizontal = 18.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -502,8 +495,7 @@ private fun LiveTile(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Palette.accent)
+                            .background(Palette.accent, RoundedCornerShape(999.dp))
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,8 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.RemoteGestures
 import kotlinx.coroutines.delay
 
@@ -86,8 +85,8 @@ fun FocusSurface(
     grow: Float = 1.02f,
     /** How large it is while OK is down on it. */
     pressed: Float = 1f,
-    /** False when nothing inside can reach past [shape]'s corners, as with a row of text: that saves the Shield a layer. */
-    clips: Boolean = true,
+    /** True when a picture or a glow fills it, to cut that to [shape]. Text stays clear of the corners, and each cut is one more layer for the Shield to draw. */
+    clips: Boolean = false,
     onFocused: (() -> Unit)? = null,
     /** Holding OK down, which opens a row's menu, as on other TV apps. */
     onLongClick: (() -> Unit)? = null,
@@ -115,7 +114,7 @@ fun FocusSurface(
                 scaleY = tile.scale
                 // Drawn once and then stretched while it grows, as a picture. Otherwise the Shield
                 // draws every letter again at each size on the way, about 17 times the work. A
-                // ring reaches past the edge, where that picture ends; artwork stretches anyway.
+                // ring reaches past the edge, where that picture ends, so then it's what's inside.
                 compositingStrategy = if (tile.moving && !ringed) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             }
             // Over its neighbors, which it can reach as it grows.
@@ -130,7 +129,17 @@ fun FocusSurface(
                     if (ringed && tile.focused) drawOutline(outline, Palette.cream, style = stroke)
                 }
             }
-            .then(if (clips) Modifier.clip(shape) else Modifier),
+            .then(
+                if (!clips) {
+                    Modifier
+                } else {
+                    Modifier.graphicsLayer {
+                        clip = true
+                        this.shape = shape
+                        compositingStrategy = if (tile.moving && ringed) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    }
+                },
+            ),
     ) {
         CompositionLocalProvider(
             LocalOnCream provides (focused && cream),
@@ -179,7 +188,6 @@ fun ActionButton(
         modifier = modifier,
         shape = CircleShape,
         color = if (primary && enabled) Palette.accent.copy(alpha = 0.3f) else Palette.card,
-        clips = false,
     ) {
         Text(
             label,
@@ -211,7 +219,7 @@ fun ListRow(
     titleColor: Color = Palette.text,
     onLongClick: (() -> Unit)? = null,
 ) {
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), clips = false, onLongClick = onLongClick) { focused ->
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), onLongClick = onLongClick) { focused ->
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = rowInk(titleColor), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -232,7 +240,7 @@ fun ListRow(
  */
 @Composable
 fun FieldRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), clips = false) {
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             if (value.isEmpty()) {
                 Text(label, color = RowInk.mute, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -302,8 +310,7 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
-            .clip(shape)
-            .background(Palette.panel)
+            .background(Palette.panel, shape)
             .border(1.dp, Palette.line, shape)
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -315,7 +322,7 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 @Composable
 fun Wordmark(size: Dp = 22.dp) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(size * 0.45f).clip(CircleShape).background(Palette.accent))
+        Box(Modifier.size(size * 0.45f).background(Palette.accent, CircleShape))
         Spacer(Modifier.width(size * 0.4f))
         Text("Couchside", color = Palette.text, fontSize = size.value.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -324,9 +331,14 @@ fun Wordmark(size: Dp = 22.dp) {
 /** A thin bar, filled to [fraction] with the accent color. */
 @Composable
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
-    Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(RowInk.line)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(RowInk.accent))
-    }
+    Spacer(modifier.height(4.dp).bar(fraction, RowInk.line, RowInk.accent))
+}
+
+/** A bar with round ends, filled to [fraction]: one drawing, not a box in a box, as lists have one in every row. */
+internal fun Modifier.bar(fraction: Float, track: Color, fill: Color): Modifier = drawBehind {
+    val round = CornerRadius(size.height / 2)
+    drawRoundRect(track, cornerRadius = round)
+    drawRoundRect(fill, size = size.copy(width = size.width * fraction.coerceIn(0f, 1f)), cornerRadius = round)
 }
 
 /** How long a load takes before it shows. What's kept on the Shield is there sooner, and a spinner would only flash. */

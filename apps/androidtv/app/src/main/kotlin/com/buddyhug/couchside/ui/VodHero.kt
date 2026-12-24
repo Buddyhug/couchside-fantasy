@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -109,7 +108,7 @@ internal fun rememberTopTen(kind: VodKind, model: AppModel, source: SourceConfig
 internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory, onOpen: (HeroPick) -> Unit) {
     val place = Modifier.padding(horizontal = SIDE).fillMaxWidth().height(HERO_HEIGHT)
     if (picks == null) {
-        Box(place.clip(RoundedCornerShape(18.dp)).background(Palette.card), contentAlignment = Alignment.Center) { Spinner(Modifier.size(32.dp)) }
+        Box(place.background(Palette.card, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Spinner(Modifier.size(32.dp)) }
         return
     }
     // Kept with the screen, so Back from a title comes back to it.
@@ -150,6 +149,7 @@ internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory
         color = GROUND,
         focusedColor = GROUND,
         grow = 1.01f,
+        clips = true,
     ) { hasFocus ->
         LaunchedEffect(hasFocus) { focused = hasFocus }
         Crossfade(pick, Modifier.fillMaxSize(), tween(420), label = "hero") { shown ->
@@ -271,7 +271,7 @@ private fun HeroFace(pick: HeroPick, details: HeroDetails?) {
                         fontSize = 10.sp,
                         lineHeight = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(CircleShape).background(Palette.accent).padding(horizontal = 7.dp, vertical = 1.dp),
+                        modifier = Modifier.background(Palette.accent, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
                     )
                 }
                 Text(details?.facts.orEmpty().joinToString(" · "), color = Palette.mute, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1)
@@ -295,13 +295,13 @@ private fun HeroFace(pick: HeroPick, details: HeroDetails?) {
 @Composable
 private fun HeroDots(index: Int, count: Int, focused: Boolean, modifier: Modifier) {
     Row(
-        modifier.padding(14.dp).clip(CircleShape).background(Color(0x99101217)).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.padding(14.dp).background(Color(0x99101217), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (focused) Text("‹", color = Color.White, fontSize = 14.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 3.dp))
         repeat(count) { i ->
-            Box(Modifier.height(5.dp).width(if (i == index) 16.dp else 5.dp).clip(CircleShape).background(if (i == index) Color.White else Color(0x73FFFFFF)))
+            Box(Modifier.height(5.dp).width(if (i == index) 16.dp else 5.dp).background(if (i == index) Color.White else Color(0x73FFFFFF), CircleShape))
         }
         if (focused) Text("›", color = Color.White, fontSize = 14.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp))
     }

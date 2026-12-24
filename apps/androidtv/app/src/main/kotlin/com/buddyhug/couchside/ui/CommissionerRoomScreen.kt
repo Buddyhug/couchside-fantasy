@@ -22,11 +22,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.CommissionerPost
 import com.buddyhug.couchside.fantasy.FantasyModel
 import kotlinx.coroutines.launch
@@ -99,8 +97,7 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Palette.card)
+                            .background(Palette.card, RoundedCornerShape(14.dp))
                             .padding(16.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -135,8 +132,7 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Palette.card)
+                            .background(Palette.card, RoundedCornerShape(14.dp))
                             .padding(16.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,8 +179,7 @@ fun CommissionerRoomScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Palette.card)
+                            .background(Palette.card, RoundedCornerShape(14.dp))
                             .padding(20.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

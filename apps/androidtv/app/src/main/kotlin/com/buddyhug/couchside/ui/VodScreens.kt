@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,12 +26,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +51,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -59,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
@@ -82,6 +84,7 @@ import com.buddyhug.couchside.model.PosterItem
 import com.buddyhug.couchside.model.VodKind
 import com.buddyhug.couchside.model.orNull
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The page its poster opens. */
@@ -178,12 +181,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     val top = rememberTopTen(kind, model, source)
     FocusFallback(focus, keys + VOD_HERO, tabKey, settled = shelved.all { shelves.containsKey(it.id) } && top != null)
 
-    LazyColumn(
-        // It starts under the top bar, so Down from a tab goes into it.
-        modifier = Modifier.fillMaxSize().padding(top = 72.dp).sidewaysStaysInside(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
+    ShelfPage(spacing = 20.dp) {
         if (top == null || top.isNotEmpty()) {
             item("hero") { VodHero(top, model, focus) { navigator.push(it.item.screen) } }
         }
@@ -290,7 +288,7 @@ internal fun resume(item: WatchProgress, source: SourceConfig, model: AppModel):
 }
 
 /** Every title in a category as a grid, with the source's other categories along the top. */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Navigator) {
     val source = model.source(screen.sourceId) ?: return
@@ -340,7 +338,7 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
             else -> key(categoryId) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(7),
-                    state = rememberLazyGridState(),
+                    state = rememberLazyGridState(ROWS_AROUND),
                     modifier = Modifier.fillMaxSize().sidewaysStaysInside(),
                     contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 8.dp, bottom = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -816,6 +814,29 @@ internal fun ShelfLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** How far past the screen's edges a page's shelves are ready: one more each way. */
+private val SHELVES_AROUND = LazyLayoutCacheWindow(ahead = 260.dp, behind = 260.dp)
+
+/** The same for the rows of a category's posters. */
+private val ROWS_AROUND = LazyLayoutCacheWindow(ahead = 220.dp, behind = 220.dp)
+
+/**
+ * A page of shelves. It starts under the top bar, so Down from a tab goes into it.
+ *
+ * The next shelf down is made ahead of time, pictures and all, in what's left of each frame. Made
+ * when Down brings it up, it would hold up the scroll. The one above stays, for the way back.
+ */
+@Composable
+internal fun ShelfPage(spacing: Dp, content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(top = 72.dp).sidewaysStaysInside(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        cacheWindow = SHELVES_AROUND,
+        content = content,
+    )
+}
+
 /**
  * A named row that scrolls sideways. [content] is given the modifier that
  * lets its item take focus back.
@@ -851,6 +872,14 @@ internal fun <T> TileShelf(
     }
 }
 
+/** Whether a poster's picture has come. Not a state, as nothing is drawn again for it. */
+private class PosterPicture {
+    var isIn = false
+}
+
+/** How long a poster's picture may take before its title shows in its place. */
+private const val PICTURE_WAIT_MS = 200L
+
 /** Whether titles are written under posters ([AppModel.posterTitles]). */
 internal val LocalPosterTitles = staticCompositionLocalOf { true }
 
@@ -872,9 +901,7 @@ internal fun PosterTile(
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val showTag by produceState<ShowTag?>(null, tagTitle) {
-        value = if (tagTitle == null) null else MediaInsights.showTag(tagTitle)
-    }
+    val showTag = tagTitle?.let { produceState<ShowTag?>(null, it) { value = MediaInsights.showTag(it) }.value }
     Column(if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)) {
         FocusSurface(
             onClick = onClick,
@@ -883,20 +910,37 @@ internal fun PosterTile(
             color = TILE,
             focusedColor = TILE,
             grow = 1.06f,
+            clips = true,
         ) {
-            Text(
-                title,
-                color = Palette.mute,
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.Center).padding(10.dp),
-            )
+            // Most pictures are there within a moment. Laying the title out behind each one was a third
+            // of the work of scrolling through a page of them, so it waits for one that's slow.
+            var titled by remember(imageUrl) { mutableStateOf(imageUrl == null) }
+            if (titled) {
+                Text(
+                    title,
+                    color = Palette.mute,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.Center).padding(10.dp),
+                )
+            }
             if (imageUrl != null) {
-                AsyncImage(model = imageUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                val picture = remember(imageUrl) { PosterPicture() }
+                LaunchedEffect(picture) {
+                    delay(PICTURE_WAIT_MS)
+                    if (!picture.isIn) titled = true
+                }
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { picture.isIn = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
             if (isNew) {
                 PosterBadge("NEW", Palette.accent, Color(0xFF06140E), Modifier.align(Alignment.TopStart))
@@ -955,7 +999,7 @@ private fun PosterBadge(text: String, ground: Color, ink: Color, modifier: Modif
         lineHeight = 13.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
-        modifier = modifier.padding(5.dp).clip(CircleShape).background(ground).padding(horizontal = 7.dp, vertical = 1.dp),
+        modifier = modifier.padding(5.dp).background(ground, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
     )
 }
 
@@ -975,6 +1019,7 @@ internal fun CategoryTile(name: String, index: Int, imageUrl: String?, modifier:
         color = color,
         focusedColor = color,
         grow = 1.05f,
+        clips = true,
     ) {
         if (imageUrl != null) {
             AsyncImage(
@@ -1022,6 +1067,7 @@ internal fun WatchingCard(item: WatchProgress, modifier: Modifier, onClick: () -
         color = TILE,
         focusedColor = TILE,
         grow = 1.04f,
+        clips = true,
     ) {
         if (item.imageUrl != null) {
             AsyncImage(model = item.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -1054,10 +1100,8 @@ internal fun WatchingCard(item: WatchProgress, modifier: Modifier, onClick: () -
 /** How far in something is, white over its picture. */
 @Composable
 private fun WatchedBar(fraction: Float, modifier: Modifier) {
-    Box(modifier.height(3.dp).clip(CircleShape).background(Color(0x59FFFFFF))) {
-        // Never so short that it looks unwatched.
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0.06f, 1f)).background(Color.White))
-    }
+    // Never so short that it looks unwatched.
+    Spacer(modifier.height(3.dp).bar(fraction.coerceAtLeast(0.06f), Color(0x59FFFFFF), Color.White))
 }
 
 /** An episode: its picture, which takes the focus, and under it the name, length and plot. */
@@ -1071,6 +1115,7 @@ private fun EpisodeTile(episode: XtreamEpisode, fallbackImage: String?, progress
             color = TILE,
             focusedColor = TILE,
             grow = 1.03f,
+            clips = true,
         ) {
             (episode.coverUrl ?: fallbackImage)?.let {
                 AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

@@ -12,13 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -57,8 +55,7 @@ fun SignalCheckOverlay(playback: LivePlayback, modifier: Modifier = Modifier) {
     Column(
         modifier
             .width(380.dp)
-            .clip18()
-            .background(Color(0xE61D2029))
+            .background(Color(0xE61D2029), RoundedCornerShape(18.dp))
             .border(1.dp, Palette.line, RoundedCornerShape(18.dp))
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -96,5 +93,3 @@ private fun Stat(label: String, value: String, valueColor: Color = Palette.text)
         Text(value, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = Quicksand)
     }
 }
-
-private fun Modifier.clip18() = this.then(Modifier.clip(RoundedCornerShape(18.dp)))

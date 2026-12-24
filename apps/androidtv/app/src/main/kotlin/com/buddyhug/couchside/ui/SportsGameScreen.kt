@@ -26,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -41,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.sports.GameCard
@@ -133,7 +131,7 @@ internal fun SportsGameScreen(
                                     Text(
                                         page.status,
                                         color = if (card.isLive) Color(0xFF1C0007) else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                                        modifier = Modifier.clip(CircleShape).background(if (card.isLive) Palette.hot else PAGE).padding(horizontal = 12.dp, vertical = 4.dp),
+                                        modifier = Modifier.background(if (card.isLive) Palette.hot else PAGE, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp),
                                     )
                                 }
                                 if (row.followed) Text("★ You follow the ${row.followedTeams.joinToString(" and ") { it.name.ifBlank { it.abbr } }}", color = Palette.gold, fontSize = 14.sp, maxLines = 1)
@@ -180,7 +178,7 @@ internal fun SportsGameScreen(
                 item("details") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Details(game.away, game.home, page, Modifier.weight(1f))
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(GLASS).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f).background(GLASS, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Teams", color = Palette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             for (team in listOf(game.away, game.home)) {
                                 val key = SportsFollows.key(game.league, team.abbr)
@@ -250,7 +248,7 @@ private fun LeaderTile(leader: GamePageLeader, team: SportsTeam, modifier: Modif
 
 @Composable
 private fun Details(away: SportsTeam, home: SportsTeam, page: SportsGamePage, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(GLASS).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.background(GLASS, RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(if (page.periods.isEmpty()) "Game details" else "Score by period", color = Palette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         if (page.periods.isNotEmpty()) {
             PeriodLine("", page.periods, "Total", SOFT)

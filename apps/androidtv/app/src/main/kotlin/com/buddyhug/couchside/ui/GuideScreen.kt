@@ -45,7 +45,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -63,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.DoublePressDetector
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.channels.ChannelList
@@ -788,8 +786,7 @@ private fun Ruler(viewStart: Instant, span: Duration, minute: Dp, now: Instant, 
                         .align(Alignment.CenterStart)
                         .offset(x = minute * minutes(viewStart, now) - NOW_PILL / 2)
                         .width(NOW_PILL)
-                        .clip(CircleShape)
-                        .background(Color.White)
+                        .background(Color.White, CircleShape)
                         .padding(vertical = 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -906,7 +903,7 @@ private fun ProgramCell(
     }
     CompositionLocalProvider(LocalOnCream provides focused) {
         Row(
-            modifier.clip(RoundedCornerShape(10.dp)).background(fill).padding(start = 10.dp + inset, end = 8.dp),
+            modifier.background(fill, RoundedCornerShape(10.dp)).padding(start = 10.dp + inset, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

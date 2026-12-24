@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -30,7 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.profile.ViewerProfile
 import com.buddyhug.couchside.model.AppModel
 
@@ -138,7 +136,7 @@ private fun ProfileTile(
         grow = 1.06f,
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(112.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(112.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
                 Text(initial, color = Color(0xFF211D18), fontSize = 52.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(14.dp))
