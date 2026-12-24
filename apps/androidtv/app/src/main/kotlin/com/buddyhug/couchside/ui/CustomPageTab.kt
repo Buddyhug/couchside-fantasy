@@ -64,10 +64,10 @@ internal fun CustomPageTab(
     val picks = remember(content.hero) { content.hero?.mapIndexed { i, item -> HeroPick(source, item, i + 1, page.title) } }
     val topics = rememberTopics(content, focus)
     FocusFallback(focus, tabKey, settled = content.settled) { key ->
-        key in tabKeys || key == VOD_HERO || content.banners?.any { it.key == key } == true || key in rowKeys(content.hot.orEmpty() + topics) || key in lowerKeys(content)
+        key in tabKeys || key == VOD_HERO || content.feeds.any { feed -> feed.items.any { feedKey(feed, it) == key } } || content.banners?.any { it.key == key } == true || key in rowKeys(content.hot.orEmpty() + topics) || key in lowerKeys(content)
     }
 
-    if (content.settled && picks.isNullOrEmpty() && content.hot.isNullOrEmpty() && topics.isEmpty() && lowerKeys(content).isEmpty()) {
+    if (content.settled && picks.isNullOrEmpty() && content.hot.isNullOrEmpty() && topics.isEmpty() && content.feeds.isEmpty() && lowerKeys(content).isEmpty()) {
         EmptyState(
             if (content.failed) {
                 "Couldn't load ${page.title} from ${source.label}."
@@ -87,6 +87,7 @@ internal fun CustomPageTab(
         }
         // The rows under these wait for them: what comes in above them would push them off the screen.
         val hot = content.hot ?: return@ShelfPage
+        for (feed in content.feeds) item("feed:${feed.about}") { TeamFeedShelf(feed, navigator, focus) }
         for (row in hot + topics) {
             if (row.posters.isNotEmpty()) {
                 item(row.key) {

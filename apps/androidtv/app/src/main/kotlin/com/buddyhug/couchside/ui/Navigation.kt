@@ -143,6 +143,9 @@ sealed interface Screen {
     /** Which sources a profile shows. */
     data class ProfileSources(val profileId: String) : Screen
 
+    /** A headline from the Colombia page. */
+    data class Story(val item: com.buddyhug.couchside.core.sports.TeamFeed.Item) : Screen
+
     /** The teams on the banners of the page in [slot]. */
     data class BannerTeams(val slot: Int) : Screen
 
@@ -310,6 +313,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         model.askSource = { text -> fantasy.askTitles(text) }
         model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
         model.teamGamesSource = { team, kind, id -> fantasy.teamGames(team, kind, id) }
+        model.teamFeedSource = { about -> fantasy.teamFeed(about) }
         model.teamListSource = { league -> fantasy.teamList(league) }
     }
     LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }
@@ -547,6 +551,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             },
         )
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
+        is Screen.Story -> StoryScreen(screen.item)
         is Screen.BannerTeams -> BannerTeamsScreen(screen.slot, model, navigator)
         is Screen.PickTeam -> PickTeamScreen(screen, model)
         is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })

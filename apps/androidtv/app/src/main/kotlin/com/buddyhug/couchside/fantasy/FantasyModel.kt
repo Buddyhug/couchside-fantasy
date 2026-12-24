@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.profile.TeamList
 import com.buddyhug.couchside.core.sports.Sports
+import com.buddyhug.couchside.core.sports.TeamFeed
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
@@ -616,6 +617,20 @@ class FantasyModel(
                 }
             } catch (_: Exception) {
                 TeamGamesAnswer(null, "Can't reach the bridge. Is it running on your PC?")
+            }
+        }
+    }
+
+    /** Headlines and clips about "colombia" or "rios". Null when the bridge can't say, or takes too long: the page waits for it. */
+    suspend fun teamFeed(about: String): TeamFeed? {
+        val base = bridge ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "sports/feed").newBuilder().addQueryParameter("about", about).build()
+                val quick = http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+                quick.newCall(Request.Builder().url(url).build()).execute().use { res -> if (res.isSuccessful) TeamFeed.decode(res.body.string()) else null }
+            } catch (_: Exception) {
+                null
             }
         }
     }

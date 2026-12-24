@@ -1,9 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -794,15 +790,7 @@ private fun TrailerButton(extras: VodExtras?, modifier: Modifier = Modifier) {
     val key = extras?.trailer?.youtubeKey ?: return
     val context = LocalContext.current
     PillButton("Watch trailer", PLAY_ICON, modifier) {
-        val opened = listOf(VodExtras.appUri(key), VodExtras.watchUrl(key)).any { uri ->
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                true
-            } catch (_: ActivityNotFoundException) {
-                false
-            }
-        }
-        if (!opened) Toast.makeText(context, "Install the YouTube app on this TV to watch trailers.", Toast.LENGTH_LONG).show()
+        openYouTube(context, key, "Install the YouTube app on this TV to watch trailers.")
     }
 }
 

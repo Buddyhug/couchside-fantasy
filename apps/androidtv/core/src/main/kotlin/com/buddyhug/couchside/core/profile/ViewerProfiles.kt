@@ -116,8 +116,11 @@ data class PageTopic(
 object HomePages {
     const val MAX_PAGES = 3
 
-    /** Richard Ríos's club when this was written (Benfica, from Palmeiras in 2025): editable, since players move. */
-    const val DEFAULT_CLUB = "Benfica"
+    /**
+     * Richard Ríos's club when this was written (Al Ittihad, on loan from Benfica since September 2026): editable, since players move. A page that
+     * was never given another club isn't saved with one, so it moves with this.
+     */
+    const val DEFAULT_CLUB = "Al Ittihad"
 
     /** The tabs a person can hide. Settings stays, so there is always a way back. */
     val TABS = listOf("HOME", "LIVE_TV", "GUIDE", "MOVIES", "SHOWS", "SPORTS", "FANTASY")
