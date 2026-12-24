@@ -1,6 +1,8 @@
 package com.buddyhug.couchside.core
 
 import com.buddyhug.couchside.core.vod.SpanishTitles
+import com.buddyhug.couchside.core.xtream.TitleText
+import java.text.Normalizer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -43,5 +45,22 @@ class SpanishTitlesTest {
     fun `an unreadable answer is null`() {
         assertNotNull(SpanishTitles.decode("""{"titles":[]}"""))
         assertEquals(null, SpanishTitles.decode("nope"))
+    }
+
+    /** How a key was made before it had to be quick: the answers must stay the same. */
+    private fun keyBefore(name: String): String {
+        val plain = TitleText.plain(TitleText.shown(name))
+        val bare = Normalizer.normalize(plain.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        return bare.replace(Regex("[^a-z0-9]+"), " ").trim()
+    }
+
+    @Test
+    fun `a key is what it always was, for plain names and odd ones`() {
+        val names = listOf(
+            "ES - ¡Olé! Ñandú: Él (2019) [4K]", "ＣＩＮＥ", "İstanbul", "ISTANBUL", "straße", "Amélie & co.", "x²", "  ", "", "Ωmega 3",
+            "La  Casa--De   Papel", "K-19", "\u212Aelvin", "a\u0301b", "a\u20DDb", "a\u0903b", "e\uD834\uDD65f", "😀 Feliz", "__A__", "1080p",
+            "EN - Night Arrow (1985)", "LAT | Terror", "Ｅｌ Ｐａｔｒóｎ", "ǅ", "ﬁn", "Señor 4K UHD", "a\tb\nc",
+        )
+        for (name in names) assertEquals(keyBefore(name), SpanishTitles.key(name), name)
     }
 }
