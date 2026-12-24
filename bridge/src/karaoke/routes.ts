@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { summary, type LibrarySong, type SongLibrary } from './library.js';
 import { parseLrc, type LrclibLyrics, type Lyrics } from './lyrics.js';
+import { lyricsFromNotes, parseUltraStar, type SongNotes } from './notes.js';
 import { guestPage } from './page.js';
 import { KaraokeRooms, RoomError, songSchema, type KaraokeRoom, type QueueEntry, type RoomView } from './room.js';
 
@@ -168,7 +169,18 @@ export function registerKaraokeRoutes(
   });
 
   /** Lyrics for a song: its .lrc file, else LRCLIB by name. Null when neither has any. */
-  const lyricsFor = async (title: string, artist: string, durationMs: number | undefined, lrcPath?: string): Promise<Lyrics | null> => {
+  /** The notes of a song with an UltraStar file beside it. Null when it has none or it can't be read. */
+  const notesFor = async (song: LibrarySong): Promise<SongNotes | null> => {
+    const file = song.notesPath ? opts.library?.file(song.notesPath) : null;
+    if (!file) return null;
+    try {
+      return parseUltraStar(await readFile(file, 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+
+  const lyricsFor = async (title: string, artist: string, durationMs: number | undefined, lrcPath?: string, song?: LibrarySong): Promise<Lyrics | null> => {
     if (lrcPath) {
       const file = opts.library?.file(lrcPath);
       if (file) {
@@ -180,6 +192,9 @@ export function registerKaraokeRoutes(
         }
       }
     }
+    // An UltraStar file times every syllable.
+    const notes = song ? await notesFor(song) : null;
+    if (notes) return lyricsFromNotes(notes);
     return opts.lyrics ? await opts.lyrics.find(title, artist, durationMs) : null;
   };
 
@@ -201,7 +216,14 @@ export function registerKaraokeRoutes(
     const song = await tvSong(req, reply);
     if (!song) return reply;
     const q = req.query as Record<string, unknown> | undefined;
-    return sendLyrics(reply, () => lyricsFor(song.title, song.artist, durationOf(q), song.lrcPath));
+    return sendLyrics(reply, () => lyricsFor(song.title, song.artist, durationOf(q), song.lrcPath, song));
+  });
+
+  app.get('/karaoke/songs/:id/notes', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    if (!song) return reply;
+    const notes = await notesFor(song);
+    return reply.send(notes ? { found: true, ...notes } : { found: false });
   });
 
   app.get('/karaoke/lyrics', async (req, reply) => {

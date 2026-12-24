@@ -453,6 +453,11 @@ class AppModel(
         keepProfiles(profiles.settingSpanish(profiles.activeId, on))
     }
 
+    /** Where Sing mode shows the words for the profile watching now. */
+    fun setKaraokeWords(words: com.buddyhug.couchside.core.karaoke.KaraokeWords) {
+        keepProfiles(profiles.settingKaraokeWords(profiles.activeId, words))
+    }
+
     /** Adds the ready-made Colombia page to the profile watching now. */
     fun addColombiaPage() {
         keepProfiles(profiles.addingColombia(profiles.activeId))

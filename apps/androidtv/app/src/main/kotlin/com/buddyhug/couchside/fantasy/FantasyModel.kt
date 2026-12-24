@@ -13,6 +13,7 @@ import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
+import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeRoom
 import com.buddyhug.couchside.core.karaoke.KaraokeSongList
 import com.buddyhug.couchside.core.sports.SportsState
@@ -503,6 +504,10 @@ class FantasyModel(
         call("karaoke/songs/$songId/lyrics", query = durationMs?.takeIf { it > 0 }?.let { "durationMs" to it.toString() }) {
             KaraokeLyrics.decode(it) ?: throw IllegalArgumentException("not lyrics")
         }
+
+    /** The notes to sing for [songId], from the UltraStar file beside it. `found` is false when it has none. */
+    suspend fun karaokeNotes(songId: String): KaraokeNotes =
+        call("karaoke/songs/$songId/notes") { KaraokeNotes.decode(it) ?: throw IllegalArgumentException("not notes") }
 
     /** Where the player streams [songId] from, and the header it needs. Null while the TV isn't paired. */
     fun karaokeMedia(songId: String): Pair<String, Map<String, String>>? {

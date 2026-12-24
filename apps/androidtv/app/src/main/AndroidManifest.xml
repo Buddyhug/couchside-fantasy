@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <!-- Karaoke Sing mode: hears a USB mic to score the singer. Asked for only when Sing mode starts. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- A TV app. It also installs on phones and tablets, which helps testing. -->
     <uses-feature
@@ -15,6 +17,9 @@
         android:required="false" />
     <uses-feature
         android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
         android:required="false" />
 
     <!-- So the app can see that something on the device can listen (Android 11 and later). -->

@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { namesFromFile, readUltraStarHeader, SongLibrary } from '../src/karaoke/library.js';
 import { LrclibLyrics, parseLrc } from '../src/karaoke/lyrics.js';
+import { lyricsFromNotes, parseUltraStar } from '../src/karaoke/notes.js';
 import { registerKaraokeRoutes } from '../src/karaoke/routes.js';
 
 const dirs: string[] = [];
@@ -101,6 +102,24 @@ describe('song library', () => {
   });
 });
 
+describe('UltraStar notes', () => {
+  it('times notes from BPM and GAP, keeps line breaks, golden notes and relative beats', () => {
+    const notes = parseUltraStar('#BPM:300\n#GAP:500\n#RELATIVE:yes\n: 0 2 0 Hel\n* 2 2 2 lo\n- 6 6\nF 0 2 -12 hey\nE\n: 99 1 1 ignored\n')!;
+    // 300 BPM in quarter beats: 50 ms a beat.
+    expect(notes.lines).toHaveLength(2);
+    expect(notes.lines[0]).toMatchObject({ startMs: 500, endMs: 800, notes: [{ startMs: 500, durMs: 100, pitch: 60, kind: 'normal' }, { startMs: 600, pitch: 62, kind: 'golden' }] });
+    expect(notes.lines[1]!.notes[0]).toMatchObject({ startMs: 800, pitch: 48, kind: 'freestyle', text: 'hey' });
+    expect(lyricsFromNotes(notes).lines.map((l) => l.text)).toEqual(['Hello', 'hey']);
+  });
+
+  it('keeps the first singer of a duet, and gives null without notes', () => {
+    const duet = parseUltraStar('#BPM:240\nP1\n: 0 4 0 one\nP2\n: 0 4 5 two\nE\n')!;
+    expect(duet.duet).toBe(true);
+    expect(duet.lines.flatMap((l) => l.notes.map((n) => n.text))).toEqual(['one']);
+    expect(parseUltraStar('#TITLE:x\n')).toBeNull();
+  });
+});
+
 describe('karaoke song routes', () => {
   const setup = () => {
     const app = Fastify();
@@ -130,7 +149,15 @@ describe('karaoke song routes', () => {
     const kitchen = all.songs.find((s: { title: string }) => s.title.includes('Kitchen'));
     const lyrics = (await app.inject({ method: 'GET', url: `/karaoke/songs/${kitchen.id}/lyrics`, headers: tv })).json();
     expect(lyrics).toMatchObject({ found: true, source: 'file', lines: [{ text: 'First line', startMs: 1000 }, { text: 'Second line' }] });
-    expect((await app.inject({ method: 'GET', url: `/karaoke/songs/${id}/lyrics`, headers: tv })).json()).toEqual({ found: false });
+    // The UltraStar file's syllables are the words when there's no .lrc.
+    expect((await app.inject({ method: 'GET', url: `/karaoke/songs/${id}/lyrics`, headers: tv })).json()).toMatchObject({
+      found: true,
+      synced: true,
+      lines: [{ text: 'We left', startMs: 1000, words: [{ startMs: 1000, text: 'We' }, { startMs: 1250, text: ' left' }] }],
+    });
+    const notes = (await app.inject({ method: 'GET', url: `/karaoke/songs/${id}/notes`, headers: tv })).json();
+    expect(notes).toMatchObject({ found: true, duet: false, lines: [{ startMs: 1000, endMs: 1500, notes: [{ pitch: 67, durMs: 250 }, { pitch: 69, text: ' left' }] }] });
+    expect((await app.inject({ method: 'GET', url: `/karaoke/songs/${kitchen.id}/notes`, headers: tv })).json()).toEqual({ found: false });
   });
 
   it('lets guests search and queue library songs by id, with the library names', async () => {
