@@ -29,11 +29,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -64,10 +69,8 @@ import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.SourceFolder
-import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.GameStakes
-import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.GuideStakes
 import com.buddyhug.couchside.core.guide.GuideCell
 import com.buddyhug.couchside.core.guide.GuideFocus
@@ -86,7 +89,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** Where the guide starts, under the top bar. */
 private val BAR_HEIGHT = 82.dp
@@ -245,7 +250,17 @@ fun GuideScreen(
         }
     }
 
-    val list: List<LiveChannel>? = remember(activeCategory, loaded, edits, recent.rows, recent.settled) {
+    // Every channel a source has can be tens of thousands, so that list isn't put together on the main thread.
+    val all by produceState<List<LiveChannel>?>(null, loaded.takeIf { activeCategory == GuideCategory.All }, edits) {
+        val channels = loaded.takeIf { activeCategory == GuideCategory.All }
+        value = channels?.let {
+            withContext(Dispatchers.Default) {
+                val edited = EditedChannelList(it.list, edits)
+                it.live(edited.shownFolders.flatMap { folder -> edited.shownChannels(folder.id) }.distinctBy { channel -> channel.id })
+            }
+        }
+    }
+    val list: List<LiveChannel>? = if (activeCategory == GuideCategory.All) all else remember(activeCategory, loaded, edits, recent.rows, recent.settled) {
         when (val cat = activeCategory) {
             GuideCategory.Recent -> {
                 if (!recent.settled && recent.rows.isEmpty()) null
@@ -254,11 +269,7 @@ fun GuideScreen(
             GuideCategory.Favorites -> loaded?.let { channels ->
                 channels.live(EditedChannelList(channels.list, edits).shownFavorites)
             }
-            GuideCategory.All -> loaded?.let { channels ->
-                val edited = EditedChannelList(channels.list, edits)
-                val allShown = edited.shownFolders.flatMap { edited.shownChannels(it.id) }.distinctBy { it.id }
-                channels.live(allShown)
-            }
+            GuideCategory.All -> null
             is GuideCategory.Folder -> loaded?.let { channels ->
                 channels.live(EditedChannelList(channels.list, edits).shownChannels(cat.folder.id))
             }
@@ -501,83 +512,72 @@ private fun GuideGridView(
     val span = SPAN
     val zone = remember { ZoneId.systemDefault() }
     val times = rememberTimeFormatter()
-    val now = rememberMinuteClock().value
+    val clock = rememberMinuteClock()
+    val now = clock.value
     // Kept, not made again each time the grid redraws: a new Instant, though equal, would
     // make every row on screen redraw on each press of the D-pad.
     val from = remember(now, zone) { GuideGrid.slotStart(now, zone) }
-    val to = remember(from) { from.plus(Duration.ofHours(GuideGrid.HOURS)) }
-    // Each row's programs, as the rows on screen load them.
-    val programs = remember { mutableStateMapOf<String, List<GuideProgram>>() }
     val numbered = remember(channels) { channels.any { it.number != null } }
-
-    fun cellsOf(row: Int): List<GuideCell> =
-        GuideGrid.cells(programs[channels[row].id].orEmpty(), from, to, zone)
-
-    // The focus lives on the screen, so it's where it was after the player.
-    fun focus(): GuideFocus {
-        val row = channels.indexOfFirst { it.id == screen.focusKey.value }.coerceAtLeast(0)
-        return GuideFocus(row, maxOf(from, screen.focusTime.value ?: now))
-    }
-    fun viewStart(): Instant = maxOf(from, screen.viewStart.value ?: from)
+    // Where the focus is lives there, and each part of the grid reads the part it shows, so a
+    // press on the D-pad redraws the two rows it changes and the details, not the whole grid.
+    val place = remember(screen, channels, from, zone) { GridPlace(screen, channels, from, zone, clock) }
 
     fun move(next: GuideFocus?, sideways: Boolean) {
         next ?: return
         if (sideways) {
-            val cells = cellsOf(next.row)
+            val cells = place.cellsOf(next.row)
             cells.getOrNull(GuideGrid.cellAt(cells, next.time))?.let { cell ->
-                screen.viewStart.value = GuideGrid.view(viewStart(), span, cell, from, zone)
+                screen.viewStart.value = GuideGrid.view(place.viewStart, span, cell, from, zone)
             }
         }
         screen.focusKey.value = channels[next.row].id
         screen.focusTime.value = next.time
     }
 
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (focus().row - 2).coerceAtLeast(0))
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (place.focus.row - 2).coerceAtLeast(0))
 
     // A page is the rows on screen less one, so the row focused last stays in sight.
     fun pageRows(): Int = (listState.layoutInfo.visibleItemsInfo.size - 1).coerceAtLeast(1)
 
-    fun jump(by: Duration) = focus().let { move(GuideGrid.jump(cellsOf(it.row), it, by, from, to), sideways = true) }
+    fun jump(by: Duration) = place.focus.let { move(GuideGrid.jump(place.cellsOf(it.row), it, by, from, place.to), sideways = true) }
 
     fun handle(event: KeyEvent): Boolean {
         val down = event.type == KeyEventType.KeyDown
         when (event.key) {
-            Key.ChannelUp, Key.PageUp, Key.ButtonL1 -> if (down) move(GuideGrid.page(focus(), -pageRows(), channels.size), sideways = false)
-            Key.ChannelDown, Key.PageDown, Key.ButtonR1 -> if (down) move(GuideGrid.page(focus(), pageRows(), channels.size), sideways = false)
+            Key.ChannelUp, Key.PageUp, Key.ButtonL1 -> if (down) move(GuideGrid.page(place.focus, -pageRows(), channels.size), sideways = false)
+            Key.ChannelDown, Key.PageDown, Key.ButtonR1 -> if (down) move(GuideGrid.page(place.focus, pageRows(), channels.size), sideways = false)
             Key.MediaRewind -> if (down) jump(JUMP.negated())
             Key.MediaFastForward -> if (down) jump(JUMP)
             Key.DirectionLeft -> if (down) {
-                focus().let {
-                    val next = GuideGrid.left(cellsOf(it.row), it)
+                place.focus.let {
+                    val next = GuideGrid.left(place.cellsOf(it.row), it)
                     when {
                         next != null -> move(next, sideways = true)
                         onLeftAtStart != null -> onLeftAtStart()
                     }
                 }
             }
-            Key.DirectionRight -> if (down) focus().let { move(GuideGrid.right(cellsOf(it.row), it), sideways = true) }
+            Key.DirectionRight -> if (down) place.focus.let { move(GuideGrid.right(place.cellsOf(it.row), it), sideways = true) }
             Key.DirectionUp -> if (down) {
-                val next = GuideGrid.vertical(focus(), -1, channels.size)
+                val next = GuideGrid.vertical(place.focus, -1, channels.size)
                 when {
                     next != null -> move(next, sideways = false)
                     // A held Up stops at the first channel, and the next press goes to the top bar.
                     event.nativeKeyEvent.repeatCount == 0 -> onUpAtTop?.invoke()
                 }
             }
-            Key.DirectionDown -> if (down) move(GuideGrid.vertical(focus(), 1, channels.size), sideways = false)
+            Key.DirectionDown -> if (down) move(GuideGrid.vertical(place.focus, 1, channels.size), sideways = false)
             // On release, as a click is, so the player doesn't see the press end. Held, it opens the menu.
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (down) {
                 if (event.nativeKeyEvent.repeatCount == 0) {
                     okDown[0] = true
                 } else if (okDown[0]) {
                     okDown[0] = false
-                    val at = focus()
-                    val cells = cellsOf(at.row)
-                    menuFor = channels[at.row] to cells.getOrNull(GuideGrid.cellAt(cells, at.time))?.program
+                    menuFor = channels[place.focus.row] to place.focusedCell?.program
                 }
             } else if (okDown[0]) {
                 okDown[0] = false
-                val row = focus().row
+                val row = place.focus.row
                 if (background == null || doublePress.press(Key.DirectionCenter.keyCode.toInt(), event.nativeKeyEvent.eventTime)) {
                     onPlay(row)
                 } else {
@@ -589,11 +589,6 @@ private fun GuideGridView(
         }
         return true
     }
-
-    val focus = focus()
-    val viewStart = viewStart()
-    val focusedCells = cellsOf(focus.row)
-    val focusedCell = focusedCells.getOrNull(GuideGrid.cellAt(focusedCells, focus.time))
 
     val requester = remember { FocusRequester() }
     // Off while the remote is on the top bar, so only one thing on screen is cream. The grid is about to take it as it opens.
@@ -608,38 +603,11 @@ private fun GuideGridView(
         }
     }
     // The focused row stays third from the top, where it can.
-    LaunchedEffect(focus.row) { listState.scrollToItem((focus.row - 2).coerceAtLeast(0)) }
-
-    // What each of the week's games means to the followed teams, all of them counted.
-    val stakesByGame = remember(
-        fantasyState.games,
-        fantasyState.matchup,
-        fantasyState.matches,
-        fantasyState.teams,
-        fantasyState.activeTeamKey,
-    ) {
-        GuideStakes.byGame(
-            FantasyGuide.cards(
-                fantasyState.games.values,
-                fantasyState.matchup,
-                fantasyState.matches,
-                fantasyState.teams,
-                fantasyState.activeTeamKey,
-            ),
-        ).filterValues { it.matters && it.game.status != GameStatus.Final }
+    LaunchedEffect(place, listState) {
+        snapshotFlow { place.focus.row }.collect { listState.scrollToItem((it - 2).coerceAtLeast(0)) }
     }
 
-    // The game the bridge matched to a channel on this source that matters most, if any.
-    fun channelStakes(channel: LiveChannel): GameStakes? =
-        fantasyState.matches
-            .filter { FantasyGuide.sourceMatches(it.sourceId, source.kind, source.id) && channel.matchesBridge(it) }
-            .mapNotNull { stakesByGame[it.gameId] }
-            .maxByOrNull { it.yours * 3 + it.theirs + if (it.game.redZone) 4 else 0 }
-
-    val focusedStakes = focusedCell?.program
-        ?.let { GuideStakes.gameFor(it, stakesByGame.values.map(GameStakes::game)) }
-        ?.let { stakesByGame[it.id] }
-        ?: channelStakes(channels[focus.row])
+    val stakes = rememberChannelStakes(rememberGameCards(fantasyState), fantasyState)
 
     menuFor?.let { (channel, program) ->
         ProgramMenu(
@@ -656,16 +624,7 @@ private fun GuideGridView(
 
     Column(Modifier.fillMaxSize().focusRequester(requester).onFocusChanged { hasFocus = it.isFocused }.focusable().onKeyEvent(::handle)) {
         Row(Modifier.fillMaxWidth().height(PREVIEW_HEIGHT), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            ProgramDetails(
-                channels[focus.row],
-                focusedCell,
-                title,
-                now,
-                times,
-                zone,
-                stakes = focusedStakes,
-                modifier = Modifier.weight(1f),
-            )
+            FocusedProgram(place, source, stakes, title, now, times, Modifier.weight(1f))
             if (background != null) {
                 PreviewVideo(background, Modifier.height(PREVIEW_HEIGHT - 6.dp)) {
                     val tuned = background.tuned
@@ -681,6 +640,7 @@ private fun GuideGridView(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val timeline = maxWidth - CHANNEL_WIDTH - CHANNEL_GAP
             val minute = timeline / span.toMinutes().toFloat()
+            val viewStart = place.viewStart
             Column {
                 Ruler(viewStart, span, minute, now, times)
                 LazyColumn(
@@ -690,23 +650,22 @@ private fun GuideGridView(
                     verticalArrangement = Arrangement.spacedBy(ROW_GAP),
                 ) {
                     itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
+                        val focusedTime by remember(place, index) {
+                            derivedStateOf { place.focus.takeIf { hasFocus && it.row == index }?.time }
+                        }
                         GuideRow(
                             channel,
                             source,
                             model,
-                            from = from,
-                            to = to,
-                            zone = zone,
-                            focusedTime = if (index == focus.row && hasFocus) focus.time else null,
+                            place,
+                            focusedTime = focusedTime,
                             viewStart = viewStart,
                             span = span,
                             minute = minute,
                             now = now,
                             numbered = numbered,
                             times = times,
-                            channelStakes = channelStakes(channel),
-                            stakesByGame = stakesByGame,
-                            onPrograms = { programs[channel.id] = it },
+                            stakes = stakes,
                         )
                     }
                 }
@@ -726,6 +685,66 @@ private fun GuideGridView(
     }
 }
 
+/**
+ * Where the guide grid's focus is, and the cells of each row it has loaded. The focus itself
+ * lives on the screen, so it's where it was after the player.
+ */
+@Stable
+private class GridPlace(
+    private val screen: Screen.Guide,
+    val channels: List<LiveChannel>,
+    val from: Instant,
+    val zone: ZoneId,
+    clock: State<Instant>,
+) {
+    val to: Instant = from.plus(Duration.ofHours(GuideGrid.HOURS))
+
+    /** Each channel's cells, as the rows on screen load their programs. */
+    val cells = mutableStateMapOf<String, List<GuideCell>>()
+
+    /** The cells of a row with no programs, or none yet. */
+    private val blank = GuideGrid.cells(emptyList(), from, to, zone)
+
+    /** The focused row when it was last looked up. It's asked for several times a press, and "All Channels" is a long way to look. */
+    private var lastRow = 0
+
+    val focus: GuideFocus by derivedStateOf { GuideFocus(focusedRow(), maxOf(from, screen.focusTime.value ?: clock.value)) }
+
+    val focusedCell: GuideCell? by derivedStateOf {
+        val row = cellsOf(focus.row)
+        row.getOrNull(GuideGrid.cellAt(row, focus.time))
+    }
+
+    val viewStart: Instant by derivedStateOf { maxOf(from, screen.viewStart.value ?: from) }
+
+    fun cellsOf(row: Int): List<GuideCell> = cells[channels[row].id] ?: blank
+
+    private fun focusedRow(): Int {
+        val key = screen.focusKey.value ?: return 0
+        if (channels.getOrNull(lastRow)?.id != key) lastRow = channels.indexOfFirst { it.id == key }.coerceAtLeast(0)
+        return lastRow
+    }
+}
+
+/** [ProgramDetails] of the program with the focus. */
+@Composable
+private fun FocusedProgram(
+    place: GridPlace,
+    source: SourceConfig,
+    stakes: ChannelStakes,
+    title: String,
+    now: Instant,
+    times: DateTimeFormatter,
+    modifier: Modifier,
+) {
+    val channel = place.channels[place.focus.row]
+    val cell = place.focusedCell
+    val here = remember(cell, channel, stakes) {
+        cell?.program?.let { GuideStakes.gameFor(it, stakes.games) }?.let { stakes.byGame[it.id] } ?: stakes.on(source, channel)
+    }
+    ProgramDetails(channel, cell, title, now, times, place.zone, here, modifier)
+}
+
 /** The focused program over the grid: its channel and times, title and description. */
 @Composable
 private fun ProgramDetails(
@@ -735,8 +754,8 @@ private fun ProgramDetails(
     now: Instant,
     times: DateTimeFormatter,
     zone: ZoneId,
-    stakes: GameStakes? = null,
-    modifier: Modifier = Modifier,
+    stakes: GameStakes?,
+    modifier: Modifier,
 ) {
     val program = cell?.program
     // The same height whatever's in it, so the grid under it stays put.
@@ -826,9 +845,7 @@ private fun GuideRow(
     channel: LiveChannel,
     source: SourceConfig,
     model: AppModel,
-    from: Instant,
-    to: Instant,
-    zone: ZoneId,
+    place: GridPlace,
     focusedTime: Instant?,
     viewStart: Instant,
     span: Duration,
@@ -836,19 +853,18 @@ private fun GuideRow(
     now: Instant,
     numbered: Boolean,
     times: DateTimeFormatter,
-    channelStakes: GameStakes?,
-    stakesByGame: Map<String, GameStakes>,
-    onPrograms: (List<GuideProgram>) -> Unit,
+    stakes: ChannelStakes,
 ) {
     val guide by rememberGuide(model, source, channel)
     val programs = guide?.programs
-    LaunchedEffect(programs) { programs?.let(onPrograms) }
-    val rowCells = remember(programs, from, to) { GuideGrid.cells(programs.orEmpty(), from, to, zone) }
+    val rowCells = remember(programs, place) { GuideGrid.cells(programs.orEmpty(), place.from, place.to, place.zone) }
+    SideEffect { if (programs != null && place.cells[channel.id] !== rowCells) place.cells[channel.id] = rowCells }
     val focusedIndex = focusedTime?.let { GuideGrid.cellAt(rowCells, it) } ?: -1
-    // Which cells are a game that matters, by the guide's words and the game's kickoff.
-    val cellStakes = remember(rowCells, stakesByGame) {
-        val games = stakesByGame.values.map(GameStakes::game)
-        rowCells.map { cell -> cell.program?.let { GuideStakes.gameFor(it, games) }?.let { stakesByGame[it.id] } }
+    val channelStakes = remember(stakes, channel) { stakes.on(source, channel) }
+    // Which cells are a game that matters, by the guide's words and the game's kickoff: worked out
+    // again when the games change, not each time one of them scores.
+    val cellGames = remember(rowCells, stakes.slots) {
+        rowCells.map { cell -> cell.program?.let { GuideStakes.gameFor(it, stakes.games) }?.id }
     }
     val rowFocused = focusedTime != null
 
@@ -891,7 +907,7 @@ private fun GuideRow(
                 ProgramCell(
                     cell,
                     focused = index == focusedIndex,
-                    stakes = cellStakes.getOrNull(index),
+                    stakes = cellGames.getOrNull(index)?.let { stakes.byGame[it] },
                     now = now,
                     times = times,
                     inset = (-x).coerceAtLeast(0.dp),

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -71,7 +72,12 @@ fun rememberFocusMemory(initial: String?): FocusMemory {
  * isn't the person's choice.
  */
 @Composable
-fun Modifier.remembersFocus(memory: FocusMemory, key: String, records: () -> Boolean = memory.counts(key)): Modifier {
+fun Modifier.remembersFocus(
+    memory: FocusMemory,
+    key: String,
+    // Kept, so a list that composes again hands its rows the same modifier and they can skip.
+    records: () -> Boolean = remember(memory, key) { memory.counts(key) },
+): Modifier {
     val requester = remember { FocusRequester() }
     if (memory.pending && memory.key == key) {
         val window = LocalWindowInfo.current
@@ -115,6 +121,21 @@ fun FocusFallback(memory: FocusMemory, keys: Set<String>, fallback: String?, set
     LaunchedEffect(memory, keys, fallback, settled) {
         if (!settled || fallback == null) return@LaunchedEffect
         snapshotFlow { memory.pending && memory.key !in keys }.collect { lost ->
+            if (lost) memory.moveTo(fallback)
+        }
+    }
+}
+
+/**
+ * The same for a screen with too many rows to gather into a set each time it composes: [shows]
+ * says whether a row is there, and it's asked only while focus is on its way to one.
+ */
+@Composable
+fun FocusFallback(memory: FocusMemory, fallback: String?, settled: Boolean = true, shows: (String) -> Boolean) {
+    val latest by rememberUpdatedState(shows)
+    LaunchedEffect(memory, fallback, settled) {
+        if (!settled || fallback == null) return@LaunchedEffect
+        snapshotFlow { memory.pending && memory.key?.let(latest) != true }.collect { lost ->
             if (lost) memory.moveTo(fallback)
         }
     }

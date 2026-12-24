@@ -33,9 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Matchup
@@ -221,19 +219,13 @@ private fun TabIcon(icon: String, selected: Boolean, onClick: () -> Unit, modifi
 
 @Composable
 private fun TabSurface(selected: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Palette.selected else Color.Transparent,
-            contentColor = Palette.text,
-            focusedContainerColor = Palette.cream,
-            focusedContentColor = Palette.ink,
-            pressedContainerColor = Palette.cream,
-            pressedContentColor = Palette.ink,
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.04f, pressedScale = 0.98f),
-        content = content,
-    )
+    FocusSurface(
+        onClick,
+        modifier,
+        CircleShape,
+        if (selected) Palette.selected else Color.Transparent,
+        grow = 1.04f,
+        pressed = 0.98f,
+        clips = false,
+    ) { content() }
 }

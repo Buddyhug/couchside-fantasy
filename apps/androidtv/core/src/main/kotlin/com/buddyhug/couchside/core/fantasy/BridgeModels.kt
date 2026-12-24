@@ -79,14 +79,16 @@ data class Game(
     /** The home score as shown: "–" while hidden. */
     val homeScoreText: String get() = if (scoreHidden) "–" else homeScore.toString()
 
-    val kickoffTime: Instant?
-        get() = kickoff?.let {
+    /** Read from [kickoff] once: the guide compares it with every program on its rows. */
+    val kickoffTime: Instant? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        kickoff?.let {
             try {
                 Instant.parse(it)
             } catch (e: DateTimeParseException) {
                 null
             }
         }
+    }
 
     /** On, or at halftime. */
     val isOn: Boolean get() = status == GameStatus.Live || status == GameStatus.Half

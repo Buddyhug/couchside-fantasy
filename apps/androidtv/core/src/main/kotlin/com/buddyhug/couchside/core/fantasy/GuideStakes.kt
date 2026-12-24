@@ -44,9 +44,15 @@ object GuideStakes {
      * time matches on the words alone.
      */
     fun gameFor(program: GuideProgram, games: Collection<Game>): Game? {
-        val game = GameMatch.gameFor(program.title, program.summary, games) ?: return null
-        val kickoff = game.kickoffTime ?: return game
-        return game.takeIf { kickoff >= program.start.minus(EARLY) && kickoff < program.end }
+        // The guide asks for every program on its rows, and few of them are on at a kickoff: only those need their words read.
+        if (games.none { airs(program, it) }) return null
+        return GameMatch.gameFor(program.title, program.summary, games)?.takeIf { airs(program, it) }
+    }
+
+    /** Whether [game] kicks off in time for [program] to be it, or might, when nobody says when it does. */
+    private fun airs(program: GuideProgram, game: Game): Boolean {
+        val kickoff = game.kickoffTime ?: return true
+        return kickoff >= program.start.minus(EARLY) && kickoff < program.end
     }
 
     /**

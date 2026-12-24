@@ -34,9 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.PinLock
 import com.buddyhug.couchside.core.SourceKind
@@ -612,23 +609,14 @@ private fun SettingsRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    Surface(
+    FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Palette.card,
-            contentColor = Color.White,
-            focusedContainerColor = Palette.cream,
-            focusedContentColor = Palette.ink,
-            pressedContainerColor = Palette.cream,
-            pressedContentColor = Palette.ink,
-        ),
-        scale = ClickableSurfaceDefaults.scale(scale = 1f, focusedScale = 1.02f, pressedScale = 0.99f),
-    ) {
-        // The surface's content color turns dark with focus; everything in the row follows it.
-        val color = LocalContentColor.current
+        shape = RoundedCornerShape(10.dp),
+        pressed = 0.99f,
+        clips = false,
+    ) { focused ->
+        val color = if (focused) Palette.ink else Color.White
         Row(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp).padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -636,7 +624,7 @@ private fun SettingsRow(
         ) {
             if (icon != null) LineIcon(icon, 17.dp, color)
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = color, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
                     Text(subtitle, color = color.copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

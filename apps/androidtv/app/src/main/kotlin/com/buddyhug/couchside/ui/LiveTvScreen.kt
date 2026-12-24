@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,9 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -47,12 +46,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
@@ -132,7 +129,8 @@ internal fun LiveTvHub(
     val watching = LocalWatching.current
     PreviewHost(background)
     // Sliding across the top bar shows this page without starting any video: that waits for focus to come down into it.
-    val inPage = focus.key !in tabKeys
+    // Derived, as is all this page reads of the focus: it changes with every press, and the whole page would compose again.
+    val inPage by remember(focus, tabKeys) { derivedStateOf { focus.key !in tabKeys } }
     // The preview starts on the channel being watched, and stays there until another is picked.
     LaunchedEffect(inPage) {
         if (inPage && background.tuned == null) watching?.liveTuned(model)?.let(background::tune)
@@ -164,54 +162,41 @@ internal fun LiveTvHub(
     }
 
     // Each source's categories, as its edits show them.
-    val categories: Map<String, List<ChannelsCategory>> = model.sources.associate { source ->
-        val shown = folders[source.id]?.let { EditedChannelList(ChannelList(it), model.edits(source)).shownFolders }
-        source.id to buildList {
-            if (shown != null && model.edits(source).favorites.isNotEmpty() && source.kind != SourceKind.APP) {
-                add(ChannelsCategory(source, ChannelListContent.Favorites, "Favorites"))
-            }
-            shown?.forEach { folder: EditedFolder ->
-                add(ChannelsCategory(source, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName)), folder.name))
+    val categories: Map<String, List<ChannelsCategory>> by remember(model, folders) {
+        derivedStateOf {
+            model.sources.associate { source ->
+                val edits = model.edits(source)
+                val shown = folders[source.id]?.let { EditedChannelList(ChannelList(it), edits).shownFolders }
+                source.id to buildList {
+                    if (shown != null && edits.favorites.isNotEmpty() && source.kind != SourceKind.APP) {
+                        add(ChannelsCategory(source, ChannelListContent.Favorites, "Favorites"))
+                    }
+                    shown?.forEach { folder: EditedFolder ->
+                        add(ChannelsCategory(source, ChannelListContent.Folder(SourceFolder(folder.id, folder.sourceName)), folder.name))
+                    }
+                }
             }
         }
     }
-    val allCategories = categories.values.flatten()
+    val allCategories = remember(categories) { categories.values.flatten() }
 
-    // What the week's games mean to the followed teams.
-    val cards = remember(
-        fantasyState.games,
-        fantasyState.matches,
-        fantasyState.matchup,
-        fantasyState.teams,
-        fantasyState.activeTeamKey,
-    ) {
-        FantasyGuide.cards(
-            fantasyState.games.values,
-            fantasyState.matchup,
-            fantasyState.matches,
-            fantasyState.teams,
-            fantasyState.activeTeamKey,
-        )
-    }
+    val cards = rememberGameCards(fantasyState)
     val quickTune = remember(cards) {
         cards.filter { it.matches.isNotEmpty() && it.game.status != GameStatus.Final }
             .sortedWith(compareByDescending<FantasyGuideCard> { it.game.redZone }.thenByDescending { it.game.isOn })
             .take(12)
     }
     val cardsByGame = remember(cards) { cards.associateBy { it.game.id } }
-    val stakesByGame = remember(cards) {
-        GuideStakes.byGame(cards).filterValues { it.matters && it.game.status != GameStatus.Final }
-    }
-    fun stakesOf(source: SourceConfig, channel: LiveChannel): GameStakes? =
-        fantasyState.matches
-            .filter { FantasyGuide.sourceMatches(it.sourceId, source.kind, source.id) && channel.matchesBridge(it) }
-            .mapNotNull { stakesByGame[it.gameId] }
-            .maxByOrNull { it.yours * 3 + it.theirs + if (it.game.redZone) 4 else 0 }
+    val stakes = rememberChannelStakes(cards, fantasyState)
 
-    val railCategoryKeys = buildList {
-        if (recent.rows.isNotEmpty()) add(RAIL_RECENT)
-        if (quickTune.isNotEmpty()) add(RAIL_NFL)
-        allCategories.forEach { add(it.key) }
+    val showsRecent = recent.rows.isNotEmpty()
+    val showsNfl = quickTune.isNotEmpty()
+    val railCategoryKeys = remember(showsRecent, showsNfl, allCategories) {
+        buildSet {
+            if (showsRecent) add(RAIL_RECENT)
+            if (showsNfl) add(RAIL_NFL)
+            allCategories.forEach { add(it.key) }
+        }
     }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val shownCategory = selected?.takeIf { it in railCategoryKeys } ?: railCategoryKeys.firstOrNull()
@@ -236,21 +221,19 @@ internal fun LiveTvHub(
     val guideCategory = channelsCategory ?: allCategories.firstOrNull()
     val load = channelsCategory?.let { rememberCategoryChannels(model, it.source, it.content, attempt) }
 
-    val keys = buildSet {
-        addAll(tabKeys)
-        railCategoryKeys.forEach { add(railKey(it)) }
-        for (source in model.sources) {
-            if (!folders[source.id].isNullOrEmpty()) add(editRailKey(source))
-            if (problems.containsKey(source.id)) add(retryRailKey(source))
-        }
-        when (shownCategory) {
-            RAIL_RECENT -> recent.rows.forEach { add(rowKey(RAIL_RECENT, it.key)) }
-            RAIL_NFL -> quickTune.forEach { add(rowKey(RAIL_NFL, it.game.id)) }
-            else -> load?.list?.forEach { add(rowKey(shownCategory.orEmpty(), it.id)) }
-        }
-    }
     val settled = recent.settled && model.sources.all { folders.containsKey(it.id) || problems.containsKey(it.id) }
-    FocusFallback(focus, keys, railCategoryKeys.firstOrNull()?.let(::railKey) ?: fallbackKey, settled)
+    FocusFallback(focus, railCategoryKeys.firstOrNull()?.let(::railKey) ?: fallbackKey, settled) { key ->
+        key in tabKeys ||
+            railCategoryKeys.any { railKey(it) == key } ||
+            model.sources.any {
+                key == editRailKey(it) && !folders[it.id].isNullOrEmpty() || key == retryRailKey(it) && problems.containsKey(it.id)
+            } ||
+            when (shownCategory) {
+                RAIL_RECENT -> recent.rows.any { rowKey(RAIL_RECENT, it.key) == key }
+                RAIL_NFL -> quickTune.any { rowKey(RAIL_NFL, it.game.id) == key }
+                else -> load?.list?.any { rowKey(shownCategory.orEmpty(), it.id) == key } == true
+            }
+    }
 
     Row(
         Modifier
@@ -418,7 +401,7 @@ internal fun LiveTvHub(
                                     model,
                                     clock,
                                     focus,
-                                    stakesOf = { stakesOf(channelsCategory.source, it) },
+                                    stakes,
                                     onFocused = {
                                         // Stay here when Recent or Favorites appears above, as after a first channel.
                                         selected = channelsCategory.key
@@ -449,14 +432,14 @@ internal fun LiveTvHub(
                 Spacer(Modifier.width(GAP))
                 // Preview, and now and next.
                 val pinned = background.tuned
-                val stakes = pinned?.let { stakesOf(it.source, it.channel) }
+                val pinnedStakes = remember(pinned, stakes) { pinned?.let { stakes.on(it.source, it.channel) } }
                 PreviewPanel(
                     pinned?.takeIf { shownCategory != RAIL_NFL },
                     background,
                     model,
                     clock,
-                    stakes = stakes,
-                    card = stakes?.let { cardsByGame[it.game.id] },
+                    stakes = pinnedStakes,
+                    card = pinnedStakes?.let { cardsByGame[it.game.id] },
                     nfl = if (shownCategory == RAIL_NFL) quickTune.firstOrNull() else null,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -591,6 +574,7 @@ private fun RailItem(
         modifier = modifier.fillMaxWidth(),
         shape = CircleShape,
         color = if (selected) Palette.selected else Color.Transparent,
+        clips = false,
         onFocused = onFocused,
         onLongClick = onLongClick,
     ) {
@@ -637,7 +621,7 @@ private fun ChannelColumn(
     model: AppModel,
     clock: State<Instant>,
     focus: FocusMemory,
-    stakesOf: (LiveChannel) -> GameStakes?,
+    stakes: ChannelStakes,
     onFocused: (LiveChannel) -> Unit,
     onPick: (LiveChannel) -> Unit,
     onPlay: (Int) -> Unit,
@@ -663,7 +647,7 @@ private fun ChannelColumn(
                 category.source,
                 model,
                 clock,
-                stakes = stakesOf(channel),
+                stakes = remember(stakes, category, channel) { stakes.on(category.source, channel) },
                 onFocused = { onFocused(channel) },
                 onClick = { onPick(channel) },
                 onLongClick = { onMenu(channel) },
@@ -703,6 +687,7 @@ private fun HubChannelRow(
         color = Color.Transparent,
         focusedColor = Color.Transparent,
         ring = false,
+        clips = false,
         onFocused = onFocused,
         onLongClick = onLongClick,
         onDoubleClick = onDoubleClick,
