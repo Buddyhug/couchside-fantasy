@@ -30,14 +30,11 @@ data class CustomPage(
     /** The tab name the app gives this page's place in the bar. */
     val tabName: String get() = HomePages.pageTab(slot)
 
+    // The ready-made Colombia page saved before its word list grew gets the new words too.
+    private val finder by lazy { NameWords(if (HomePages.isColombiaList(words)) words + HomePages.COLOMBIA_WORDS else words) }
+
     /** True when [category] (a category or folder name) belongs on this page. */
-    fun matches(category: String): Boolean {
-        val name = HomePages.normalize(category)
-        val tokens = name.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
-        // The ready-made Colombia page saved before its word list grew gets the new words too.
-        val all = if (HomePages.isColombiaList(words)) (words + HomePages.COLOMBIA_WORDS).distinct() else words
-        return all.any { HomePages.hit(name, tokens, it) }
-    }
+    fun matches(category: String): Boolean = finder.areIn(NameWords.plain(category))
 
     /** Rows of titles and channels picked by name, for the ready-made Colombia page. Other pages have none. */
     val topics: List<PageTopic> get() = if (HomePages.isColombiaList(words)) HomePages.COLOMBIA_TOPICS else emptyList()
@@ -48,15 +45,12 @@ data class CustomPage(
  * channels whose name holds any of [channelWords].
  */
 data class PageTopic(val title: String, val titleWords: List<String>, val channelWords: List<String> = emptyList()) {
-    fun matchesTitle(name: String): Boolean = anyHit(name, titleWords)
+    val inTitles = NameWords(titleWords)
+    val inChannels = NameWords(channelWords)
 
-    fun matchesChannel(name: String): Boolean = anyHit(name, channelWords)
+    fun matchesTitle(name: String): Boolean = inTitles.areIn(NameWords.plain(name))
 
-    private fun anyHit(text: String, words: List<String>): Boolean {
-        val name = HomePages.normalize(text)
-        val tokens = name.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
-        return words.any { HomePages.hit(name, tokens, it) }
-    }
+    fun matchesChannel(name: String): Boolean = inChannels.areIn(NameWords.plain(name))
 }
 
 /** What the top bar can hold, and the words that find a page's categories. */
@@ -74,12 +68,6 @@ object HomePages {
         "espanol", "telenovela", "novela", "vallenato", "salsa", "reggaeton", "caracol", "rcn",
         "mexic", "telemundo", "univision", "cine", "peliculas", "tv colombia", "spain", "lat",
     )
-
-    /** True when [raw] is in the normalized [name]. A short word ("cine", "rcn") must be a whole word, so "cine" doesn't find "cinema". */
-    fun hit(name: String, tokens: List<String>, raw: String): Boolean {
-        val word = normalize(raw).trim()
-        return word.isNotEmpty() && if (word.length <= 4) word in tokens else name.contains(word)
-    }
 
     /** The Colombia page's rows: what the household watches, found by name across every category. */
     val COLOMBIA_TOPICS = listOf(
@@ -104,10 +92,6 @@ object HomePages {
 
     /** True for a word list that starts as the ready-made Colombia one does. */
     fun isColombiaList(words: List<String>): Boolean = words.take(3) == COLOMBIA_WORDS.take(3)
-
-    /** Lower case, no accents, so "Español" finds "espanol". */
-    fun normalize(text: String): String =
-        java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
     /** Words typed with commas, as a list. */
     fun parseWords(text: String): List<String> =

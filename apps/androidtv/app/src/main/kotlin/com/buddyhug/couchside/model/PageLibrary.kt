@@ -1,0 +1,194 @@
+package com.buddyhug.couchside.model
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.channels.ChannelFilter
+import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.profile.CustomPage
+import com.buddyhug.couchside.core.profile.NameWords
+import com.buddyhug.couchside.core.xtream.XtreamCategory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
+
+/** A page's row of titles and live channels out of everything a source has. */
+internal data class PageRow(
+    val key: String,
+    val title: String,
+    val posters: List<PosterItem>,
+    val channels: List<LiveChannel> = emptyList(),
+)
+
+/** A page's live folder: its first channels, and how many it has. */
+internal data class PageFolder(val folder: SourceFolder, val channels: List<LiveChannel>, val size: Int)
+
+/** A page's movie or show category: its first titles, and how many it has. */
+internal data class PageShelf(val kind: VodKind, val category: XtreamCategory, val posters: List<PosterItem>, val size: Int) {
+    val key: String get() = "${kind.name}:${category.id}"
+}
+
+/**
+ * What's on a page of the viewer's own, a part at a time, in the order it shows them. A part is null
+ * until it's loaded, and changes when its source has something newer.
+ */
+@Stable
+internal class PageContent {
+    /** The titles that turn in the hero. */
+    var hero: List<PosterItem>? by mutableStateOf(null)
+
+    /** The top ten movies, and shows. */
+    var hot: List<PageRow>? by mutableStateOf(null)
+
+    /** The rows picked by name. */
+    var topics: List<PageRow>? by mutableStateOf(null)
+
+    /** The first live folders, with channels. */
+    var folders: List<PageFolder>? by mutableStateOf(null)
+
+    /** The other live folders. */
+    var moreFolders: List<SourceFolder>? by mutableStateOf(null)
+    var shelves: List<PageShelf>? by mutableStateOf(null)
+
+    /** Whether everything that can be here is. */
+    var settled: Boolean by mutableStateOf(false)
+
+    /** Whether the source couldn't be asked for any of it. */
+    var failed: Boolean by mutableStateOf(false)
+
+    /** The lists that [topics] were picked from. */
+    var pickedFrom: List<WeakReference<Any>> = emptyList()
+}
+
+/**
+ * What the viewers' own pages show, out of the first Xtream source: the live folders and the categories
+ * whose names have any of a page's words, the top tens, and for Colombia rows of titles and channels
+ * picked by name out of everything there is. A page is kept, so the next visit starts with all of it.
+ */
+internal class PageLibrary(private val model: AppModel) {
+    private data class Key(val sourceId: String, val page: CustomPage, val filter: ChannelFilter)
+
+    private val pages = object : LinkedHashMap<Key, PageContent>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, PageContent>): Boolean = size > KEPT
+    }
+
+    /** What's here of [page]. [load] fills it. */
+    fun content(source: SourceConfig, page: CustomPage): PageContent {
+        val key = Key(source.id, page, model.channelFilter)
+        return pages[key]?.takeIf { !it.failed } ?: PageContent().also { pages[key] = it }
+    }
+
+    fun forget(sourceId: String) {
+        pages.keys.removeAll { it.sourceId == sourceId }
+    }
+
+    fun clear() = pages.clear()
+
+    /**
+     * Fills [content], or brings it up to date. What the page opens on comes side by side, and after it
+     * the rows picked by name, which take the source's whole library.
+     */
+    suspend fun load(source: SourceConfig, page: CustomPage, content: PageContent) {
+        coroutineScope {
+            val folders = async { loadFolders(source, page, content) }
+            val shelves = async { loadShelves(source, page, content) }
+            loadTopTens(source, content)
+            val foldersCame = folders.await()
+            content.failed = !shelves.await() && !foldersCame
+        }
+        // A page with no titles of its own opens on what's hot.
+        if (content.shelves.isNullOrEmpty()) firstOf(content.hot)?.let { content.hero = it }
+        loadTopics(source, page, content)
+        if (content.hero == null) content.hero = firstOf(content.topics).orEmpty()
+        content.settled = true
+    }
+
+    private fun firstOf(rows: List<PageRow>?): List<PosterItem>? =
+        rows.orEmpty().flatMap { it.posters.take(HERO / 2) }.take(HERO).ifEmpty { null }
+
+    private suspend fun loadTopTens(source: SourceConfig, content: PageContent) = coroutineScope {
+        val filter = model.channelFilter
+        content.hot = VodKind.entries
+            .map { kind -> async { PageRow("hot:${kind.name}", "What's hot · ${kind.label}", orNull { model.vod.topTen(kind, source, filter) }?.items.orEmpty()) } }
+            .awaitAll()
+            .filter { it.posters.isNotEmpty() }
+    }
+
+    /** False when the source's folders couldn't be had. */
+    private suspend fun loadFolders(source: SourceConfig, page: CustomPage, content: PageContent): Boolean = coroutineScope {
+        val all = orNull { model.folders(source) }
+        val found = withContext(Dispatchers.Default) { all.orEmpty().filter { page.matches(it.name) } }
+        val rows = found.take(FOLDER_ROWS)
+            .map { folder ->
+                async {
+                    val channels = orNull { model.channels(source, ChannelListContent.Folder(folder)) }?.channels(folder.id).orEmpty()
+                    PageFolder(folder, channels.take(ROW), channels.size)
+                }
+            }
+            .awaitAll()
+            .filter { it.channels.isNotEmpty() }
+        content.folders = rows
+        content.moreFolders = found.filter { folder -> rows.none { it.folder.id == folder.id } }
+        all != null
+    }
+
+    /** False when the source's categories couldn't be had. */
+    private suspend fun loadShelves(source: SourceConfig, page: CustomPage, content: PageContent): Boolean = coroutineScope {
+        val all = VodKind.entries.map { kind -> async { orNull { model.vod.categories(kind, source) } } }.awaitAll()
+        val found = withContext(Dispatchers.Default) {
+            VodKind.entries.zip(all) { kind, categories -> categories.orEmpty().filter { page.matches(it.name) }.map { kind to it } }.flatten()
+        }.take(SHELVES)
+        val lists = found.map { (kind, category) -> async { orNull { model.vod.posters(kind, source, category.id) }.orEmpty() } }
+        // The first ones are all the hero needs.
+        val hero = ArrayList<PosterItem>()
+        for (list in lists) if (hero.size < HERO) hero += list.await().take(HERO_EACH)
+        if (hero.isNotEmpty()) content.hero = hero.take(HERO)
+        content.shelves = found.zip(lists.awaitAll()) { (kind, category), posters -> PageShelf(kind, category, posters.take(ROW), posters.size) }
+            .filter { it.posters.isNotEmpty() }
+        all.any { it != null }
+    }
+
+    private suspend fun loadTopics(source: SourceConfig, page: CustomPage, content: PageContent) {
+        val topics = page.topics
+        if (topics.isEmpty()) {
+            content.topics = emptyList()
+            return
+        }
+        val (titles, channels) = coroutineScope {
+            val titles = VodKind.entries.map { kind -> async { orNull { model.vod.posters(kind, source, null) }.orEmpty() } }
+            val channels = async { if (topics.all { it.inChannels.isEmpty }) null else orNull { model.wholeList(source) } }
+            titles.awaitAll() to channels.await()
+        }
+        // It's tens of thousands of names to go through, for the same rows when the lists are the same.
+        val from = titles + listOfNotNull(channels)
+        if (content.topics != null && from.size == content.pickedFrom.size && from.indices.all { from[it] === content.pickedFrom[it].get() }) return
+        content.topics = withContext(Dispatchers.Default) {
+            val posters = NameWords.pick(titles.flatten(), topics.map { it.inTitles }, ROW) { it.title }
+            val live = NameWords.pick(channels?.all().orEmpty(), topics.map { it.inChannels }, ROW) { it.name }
+            topics.mapIndexed { i, topic -> PageRow("topic:${topic.title}", topic.title, posters[i], live[i]) }
+                .filter { it.posters.isNotEmpty() || it.channels.isNotEmpty() }
+        }
+        content.pickedFrom = from.map { WeakReference(it) }
+    }
+
+    private companion object {
+        /** The titles in a hero, and how many of them come from one category. */
+        const val HERO = 10
+        const val HERO_EACH = 4
+
+        /** How many live folders are rows of channels, and how many categories are rows of posters. */
+        const val FOLDER_ROWS = 5
+        const val SHELVES = 8
+
+        /** The most in a row. */
+        const val ROW = 24
+
+        /** Pages kept, the ones opened last. */
+        const val KEPT = 6
+    }
+}
