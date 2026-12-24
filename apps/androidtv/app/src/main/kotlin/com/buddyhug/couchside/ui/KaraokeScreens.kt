@@ -128,6 +128,8 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
     // Asked for with a button, since the bridge has 100 YouTube searches a day.
     var videos by remember(query) { mutableStateOf<List<KaraokeVideo>?>(null) }
     var searching by remember(query) { mutableStateOf(false) }
+    // What [videos] are: official music videos, or karaoke ones, which come first.
+    var official by remember(query) { mutableStateOf(false) }
 
     LaunchedEffect(query, attempt) {
         try {
@@ -139,13 +141,14 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
     }
     LaunchedEffect(Unit) { first.requestFocus() }
 
-    fun findVideos() {
+    fun findVideos(musicVideos: Boolean = false) {
         if (searching) return
         searching = true
         note = null
         scope.launch {
             try {
-                videos = fantasy.karaokeVideos(query)
+                videos = if (musicVideos) fantasy.officialVideos(query) else fantasy.karaokeVideos(query)
+                official = musicVideos
             } catch (e: BridgeHttpException) {
                 note = e.message
             }
@@ -174,7 +177,7 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionButton(
-                if (query.isBlank()) "Search your songs" else "Search: $query",
+                if (query.isBlank()) "Search your songs" else "Search: ${if (query.length > 18) query.take(17).trimEnd() + "…" else query}",
                 onClick = {
                     navigator.push(Screen.EnterText(TextEntry("Find a song", query, hint = "Song or singer") { query = it.trim() }))
                 },
@@ -182,6 +185,7 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
                 modifier = Modifier.focusRequester(first),
             )
             if (query.isNotBlank() && list?.youtube == true) ActionButton(if (searching) "Searching YouTube…" else "Find on YouTube", onClick = { findVideos() })
+            if (query.isNotBlank() && list?.youtube == true) ActionButton("Official video + lyrics", onClick = { findVideos(musicVideos = true) })
             if (query.isNotBlank()) ActionButton("Show all", onClick = { query = "" })
             if (query.isBlank()) {
                 if (list != null) ActionButton("Search YouTube", onClick = {
@@ -239,7 +243,11 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
             videos?.let { found ->
                 item(key = "youtube") {
                     Text(
-                        if (found.isEmpty()) "No karaoke video found on YouTube. Try the singer's name too." else "Karaoke videos on YouTube · youtube.com/t/terms",
+                        when {
+                            found.isEmpty() -> "No ${if (official) "music" else "karaoke"} video found on YouTube. Try the singer's name too."
+                            official -> "Official videos, original singer included, with the words underneath when they're found · youtube.com/t/terms"
+                            else -> "Karaoke videos on YouTube · youtube.com/t/terms"
+                        },
                         color = Palette.mute, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp),
                     )
                 }
@@ -783,7 +791,7 @@ private fun SongClock(position: LongState, modifier: Modifier) {
 
 /** The line being sung, filling in as it goes, with the next one under it and ([before]) the one before faded above. */
 @Composable
-private fun TimedLines(lyrics: KaraokeLyrics, position: LongState, before: Boolean) {
+internal fun TimedLines(lyrics: KaraokeLyrics, position: LongState, before: Boolean) {
     // Built again when the line changes, not for every step of the song.
     val at by remember(lyrics) { derivedStateOf { lyrics.lineAt(position.longValue) } }
     val previous = lyrics.lines.getOrNull(at - 1)

@@ -34,6 +34,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
+import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.PartyScorer
 import com.buddyhug.couchside.core.karaoke.SingScorer
 import com.buddyhug.couchside.core.karaoke.YouTubePage
@@ -76,7 +78,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * A karaoke video from YouTube, in YouTube's own player with its own ads. YouTube allows nothing over the
  * player and no sound without the picture, so the singer and the score sit beside it, and leaving the app
- * pauses it. Down hands the remote to the player's own buttons (to skip an ad); Back takes it back.
+ * pauses it. An official music video, which has no words of its own, gets timed ones under it. Down hands the remote to the player's own buttons (to skip an ad); Back takes it back.
  */
 @Composable
 internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fantasy: FantasyModel, onClose: () -> Unit) {
@@ -111,6 +113,26 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         onDispose { web?.destroy() }
     }
 
+    // The words under a music video. A karaoke video has them in its picture, and takes the room instead.
+    var words by remember { mutableStateOf<KaraokeLyrics?>(null) }
+    var noWords by remember { mutableStateOf(false) }
+    // Where the song is as it's heard. Read only by the words.
+    val position = remember { mutableLongStateOf(0L) }
+    var shift by remember { mutableIntStateOf(model.karaokeWordShift(screen.videoId)) }
+    LaunchedEffect(screen.videoId) {
+        if (!YouTubePage.isVideoId(screen.videoId)) return@LaunchedEffect
+        val found = try {
+            fantasy.karaokeVideoLyrics(screen.videoId)
+        } catch (_: BridgeHttpException) {
+            KaraokeLyrics()
+        }
+        if (found.synced && found.lines.isNotEmpty()) words = found else noWords = !found.onVideo
+    }
+    fun shiftWords(ms: Int) {
+        shift = (shift + ms).coerceIn(-MAX_SHIFT_MS, MAX_SHIFT_MS)
+        model.setKaraokeWordShift(screen.videoId, shift)
+    }
+
     var onScreen by remember { mutableStateOf(false) }
     LifecycleStartEffect(web) {
         onScreen = true
@@ -129,7 +151,12 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
 
     LaunchedEffect(web) {
         while (web != null && !crashed) {
-            web.evaluateJavascript("window.couchsideStatus ? couchsideStatus() : null") { answer -> YouTubeStatus.decode(answer)?.let { status.value = it } }
+            web.evaluateJavascript("window.couchsideStatus ? couchsideStatus() : null") { answer -> 
+                YouTubeStatus.decode(answer)?.let {
+                    status.value = it
+                    position.longValue = it.positionMs - model.karaokeDelayMs - shift
+                }
+            }
             delay(100)
         }
     }
@@ -244,6 +271,11 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
                             if (up && problem == null && !ended) inPlayer = true
                             true
                         }
+                        Key.DirectionLeft, Key.DirectionRight -> {
+                            if (words == null) return@onKeyEvent false
+                            if (!up && !showResults) shiftWords(if (event.key == Key.DirectionLeft) -SHIFT_STEP_MS else SHIFT_STEP_MS)
+                            true
+                        }
                         Key.MediaPlay -> {
                             if (up) run("play()")
                             true
@@ -256,15 +288,16 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
                     }
                 }
                 .focusable()
-                .padding(horizontal = 48.dp),
+                .padding(start = 48.dp, end = 48.dp, top = if (words != null) 24.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (words != null) Alignment.Top else Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(640.dp, 360.dp).background(Color.Black), contentAlignment = Alignment.Center) {
+            val high = if (words != null) 306.dp else 360.dp
+            Box(Modifier.size(high * 16 / 9, high).background(Color.Black), contentAlignment = Alignment.Center) {
                 if (web != null && problem == null) AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().focusRequester(playerFocus))
                 problem?.let { Text(it, fontSize = 17.sp, color = Palette.mute, modifier = Modifier.padding(40.dp)) }
             }
-            Column(Modifier.weight(1f).height(360.dp)) {
+            Column(Modifier.weight(1f).height(high)) {
                 Text(singers.joinToString(" and "), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(screen.title, fontSize = 14.sp, lineHeight = 18.sp, color = Palette.mute, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(listOf("YouTube", screen.channel).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -292,6 +325,8 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
                 }
                 Spacer(Modifier.weight(1f))
                 if (problem == null) VideoClock(status)
+                if (noWords && !showResults) Text("No timed words found for this video.", fontSize = 12.sp, lineHeight = 16.sp, color = Palette.gold)
+                if (words != null && !showResults && !inPlayer) Text(shiftLine(shift), fontSize = 12.sp, lineHeight = 16.sp, color = Palette.mute)
                 Text(
                     when {
                         showResults -> "OK for the next singer"
@@ -307,10 +342,27 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
             }
         }
         // Under the video, never over it, which YouTube doesn't allow.
+        words?.takeIf { problem == null && !showResults }?.let {
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(top = 346.dp, start = 48.dp, end = 48.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { TimedLines(it, position, before = false) }
+        }
         if (mixer.open && !showResults) {
             MixerStrip(mixer, model.karaokeDelayMs, voiceTrouble(mixer.mix, context, micAllowed, voiceFailed), Modifier.align(Alignment.BottomCenter).padding(start = 96.dp, end = 96.dp, bottom = 10.dp).fillMaxWidth())
         }
     }
+}
+
+/** One press of Left or Right on a music video's words. */
+private const val SHIFT_STEP_MS = 500
+
+/** The longest a music video's opening scene can put its song off. */
+private const val MAX_SHIFT_MS = 180_000
+
+private fun shiftLine(ms: Int): String = when {
+    ms == 0 -> "Words early or late? Left or Right moves them."
+    else -> "Words ${"%.1f".format(kotlin.math.abs(ms) / 1000f)} s ${if (ms > 0) "later" else "sooner"} · Left or Right to move them"
 }
 
 /** How it went: the singer's rating, or who won a duet. */

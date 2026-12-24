@@ -103,8 +103,9 @@ export class LrclibLyrics {
     private readonly base = 'https://lrclib.net',
   ) {}
 
-  async find(title: string, artist: string, durationMs?: number): Promise<Lyrics | null> {
-    const key = `${title.toLowerCase()}|${artist.toLowerCase()}|${durationMs ? Math.round(durationMs / 2000) : ''}`;
+  /** [within]: how far a version's length may be from [durationMs]. */
+  async find(title: string, artist: string, durationMs?: number, within = 15_000): Promise<Lyrics | null> {
+    const key = `${title.toLowerCase()}|${artist.toLowerCase()}|${durationMs ? Math.round(durationMs / 2000) : ''}|${within}`;
     const hit = this.kept.get(key);
     if (hit && this.now() - hit.at < (hit.lyrics ? HIT_MS : MISS_MS)) return hit.lyrics;
     const url = new URL('/api/search', this.base);
@@ -117,7 +118,7 @@ export class LrclibLyrics {
     // Synced first; then the one whose length is closest to the file's, when we know it.
     const off = (c: (typeof candidates)[number]) => (durationMs ? Math.abs(c.duration * 1000 - durationMs) : 0);
     candidates.sort((a, b) => Number(Boolean(b.syncedLyrics)) - Number(Boolean(a.syncedLyrics)) || off(a) - off(b));
-    const best = candidates.find((c) => !durationMs || off(c) < 15_000) ?? null;
+    const best = candidates.find((c) => !durationMs || off(c) < within) ?? null;
     const lyrics = best ? parseLrc(best.syncedLyrics ?? best.plainLyrics ?? '', 'lrclib') : null;
     if (this.kept.size >= MAX_ENTRIES) this.kept.delete(this.kept.keys().next().value!);
     this.kept.set(key, { at: this.now(), lyrics });

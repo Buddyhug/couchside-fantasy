@@ -82,6 +82,8 @@ data class KaraokeLyrics(
     val source: String? = null,
     val synced: Boolean = false,
     val lines: List<KaraokeLyricLine> = emptyList(),
+    /** A YouTube karaoke video: the words are in its picture. */
+    val onVideo: Boolean = false,
 ) {
     /** The line being sung at [ms]: the last one started, or -1 before the first. */
     fun lineAt(ms: Long): Int {

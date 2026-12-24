@@ -618,6 +618,13 @@ class AppModel(
         viewingPrefs?.karaokeMicDelayMs = karaokeMicDelayMs
     }
 
+    /** How much later than timed a YouTube video's words show, in ms, as last set beside it on this TV. */
+    fun karaokeWordShift(videoId: String): Int = viewingPrefs?.karaokeWordShift(videoId) ?: 0
+
+    fun setKaraokeWordShift(videoId: String, ms: Int) {
+        viewingPrefs?.setKaraokeWordShift(videoId, ms)
+    }
+
     /** How the mic sounds in the TV's speakers, for the profile watching now. */
     fun setKaraokeMix(mix: com.buddyhug.couchside.core.karaoke.VoiceMix, scored: Boolean) {
         keepProfiles(profiles.settingKaraokeMix(profiles.activeId, mix, scored))
