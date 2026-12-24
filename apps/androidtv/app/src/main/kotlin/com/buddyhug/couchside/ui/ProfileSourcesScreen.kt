@@ -53,6 +53,15 @@ internal fun ProfileSourcesScreen(profileId: String, model: AppModel, onClose: (
                 model.setSearchesHidden(profileId, !profile.searchesHidden)
                 note = if (profile.searchesHidden) "Search keeps to the sources that are on." else "Search looks in every source for ${profile.name}."
             }
+            SettingsRow(
+                "AI Search",
+                "Ask for something like “a funny heist movie in Spanish”. Each new ask is billed to the key on your bridge",
+                if (profile.asksAi) "On" else "Off",
+                modifier = Modifier.remembersFocus(focus, "ai"),
+            ) {
+                model.setAsksAi(profileId, !profile.asksAi)
+                note = if (profile.asksAi) "Search only finds names for ${profile.name}." else "Search can ask AI for ${profile.name}."
+            }
         }
     }
 }

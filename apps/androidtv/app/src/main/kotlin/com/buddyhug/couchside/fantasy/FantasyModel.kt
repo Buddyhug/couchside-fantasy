@@ -10,6 +10,7 @@ import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsDrives
 import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.TeamGames
+import com.buddyhug.couchside.core.vod.AskedTitles
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
@@ -54,6 +55,7 @@ import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.data.BridgeStore
+import com.buddyhug.couchside.model.AskAnswer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -564,6 +566,35 @@ class FantasyModel(
                 }
             } catch (_: Exception) {
                 null
+            }
+        }
+    }
+
+    /** For an AI's answer, which takes longer than the bridge's own: up to a minute and a half, with its second try. */
+    private val askClient: OkHttpClient by lazy {
+        http.newBuilder().readTimeout(95, TimeUnit.SECONDS).callTimeout(100, TimeUnit.SECONDS).build()
+    }
+
+    /** The movies and shows an AI suggests for [text], a request in plain words, through the bridge. [AskAnswer.problem] says why there are none. */
+    suspend fun askTitles(text: String): AskAnswer {
+        val base = bridge ?: return AskAnswer(null, "AI search needs the bridge. Set it up in Settings.")
+        val token = settings.deviceToken ?: return AskAnswer(null, "Pair this TV with the bridge to use AI search.")
+        val body = buildJsonObject { put("text", text.take(300)) }.toString()
+        return withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(BridgeHttp.endpoint(base, "vod/ask")).header("Authorization", "Bearer $token").post(body.toRequestBody(JSON)).build()
+                askClient.newCall(req).execute().use { res ->
+                    val answer = res.body.string()
+                    when {
+                        res.isSuccessful -> AskedTitles.decode(answer)?.let { AskAnswer(it, null) } ?: AskAnswer(null, "The bridge sent an answer this app can't read.")
+                        res.code == 404 && "no_ai_key" in answer -> AskAnswer(null, "AI search needs a Claude API key: add ANTHROPIC_API_KEY to the bridge's .env and restart it.")
+                        res.code == 404 -> AskAnswer(null, "The bridge doesn't have AI search yet. Update and restart it on your PC.")
+                        res.code == 401 -> AskAnswer(null, "Pair this TV with the bridge again to use AI search.")
+                        else -> AskAnswer(null, BridgeHttp.failure(res.code, answer).message ?: "The bridge answered with an error (${res.code}).")
+                    }
+                }
+            } catch (_: Exception) {
+                AskAnswer(null, "Can't reach the bridge. Is it running on your PC?")
             }
         }
     }

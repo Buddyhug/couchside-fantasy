@@ -65,6 +65,7 @@ import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.fantasy.TeamGamesAnswer
+import com.buddyhug.couchside.core.vod.AskedTitles
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
@@ -458,6 +459,38 @@ class AppModel(
     private class KeptPicks(val titles: SpanishTitles, val library: WeakReference<List<PosterItem>>, val picks: List<PosterItem>)
 
     private val picksKept = HashMap<Triple<String, VodKind, Int>, KeptPicks>()
+
+    /** Turns AI search on or off for the profile [profileId]. */
+    fun setAsksAi(profileId: String, on: Boolean) {
+        keepProfiles(profiles.settingAsksAi(profileId, on))
+    }
+
+    /** Where the titles that fit a request in plain words come from (the bridge); set by the app once it has one. */
+    var askSource: (suspend (text: String) -> AskAnswer)? = null
+
+    /**
+     * The movies and shows that fit [text], a request in plain words, among those of the sources that searches
+     * look in: the bridge's AI names titles, and they're found by name in each whole library. A new request is
+     * billed to the bridge's owner, so this is only for one the viewer made.
+     */
+    suspend fun ask(text: String): AskFound {
+        val answer = askSource?.invoke(text) ?: AskAnswer(null, "AI search needs the bridge. Set it up in Settings.")
+        val asked = answer.titles ?: return AskFound(text, problem = answer.problem)
+        val from = searchSources.filter { it.kind == SourceKind.XTREAM }
+        val missing = ArrayList<String>()
+        val library = VodKind.entries.associateWith { kind ->
+            from.flatMap { source -> orNull { vod.posters(kind, source, null) } ?: emptyList<PosterItem>().also { missing += source.label } }
+        }
+        val items = withContext(Dispatchers.Default) {
+            asked.pick(library[VodKind.MOVIES].orEmpty(), library[VodKind.SHOWS].orEmpty()) { it.name }
+        }
+        return AskFound(
+            text,
+            items,
+            asked.titles.map { it.title },
+            problem = missing.distinct().takeIf { it.isNotEmpty() }?.let { "Couldn't read all of ${it.joinToString(" and ")}'s movies and shows." },
+        )
+    }
 
     /** Where a team's games come from (the bridge); set by the app once it has one. */
     var teamGamesSource: (suspend (team: String, kind: String) -> TeamGamesAnswer)? = null
@@ -1436,3 +1469,9 @@ class StoreException(message: String, cause: Throwable) : Exception(message, cau
 
 /** How many Spanish-language titles per kind are looked for in each source, to see which source is the Spanish one. */
 private const val SPANISH_SCAN = 200
+
+/** The bridge's answer to a request in plain words: the titles it suggests, or why there are none. */
+class AskAnswer(val titles: AskedTitles?, val problem: String?)
+
+/** What asking for [text] found in the library: [items], of the titles [suggested]. [problem] says what went wrong. */
+class AskFound(val text: String, val items: List<PosterItem> = emptyList(), val suggested: List<String> = emptyList(), val problem: String? = null)

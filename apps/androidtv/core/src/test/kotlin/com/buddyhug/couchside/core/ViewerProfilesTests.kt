@@ -85,6 +85,13 @@ class ViewerProfilesTest {
     }
 
     @Test
+    fun `AI search is each profile's own choice, and on at first`() {
+        val book = ViewerProfiles.starting("A").adding("B").settingAsksAi("p2", false)
+        assertTrue(book.find("main")!!.asksAi)
+        assertFalse(ViewerProfiles.fromJson(book.toJson())!!.find("p2")!!.asksAi)
+    }
+
+    @Test
     fun `a removed source is forgotten in every profile`() {
         val saved = listOf("us", "es")
         val book = ViewerProfiles.starting("A").adding("B")

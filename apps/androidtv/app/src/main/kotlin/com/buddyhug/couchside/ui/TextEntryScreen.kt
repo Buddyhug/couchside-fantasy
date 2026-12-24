@@ -25,6 +25,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -74,6 +75,7 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val field = remember { FocusRequester() }
+    val doneButton = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     // Follows focus itself: the field can take focus as the screen appears, before an interaction source hears of it.
     var focused by remember { mutableStateOf(false) }
@@ -113,7 +115,8 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
             inner()
         }
     }
-    val fieldModifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { focused = it.isFocused }
+    // Down goes to Done: by itself it goes to the button under the cursor, which is Cancel once there's more typed.
+    val fieldModifier = Modifier.fillMaxWidth().focusProperties { down = doneButton }.focusRequester(field).onFocusChanged { focused = it.isFocused }
     val textStyle = TextStyle(color = Palette.text, fontSize = 20.sp, fontFamily = Quicksand)
     val cursor = SolidColor(Palette.accent)
 
@@ -158,7 +161,7 @@ fun TextEntryScreen(entry: TextEntry, onClose: () -> Unit) {
         entry.hint?.let { Footnote(it) }
         problem?.let { ProblemText(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActionButton("Done", onClick = done, primary = true)
+            ActionButton("Done", onClick = done, modifier = Modifier.focusRequester(doneButton), primary = true)
             if (entry.kind == TextKind.PASSWORD) {
                 ActionButton(if (shown) "Hide password" else "Show password", onClick = { shown = !shown })
             }
