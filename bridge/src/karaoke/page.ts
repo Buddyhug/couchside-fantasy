@@ -58,9 +58,10 @@ li:last-child{border-bottom:0}
 <div class="sub">Add a song</div>
 <label for="title">Song</label>
 <input id="title" maxlength="120" autocomplete="off" required>
+<ol id="results" aria-label="Songs on the list"></ol>
 <label for="artist">Artist (if you know it)</label>
 <input id="artist" maxlength="120" autocomplete="off">
-<button class="primary" type="submit">Add to the queue</button>
+<button class="primary" type="submit">Add as typed</button>
 <div class="err" id="addErr" role="alert"></div>
 </form>
 <div class="card"><div class="sub">Singing now</div><ol id="now"></ol><div class="sub" style="margin-top:10px">Up next</div><ol id="queue"></ol></div>
@@ -114,6 +115,25 @@ function fail(err){
   if(err.status===401||err.status===404){localStorage.removeItem(key(code));token=null;startJoin(err.status===404?err.message:'');return;}
   $('addErr').textContent=err.message;
 }
+var searchTimer=null;
+function results(list){
+  var ol=$('results');ol.textContent='';
+  list.forEach(function(song){
+    var li=document.createElement('li');
+    var g=document.createElement('span');g.className='grow';
+    var t=document.createElement('span');t.className='t';t.textContent=song.title;
+    var s=document.createElement('span');s.className='sub';s.textContent=(song.artist?song.artist+' · ':'')+(song.notes?'Sing mode':song.lyrics?'Lyrics':'Your songs');
+    g.appendChild(t);g.appendChild(s);li.appendChild(g);
+    var b=document.createElement('button');b.className='small';b.type='button';b.textContent='Add';
+    b.addEventListener('click',function(){$('addErr').textContent='';
+      api('POST','/sing/queue',{code:code,title:song.title,artist:song.artist,source:'library',ref:song.id}).then(function(d){$('title').value='';$('artist').value='';results([]);render(d);}).catch(fail)});
+    li.appendChild(b);ol.appendChild(li);
+  });
+}
+$('title').addEventListener('input',function(){clearTimeout(searchTimer);var q=$('title').value.trim();
+  if(q.length<2){results([]);return;}
+  searchTimer=setTimeout(function(){api('GET','/sing/songs?code='+code+'&q='+encodeURIComponent(q)).then(function(j){results(j.songs.slice(0,8))}).catch(function(){})},250);
+});
 function poll(){api('GET','/sing/room?code='+code).then(render).catch(fail);}
 function startRoom(){show('room');poll();clearInterval(timer);timer=setInterval(poll,4000);}
 function startJoin(msg){clearInterval(timer);show('join');$('code').value=code;$('joinErr').textContent=msg||'';(code?$('name'):$('code')).focus();}
@@ -124,7 +144,7 @@ $('joinForm').addEventListener('submit',function(ev){ev.preventDefault();
   }).catch(function(e){$('joinErr').textContent=e.message});
 });
 $('addForm').addEventListener('submit',function(ev){ev.preventDefault();$('addErr').textContent='';
-  api('POST','/sing/queue',{code:code,title:$('title').value,artist:$('artist').value}).then(function(d){$('title').value='';$('artist').value='';render(d);}).catch(fail);
+  api('POST','/sing/queue',{code:code,title:$('title').value,artist:$('artist').value}).then(function(d){$('title').value='';$('artist').value='';results([]);render(d);}).catch(fail);
 });
 if(code&&token)startRoom();else startJoin('');
 })();

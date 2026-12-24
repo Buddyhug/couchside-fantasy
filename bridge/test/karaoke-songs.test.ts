@@ -1,0 +1,157 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Fastify from 'fastify';
+import { afterEach, describe, expect, it } from 'vitest';
+import { namesFromFile, readUltraStarHeader, SongLibrary } from '../src/karaoke/library.js';
+import { LrclibLyrics, parseLrc } from '../src/karaoke/lyrics.js';
+import { registerKaraokeRoutes } from '../src/karaoke/routes.js';
+
+const dirs: string[] = [];
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+
+const ULTRA = '#TITLE:Neon Harbor\n#ARTIST:The Midnight Fleet\n#MP3:harbor.mp3\n#BPM:240\n#GAP:1000\n: 0 4 7 We\n: 4 4 9  left\nE\n';
+
+function songsFolder(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'couchside-songs-'));
+  dirs.push(dir);
+  writeFileSync(join(dir, 'Ivy Marlow - Slow Dance in the Kitchen.mp3'), Buffer.alloc(1000, 1));
+  writeFileSync(join(dir, 'Ivy Marlow - Slow Dance in the Kitchen.lrc'), '[00:01.00]First line\n[00:04.50]Second line\n');
+  mkdirSync(join(dir, 'Neon'));
+  writeFileSync(join(dir, 'Neon', 'harbor.mp3'), Buffer.from('0123456789'));
+  writeFileSync(join(dir, 'Neon', 'notes.txt'), ULTRA);
+  writeFileSync(join(dir, 'readme.txt'), 'not a song');
+  mkdirSync(join(dir, '.couchside-stems'));
+  writeFileSync(join(dir, '.couchside-stems', 'x.mp3'), 'x');
+  return dir;
+}
+
+describe('lyrics', () => {
+  it('reads LRC lines, repeated times, offsets and pauses', () => {
+    const lyrics = parseLrc('[ar:Someone]\n[offset:500]\n[00:10.00][00:40.00]Chorus line\n[00:05.5]Verse\n[00:12.00]\n[00:20.00]After the pause\n')!;
+    expect(lyrics.synced).toBe(true);
+    expect(lyrics.lines.map((l) => [l.startMs, l.text])).toEqual([
+      [5000, 'Verse'],
+      [9500, 'Chorus line'],
+      [19500, 'After the pause'],
+      [39500, 'Chorus line'],
+    ]);
+    expect(lyrics.lines[1]!.endMs).toBe(11500);
+  });
+
+  it('reads word times from enhanced LRC', () => {
+    const line = parseLrc('[00:01.00]<00:01.00>We <00:01.40>left <00:01.90>the lights')!.lines[0]!;
+    expect(line.text).toBe('We left the lights');
+    expect(line.words).toEqual([
+      { startMs: 1000, text: 'We' },
+      { startMs: 1400, text: 'left' },
+      { startMs: 1900, text: 'the lights' },
+    ]);
+  });
+
+  it('keeps untimed lyrics as unsynced lines', () => {
+    expect(parseLrc('one\ntwo')).toMatchObject({ synced: false, lines: [{ text: 'one' }, { text: 'two' }] });
+    expect(parseLrc('')).toBeNull();
+  });
+
+  it('asks LRCLIB by name, prefers synced lyrics of the right length, and keeps the answer', async () => {
+    let calls = 0;
+    const fake = (async (url: URL) => {
+      calls++;
+      expect(url.searchParams.get('track_name')).toBe('Paper Lanterns');
+      return new Response(JSON.stringify([
+        { trackName: 'Paper Lanterns', artistName: 'X', duration: 400, instrumental: false, syncedLyrics: '[00:01.00]Wrong length', plainLyrics: null },
+        { trackName: 'Paper Lanterns', artistName: 'X', duration: 200, instrumental: false, syncedLyrics: null, plainLyrics: 'plain only' },
+        { trackName: 'Paper Lanterns', artistName: 'X', duration: 201, instrumental: false, syncedLyrics: '[00:02.00]Right one', plainLyrics: 'x' },
+      ]));
+    }) as unknown as typeof fetch;
+    const lrclib = new LrclibLyrics(fake, () => 0);
+    const found = await lrclib.find('Paper Lanterns', 'X', 200_000);
+    expect(found?.lines[0]?.text).toBe('Right one');
+    await lrclib.find('Paper Lanterns', 'X', 200_000);
+    expect(calls).toBe(1);
+  });
+});
+
+describe('song library', () => {
+  it('names songs from UltraStar files and file names, pairs .lrc files, and skips its own stems', async () => {
+    const lib = new SongLibrary(songsFolder());
+    const songs = await lib.list();
+    expect(songs.map((s) => [s.title, s.artist, Boolean(s.lrcPath), Boolean(s.notesPath)])).toEqual([
+      ['Neon Harbor', 'The Midnight Fleet', false, true],
+      ['Slow Dance in the Kitchen', 'Ivy Marlow', true, false],
+    ]);
+    expect((await lib.search('kitchen')).map((s) => s.title)).toEqual(['Slow Dance in the Kitchen']);
+    expect(lib.file('../outside.mp3')).toBeNull();
+  });
+
+  it('says when the folder is missing', async () => {
+    const lib = new SongLibrary(join(tmpdir(), 'no-such-couchside-folder'));
+    expect(await lib.list()).toEqual([]);
+    expect(lib.problem).toMatch(/doesn't exist/);
+  });
+
+  it('reads names from file names and UltraStar headers', () => {
+    expect(namesFromFile('03 - Kid Polaris - Saturday Static.mp3')).toEqual({ artist: 'Kid Polaris', title: 'Saturday Static' });
+    expect(namesFromFile('Just a Title.m4a')).toEqual({ artist: '', title: 'Just a Title' });
+    expect(readUltraStarHeader(ULTRA)).toMatchObject({ title: 'Neon Harbor', audio: 'harbor.mp3' });
+    expect(readUltraStarHeader('#TITLE:No notes\n')).toBeNull();
+  });
+});
+
+describe('karaoke song routes', () => {
+  const setup = () => {
+    const app = Fastify();
+    const library = new SongLibrary(songsFolder());
+    const fake = (async () => new Response('[]')) as unknown as typeof fetch;
+    const rooms = registerKaraokeRoutes(app, {
+      authenticate: (req) => (req.headers.authorization === 'Bearer tv' ? 'tv-1' : null),
+      library,
+      lyrics: new LrclibLyrics(fake, () => 0),
+    });
+    return { app, rooms, tv: { authorization: 'Bearer tv' } };
+  };
+
+  it('lists, streams with ranges, and gives .lrc lyrics to the TV', async () => {
+    const { app, tv } = setup();
+    const list = (await app.inject({ method: 'GET', url: '/karaoke/songs?q=neon', headers: tv })).json();
+    expect(list.songs).toEqual([{ id: expect.any(String), title: 'Neon Harbor', artist: 'The Midnight Fleet', kind: 'audio', lyrics: false, notes: true }]);
+    const id = list.songs[0].id;
+    const part = await app.inject({ method: 'GET', url: `/karaoke/songs/${id}/media`, headers: { ...tv, range: 'bytes=2-5' } });
+    expect(part.statusCode).toBe(206);
+    expect(part.body).toBe('2345');
+    expect(part.headers['content-range']).toBe('bytes 2-5/10');
+    expect(part.headers['content-type']).toBe('audio/mpeg');
+    expect((await app.inject({ method: 'GET', url: `/karaoke/songs/${id}/media` })).statusCode).toBe(401);
+
+    const all = (await app.inject({ method: 'GET', url: '/karaoke/songs', headers: tv })).json();
+    const kitchen = all.songs.find((s: { title: string }) => s.title.includes('Kitchen'));
+    const lyrics = (await app.inject({ method: 'GET', url: `/karaoke/songs/${kitchen.id}/lyrics`, headers: tv })).json();
+    expect(lyrics).toMatchObject({ found: true, source: 'file', lines: [{ text: 'First line', startMs: 1000 }, { text: 'Second line' }] });
+    expect((await app.inject({ method: 'GET', url: `/karaoke/songs/${id}/lyrics`, headers: tv })).json()).toEqual({ found: false });
+  });
+
+  it('lets guests search and queue library songs by id, with the library names', async () => {
+    const { app, rooms, tv } = setup();
+    const code = rooms.forDevice('tv-1').code;
+    const g = (await app.inject({ method: 'POST', url: '/sing/join', payload: { code, name: 'Ana' } })).json();
+    const headers = { 'x-guest-token': g.token };
+    const found = (await app.inject({ method: 'GET', url: `/sing/songs?code=${code}&q=harbor`, headers })).json();
+    expect(found.songs[0]).not.toHaveProperty('path');
+    const added = await app.inject({ method: 'POST', url: '/sing/queue', headers, payload: { code, title: 'whatever', source: 'library', ref: found.songs[0].id } });
+    expect(added.json().room.queue[0]).toMatchObject({ title: 'Neon Harbor', source: 'library' });
+    const bad = await app.inject({ method: 'POST', url: '/sing/queue', headers, payload: { code, title: 'x', source: 'library', ref: 'nope' } });
+    expect(bad.statusCode).toBe(404);
+    const room = (await app.inject({ method: 'GET', url: '/karaoke/room', headers: tv })).json();
+    expect(room.queue[0].song.ref).toBe(found.songs[0].id);
+  });
+
+  it('lets the TV queue a song for someone by name', async () => {
+    const { app, tv } = setup();
+    const list = (await app.inject({ method: 'GET', url: '/karaoke/songs?q=kitchen', headers: tv })).json();
+    const room = (await app.inject({ method: 'POST', url: '/karaoke/room/queue', headers: tv, payload: { singerName: 'Sam', source: 'library', ref: list.songs[0].id, title: '' } })).json();
+    expect(room.queue[0]).toMatchObject({ singerName: 'Sam', song: { title: 'Slow Dance in the Kitchen' } });
+  });
+});

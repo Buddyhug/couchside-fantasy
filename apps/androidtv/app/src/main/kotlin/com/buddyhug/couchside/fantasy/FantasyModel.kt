@@ -12,7 +12,9 @@ import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.vod.VodExtras
+import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.KaraokeRoom
+import com.buddyhug.couchside.core.karaoke.KaraokeSongList
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
@@ -476,6 +478,37 @@ class FantasyModel(
             else -> ask.path
         }
         return call(path, ask.method) { KaraokeRoom.decode(it) ?: throw IllegalArgumentException("not a karaoke room") }
+    }
+
+    /** The songs folder on the bridge's PC, matching [query] (all of them when blank). */
+    suspend fun karaokeSongs(query: String = ""): KaraokeSongList =
+        call("karaoke/songs", query = "q" to query) { KaraokeSongList.decode(it) ?: throw IllegalArgumentException("not a song list") }
+
+    /** Reads the songs folder again now, for files just added. */
+    suspend fun karaokeRescan(): KaraokeSongList =
+        call("karaoke/songs/rescan", "POST") { KaraokeSongList.decode(it) ?: throw IllegalArgumentException("not a song list") }
+
+    /** Puts the songs-folder song [songId] in the queue for [singerName], from the TV. */
+    suspend fun karaokeAdd(singerName: String, songId: String): KaraokeRoom {
+        val body = buildJsonObject {
+            put("singerName", singerName)
+            put("source", "library")
+            put("ref", songId)
+        }.toString()
+        return call("karaoke/room/queue", "POST", body) { KaraokeRoom.decode(it) ?: throw IllegalArgumentException("not a karaoke room") }
+    }
+
+    /** The words of [songId]: its own .lrc, or LRCLIB's. [durationMs] helps LRCLIB pick the right version. */
+    suspend fun karaokeLyrics(songId: String, durationMs: Long?): KaraokeLyrics =
+        call("karaoke/songs/$songId/lyrics", query = durationMs?.takeIf { it > 0 }?.let { "durationMs" to it.toString() }) {
+            KaraokeLyrics.decode(it) ?: throw IllegalArgumentException("not lyrics")
+        }
+
+    /** Where the player streams [songId] from, and the header it needs. Null while the TV isn't paired. */
+    fun karaokeMedia(songId: String): Pair<String, Map<String, String>>? {
+        val base = bridge ?: return null
+        val token = settings.deviceToken ?: return null
+        return BridgeHttp.endpoint(base, "karaoke/songs/$songId/media").toString() to mapOf("Authorization" to "Bearer $token")
     }
 
     /** A team's games on now and next from the bridge, with channels when this TV is paired. Null when it gave none (an older bridge, no ESPN). */

@@ -1,0 +1,111 @@
+package com.buddyhug.couchside.core.karaoke
+
+import com.buddyhug.couchside.core.fantasy.BridgeProtocol
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+
+/** A song in the bridge's songs folder (docs/bridge-api.md, Karaoke songs). */
+@Serializable
+data class KaraokeLibrarySong(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    /** `audio` or `video`. */
+    val kind: String = "audio",
+    /** A `.lrc` file sits beside it. */
+    val lyrics: Boolean = false,
+    /** An UltraStar `.txt` with notes sits beside it. */
+    val notes: Boolean = false,
+) {
+    val line: String get() = if (artist.isBlank()) title else "$title · $artist"
+    val isVideo: Boolean get() = kind == "video"
+}
+
+/** The songs folder's answer: the songs found, the folder, and what's wrong with it when it can't be read. */
+@Serializable
+data class KaraokeSongList(
+    val songs: List<KaraokeLibrarySong> = emptyList(),
+    val folder: String? = null,
+    val problem: String? = null,
+) {
+    companion object {
+        fun decode(body: String): KaraokeSongList? = decodeOrNull(serializer(), body)
+    }
+}
+
+@Serializable
+data class KaraokeLyricWord(val startMs: Long, val text: String)
+
+@Serializable
+data class KaraokeLyricLine(
+    val startMs: Long,
+    val endMs: Long,
+    val text: String,
+    val words: List<KaraokeLyricWord>? = null,
+) {
+    /**
+     * How much of the line is sung at [ms], 0 to 1, as a share of its letters: word by word when the
+     * file timed each word, otherwise spread evenly over the line's time.
+     */
+    fun sungShare(ms: Long): Float {
+        if (ms <= startMs) return 0f
+        if (ms >= endMs) return 1f
+        val timed = words.orEmpty()
+        if (timed.isEmpty()) return (ms - startMs).toFloat() / (endMs - startMs).coerceAtLeast(1)
+        val total = timed.sumOf { it.text.length }.coerceAtLeast(1)
+        var done = 0
+        timed.forEachIndexed { i, word ->
+            val end = timed.getOrNull(i + 1)?.startMs ?: endMs
+            when {
+                ms >= end -> done += word.text.length
+                ms > word.startMs -> {
+                    val part = (ms - word.startMs).toFloat() / (end - word.startMs).coerceAtLeast(1)
+                    return (done + word.text.length * part) / total
+                }
+                else -> return done.toFloat() / total
+            }
+        }
+        return done.toFloat() / total
+    }
+}
+
+/** A song's words, from the `.lrc` beside it or LRCLIB. Unsynced lyrics have no times worth following. */
+@Serializable
+data class KaraokeLyrics(
+    val found: Boolean = false,
+    /** `file` or `lrclib`. */
+    val source: String? = null,
+    val synced: Boolean = false,
+    val lines: List<KaraokeLyricLine> = emptyList(),
+) {
+    /** The line being sung at [ms]: the last one started, or -1 before the first. */
+    fun lineAt(ms: Long): Int {
+        if (!synced) return -1
+        var lo = 0
+        var hi = lines.size - 1
+        var found = -1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (lines[mid].startMs <= ms) {
+                found = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        return found
+    }
+
+    companion object {
+        fun decode(body: String): KaraokeLyrics? = decodeOrNull(serializer(), body)
+    }
+}
+
+private fun <T> decodeOrNull(serializer: KSerializer<T>, body: String): T? = try {
+    BridgeProtocol.json.decodeFromString(serializer, body)
+} catch (_: SerializationException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
+}

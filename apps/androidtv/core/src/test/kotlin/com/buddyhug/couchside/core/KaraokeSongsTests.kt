@@ -1,0 +1,46 @@
+package com.buddyhug.couchside.core
+
+import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
+import com.buddyhug.couchside.core.karaoke.KaraokeSongList
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** The TV's side of docs/bridge-api.md's karaoke songs and lyrics. */
+class KaraokeSongsTests {
+    @Test
+    fun `reads the songs folder and its problem`() {
+        val list = KaraokeSongList.decode(
+            """{"songs":[{"id":"abc","title":"Neon Harbor","artist":"The Midnight Fleet","kind":"video","lyrics":true,"notes":false}],
+                "folder":"C:\\Users\\me\\Music\\Karaoke","problem":null}""",
+        )!!
+        assertEquals("Neon Harbor · The Midnight Fleet", list.songs.single().line)
+        assertTrue(list.songs.single().isVideo)
+        assertEquals("No such folder", KaraokeSongList.decode("""{"songs":[],"folder":"x","problem":"No such folder"}""")!!.problem)
+    }
+
+    @Test
+    fun `finds the line being sung and how much of it is sung`() {
+        val lyrics = KaraokeLyrics.decode(
+            """{"found":true,"source":"file","synced":true,"lines":[
+                {"startMs":1000,"endMs":3000,"text":"we left the lights on"},
+                {"startMs":3000,"endMs":5000,"text":"ab cd","words":[{"startMs":3000,"text":"ab "},{"startMs":4000,"text":"cd"}]}]}""",
+        )!!
+        assertEquals(-1, lyrics.lineAt(500))
+        assertEquals(0, lyrics.lineAt(1000))
+        assertEquals(0, lyrics.lineAt(2999))
+        assertEquals(1, lyrics.lineAt(9000))
+        assertEquals(0.5f, lyrics.lines[0].sungShare(2000), 0.001f)
+        // "ab " is 3 of 5 letters: done by 4000; halfway through "cd" at 4500.
+        assertEquals(0.6f, lyrics.lines[1].sungShare(4000), 0.001f)
+        assertEquals(0.8f, lyrics.lines[1].sungShare(4500), 0.001f)
+        assertEquals(0f, lyrics.lines[1].sungShare(2000))
+    }
+
+    @Test
+    fun `unsynced or missing lyrics follow no line`() {
+        assertEquals(-1, KaraokeLyrics.decode("""{"found":true,"source":"lrclib","synced":false,"lines":[{"startMs":0,"endMs":0,"text":"hi"}]}""")!!.lineAt(5000))
+        assertFalse(KaraokeLyrics.decode("""{"found":false}""")!!.found)
+    }
+}

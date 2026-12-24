@@ -17,6 +17,8 @@ import { CommissionerStore } from './commissioner/store.js';
 import { registerStandingsRoutes } from './league/standings.js';
 import { registerMoneyRoutes } from './league/money.js';
 import { registerKaraokeRoutes } from './karaoke/routes.js';
+import { SongLibrary } from './karaoke/library.js';
+import { LrclibLyrics } from './karaoke/lyrics.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
@@ -78,6 +80,7 @@ export type AppDeps = {
         | 'commissionerPin'
         | 'adminToken'
         | 'karaokeGuestUrl'
+        | 'karaokeSongsDir'
       >
     >;
   db: Db;
@@ -633,7 +636,13 @@ export async function buildBridge({
   });
 
   registerMoneyRoutes(app, { db, demoLeague: Boolean(demoLeague), yahooApi, authenticate: authenticateDevice });
-  registerKaraokeRoutes(app, { authenticate: authenticateDevice, guestBaseUrl: config.karaokeGuestUrl ?? config.publicUrl, now });
+  registerKaraokeRoutes(app, {
+    authenticate: authenticateDevice,
+    guestBaseUrl: config.karaokeGuestUrl ?? config.publicUrl,
+    now,
+    library: new SongLibrary(config.karaokeSongsDir, now),
+    lyrics: new LrclibLyrics(fetch, now),
+  });
 
   if (groupme) {
     app.post('/webhooks/groupme', async (req, reply) => {
