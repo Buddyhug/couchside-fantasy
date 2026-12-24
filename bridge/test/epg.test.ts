@@ -16,6 +16,7 @@ const json = (name: string): unknown => JSON.parse(fixture(name));
 
 const SUNDAY = fixture('sunday.xml');
 const ODD = fixture('odd.xml');
+const BROKEN = fixture('broken.xml');
 const PLAYLIST = fixture('playlist.m3u');
 const HOUR = 3_600_000;
 /** Noon UTC on Sunday 20 December 2026, when the recorder would read the guides. */
@@ -112,6 +113,35 @@ describe('readXmltv', () => {
     const { programs } = await readXmltv(inPieces(xml), () => true);
     expect(programs[0]).toMatchObject({ title: 'Bills & Jets', desc: 'Live & local' });
   });
+
+  it('reads on to the end past stray and missing end tags', async () => {
+    const read = await readXmltv(inPieces(BROKEN), (p) => !/Friday|Christmas/.test(p.title));
+    expect(read.programs.map((p) => `${p.channel} ${p.start.slice(11, 16)} ${p.title}`)).toEqual([
+      'a.example 18:00 A stray end tag',
+      'a.example 19:00 After a stray end tag',
+      'a.example 20:00 Ended twice',
+      'a.example 21:00 After one that ended twice',
+      'b.example 18:00 Never ended',
+      'b.example 19:00 After one that never ended',
+      'b.example 21:00 Inside, never ended',
+      'b.example 22:00 Before a channel, and never ended',
+      'd.example 18:00 In the other guide',
+      'e.example 19:00 In the other guide too',
+    ]);
+    // A stray end tag costs its own program what comes after it, and a missing one nothing.
+    expect(read.programs[0]).toMatchObject({ desc: 'The coach said' });
+    expect(read.programs[0]!.categories).toBeUndefined();
+    expect(read.programs[1]!.desc).toBe('All of it.');
+    expect(read.programs[4]!.desc).toBeUndefined();
+    // The program without a title doesn't get the next one's. A stray end tag counts once for each element it closes, not for all that follows.
+    expect(read).toMatchObject({ seen: 16, unreadable: 1, xmlErrors: 17, until: '2026-12-25T19:00:00.000Z' });
+    expect(read.channels).toEqual([
+      { id: 'a.example', names: ['Channel A'] },
+      { id: 'b.example', names: ['Channel B'] },
+      { id: 'd.example', names: ['Channel D'] },
+      { id: 'e.example', names: ['Channel E'] },
+    ]);
+  });
 });
 
 describe('readXmltv for a time', () => {
@@ -133,6 +163,17 @@ describe('readXmltv for a time', () => {
         }
         const moved = await bothWays(text, 40, during, -90);
         expect(moved.read).toEqual(moved.whole);
+      }
+    }
+  });
+
+  it('keeps the same from a guide with broken tags', async () => {
+    for (const during of [THE_DAY, { from: NOON - 100 * HOUR, to: NOON - 40 * HOUR }, { from: 0, to: NOON * 2 }]) {
+      for (const size of [1, 7, 50, 999, BROKEN.length]) {
+        const { whole, read } = await bothWays(BROKEN, size, during);
+        // It doesn't see the mistakes in the programs it passes over.
+        expect(read, `${size} characters at a time`).toEqual({ ...whole, xmlErrors: read.xmlErrors });
+        expect(read.xmlErrors).toBeLessThanOrEqual(whole.xmlErrors);
       }
     }
   });
@@ -162,7 +203,7 @@ describe('readXmltv for a time', () => {
     expect(whole.xmlErrors).toBeGreaterThan(0);
   });
 
-  it('reads a guide with a program that never ends as it always did', async () => {
+  it('reads on after a program that never ends', async () => {
     const program = (day: number, title: string) => `<programme start="202612${day}180000" channel="a"><title>${title}</title></programme>`;
     const start = `<tv><channel id="a"/>${program(18, 'Friday')}${program(20, 'Sunday')}`;
     const open = '<programme start="20261218200000" channel="a"><title>No end tag</title>';
@@ -171,7 +212,7 @@ describe('readXmltv for a time', () => {
       for (const size of [4_000, 65_536, 1_000_000]) {
         const { whole, read } = await bothWays(`${start}${open}${rest}</tv>`, size, THE_DAY);
         expect(read).toEqual(whole);
-        expect(read.programs.map((p) => p.title)).toContain('Sunday');
+        expect(read.programs.map((p) => p.title)).toEqual(rest ? ['Sunday', 'Sunday night'] : ['Sunday']);
       }
     }
   });

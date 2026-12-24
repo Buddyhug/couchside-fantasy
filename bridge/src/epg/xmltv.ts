@@ -41,20 +41,29 @@ type Draft = {
 /**
  * Reads an XMLTV guide as it arrives, keeping only the programs `keep` wants, so a guide
  * of hundreds of megabytes never has to fit in memory. Bad XML, common in IPTV guides,
- * is read past rather than given up on. `offsetMinutes` moves every program by that much,
- * before `keep` sees it, for a provider whose listings run early or late. With `during`,
- * only programs on in that time are wanted: the others are counted but hardly read, which
- * for a guide that runs days ahead is most of the work (`passOver`).
+ * is read past rather than given up on: an end tag too many or too few costs at most some
+ * of its own program. `offsetMinutes` moves every program by that much, before `keep` sees
+ * it, for a provider whose listings run early or late. With `during`, only programs on in
+ * that time are wanted: the others are counted but hardly read, which for a guide that runs
+ * days ahead is most of the work (`passOver`).
  */
 export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: GuideProgram) => boolean, offsetMinutes = 0, during?: During): Promise<XmltvRead> {
-  const parser = new SaxesParser({ position: false });
+  // As a fragment, because in a document saxes makes an error of every element after a stray end tag (below): slow, and not a mistake each time.
+  const parser = new SaxesParser({ position: false, fragment: true });
   const timeOf = timeReader(offsetMinutes);
   let xmlErrors = 0;
-  parser.on('error', () => {
+  /** The names of the elements that are open, from the guide itself down. */
+  const stack: string[] = [];
+  /** The first element's name: "tv" in a guide. */
+  let root: string | undefined;
+  parser.on('error', (err) => {
+    // A guide may start with an XML declaration and a doctype. Only a fragment may not.
+    if (!root) return;
     xmlErrors++;
+    // At an end tag that nothing opened, such as </b> in a description, saxes closes everything, the guide too. The guide goes on.
+    if (stack.length === 0 && err.message.startsWith('unmatched closing tag')) stack.push(root);
   });
 
-  const stack: string[] = [];
   const names = new Map<string, string[]>();
   const programs: GuideProgram[] = [];
   let seen = 0;
@@ -70,14 +79,41 @@ export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: G
   /** Whether the parser has just closed one of the guide's channels or programs, and nothing's open but the guide itself. */
   let between = false;
 
+  /** The channel or program that's open is over: at its end tag, or without one where the next starts. */
+  const itemEnds = () => {
+    field = undefined;
+    if (channel?.id) names.set(channel.id, channel.names);
+    channel = undefined;
+    if (!draft) return;
+    seen++;
+    const { start, stop } = draft;
+    const program = finish(draft);
+    draft = undefined;
+    if (!program || !start) unreadable++;
+    else {
+      endsAt(program.stop && stop ? stop : start);
+      if ((!during || onBetween(program, during.from, during.to)) && keep(program)) programs.push(program);
+    }
+  };
+
   parser.on('opentag', (tag) => {
     between = false;
+    root ??= tag.name;
+    if (tag.name === root) {
+      // The guide starts, or another one after it in the same file.
+      itemEnds();
+      stack.length = 0;
+    } else if ((draft || channel) && (tag.name === 'programme' || tag.name === 'channel')) {
+      itemEnds();
+      stack.length = 1;
+    }
     const parent = stack.at(-1);
+    const inGuide = parent === 'tv' && stack.length === 1;
     stack.push(tag.name);
     const attributes = (tag as SaxesTagPlain).attributes;
-    if (parent === 'tv' && tag.name === 'programme') {
+    if (inGuide && tag.name === 'programme') {
       draft = { channel: attributes.channel ?? '', start: timeOf(attributes.start), stop: timeOf(attributes.stop), categories: [] };
-    } else if (parent === 'tv' && tag.name === 'channel') {
+    } else if (inGuide && tag.name === 'channel') {
       channel = { id: attributes.id ?? '', names: [] };
     } else if ((draft && parent === 'programme' && PROGRAM_FIELDS.has(tag.name)) || (channel && parent === 'channel' && tag.name === 'display-name')) {
       field = tag.name;
@@ -91,13 +127,16 @@ export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: G
     if (field) text += piece;
   });
   parser.on('closetag', (tag) => {
+    // One left open for want of an end tag closes with the guide, but it was over when the next one started.
+    if (stack.at(-1) !== tag.name) return;
     stack.pop();
     between = stack.length === 1 && stack[0] === 'tv';
-    if (field && tag.name === field && stack.length >= 2) {
+    if (between) itemEnds();
+    else if (tag.name === field) {
       const value = tidy(text);
       field = undefined;
       if (!value) return;
-      if (channel && tag.name === 'display-name') {
+      if (channel) {
         if (!channel.names.includes(value)) channel.names.push(value);
       } else if (draft) {
         if (tag.name === 'title') draft.title ??= value;
@@ -105,19 +144,6 @@ export async function readXmltv(chunks: AsyncIterable<string>, keep: (program: G
         else if (tag.name === 'desc') draft.desc ??= value.length > MAX_DESC ? `${value.slice(0, MAX_DESC - 1)}…` : value;
         else if (tag.name === 'category' && draft.categories.length < MAX_CATEGORIES && !draft.categories.includes(value)) draft.categories.push(value);
       }
-    } else if (tag.name === 'programme' && draft && stack.length === 1) {
-      seen++;
-      const { start, stop } = draft;
-      const program = finish(draft);
-      draft = undefined;
-      if (!program || !start) unreadable++;
-      else {
-        endsAt(program.stop && stop ? stop : start);
-        if ((!during || onBetween(program, during.from, during.to)) && keep(program)) programs.push(program);
-      }
-    } else if (tag.name === 'channel' && channel && stack.length === 1) {
-      if (channel.id) names.set(channel.id, channel.names);
-      channel = undefined;
     }
   });
 
