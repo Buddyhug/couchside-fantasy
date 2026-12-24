@@ -12,12 +12,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.LeagueMoney
 import com.buddyhug.couchside.core.fantasy.LeagueMoneyText
@@ -45,7 +43,7 @@ internal fun LazyListScope.leagueMoneyItems(
                     color = Palette.gold,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Palette.gold.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp),
+                    modifier = Modifier.background(Palette.gold.copy(alpha = 0.16f), RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }
             ActionButton(if (loading) "Reading Yahoo…" else "Refresh", onRefresh, enabled = !loading)
@@ -152,7 +150,7 @@ internal fun LazyListScope.leagueMoneyItems(
 @androidx.compose.runtime.Composable
 private fun MoneyCard(content: @androidx.compose.runtime.Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.card).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) { content() }
 }

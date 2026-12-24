@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -22,7 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 
 /**
  * A button on a player's bar. The players keep the remote's keys to
@@ -74,10 +72,10 @@ internal fun PlayerTimeline(start: String, end: String, fraction: Float, color: 
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
         Text(start, color = Palette.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Box(Modifier.weight(1f).height(12.dp), contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0x59FFFFFF)))
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF), CircleShape))
             Row(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(color))
-                if (lit) Box(Modifier.size(12.dp).clip(CircleShape).background(Palette.cream))
+                Box(Modifier.weight(1f).height(4.dp).background(color, CircleShape))
+                if (lit) Box(Modifier.size(12.dp).background(Palette.cream, CircleShape))
             }
         }
         Text(end, color = Palette.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -104,8 +102,7 @@ private fun PlayerButton(button: BarButton, lit: Boolean) {
     Row(
         Modifier
             .height(32.dp)
-            .clip(CircleShape)
-            .background(if (lit) Palette.cream else Color(0xD9262730))
+            .background(if (lit) Palette.cream else Color(0xD9262730), CircleShape)
             .then(if (button.wide) Modifier.padding(horizontal = 13.dp) else Modifier.padding(horizontal = 8.dp).semantics { contentDescription = button.label }),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

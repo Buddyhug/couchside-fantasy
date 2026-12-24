@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.xtream.CastParser
@@ -158,7 +157,7 @@ internal const val CAST_KEY = "cast:"
 internal fun ActorPortraitCard(actor: ActorSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(Modifier.width(88.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val color = PORTRAIT_COLORS[actor.name.hashCode().mod(PORTRAIT_COLORS.size)]
-        FocusSurface(onClick, modifier.size(62.dp), CircleShape, color, focusedColor = color, grow = 1.08f) {
+        FocusSurface(onClick, modifier.size(62.dp), CircleShape, color, focusedColor = color, grow = 1.08f, clips = true) {
             Text(
                 initials(actor.name),
                 color = Color.White,
@@ -239,8 +238,7 @@ internal fun TvInsightsOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 36.dp, vertical = 28.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xF0262730))
+                .background(Color(0xF0262730), RoundedCornerShape(22.dp))
                 .padding(horizontal = 28.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

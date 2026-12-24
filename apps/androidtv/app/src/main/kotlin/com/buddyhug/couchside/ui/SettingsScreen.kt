@@ -34,7 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.PinLock
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
@@ -618,7 +617,6 @@ internal fun SettingsRow(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
         pressed = 0.99f,
-        clips = false,
     ) { focused ->
         val color = if (focused) Palette.ink else Color.White
         Row(

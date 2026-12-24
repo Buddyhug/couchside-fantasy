@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.channels.EditedChannel
 import com.buddyhug.couchside.core.channels.EditedFolder
 import kotlinx.coroutines.launch

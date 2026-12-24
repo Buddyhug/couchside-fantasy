@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.backup.Backup
 import com.buddyhug.couchside.core.backup.BackupServer
 import com.buddyhug.couchside.data.BackupStore

@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -34,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -93,8 +91,7 @@ internal fun TopBar(
         Greeting(model.viewerName, Modifier.weight(1f))
         Row(
             Modifier
-                .clip(CircleShape)
-                .background(Color(0x73121419))
+                .background(Color(0x73121419), CircleShape)
                 .padding(4.dp)
                 // Coming up from a page lands on the tab that's showing. With pages switching on
                 // focus, landing on whichever tab is above would change the page.
@@ -107,7 +104,7 @@ internal fun TopBar(
             LocalResumeWatching.current?.let { resume ->
                 TabSurface(false, resume, Modifier.remembersFocus(focus, NOW_PLAYING_KEY)) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.hot))
+                        Box(Modifier.size(7.dp).background(Palette.hot, CircleShape))
                         Spacer(Modifier.width(6.dp))
                         Text("Now playing", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
@@ -142,12 +139,12 @@ private fun Greeting(name: String, modifier: Modifier = Modifier) {
     val hour = rememberMinuteClock().value.atZone(ZoneId.systemDefault()).hour
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF11211C)),
+            Modifier.size(36.dp).background(Color(0xFF11211C), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
             LineIcon(TV_ICON, 24.dp, Palette.text)
             // On the middle of the TV's screen, which sits above the icon's middle.
-            Box(Modifier.offset(y = (-1).dp).size(6.dp).clip(CircleShape).background(Palette.accent))
+            Box(Modifier.offset(y = (-1).dp).size(6.dp).background(Palette.accent, CircleShape))
         }
         Spacer(Modifier.width(9.dp))
         Column {
@@ -191,7 +188,7 @@ private fun TimeAndScore(matchup: Matchup?, modifier: Modifier = Modifier) {
         )
         if (matchup != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.accent))
+                Box(Modifier.size(6.dp).background(Palette.accent, CircleShape))
                 Spacer(Modifier.width(5.dp))
                 Text(
                     "${FantasyText.points(matchup.me.points)} – ${FantasyText.points(matchup.opp.points)} · ${matchup.winChance}% to win",
@@ -233,6 +230,5 @@ private fun TabSurface(selected: Boolean, onClick: () -> Unit, modifier: Modifie
         if (selected) Palette.selected else Color.Transparent,
         grow = 1.04f,
         pressed = 0.98f,
-        clips = false,
     ) { content() }
 }

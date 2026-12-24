@@ -1,15 +1,11 @@
 package com.buddyhug.couchside.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +21,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.SourceFolder
@@ -79,16 +74,12 @@ internal fun CustomPageTab(
         return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(top = 72.dp).sidewaysStaysInside(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
+    ShelfPage(spacing = 20.dp) {
         if (picks == null || picks.isNotEmpty()) {
             item("hero") { VodHero(picks, model, focus) { navigator.push(it.item.screen) } }
         }
         // The rows under these wait for them: what comes in above them would push them off the screen.
-        val hot = content.hot ?: return@LazyColumn
+        val hot = content.hot ?: return@ShelfPage
         for (row in hot + topics) {
             if (row.posters.isNotEmpty()) {
                 item(row.key) {

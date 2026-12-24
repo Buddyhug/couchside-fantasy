@@ -29,7 +29,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -42,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
@@ -145,8 +143,7 @@ internal fun RedZoneCard(
             Column(
                 Modifier
                     .width(560.dp)
-                    .clip(shape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF3A0F1C), Color(0xFF1D2029))))
+                    .background(Brush.linearGradient(listOf(Color(0xFF3A0F1C), Color(0xFF1D2029))), shape)
                     .border(2.dp, Palette.hot.copy(alpha = 0.7f), shape)
                     .padding(24.dp)
                     .ignoresHeldOk(),
@@ -159,7 +156,7 @@ internal fun RedZoneCard(
                         animationSpec = infiniteRepeatable(tween(450, easing = LinearEasing), RepeatMode.Reverse),
                         label = "rz-dot",
                     )
-                    Box(Modifier.size(14.dp).alpha(pulse.value).clip(CircleShape).background(Palette.hot))
+                    Box(Modifier.size(14.dp).alpha(pulse.value).background(Palette.hot, CircleShape))
                     Text(header, color = Palette.hot, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(

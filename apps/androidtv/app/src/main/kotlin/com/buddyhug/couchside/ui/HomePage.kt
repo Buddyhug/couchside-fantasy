@@ -3,14 +3,12 @@ package com.buddyhug.couchside.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.fantasy.FantasyTeam
 import com.buddyhug.couchside.core.fantasy.FantasyText
@@ -113,12 +110,7 @@ internal fun HomePage(
     }
     FocusFallback(focus, keys, tabKey, settled = recent.settled && spotlight != null)
 
-    LazyColumn(
-        // It starts under the top bar, so Down from a tab goes into it.
-        modifier = Modifier.fillMaxSize().padding(top = 72.dp).sidewaysStaysInside(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
+    ShelfPage(spacing = 14.dp) {
         notice?.let { text -> item("notice") { Box(Modifier.padding(horizontal = 48.dp)) { ProblemText(text) } } }
         if (spotlight == null || spotlight.isNotEmpty()) {
             item("hero") { VodHero(spotlight, model, focus) { navigator.push(it.item.screen) } }
@@ -241,7 +233,7 @@ private fun MatchupSide(team: FantasyTeam, color: Color, side: Alignment.Horizon
 /** A game, with its channel and how many of the person's starters are in it. */
 @Composable
 private fun HomeGameCard(row: SportsRow, card: GameCard, modifier: Modifier, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, shape = RoundedCornerShape(13.dp), modifier = modifier.width(226.dp).height(CARD_HEIGHT)) { focused ->
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(13.dp), modifier = modifier.width(226.dp).height(CARD_HEIGHT), clips = true) { focused ->
         val yours = if (row.yours.isEmpty()) null else "${row.yours.size} of yours"
         GameCardFace(row, card, focused, note = listOfNotNull(row.bestChannel?.channelName, yours).joinToString(" · "), crest = 40.dp)
     }

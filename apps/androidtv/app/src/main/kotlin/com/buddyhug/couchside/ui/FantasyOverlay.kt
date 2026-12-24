@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,7 +62,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.ChatKind
 import com.buddyhug.couchside.core.fantasy.ChatMessage
@@ -207,9 +207,9 @@ private fun StatusDot(standing: Standing, size: Float = 7f) {
         )
         // Read only while drawing: every live player's dot blinks, and reading the alpha here
         // would recompose each row on every frame over the video. This way only the dot redraws.
-        Box(dot.graphicsLayer { this.alpha = alpha.value }.clip(CircleShape).background(color))
+        Box(dot.graphicsLayer { this.alpha = alpha.value }.background(color, CircleShape))
     } else {
-        Box(dot.clip(CircleShape).background(color))
+        Box(dot.background(color, CircleShape))
     }
 }
 
@@ -272,8 +272,7 @@ fun FantasyPanel(
                     maxLines = 1,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(CircleShape)
-                        .background(if (on) c.text.copy(alpha = 0.24f) else c.chip)
+                        .background(if (on) c.text.copy(alpha = 0.24f) else c.chip, CircleShape)
                         .padding(vertical = u.dp(8f)),
                 )
             }
@@ -346,8 +345,7 @@ private fun TeamStrip(state: FantasyState) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(shape)
-                        .background(if (on) c.accent.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.04f))
+                        .background(if (on) c.accent.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.04f), shape)
                         .border(1.dp, if (on) c.accent.copy(alpha = 0.55f) else c.line, shape)
                         .padding(horizontal = u.dp(8f), vertical = u.dp(6f)),
                 ) {
@@ -355,8 +353,7 @@ private fun TeamStrip(state: FantasyState) {
                         Box(
                             Modifier
                                 .size(u.dp(6f))
-                                .clip(CircleShape)
-                                .background(if (TeamSwitcher.isLive(team)) c.accent else c.dim),
+                                .background(if (TeamSwitcher.isLive(team)) c.accent else c.dim, CircleShape),
                         )
                         Text(
                             TeamSwitcher.provider(team).uppercase(Locale.US),
@@ -391,8 +388,7 @@ private fun TeamStrip(state: FantasyState) {
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .clip(RoundedCornerShape(u.dp(10f)))
-                            .background(c.accent2)
+                            .background(c.accent2, RoundedCornerShape(u.dp(10f)))
                             .padding(horizontal = u.dp(6f), vertical = u.dp(1f)),
                     )
                 }
@@ -401,7 +397,6 @@ private fun TeamStrip(state: FantasyState) {
         if (more > 0) {
             Box(
                 Modifier
-                    .clip(shape)
                     .border(1.dp, c.line, shape)
                     .padding(horizontal = u.dp(10f), vertical = u.dp(14f)),
             ) {
@@ -443,9 +438,7 @@ private fun WinBar(matchup: Matchup) {
     val c = LocalFantasyColors.current
     val u = LocalOverlayUnits.current
     Column(Modifier.padding(top = u.dp(12f))) {
-        Box(Modifier.fillMaxWidth().height(u.dp(4f)).clip(CircleShape).background(c.oppTrack)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(matchup.winChance.coerceIn(0, 100) / 100f).background(c.accent))
-        }
+        Spacer(Modifier.fillMaxWidth().height(u.dp(4f)).bar(matchup.winChance / 100f, c.oppTrack, c.accent))
         Row(Modifier.padding(top = u.dp(6f))) {
             Text("${matchup.winChance}% to win", color = c.text, fontSize = u.sp(12f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text(FantasyText.progress(matchup.me), color = c.mute, fontSize = u.sp(12f))
@@ -467,8 +460,7 @@ private fun MondayRecapBox(recap: MondayRecap) {
         Modifier
             .fillMaxWidth()
             .padding(top = u.dp(12f))
-            .clip(shape)
-            .background(c.chip)
+            .background(c.chip, shape)
             .padding(horizontal = u.dp(12f), vertical = u.dp(10f)),
         verticalArrangement = Arrangement.spacedBy(u.dp(4f)),
     ) {
@@ -501,8 +493,7 @@ private fun NeedBox(matchup: Matchup) {
         Modifier
             .padding(top = u.dp(12f))
             .fillMaxWidth()
-            .clip(shape)
-            .background(c.chip)
+            .background(c.chip, shape)
             .padding(horizontal = u.dp(12f), vertical = u.dp(10f)),
     ) {
         Text(FantasyText.need(matchup), color = c.text, fontSize = u.sp(13f), fontWeight = FontWeight.Bold, lineHeight = u.sp(17f))
@@ -527,8 +518,7 @@ private fun RootingRadarBanner(call: RootingCall) {
         Modifier
             .padding(top = u.dp(8f))
             .fillMaxWidth()
-            .clip(shape)
-            .background(c.accent2.copy(alpha = 0.12f))
+            .background(c.accent2.copy(alpha = 0.12f), shape)
             .border(1.dp, c.accent2.copy(alpha = 0.35f), shape)
             .padding(horizontal = u.dp(11f), vertical = u.dp(7f)),
     ) {
@@ -546,8 +536,7 @@ private fun LiveRecapBox(recap: LiveRecap) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = u.dp(10f), vertical = u.dp(8f))
-            .clip(shape)
-            .background(c.chip)
+            .background(c.chip, shape)
             .padding(horizontal = u.dp(12f), vertical = u.dp(9f)),
         verticalArrangement = Arrangement.spacedBy(u.dp(4f)),
     ) {
@@ -599,7 +588,7 @@ private fun TagRow(label: String, players: List<FantasyPlayer>, color: Color) {
                 color = color,
                 fontSize = u.sp(11f),
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(u.dp(6f))).background(color.copy(alpha = 0.12f)).padding(horizontal = u.dp(7f), vertical = u.dp(2f)),
+                modifier = Modifier.background(color.copy(alpha = 0.12f), RoundedCornerShape(u.dp(6f))).padding(horizontal = u.dp(7f), vertical = u.dp(2f)),
             )
         }
     }
@@ -663,8 +652,7 @@ private fun PlayerRow(player: FantasyPlayer, mine: Boolean, game: Game?, gameOnS
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(u.dp(9f)))
-            .background(if (here) c.text.copy(alpha = 0.24f) else c.chip)
+            .background(if (here) c.text.copy(alpha = 0.24f) else c.chip, RoundedCornerShape(u.dp(9f)))
             .padding(horizontal = u.dp(10f), vertical = u.dp(5f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -731,7 +719,7 @@ private fun TagChip(tag: Tag) {
         fontWeight = FontWeight.Bold,
         letterSpacing = u.sp(0.4f),
         maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(u.dp(5f))).background(background).padding(horizontal = u.dp(6f), vertical = u.dp(2f)),
+        modifier = Modifier.background(background, RoundedCornerShape(u.dp(5f))).padding(horizontal = u.dp(6f), vertical = u.dp(2f)),
     )
 }
 
@@ -747,7 +735,7 @@ private fun FeedRow(change: PointsChange) {
             fontSize = u.sp(11f),
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(u.dp(44f)).clip(RoundedCornerShape(u.dp(7f))).background(c.chip).padding(vertical = u.dp(5f)),
+            modifier = Modifier.width(u.dp(44f)).background(c.chip, RoundedCornerShape(u.dp(7f))).padding(vertical = u.dp(5f)),
         )
         Spacer(Modifier.width(u.dp(10f)))
         Column(Modifier.weight(1f)) {
@@ -804,13 +792,16 @@ fun Island(
     }
     Column(
         modifier
-            // Read while drawing, so the bump doesn't recompose the island on each frame.
+            // Read while drawing, so the bump doesn't recompose the island on each frame. It's drawn
+            // once and then stretched, as a FocusSurface is.
             .graphicsLayer {
                 scaleX = bump.value
                 scaleY = bump.value
+                shadowElevation = u.dp(18f).toPx()
+                this.shape = shape
+                clip = true
+                compositingStrategy = if (bump.isRunning) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             }
-            .shadow(u.dp(18f), shape)
-            .clip(shape)
             .background(c.island)
             .border(if (moving || focused) 2.dp else 1.dp, if (moving || focused) Palette.cream else c.islandEdge, shape)
             .then(if (width != null) Modifier.width(width) else Modifier),
@@ -845,14 +836,14 @@ fun Island(
                     color = c.accent,
                     fontSize = u.sp(11.5f),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.chip).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
+                    modifier = Modifier.background(c.chip, RoundedCornerShape(u.dp(20f))).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
                 )
             } else Text(
                 "${matchup.winChance}% to win",
                 color = c.mute,
                 fontSize = u.sp(11.5f),
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.chip).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
+                modifier = Modifier.background(c.chip, RoundedCornerShape(u.dp(20f))).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
             )
             if (state.unreadChat > 0) {
                 Text(
@@ -860,11 +851,11 @@ fun Island(
                     color = c.accent2,
                     fontSize = u.sp(11.5f),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.accent2.copy(alpha = 0.16f)).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
+                    modifier = Modifier.background(c.accent2.copy(alpha = 0.16f), RoundedCornerShape(u.dp(20f))).padding(horizontal = u.dp(8f), vertical = u.dp(3f)),
                 )
             }
             if (width != null) Spacer(Modifier.weight(1f))
-            Box(Modifier.size(u.dp(26f)).clip(CircleShape).background(c.chip), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(u.dp(26f)).background(c.chip, CircleShape), contentAlignment = Alignment.Center) {
                 Text(if (open) "⌃" else "⌄", color = c.mute, fontSize = u.sp(13f))
             }
         }
@@ -940,7 +931,7 @@ fun ScoreBug(game: Game, mine: Int, theirs: Int, now: Instant, modifier: Modifie
         if (mine + theirs > 0) {
             Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
             Row(Modifier.padding(horizontal = u.dp(16f)), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(u.dp(8f)).clip(CircleShape).background(c.accent))
+                Box(Modifier.size(u.dp(8f)).background(c.accent, CircleShape))
                 Spacer(Modifier.width(u.dp(10f)))
                 Text(FantasyText.onScreen(mine, theirs), color = c.accent, fontSize = u.sp(13f), maxLines = 1)
             }
@@ -982,7 +973,6 @@ fun AlertToast(alert: OverlayAlert, modifier: Modifier = Modifier) {
         modifier
             .widthIn(max = u.dp(760f))
             .shadow(u.dp(18f), shape)
-            .clip(shape)
             .background(c.island)
             .border(if (alert.isRedZone) 1.5.dp else 1.dp, border, shape)
             .padding(horizontal = u.dp(18f), vertical = u.dp(12f)),
@@ -1010,8 +1000,7 @@ fun AlertToast(alert: OverlayAlert, modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(u.dp(9f)))
-                    .background(c.hot)
+                    .background(c.hot, RoundedCornerShape(u.dp(9f)))
                     .padding(horizontal = u.dp(12f), vertical = u.dp(7f)),
             )
         }
@@ -1057,8 +1046,7 @@ fun FantasyGuideStrip(
                 Modifier
                     .fillMaxWidth()
                     .height(u.dp(166f))
-                    .clip(RoundedCornerShape(u.dp(14f)))
-                    .background(c.panel)
+                    .background(c.panel, RoundedCornerShape(u.dp(14f)))
                     .border(1.dp, c.line, RoundedCornerShape(u.dp(14f)))
                     .padding(horizontal = u.dp(18f)),
                 contentAlignment = Alignment.CenterStart,
@@ -1123,9 +1111,8 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
         Modifier
             .width(base.dp(340f))
             .height(base.dp(166f))
-            .clip(shape)
-            .background(c.panel)
-            .background(tint)
+            .background(c.panel, shape)
+            .background(tint, shape)
             .border(borderWidth, borderColor, shape)
             .padding(horizontal = u.dp(14f), vertical = u.dp(12f)),
     ) {
@@ -1139,8 +1126,7 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .clip(RoundedCornerShape(u.dp(6f)))
-                    .background(if (isApp) Color(0x1AFFD54A) else c.chip)
+                    .background(if (isApp) Color(0x1AFFD54A) else c.chip, RoundedCornerShape(u.dp(6f)))
                     .padding(horizontal = u.dp(7f), vertical = u.dp(2f)),
             )
             Spacer(Modifier.width(u.dp(8f)))
@@ -1196,8 +1182,7 @@ private fun GuideCard(card: FantasyGuideCard, focused: Boolean, active: Boolean,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(u.dp(6f)))
-                            .background(fg.copy(alpha = 0.14f))
+                            .background(fg.copy(alpha = 0.14f), RoundedCornerShape(u.dp(6f)))
                             .padding(horizontal = u.dp(7f), vertical = u.dp(3f)),
                     )
                 }
@@ -1257,7 +1242,6 @@ fun ChatPanel(
     Column(
         modifier
             .shadow(u.dp(24f), shape)
-            .clip(shape)
             .background(c.panel),
     ) {
         Row(
@@ -1279,7 +1263,7 @@ fun ChatPanel(
                 color = c.accent,
                 fontSize = u.sp(11.5f),
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(u.dp(20f))).background(c.accent.copy(alpha = 0.14f)).padding(horizontal = u.dp(9f), vertical = u.dp(3f)),
+                modifier = Modifier.background(c.accent.copy(alpha = 0.14f), RoundedCornerShape(u.dp(20f))).padding(horizontal = u.dp(9f), vertical = u.dp(3f)),
             )
         }
         if (others.isNotEmpty()) {
@@ -1321,8 +1305,7 @@ fun ChatPanel(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .clip(msgShape)
-                            .background(if (isOwn) c.accent.copy(alpha = 0.12f) else c.chip)
+                            .background(if (isOwn) c.accent.copy(alpha = 0.12f) else c.chip, msgShape)
                             .padding(horizontal = u.dp(11f), vertical = u.dp(8f)),
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1355,8 +1338,7 @@ fun ChatPanel(
                                         color = c.mute,
                                         fontSize = u.sp(10.5f),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(u.dp(10f)))
-                                            .background(c.panel)
+                                            .background(c.panel, RoundedCornerShape(u.dp(10f)))
                                             .padding(horizontal = u.dp(6f), vertical = u.dp(2f)),
                                     )
                                 }
@@ -1381,8 +1363,7 @@ fun ChatPanel(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         modifier = Modifier
-                            .clip(chipShape)
-                            .background(if (focused) Palette.cream else c.chip)
+                            .background(if (focused) Palette.cream else c.chip, chipShape)
                             .padding(horizontal = u.dp(10f), vertical = u.dp(6f)),
                     )
                 }
@@ -1434,7 +1415,7 @@ fun FantasyTopBar(number: String?, name: String, leagueName: String?, now: Insta
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else {
-                    Box(Modifier.size(u.dp(12f)).clip(CircleShape).background(c.accent))
+                    Box(Modifier.size(u.dp(12f)).background(c.accent, CircleShape))
                     Spacer(Modifier.width(u.dp(10f)))
                     Text("COUCHSIDE", color = c.text, fontSize = u.sp(20f), fontWeight = FontWeight.Bold, letterSpacing = u.sp(0.5f), maxLines = 1)
                 }

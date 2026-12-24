@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -33,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.fantasy.FantasyModel
 
 /** A dark-TV-tuned color palette for Couchside Default or any of the 32 NFL franchises. */
@@ -183,7 +181,6 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.horizontalGradient(
                                 listOf(
@@ -192,6 +189,7 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                                     Palette.card,
                                 ),
                             ),
+                            RoundedCornerShape(14.dp),
                         )
                         .padding(horizontal = 24.dp, vertical = 18.dp),
                 ) {
@@ -207,8 +205,7 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(previewTeam.primary),
+                                    .background(previewTeam.primary, CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -235,8 +232,8 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.size(22.dp).clip(CircleShape).background(previewTeam.primary))
-                            Box(Modifier.size(22.dp).clip(CircleShape).background(previewTeam.secondary))
+                            Box(Modifier.size(22.dp).background(previewTeam.primary, CircleShape))
+                            Box(Modifier.size(22.dp).background(previewTeam.secondary, CircleShape))
                         }
                     }
                 }
@@ -281,9 +278,9 @@ fun NflThemePickerScreen(fantasy: FantasyModel, onBack: () -> Unit) {
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .clip(CircleShape)
                                         .background(
                                             Brush.linearGradient(listOf(team.primary, team.secondary)),
+                                            CircleShape,
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {

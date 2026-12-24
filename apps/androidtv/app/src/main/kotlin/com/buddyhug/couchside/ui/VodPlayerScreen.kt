@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -46,7 +45,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.InstantReplay
 import com.buddyhug.couchside.core.xtream.TitleText
 import com.buddyhug.couchside.data.WatchProgress
@@ -366,8 +364,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 24.dp, end = 48.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xD9262730))
+                    .background(Color(0xD9262730), CircleShape)
                     .padding(horizontal = 13.dp, vertical = 6.dp),
             )
         }
@@ -381,8 +378,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                 modifier = Modifier
                     .padding(end = 48.dp, bottom = 168.dp)
                     .widthIn(max = 320.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xE6262730))
+                    .background(Color(0xE6262730), RoundedCornerShape(14.dp))
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -396,8 +392,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                 modifier = Modifier
                     .padding(end = 48.dp, bottom = 168.dp)
                     .widthIn(max = 320.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xE6262730))
+                    .background(Color(0xE6262730), RoundedCornerShape(14.dp))
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {

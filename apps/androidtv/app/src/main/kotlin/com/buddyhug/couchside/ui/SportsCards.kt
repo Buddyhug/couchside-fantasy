@@ -37,7 +37,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.sports.GameCard
 import com.buddyhug.couchside.core.sports.SportsColors
@@ -113,6 +112,7 @@ internal fun SportsGameCard(
         onDoubleClick = onMultiview,
         shape = RoundedCornerShape(14.dp),
         modifier = modifier.width(CARD_WIDTH).height(CARD_HEIGHT),
+        clips = true,
     ) { focused ->
         GameCardFace(row, card, focused, note = card.where, crest = 44.dp, picked = picked) { WhoIsInIt(card, focused) }
     }
@@ -136,6 +136,7 @@ internal fun TopGameCard(
         shape = RoundedCornerShape(18.dp),
         grow = 1.01f,
         modifier = modifier.fillMaxWidth().height(TOP_HEIGHT),
+        clips = true,
     ) { focused ->
         GameCardFace(row, card, focused, note = card.where, crest = 70.dp, picked = picked, large = true) { WhoIsInIt(card, focused) }
     }
@@ -199,8 +200,7 @@ internal fun GameCardFace(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .widthIn(max = 140.dp)
-                        .clip(CircleShape)
-                        .background(if (card.isLive) Palette.hot else RowInk.line)
+                        .background(if (card.isLive) Palette.hot else RowInk.line, CircleShape)
                         .padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
@@ -219,7 +219,7 @@ internal fun GameCardFace(
                 Text(
                     "✓",
                     color = INK, fontSize = 11.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    modifier = Modifier.size(17.dp).clip(CircleShape).background(Palette.accent),
+                    modifier = Modifier.size(17.dp).background(Palette.accent, CircleShape),
                 )
             }
         }

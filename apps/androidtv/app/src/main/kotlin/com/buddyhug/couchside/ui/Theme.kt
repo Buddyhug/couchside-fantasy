@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import androidx.compose.foundation.text.LocalBackgroundTextMeasurementExecutor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -11,6 +12,8 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * Dynamic Couchside color palette. Defaults to Couchside Dark and updates live
@@ -70,7 +73,11 @@ fun CouchsideTheme(teamCode: String? = null, content: @Composable () -> Unit) {
             LocalContentColor provides Palette.text,
             // Material spaces its letters out for Roboto; Quicksand is already open.
             LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Quicksand, letterSpacing = 0.sp),
+            LocalBackgroundTextMeasurementExecutor provides TextAhead,
             content = content,
         )
     }
 }
+
+/** Measures the words of texts on their way to the screen, so the main thread finds that done. */
+private val TextAhead: Executor = Executors.newSingleThreadExecutor { Thread(it, "text-ahead").apply { isDaemon = true } }

@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -41,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
 import com.buddyhug.couchside.core.sports.GameCard
@@ -368,7 +366,7 @@ private fun LeaguesDialog(saved: List<String>?, onToggle: (String) -> Unit, onDi
     val picked = SportsLeagueChoices.picked(saved)
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(420.dp).heightIn(max = 480.dp).clip(RoundedCornerShape(18.dp)).background(Palette.panel).border(1.dp, Palette.line, RoundedCornerShape(18.dp)).padding(20.dp),
+            Modifier.width(420.dp).heightIn(max = 480.dp).background(Palette.panel, RoundedCornerShape(18.dp)).border(1.dp, Palette.line, RoundedCornerShape(18.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Leagues", color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -396,8 +394,7 @@ private fun Banner(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Palette.gold.copy(alpha = 0.12f))
+            .background(Palette.gold.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
             .border(1.dp, Palette.gold.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {

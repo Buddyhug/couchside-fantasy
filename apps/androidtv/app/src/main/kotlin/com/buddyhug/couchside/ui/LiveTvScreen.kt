@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -50,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelList
@@ -559,7 +557,6 @@ private fun RailItem(
         modifier = modifier.fillMaxWidth(),
         shape = CircleShape,
         color = if (selected) Palette.selected else Color.Transparent,
-        clips = false,
         onFocused = onFocused,
         onLongClick = onLongClick,
     ) {
@@ -672,7 +669,6 @@ private fun HubChannelRow(
         color = Color.Transparent,
         focusedColor = Color.Transparent,
         ring = false,
-        clips = false,
         onFocused = onFocused,
         onLongClick = onLongClick,
         onDoubleClick = onDoubleClick,
@@ -685,8 +681,7 @@ private fun HubChannelRow(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(shape)
-                        .background(if (focused) Palette.cream else Palette.card)
+                        .background(if (focused) Palette.cream else Palette.card, shape)
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -740,8 +735,7 @@ internal fun LogoTile(url: String?, focused: Boolean, modifier: Modifier = Modif
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier
-            .clip(shape)
-            .background(Color(0x8C11141B))
+            .background(Color(0x8C11141B), shape)
             .then(if (focused) Modifier.border(2.dp, Palette.cream, shape) else Modifier)
             .padding(horizontal = 9.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
@@ -763,23 +757,14 @@ internal fun StakesPill(stakes: GameStakes?, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         modifier = modifier
-            .clip(CircleShape)
-            .background(if (hot) Color(0xFFB4173A) else Color(0xFF0F6B47))
+            .background(if (hot) Color(0xFFB4173A) else Color(0xFF0F6B47), CircleShape)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
 @Composable
 private fun LiveProgress(progress: Float, modifier: Modifier = Modifier) {
-    Box(modifier.height(3.dp).clip(RoundedCornerShape(999.dp)).background(RowInk.line)) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .clip(RoundedCornerShape(999.dp))
-                .background(RowInk.text),
-        )
-    }
+    Spacer(modifier.height(3.dp).bar(progress, RowInk.line, RowInk.text))
 }
 
 @kotlin.OptIn(ExperimentalComposeUiApi::class)
@@ -945,7 +930,7 @@ private fun PreviewPanel(
             }
             if (card != null && card.yours.isNotEmpty()) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.card).padding(horizontal = 12.dp, vertical = 9.dp),
+                    Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(

@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.BufferLimits
 import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.SourceConfig
@@ -420,8 +419,7 @@ private fun ReturnHint(text: String) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xB3000000))
+            .background(Color(0xB3000000), RoundedCornerShape(999.dp))
             .padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }
@@ -467,12 +465,11 @@ fun PreviewVideo(
         } else {
             Row(
                 Modifier.align(Alignment.TopStart).padding(8.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0x99000000))
+                    .background(Color(0x99000000), RoundedCornerShape(999.dp))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.hot))
+                Box(Modifier.size(6.dp).background(Palette.hot, CircleShape))
                 Spacer(Modifier.width(5.dp))
                 Text("Live · muted", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }

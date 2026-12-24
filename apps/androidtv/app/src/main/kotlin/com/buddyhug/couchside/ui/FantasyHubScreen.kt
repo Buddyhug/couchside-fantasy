@@ -30,14 +30,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.FantasyGuideCard
 import com.buddyhug.couchside.core.fantasy.FantasyPage
@@ -560,8 +558,7 @@ fun FantasyHubScreen(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(Palette.gold.copy(alpha = 0.16f))
+                                            .background(Palette.gold.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
                                             .padding(horizontal = 10.dp, vertical = 3.dp),
                                     )
                                 }
@@ -816,8 +813,7 @@ private fun HubGlassCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Palette.card)
+            .background(Palette.card, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -935,7 +931,7 @@ private fun GameLine(game: Game, note: String) {
 @Composable
 private fun TeamBadge(abbr: String) {
     Box(
-        Modifier.size(27.dp).clip(CircleShape).background(lerp(NflTeamThemes.byCode(abbr).primary, Palette.background, 0.45f)).border(1.dp, Color(0xB3FFFFFF), CircleShape),
+        Modifier.size(27.dp).background(lerp(NflTeamThemes.byCode(abbr).primary, Palette.background, 0.45f), CircleShape).border(1.dp, Color(0xB3FFFFFF), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(abbr, color = Color.White, fontSize = if (abbr.length > 2) 9.sp else 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
