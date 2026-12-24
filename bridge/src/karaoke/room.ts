@@ -81,6 +81,14 @@ export class KaraokeRoom {
     return { singer: { id: singer.id, name: singer.name, color: singer.color }, token: singer.token };
   }
 
+  /** The TV adds a song for someone by name: the singer with that name, or a new one. */
+  addAs(name: string, song: Song): QueueEntry {
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, 24) || 'TV';
+    const known = [...this.singers.values()].find((s) => s.name.toLowerCase() === clean.toLowerCase());
+    const id = known?.id ?? this.join(clean).singer.id;
+    return this.add(id, song);
+  }
+
   /** The singer a guest token belongs to, or null. */
   singerFor(token: string): Singer | null {
     for (const s of this.singers.values()) if (s.token === token) return { id: s.id, name: s.name, color: s.color };

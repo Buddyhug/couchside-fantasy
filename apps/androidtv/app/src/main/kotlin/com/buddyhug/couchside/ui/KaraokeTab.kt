@@ -48,6 +48,8 @@ private const val KARAOKE_POLL_MS = 3_000L
 private const val KEY_MAIN = "karaoke:main"
 private const val KEY_STOP = "karaoke:stop"
 private const val KEY_RESET = "karaoke:reset"
+private const val KEY_SING = "karaoke:sing"
+private const val KEY_ADD = "karaoke:add"
 private fun entryKey(id: String) = "karaoke:entry:$id"
 private fun entryActionKey(id: String, action: String) = "karaoke:entry:$id:$action"
 
@@ -56,7 +58,15 @@ private fun entryActionKey(id: String, action: String) = "karaoke:entry:$id:$act
  * and a QR code guests scan to add songs from their phones. The room itself lives on the bridge.
  */
 @Composable
-internal fun KaraokeTab(page: CustomPage, fantasy: FantasyModel, focus: FocusMemory, tabKeys: Set<String>, tabKey: String) {
+internal fun KaraokeTab(
+    page: CustomPage,
+    fantasy: FantasyModel,
+    focus: FocusMemory,
+    tabKeys: Set<String>,
+    tabKey: String,
+    onAddSong: () -> Unit,
+    onSing: (KaraokeEntry) -> Unit,
+) {
     var room by remember { mutableStateOf<KaraokeRoom?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var picked by remember { mutableStateOf<String?>(null) }
@@ -89,7 +99,7 @@ internal fun KaraokeTab(page: CustomPage, fantasy: FantasyModel, focus: FocusMem
     val current = room
     val entryKeys = current?.queue?.flatMap { listOf(entryKey(it.id), entryActionKey(it.id, "next"), entryActionKey(it.id, "remove")) }.orEmpty()
     FocusFallback(focus, tabKey, settled = current != null || problem != null) { key ->
-        key in tabKeys || key == KEY_MAIN || key == KEY_STOP || key == KEY_RESET || key in entryKeys
+        key in tabKeys || key == KEY_MAIN || key == KEY_STOP || key == KEY_RESET || key == KEY_SING || key == KEY_ADD || key in entryKeys
     }
 
     if (current == null) {
@@ -110,13 +120,13 @@ internal fun KaraokeTab(page: CustomPage, fantasy: FantasyModel, focus: FocusMem
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Hero(current, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) })
+            Hero(current, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) }, onSing = onSing)
             Spacer(Modifier.height(22.dp))
             JoinCard(current)
             Spacer(Modifier.weight(1f))
             problem?.let { Text(it, color = Palette.hot, fontSize = 13.sp) }
             Text(
-                "Songs don't play from Couchside yet. For now it keeps the queue and whose turn it is. Your song files and YouTube come next.",
+                "Songs from your songs folder play here with their words. A song typed on a phone that isn't in the folder only keeps its place in the queue. YouTube comes next.",
                 color = Palette.dim,
                 fontSize = 12.sp,
             )
@@ -135,13 +145,14 @@ internal fun KaraokeTab(page: CustomPage, fantasy: FantasyModel, focus: FocusMem
                 ask(KaraokeAsk.REMOVE, it)
             },
             onReset = { ask(KaraokeAsk.RESET) },
+            onAddSong = onAddSong,
             modifier = Modifier.width(300.dp).fillMaxHeight(),
         )
     }
 }
 
 @Composable
-private fun Hero(room: KaraokeRoom, focus: FocusMemory, onMain: () -> Unit, onStop: () -> Unit) {
+private fun Hero(room: KaraokeRoom, focus: FocusMemory, onMain: () -> Unit, onStop: () -> Unit, onSing: (KaraokeEntry) -> Unit) {
     val singing = room.current
     val next = room.upNext
     val label = when {
@@ -173,7 +184,9 @@ private fun Hero(room: KaraokeRoom, focus: FocusMemory, onMain: () -> Unit, onSt
             singing != null -> "Done singing"
             else -> "Start ${shown.singerName}'s turn"
         }
-        ActionButton(mainLabel, onClick = onMain, primary = true, modifier = Modifier.remembersFocus(focus, KEY_MAIN))
+        val playable = singing?.takeIf { it.song.source == "library" && it.song.ref != null }
+        if (playable != null) ActionButton("Sing", onClick = { onSing(playable) }, primary = true, modifier = Modifier.remembersFocus(focus, KEY_SING))
+        ActionButton(mainLabel, onClick = onMain, primary = playable == null, modifier = Modifier.remembersFocus(focus, KEY_MAIN))
         if (singing != null) ActionButton("Stop", onClick = onStop, modifier = Modifier.remembersFocus(focus, KEY_STOP))
     }
 }
@@ -209,6 +222,7 @@ private fun QueuePanel(
     onToFront: (String) -> Unit,
     onRemove: (String) -> Unit,
     onReset: () -> Unit,
+    onAddSong: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp)) {
@@ -234,7 +248,10 @@ private fun QueuePanel(
             }
         }
         Spacer(Modifier.height(8.dp))
-        ActionButton("New room", onClick = onReset, modifier = Modifier.remembersFocus(focus, KEY_RESET))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButton("Add a song", onClick = onAddSong, modifier = Modifier.remembersFocus(focus, KEY_ADD))
+            ActionButton("New room", onClick = onReset, modifier = Modifier.remembersFocus(focus, KEY_RESET))
+        }
     }
 }
 

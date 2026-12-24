@@ -1,5 +1,10 @@
+import { createReadStream } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { extname } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { summary, type LibrarySong, type SongLibrary } from './library.js';
+import { parseLrc, type LrclibLyrics, type Lyrics } from './lyrics.js';
 import { guestPage } from './page.js';
 import { KaraokeRooms, RoomError, songSchema, type KaraokeRoom, type QueueEntry, type RoomView } from './room.js';
 
@@ -23,6 +28,10 @@ export function registerKaraokeRoutes(
     guestBaseUrl?: string;
     now?: () => number;
     rooms?: KaraokeRooms;
+    /** Your song files. None: no library songs, only typed names. */
+    library?: SongLibrary;
+    /** Timed lyrics by song name. None: only .lrc files next to your songs. */
+    lyrics?: LrclibLyrics;
   },
 ): KaraokeRooms {
   const now = opts.now ?? Date.now;
@@ -100,6 +109,136 @@ export function registerKaraokeRoutes(
     return reply.send(tvView(room));
   });
 
+  // ---- Your songs ----
+
+  const MEDIA_TYPES: Record<string, string> = {
+    '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.wav': 'audio/wav',
+    '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
+  };
+
+  const songsAnswer = async (q: unknown) => {
+    const songs = opts.library ? await opts.library.search(typeof q === 'string' ? q.slice(0, 100) : '') : [];
+    return { songs: songs.map(summary), folder: opts.library?.dir ?? null, problem: opts.library?.problem ?? (opts.library ? null : 'No songs folder is set.') };
+  };
+
+  /** The library song [id] for a paired TV, or null after answering. */
+  const tvSong = async (req: FastifyRequest, reply: FastifyReply): Promise<LibrarySong | null> => {
+    if (!tv(req, reply)) return null;
+    const song = await opts.library?.find((req.params as { id: string }).id);
+    if (!song) {
+      void reply.code(404).send({ error: 'not_found', message: "That song isn't in your songs folder any more." });
+      return null;
+    }
+    return song;
+  };
+
+  app.get('/karaoke/songs', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    return reply.send(await songsAnswer((req.query as Record<string, unknown> | undefined)?.q));
+  });
+
+  app.post('/karaoke/songs/rescan', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    await opts.library?.rescan();
+    return reply.send(await songsAnswer(''));
+  });
+
+  app.get('/karaoke/songs/:id/media', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    if (!song) return reply;
+    const file = opts.library?.file(song.path);
+    if (!file) return reply.code(404).send({ error: 'not_found', message: 'Not in the songs folder.' });
+    let size: number;
+    try {
+      size = (await stat(file)).size;
+    } catch {
+      return reply.code(404).send({ error: 'not_found', message: "That song's file is gone." });
+    }
+    void reply.header('Accept-Ranges', 'bytes').header('Content-Type', MEDIA_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+    if (range && (range[1] || range[2])) {
+      let start = range[1] ? Number(range[1]) : size - Number(range[2]);
+      let end = range[1] && range[2] ? Number(range[2]) : size - 1;
+      start = Math.max(0, start);
+      end = Math.min(end, size - 1);
+      if (start > end || start >= size) return reply.code(416).header('Content-Range', `bytes */${size}`).send();
+      return reply.code(206).header('Content-Range', `bytes ${start}-${end}/${size}`).header('Content-Length', end - start + 1).send(createReadStream(file, { start, end }));
+    }
+    return reply.header('Content-Length', size).send(createReadStream(file));
+  });
+
+  /** Lyrics for a song: its .lrc file, else LRCLIB by name. Null when neither has any. */
+  const lyricsFor = async (title: string, artist: string, durationMs: number | undefined, lrcPath?: string): Promise<Lyrics | null> => {
+    if (lrcPath) {
+      const file = opts.library?.file(lrcPath);
+      if (file) {
+        try {
+          const parsed = parseLrc(await readFile(file, 'utf8'), 'file');
+          if (parsed) return parsed;
+        } catch {
+          // Unreadable: try LRCLIB.
+        }
+      }
+    }
+    return opts.lyrics ? await opts.lyrics.find(title, artist, durationMs) : null;
+  };
+
+  const durationOf = (q: Record<string, unknown> | undefined): number | undefined => {
+    const n = Number(q?.durationMs);
+    return Number.isFinite(n) && n > 0 && n < 60 * 60_000 ? n : undefined;
+  };
+
+  const sendLyrics = async (reply: FastifyReply, find: () => Promise<Lyrics | null>) => {
+    try {
+      const lyrics = await find();
+      return await reply.send(lyrics ? { found: true, ...lyrics } : { found: false });
+    } catch {
+      return reply.code(502).send({ error: 'lyrics_unavailable', message: "The lyrics service isn't answering. Try again in a minute." });
+    }
+  };
+
+  app.get('/karaoke/songs/:id/lyrics', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    if (!song) return reply;
+    const q = req.query as Record<string, unknown> | undefined;
+    return sendLyrics(reply, () => lyricsFor(song.title, song.artist, durationOf(q), song.lrcPath));
+  });
+
+  app.get('/karaoke/lyrics', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    const q = (req.query ?? {}) as Record<string, unknown>;
+    const title = typeof q.title === 'string' ? q.title.trim().slice(0, 120) : '';
+    const artist = typeof q.artist === 'string' ? q.artist.trim().slice(0, 120) : '';
+    if (!title) return reply.code(400).send({ error: 'bad_request', message: 'Which song?' });
+    return sendLyrics(reply, () => lyricsFor(title, artist, durationOf(q)));
+  });
+
+  /** A queued song as the room keeps it: a library song takes the library's names, and must exist. */
+  const resolveSong = async (song: z.infer<typeof songSchema>): Promise<z.infer<typeof songSchema> | null> => {
+    // Video ids come with the YouTube step; until then such a song is just its name.
+    if (song.source === 'youtube') return { title: song.title, artist: song.artist, source: 'request' };
+    if (song.source !== 'library') return song;
+    const found = song.ref ? await opts.library?.find(song.ref) : null;
+    return found ? { title: found.title, artist: found.artist, source: 'library', ref: found.id } : null;
+  };
+
+  app.post('/karaoke/room/queue', async (req, reply) => {
+    const room = tv(req, reply);
+    if (!room) return reply;
+    // A library song needs only its id: the title comes from the library.
+    const body = songSchema.extend({ title: z.string().trim().max(120).default(''), singerName: z.string().max(60).default('') }).safeParse(req.body);
+    if (!body.success || (body.data.source !== 'library' && !body.data.title)) return reply.code(400).send({ error: 'bad_request', message: 'Which song, and who sings it?' });
+    const { singerName, ...asked } = body.data;
+    const song = await resolveSong(asked);
+    if (!song) return reply.code(404).send({ error: 'not_found', message: "That song isn't in your songs folder any more." });
+    try {
+      room.addAs(singerName, song);
+    } catch (err) {
+      return failed(reply, err);
+    }
+    return reply.send(tvView(room));
+  });
+
   // ---- Guests ----
 
   app.get('/sing', async (_req, reply) => {
@@ -160,6 +299,18 @@ export function registerKaraokeRoutes(
     return reply.send({ me, room: guestView(room.view()) });
   });
 
+  app.get('/sing/songs', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    const q = (req.query ?? {}) as Record<string, unknown>;
+    const code = String(q.code ?? '');
+    if (!/^\d{4}$/.test(code)) return reply.code(400).send({ error: 'bad_request', message: 'Which room?' });
+    const room = roomByCode(req, reply, code);
+    if (!room) return reply;
+    if (!room.singerFor(guestToken(req))) return reply.code(401).send({ error: 'join_first', message: 'Join the room first.' });
+    const { songs } = await songsAnswer(q.q);
+    return reply.send({ songs: songs.slice(0, 30) });
+  });
+
   app.post('/sing/queue', async (req, reply) => {
     void reply.header('Cache-Control', 'no-store');
     const body = addSchema.safeParse(req.body);
@@ -168,7 +319,9 @@ export function registerKaraokeRoutes(
     if (!room) return reply;
     const me = room.singerFor(guestToken(req));
     if (!me) return reply.code(401).send({ error: 'join_first', message: 'Join the room first.' });
-    const { code: _code, ...song } = body.data;
+    const { code: _code, ...asked } = body.data;
+    const song = await resolveSong(asked);
+    if (!song) return reply.code(404).send({ error: 'not_found', message: "That song isn't on the list any more." });
     try {
       room.add(me.id, song);
     } catch (err) {
