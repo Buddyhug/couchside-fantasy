@@ -103,8 +103,8 @@ internal val SUNG = Color(0xFF3CF0A0)
  * (the profile watching). Typed requests from phones go through the guest page instead.
  */
 @Composable
-internal fun KaraokeSongsScreen(fantasy: FantasyModel, singerName: String, navigator: Navigator) {
-    var query by remember { mutableStateOf("") }
+internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyModel, singerName: String, navigator: Navigator) {
+    var query by screen.query
     var list by remember { mutableStateOf<KaraokeSongList?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }

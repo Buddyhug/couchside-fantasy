@@ -166,7 +166,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                                 focus,
                                 HomeTab.KEYS,
                                 tab.key,
-                                onAddSong = { navigator.push(Screen.KaraokeSongs) },
+                                onAddSong = { navigator.push(Screen.KaraokeSongs()) },
                                 onSing = { entry ->
                                     val song = entry.song
                                     navigator.push(

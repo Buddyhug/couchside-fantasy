@@ -146,7 +146,10 @@ sealed interface Screen {
     data object CommissionerRoom : Screen
 
     /** The songs folder on the bridge's PC, to put a song in the karaoke queue. */
-    data object KaraokeSongs : Screen
+    class KaraokeSongs : Screen {
+        /** The search. Kept here because the box it's typed in covers the screen, which forgets its own state. */
+        val query: MutableState<String> = mutableStateOf("")
+    }
 
     /** A songs-folder song playing full screen with its timed words. */
     class KaraokeStage(val songId: String, val title: String, val artist: String, val singerName: String) : Screen
@@ -481,7 +484,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
-        Screen.KaraokeSongs -> KaraokeSongsScreen(fantasy, model.profiles.active.name, navigator)
+        is Screen.KaraokeSongs -> KaraokeSongsScreen(screen, fantasy, model.profiles.active.name, navigator)
         is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
         is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, fantasy, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
