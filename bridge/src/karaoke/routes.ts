@@ -126,7 +126,10 @@ export function registerKaraokeRoutes(
 
   // ---- Your songs ----
 
-  const MEDIA_TYPES: Record<string, string> = {
+  /** More background videos than a song needs. */
+const MAX_LOOPS = 20;
+
+const MEDIA_TYPES: Record<string, string> = {
     '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.wav': 'audio/wav',
     '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
   };
@@ -182,6 +185,35 @@ export function registerKaraokeRoutes(
   app.get('/karaoke/songs/:id/media', async (req, reply) => {
     const song = await tvSong(req, reply);
     return song ? sendFile(req, reply, opts.library?.file(song.path)) : reply;
+  });
+
+  // ---- Videos behind the words of an audio song ----
+
+  /** The song's own video, and where it is when the song starts; else videos for any song, in a new order each time. */
+  app.get('/karaoke/songs/:id/backdrop', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    if (!song) return reply;
+    // A song that is a video shows its own picture.
+    if (song.kind === 'video') return reply.send({ own: false, startMs: 0, loops: [] });
+    if (song.videoPath) return reply.send({ own: true, startMs: song.videoStartMs ?? 0, loops: [] });
+    const ids = ((await opts.library?.backgrounds()) ?? []).map((b) => b.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    return reply.send({ own: false, startMs: 0, loops: ids.slice(0, MAX_LOOPS) });
+  });
+
+  app.get('/karaoke/songs/:id/backdrop/media', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    return song ? sendFile(req, reply, song.videoPath ? opts.library?.file(song.videoPath) : null) : reply;
+  });
+
+  app.get('/karaoke/backgrounds/:id/media', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    const { id } = req.params as { id: string };
+    const loop = (await opts.library?.backgrounds())?.find((b) => b.id === id);
+    return sendFile(req, reply, loop ? opts.library?.file(loop.path) : null);
   });
 
   // ---- The singer's voice, apart from the music ----

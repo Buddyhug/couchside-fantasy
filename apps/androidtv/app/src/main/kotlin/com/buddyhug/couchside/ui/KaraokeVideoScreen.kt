@@ -226,7 +226,7 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         Row(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF261B3A), Color(0xFF12141C))))
+                .background(STAGE)
                 .focusRequester(focus)
                 .onKeyEvent { event ->
                     if (inPlayer) return@onKeyEvent false

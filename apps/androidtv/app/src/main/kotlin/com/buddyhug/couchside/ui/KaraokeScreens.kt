@@ -526,7 +526,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF261B3A), Color(0xFF12141C))))
+            .background(STAGE)
             .focusRequester(focus)
             .onKeyEvent { event ->
                 if (!showResults && mixer.takes(event)) return@onKeyEvent true
@@ -587,6 +587,8 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             )
             // Darker at the bottom so the words read over any picture.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xCC000000))))
+        } else if (media != null && onScreen) {
+            KaraokeBackdropView(screen.songId, fantasy, http, position, playing)
         }
 
         // Title, singer and how far along.
