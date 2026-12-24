@@ -29,7 +29,7 @@ const SPANISH_PAGES = 4;
 /** TMDB's number for the Reality genre of TV shows. */
 const REALITY_GENRE = '10764';
 /** A text field TMDB may leave out, or send as null: one null must not lose the whole answer. */
-const maybeText = z.string().nullish().transform((v) => v ?? undefined).catch(undefined);
+export const maybeText = z.string().nullish().transform((v) => v ?? undefined).catch(undefined);
 const discoverAnswer = z.object({
   results: z
     .array(
@@ -83,6 +83,13 @@ export function pickTrailer(videos: z.infer<typeof video>[]): VodExtras['trailer
     if (best) return { youtubeKey: best.key, name: best.name };
   }
   return undefined;
+}
+
+/** TMDB answered with an error. */
+export class TmdbError extends Error {
+  constructor(readonly status: number) {
+    super(`TMDB answered ${status}`);
+  }
 }
 
 /** Reads TMDB with the owner's read token, which never leaves the bridge. Answers are kept a day (a miss an hour). */
@@ -205,11 +212,12 @@ export class TmdbExtras {
     if (this.cache.size > MAX_ENTRIES) this.cache.delete(this.cache.keys().next().value as string);
   }
 
-  private async get(path: string, params: Record<string, string>): Promise<unknown> {
+  /** What TMDB has at `path`. */
+  async get(path: string, params: Record<string, string>): Promise<unknown> {
     const url = `${API}${path}?${new URLSearchParams(params)}`;
     const res = await this.fetchFn(url, { headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
     // Never repeat the URL or token: only what TMDB said.
-    if (!res.ok) throw new Error(`TMDB answered ${res.status}`);
+    if (!res.ok) throw new TmdbError(res.status);
     return res.json();
   }
 

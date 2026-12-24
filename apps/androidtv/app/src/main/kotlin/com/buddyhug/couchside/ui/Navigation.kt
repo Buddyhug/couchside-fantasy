@@ -215,7 +215,12 @@ sealed interface Screen {
     }
 
     /** All of a row's titles, as a grid of posters: what See all opens for a row that isn't one category. */
-    class Posters(val title: String, val posters: List<PosterItem>) : Screen
+    class Posters(
+        val title: String,
+        val posters: List<PosterItem>,
+        /** A line beside the title, such as whose list it is. */
+        val note: String? = null,
+    ) : Screen
 
     /** Every movie series a source has, as a grid. */
     class Collections(val sourceId: String, val found: List<FoundCollection<PosterItem>>) : Screen
@@ -319,6 +324,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
         model.collectionsSource = { fantasy.movieCollections() }
         model.askSource = { text -> fantasy.askTitles(text) }
+        model.themes.source = { spanish -> fantasy.vodThemes(spanish) }
         model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
         model.teamGamesSource = { team, kind, id -> fantasy.teamGames(team, kind, id) }
         model.teamFeedSource = { about -> fantasy.teamFeed(about) }

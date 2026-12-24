@@ -1129,13 +1129,10 @@ internal fun PostersScreen(screen: Screen.Posters, navigator: Navigator) {
     fun keyOf(item: PosterItem) = "${item.sourceId}:${if (item is PosterItem.Movie) "movie" else "show"}:${item.id}"
     val focus = rememberFocusMemory(screen.posters.firstOrNull()?.let { keyOf(it) }.orEmpty())
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
-        Text(
-            screen.title,
-            color = Palette.text,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = SIDE, end = SIDE, bottom = 10.dp),
-        )
+        Row(Modifier.padding(start = SIDE, end = SIDE, bottom = 10.dp)) {
+            Text(screen.title, color = Palette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
+            screen.note?.let { Text(it, color = Palette.dim, fontSize = 13.sp, modifier = Modifier.alignByBaseline().padding(start = 14.dp)) }
+        }
         PosterGrid(screen.posters, ::keyOf, focus, navigator)
     }
 }

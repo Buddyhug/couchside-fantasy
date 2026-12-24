@@ -466,6 +466,9 @@ class AppModel(
 
     private val picksKept = HashMap<Triple<String, VodKind, Int>, KeptPicks>()
 
+    /** The themed collections under the search bar. */
+    internal val themes = CollectionLibrary(this)
+
     /** Where TMDB's movie series come from (the bridge); set by the app once it has one. */
     var collectionsSource: (suspend () -> MovieCollections?)? = null
 
