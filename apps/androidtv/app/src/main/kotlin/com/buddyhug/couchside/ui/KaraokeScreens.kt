@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.tv.material3.LocalTextStyle
 import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeWords
@@ -261,6 +263,21 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         }
     }
 
+    // Leaving the app pauses the song and lets go of the mic. The screensaver stays away while a song is on.
+    var onScreen by remember { mutableStateOf(false) }
+    LifecycleStartEffect(player) {
+        onScreen = true
+        onStopOrDispose {
+            onScreen = false
+            player?.pause()
+        }
+    }
+    val view = LocalView.current
+    DisposableEffect(view, playing) {
+        view.keepScreenOn = playing
+        onDispose { view.keepScreenOn = false }
+    }
+
     // Lyrics once the length is known, which helps LRCLIB pick the right version; a file beside the song needs none.
     LaunchedEffect(screen.songId, durationMs > 0 || failed != null) {
         if (lyrics != null || (durationMs <= 0 && failed == null)) return@LaunchedEffect
@@ -289,9 +306,9 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         }
         if (notes?.found == true && !micAllowed) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
-    LaunchedEffect(scorer, micAllowed, player) {
+    LaunchedEffect(scorer, micAllowed, player, onScreen) {
         val judge = scorer ?: return@LaunchedEffect
-        if (!micAllowed || player == null) return@LaunchedEffect
+        if (!micAllowed || !onScreen || player == null) return@LaunchedEffect
         if (MicPitch.usbMic(context) == null) micNote = "No USB mic found. Plug one in to be scored."
         try {
             MicPitch.pitches(context).collect { midi ->
@@ -312,7 +329,8 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     // The song's done: the score, then the next singer's turn.
     LaunchedEffect(ended) {
         if (!ended) return@LaunchedEffect
-        if (scorer != null) {
+        // No card for a song nobody was heard on: no mic, or it wasn't allowed.
+        if (score > 0) {
             showResults = true
             withTimeoutOrNull(20_000) { while (showResults) delay(100) }
         }

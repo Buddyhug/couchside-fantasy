@@ -64,6 +64,9 @@ class TimedLoads<K : Any, V : Any>(
     private val same: (V, V) -> Boolean = { a, b -> a == b },
     private val comparing: CoroutineContext = Dispatchers.Default,
     private val now: () -> Instant = Instant::now,
+    /** Told when a reload starts and ends, under [label]. */
+    private val status: UpdateStatus? = null,
+    private val label: String = "",
     private val onReplaced: () -> Unit = {},
 ) {
     private class Entry<V> {
@@ -169,21 +172,29 @@ class TimedLoads<K : Any, V : Any>(
         if (entry.failedAt?.let { Duration.between(it, now()) < RETRY } == true) return
         entry.reload = scope.launch {
             var askedAt = now()
+            var told = false
             val value = try {
                 if (gate == null) {
+                    status?.begin(label)
+                    told = true
                     load()
                 } else {
                     gate.pass {
                         askedAt = now()
+                        status?.begin(label)
+                        told = true
                         load()
                     }
                 }
             } catch (e: CancellationException) {
+                if (told) status?.end(label, ok = false)
                 throw e
             } catch (e: Exception) {
+                if (told) status?.end(label, ok = false)
                 entry.failedAt = now()
                 return@launch
             }
+            status?.end(label, ok = true)
             val before = entry.value
             val unchanged = before != null && withContext(comparing) { same(before, value) }
             // Forgotten while it loaded, such as with its source.

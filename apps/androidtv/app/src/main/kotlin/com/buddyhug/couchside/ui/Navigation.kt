@@ -274,7 +274,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val entry = navigator.current
     // Play (or Play/Pause) goes back to what was being watched, from any screen but a player, a text box,
     // or "Who's watching?". The activity hands the key over before any screen sees it.
-    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.EnterText &&
+    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.EnterText &&
         !(entry.screen == Screen.Home && !model.profileChosen) && !confirmExitApp
     val resume: (() -> Unit)? = if (resumable && watching.resume() != null) {
         { watching.resume()?.let { navigator.push(it.again()) } }
@@ -332,13 +332,14 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             }
         }
         BackgroundHost(model, background, watching, entry.screen)
+        UpdateStatusPill(model, hidden = playing || entry.screen is Screen.KaraokeStage)
         ReminderWatch(model) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
         // Outside the player (it has its own toast) and not while typing or editing.
         val quiet = when (entry.screen) {
-            is Screen.Player, is Screen.VodPlayer, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
+            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
             is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
             is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
             // "Who's watching?" at start-up.

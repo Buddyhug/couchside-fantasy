@@ -94,7 +94,15 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_REPLAY_PIP, value).apply()
         }
 
+    /** Whether a small "Updating…" text shows while the app loads channels and titles again. */
+    var updateStatus: Boolean
+        get() = prefs.getBoolean(KEY_UPDATE_STATUS, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_UPDATE_STATUS, value).apply()
+        }
+
     private companion object {
+        const val KEY_UPDATE_STATUS = "update_status"
         const val KEY_REPLAY_PIP = "replay_pip"
         const val KEY_HIDE_ADULT = "hide_adult_channels"
         const val KEY_ENGLISH_ONLY = "english_folders_only"

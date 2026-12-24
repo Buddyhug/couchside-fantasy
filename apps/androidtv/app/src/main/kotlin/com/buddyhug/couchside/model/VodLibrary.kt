@@ -7,6 +7,7 @@ import com.buddyhug.couchside.core.ReloadGate
 import com.buddyhug.couchside.core.Shelf
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.TimedLoads
+import com.buddyhug.couchside.core.UpdateStatus
 import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.xtream.CastParser
 import com.buddyhug.couchside.core.xtream.TitleText
@@ -54,6 +55,7 @@ internal class VodLibrary(
     scope: CoroutineScope,
     shelves: XtreamShelves,
     gate: ReloadGate,
+    updates: UpdateStatus,
     private val client: (SourceConfig) -> XtreamClient,
 ) {
     /** A null [categoryId] is every title the source has. */
@@ -76,6 +78,8 @@ internal class VodLibrary(
             result = { _, rows -> rows },
         ),
         gate = gate,
+        status = updates,
+        label = "movies & shows",
         onReplaced = { changes += 1 },
     )
 
@@ -96,6 +100,8 @@ internal class VodLibrary(
             ),
         ),
         gate = gate,
+        status = updates,
+        label = "movies & shows",
         same = { a, b -> a.size == b.size && a.indices.all { a[it].isSameAs(b[it]) } },
         onReplaced = { changes += 1 },
     )
