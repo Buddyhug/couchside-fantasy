@@ -9,6 +9,7 @@ import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.NameWords
+import com.buddyhug.couchside.core.xtream.VodPicks
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -61,6 +62,9 @@ internal class PageContent {
     /** Whether the source couldn't be asked for any of it. */
     var failed: Boolean by mutableStateOf(false)
 
+    /** Every title in the categories that matched the page's words, by kind: the Spanish-language part of the library. */
+    var matched: Map<VodKind, List<List<PosterItem>>> = emptyMap()
+
     /** The lists that [topics] were picked from. */
     var pickedFrom: List<WeakReference<Any>> = emptyList()
 }
@@ -97,11 +101,11 @@ internal class PageLibrary(private val model: AppModel) {
         coroutineScope {
             val folders = async { loadFolders(source, page, content) }
             val shelves = async { loadShelves(source, page, content) }
-            loadTopTens(source, content)
             val foldersCame = folders.await()
             content.failed = !shelves.await() && !foldersCame
         }
-        // A page with no titles of its own opens on what's hot.
+        // What's hot, and the hero, come out of the page's own categories: a page of Spanish content never shows English top tens.
+        content.hot = hotOf(content)
         if (content.shelves.isNullOrEmpty()) firstOf(content.hot)?.let { content.hero = it }
         loadTopics(source, page, content)
         if (content.hero == null) content.hero = firstOf(content.topics).orEmpty()
@@ -111,13 +115,13 @@ internal class PageLibrary(private val model: AppModel) {
     private fun firstOf(rows: List<PageRow>?): List<PosterItem>? =
         rows.orEmpty().flatMap { it.posters.take(HERO / 2) }.take(HERO).ifEmpty { null }
 
-    private suspend fun loadTopTens(source: SourceConfig, content: PageContent) = coroutineScope {
-        val filter = model.channelFilter
-        content.hot = VodKind.entries
-            .map { kind -> async { PageRow("hot:${kind.name}", "What's hot · ${kind.label}", orNull { model.vod.topTen(kind, source, filter) }?.items.orEmpty()) } }
-            .awaitAll()
-            .filter { it.posters.isNotEmpty() }
-    }
+    /** The best-rated titles of the matched categories, a row for movies and one for shows. */
+    private fun hotOf(content: PageContent): List<PageRow> =
+        VodKind.entries.mapNotNull { kind ->
+            val all = content.matched[kind].orEmpty().flatten().distinctBy { it.id }
+            val top = VodPicks.top(all, false, ROW, PosterItem::title, PosterItem::rating)
+            if (top.isEmpty()) null else PageRow("hot:${kind.name}", "What's hot · ${kind.label}", top)
+        }
 
     /** False when the source's folders couldn't be had. */
     private suspend fun loadFolders(source: SourceConfig, page: CustomPage, content: PageContent): Boolean = coroutineScope {
@@ -142,13 +146,18 @@ internal class PageLibrary(private val model: AppModel) {
         val all = VodKind.entries.map { kind -> async { orNull { model.vod.categories(kind, source) } } }.awaitAll()
         val found = withContext(Dispatchers.Default) {
             VodKind.entries.zip(all) { kind, categories -> categories.orEmpty().filter { page.matches(it.name) }.map { kind to it } }.flatten()
-        }.take(SHELVES)
-        val lists = found.map { (kind, category) -> async { orNull { model.vod.posters(kind, source, category.id) }.orEmpty() } }
+        }
+        // The categories that matched are the Spanish part of the library: every title in them feeds the hot and named rows.
+        val lists = found.take(MATCHED).map { (kind, category) -> async { orNull { model.vod.posters(kind, source, category.id) }.orEmpty() } }
+        val shown = found.take(SHELVES)
         // The first ones are all the hero needs.
         val hero = ArrayList<PosterItem>()
         for (list in lists) if (hero.size < HERO) hero += list.await().take(HERO_EACH)
         if (hero.isNotEmpty()) content.hero = hero.take(HERO)
-        content.shelves = found.zip(lists.awaitAll()) { (kind, category), posters -> PageShelf(kind, category, posters.take(ROW), posters.size) }
+        val loaded = lists.awaitAll()
+        content.matched = found.take(MATCHED).zip(loaded) { (kind, _), posters -> kind to posters }
+            .groupBy({ it.first }, { it.second })
+        content.shelves = shown.zip(loaded) { (kind, category), posters -> PageShelf(kind, category, posters.take(ROW), posters.size) }
             .filter { it.posters.isNotEmpty() }
         all.any { it != null }
     }
@@ -160,9 +169,9 @@ internal class PageLibrary(private val model: AppModel) {
             return
         }
         val (titles, channels) = coroutineScope {
-            val titles = VodKind.entries.map { kind -> async { orNull { model.vod.posters(kind, source, null) }.orEmpty() } }
+            val titles = VodKind.entries.flatMap { content.matched[it].orEmpty() }
             val channels = async { if (topics.all { it.inChannels.isEmpty }) null else orNull { model.wholeList(source) } }
-            titles.awaitAll() to channels.await()
+            titles to channels.await()
         }
         // It's tens of thousands of names to go through, for the same rows when the lists are the same.
         val from = titles + listOfNotNull(channels)
@@ -184,6 +193,9 @@ internal class PageLibrary(private val model: AppModel) {
         /** How many live folders are rows of channels, and how many categories are rows of posters. */
         const val FOLDER_ROWS = 5
         const val SHELVES = 8
+
+        /** How many matched categories are read whole, for the rows built from them. */
+        const val MATCHED = 24
 
         /** The most in a row. */
         const val ROW = 24
