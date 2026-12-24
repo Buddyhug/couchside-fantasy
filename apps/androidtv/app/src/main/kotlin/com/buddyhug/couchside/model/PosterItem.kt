@@ -34,6 +34,12 @@ sealed class PosterItem(
         is Show -> show.name
     }
 
+    /** The category the source has it in. */
+    val categoryId: String? get() = when (this) {
+        is Movie -> movie.categoryId
+        is Show -> show.categoryId
+    }
+
     /** Whether the source says the same of this as of [other]. */
     fun isSameAs(other: PosterItem): Boolean = isNew == other.isNew && when (this) {
         is Movie -> other is Movie && movie == other.movie

@@ -9,6 +9,7 @@ import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.NameWords
+import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.core.xtream.VodPicks
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ internal data class PageRow(
 internal data class PageBanner(val key: String, val title: String, val games: com.buddyhug.couchside.core.sports.TeamGames?, val problem: String? = null)
 
 /** A page's live folder: its first channels, and how many it has. */
-internal data class PageFolder(val folder: SourceFolder, val channels: List<LiveChannel>, val size: Int)
+internal data class PageFolder(val source: SourceConfig, val folder: SourceFolder, val channels: List<LiveChannel> = emptyList(), val size: Int = 0)
 
 /** A page's movie or show category: its first titles, and how many it has. */
 internal data class PageShelf(val kind: VodKind, val category: XtreamCategory, val posters: List<PosterItem>, val size: Int) {
@@ -60,7 +61,7 @@ internal class PageContent {
     var folders: List<PageFolder>? by mutableStateOf(null)
 
     /** The other live folders. */
-    var moreFolders: List<SourceFolder>? by mutableStateOf(null)
+    var moreFolders: List<PageFolder>? by mutableStateOf(null)
     var shelves: List<PageShelf>? by mutableStateOf(null)
 
     /** Whether everything that can be here is. */
@@ -80,25 +81,26 @@ internal class PageContent {
 }
 
 /**
- * What the viewers' own pages show, out of the first Xtream source: the live folders and the categories
+ * What the viewers' own pages show: the live folders of [LiveChannel] sources, the Spanish service's first and
+ * whole on the Colombia page, and one Xtream source's movies and shows. Elsewhere it's the folders and categories
  * whose names have any of a page's words, the top tens, and for Colombia rows of titles and channels
  * picked by name out of everything there is. A page is kept, so the next visit starts with all of it.
  */
 internal class PageLibrary(private val model: AppModel) {
-    private data class Key(val sourceId: String, val page: CustomPage, val filter: ChannelFilter)
+    private data class Key(val sourceId: String, val live: List<String>, val homeId: String?, val page: CustomPage, val filter: ChannelFilter)
 
     private val pages = object : LinkedHashMap<Key, PageContent>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, PageContent>): Boolean = size > KEPT
     }
 
     /** What's here of [page]. [load] fills it. */
-    fun content(source: SourceConfig, page: CustomPage): PageContent {
-        val key = Key(source.id, page, model.channelFilter)
+    fun content(source: SourceConfig, live: List<SourceConfig>, page: CustomPage): PageContent {
+        val key = Key(source.id, live.map { it.id }, model.spanishHome?.id, page, model.channelFilter)
         return pages[key]?.takeIf { !it.failed } ?: PageContent().also { pages[key] = it }
     }
 
     fun forget(sourceId: String) {
-        pages.keys.removeAll { it.sourceId == sourceId }
+        pages.keys.removeAll { it.sourceId == sourceId || sourceId in it.live }
     }
 
     fun clear() = pages.clear()
@@ -107,9 +109,9 @@ internal class PageLibrary(private val model: AppModel) {
      * Fills [content], or brings it up to date. What the page opens on comes side by side, and after it
      * the rows picked by name, which take the source's whole library.
      */
-    suspend fun load(source: SourceConfig, page: CustomPage, content: PageContent) {
+    suspend fun load(source: SourceConfig, live: List<SourceConfig>, page: CustomPage, content: PageContent) {
         coroutineScope {
-            val folders = async { loadFolders(source, page, content) }
+            val folders = async { loadFolders(live, page, content) }
             val shelves = async { loadShelves(source, page, content) }
             if (page.topics.isNotEmpty()) launch { loadBanners(page, content) }
             val foldersCame = folders.await()
@@ -123,9 +125,10 @@ internal class PageLibrary(private val model: AppModel) {
             content.matched[kind].orEmpty() + listOf(picks)
         }
         // No category matched the words: the page falls back to the whole library, so it is never bare.
-        if (content.matched.values.all { lists -> lists.all { it.isEmpty() } }) {
+        // A Spanish service's whole library belongs on the Colombia page anyway.
+        if (isAllSpanish(source, page) || content.matched.values.all { lists -> lists.all { it.isEmpty() } }) {
             content.matched = coroutineScope {
-                VodKind.entries.map { kind -> async { kind to listOf(orNull { model.vod.posters(kind, source, null) }.orEmpty()) } }.awaitAll().toMap()
+                VodKind.entries.map { kind -> async { kind to listOf(wholeLibrary(kind, source)) } }.awaitAll().toMap()
             }
         }
         // What's hot, and the hero, come out of the page's own categories: a page of Spanish content never shows English top tens.
@@ -138,6 +141,21 @@ internal class PageLibrary(private val model: AppModel) {
         if (content.hero == null) content.hero = firstOf(content.topics).orEmpty()
         content.settled = true
     }
+
+    /** Whether everything [source] has belongs on [page]: the Colombia page, and the viewer's Spanish service. */
+    private fun isAllSpanish(source: SourceConfig, page: CustomPage) = page.topics.isNotEmpty() && source.id == model.spanishHome?.id
+
+    /** Every title of [kind] outside the adult categories. */
+    private suspend fun wholeLibrary(kind: VodKind, source: SourceConfig): List<PosterItem> {
+        val adult = orNull { model.vod.categories(kind, source) }.orEmpty().filter { ChannelFilter.isAdult(it.name) }.mapTo(HashSet()) { it.id }
+        val all = orNull { model.vod.posters(kind, source, null) }.orEmpty()
+        if (adult.isEmpty()) return all
+        // The same list for the same library, so the rows picked from it are kept.
+        wholes[all]?.let { return it }
+        return withContext(Dispatchers.Default) { all.filter { it.categoryId !in adult } }.also { wholes[all] = it }
+    }
+
+    private val wholes = java.util.WeakHashMap<List<PosterItem>, List<PosterItem>>()
 
     private fun firstOf(rows: List<PageRow>?): List<PosterItem>? =
         rows.orEmpty().flatMap { it.posters.take(HERO / 2) }.take(HERO).ifEmpty { null }
@@ -155,29 +173,45 @@ internal class PageLibrary(private val model: AppModel) {
             }
         }
 
-    /** False when the source's folders couldn't be had. */
-    private suspend fun loadFolders(source: SourceConfig, page: CustomPage, content: PageContent): Boolean = coroutineScope {
-        val all = orNull { model.folders(source) }
-        val found = withContext(Dispatchers.Default) { all.orEmpty().filter { page.matches(it.name) } }
+    /** False when no source's folders could be had. */
+    private suspend fun loadFolders(live: List<SourceConfig>, page: CustomPage, content: PageContent): Boolean = coroutineScope {
+        val all = live.map { source -> async { orNull { model.folders(source) } } }.awaitAll()
+        val found = withContext(Dispatchers.Default) {
+            live.zip(all) { source, folders ->
+                val kept = if (isAllSpanish(source, page)) {
+                    SpanishService.ordered(folders.orEmpty(), page) { it.name }
+                } else {
+                    folders.orEmpty().filter { page.matches(it.name) }
+                }
+                kept.map { PageFolder(source, it) }
+            }.flatten()
+        }
         val rows = found.take(FOLDER_ROWS)
-            .map { folder ->
+            .map { row ->
                 async {
-                    val channels = orNull { model.channels(source, ChannelListContent.Folder(folder)) }?.channels(folder.id).orEmpty()
-                    PageFolder(folder, channels.take(ROW), channels.size)
+                    val channels = orNull { model.channels(row.source, ChannelListContent.Folder(row.folder)) }?.channels(row.folder.id).orEmpty()
+                    row.copy(channels = channels.take(ROW), size = channels.size)
                 }
             }
             .awaitAll()
             .filter { it.channels.isNotEmpty() }
         content.folders = rows
-        content.moreFolders = found.filter { folder -> rows.none { it.folder.id == folder.id } }
-        all != null
+        content.moreFolders = found.filter { more -> rows.none { it.source.id == more.source.id && it.folder.id == more.folder.id } }
+        all.any { it != null }
     }
 
     /** False when the source's categories couldn't be had. */
     private suspend fun loadShelves(source: SourceConfig, page: CustomPage, content: PageContent): Boolean = coroutineScope {
         val all = VodKind.entries.map { kind -> async { orNull { model.vod.categories(kind, source) } } }.awaitAll()
         val found = withContext(Dispatchers.Default) {
-            VodKind.entries.zip(all) { kind, categories -> categories.orEmpty().filter { page.matches(it.name) }.map { kind to it } }.flatten()
+            VodKind.entries.zip(all) { kind, categories ->
+                val kept = if (isAllSpanish(source, page)) {
+                    SpanishService.ordered(categories.orEmpty(), page) { it.name }.take(SHELVES / 2)
+                } else {
+                    categories.orEmpty().filter { page.matches(it.name) }
+                }
+                kept.map { kind to it }
+            }.flatten()
         }
         // The categories that matched are the Spanish part of the library: every title in them feeds the hot and named rows.
         val lists = found.take(MATCHED).map { (kind, category) -> async { orNull { model.vod.posters(kind, source, category.id) }.orEmpty() } }

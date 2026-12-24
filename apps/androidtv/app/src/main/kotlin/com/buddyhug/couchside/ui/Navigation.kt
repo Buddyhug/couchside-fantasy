@@ -246,7 +246,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
         model.teamGamesSource = { team, kind -> fantasy.teamGames(team, kind) }
     }
-    LaunchedEffect(model.sources) { model.findSpanishHome() }
+    LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }
     val background = rememberBackgroundPlayer(model, http)
     val watching = remember { WatchingNow() }
     // Play goes back to what this viewer watched, not the one before: their movie would land in this one's Continue watching.

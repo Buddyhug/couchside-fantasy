@@ -62,6 +62,7 @@ import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.profile.CustomPage
+import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.fantasy.TeamGamesAnswer
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.profile.ViewerProfiles
@@ -424,28 +425,78 @@ class AppModel(
 
     suspend fun teamGames(team: String, kind: String): TeamGamesAnswer = teamGamesSource?.invoke(team, kind) ?: TeamGamesAnswer(null, "Schedules are not available yet.")
 
-    /** Which Xtream source has the most Spanish-language titles, once there are two or more to choose from. */
-    var spanishHomeId: String? by mutableStateOf(null)
-        private set
+    /** The source that is Spanish through and through, by its folder and category names. Null when none is. */
+    private var spanishFoundId: String? by mutableStateOf(null)
 
-    /** The Xtream source the Spanish pages and tabs read: the Spanish one when the viewer has added one, else the first. */
+    /** The Xtream source to take Spanish movies and shows from, when it isn't [spanishHome]. */
+    private var spanishTitlesId: String? by mutableStateOf(null)
+
+    /** The Xtream sources that answered and have no movies or shows. */
+    private var liveOnlyIds: Set<String> by mutableStateOf(emptySet())
+
+    /** The viewer's Spanish service: the one picked in Settings, else the one found. Null when every source is a general one. */
+    val spanishHome: SourceConfig?
+        get() {
+            val playable = sources.filter { it.kind != SourceKind.APP }
+            return playable.firstOrNull { it.id == profiles.active.spanishSourceId } ?: playable.firstOrNull { it.id == spanishFoundId }
+        }
+
+    /** The Xtream source for movies and shows: for the Spanish pages and tabs the Spanish one when it has any, else the first. */
     fun xtreamFor(spanish: Boolean): SourceConfig? {
         val xtream = sources.filter { it.kind == SourceKind.XTREAM }
-        return if (spanish) xtream.firstOrNull { it.id == spanishHomeId } ?: xtream.firstOrNull() else xtream.firstOrNull()
+        if (!spanish) return xtream.firstOrNull()
+        val home = spanishHome
+        return xtream.firstOrNull { it.id == home?.id && it.id !in liveOnlyIds }
+            ?: xtream.firstOrNull { it.id == spanishTitlesId }
+            ?: xtream.firstOrNull { it.id != home?.id }
+            ?: xtream.firstOrNull()
     }
 
-    /** Looks through every Xtream source for the one TMDB's Spanish-language titles are most found in. */
+    /** Where the Colombia page's live channels come from: the Spanish service first, then the others. */
+    val spanishLiveSources: List<SourceConfig>
+        get() {
+            val home = spanishHome
+            return sources.filter { it.kind != SourceKind.APP }.sortedBy { it.id != home?.id }
+        }
+
+    /** Whether the profile watching now has anything that reads the Spanish service. */
+    val wantsSpanish: Boolean
+        get() = profiles.active.spanishOnly || profiles.active.pages.any { it.topics.isNotEmpty() }
+
+    /**
+     * Finds the Spanish service among the sources by what they call their folders and categories. When none
+     * is mostly Spanish, or it has no movies or shows, those come from the source with most of TMDB's Spanish titles.
+     */
     suspend fun findSpanishHome() {
-        val xtream = sources.filter { it.kind == SourceKind.XTREAM }
-        if (xtream.size < 2) {
-            spanishHomeId = null
-            return
+        val playable = sources.filter { it.kind != SourceKind.APP }
+        val liveOnly = HashSet<String>()
+        val names = coroutineScope {
+            playable.map { source ->
+                async {
+                    val folders = orNull { sourceFolders(source) }.orEmpty().map { it.name }
+                    if (source.kind != SourceKind.XTREAM) return@async source.id to folders
+                    val categories = VodKind.entries.map { kind -> orNull { vod.categories(kind, source) } }
+                    if (categories.all { it != null && it.isEmpty() }) liveOnly += source.id
+                    source.id to folders + categories.flatMap { it.orEmpty() }.map { it.name }
+                }
+            }.awaitAll()
         }
-        val counts = xtream.map { source ->
-            source to VodKind.entries.sumOf { spanishPicks(source, it, SPANISH_SCAN).size }
+        liveOnlyIds = liveOnly
+        spanishFoundId = withContext(Dispatchers.Default) { SpanishService.find(names) }
+
+        val withTitles = playable.filter { it.kind == SourceKind.XTREAM && it.id !in liveOnly }
+        val home = spanishHome
+        spanishTitlesId = if (withTitles.size < 2 || withTitles.any { it.id == home?.id }) {
+            null
+        } else {
+            withTitles.map { source -> source.id to VodKind.entries.sumOf { spanishPicks(source, it, SPANISH_SCAN).size } }
+                .maxByOrNull { it.second }?.takeIf { it.second > 0 }?.first
         }
-        val best = counts.maxByOrNull { it.second }
-        spanishHomeId = best?.takeIf { it.second > 0 }?.first?.id
+    }
+
+    /** Picks the Spanish service for the profile watching now, or null to have it found. */
+    fun setSpanishSource(sourceId: String?) {
+        keepProfiles(profiles.settingSpanishSource(profiles.activeId, sourceId))
     }
 
     /** Keeps Movies and Shows to Spanish-language categories for the profile watching now, or lifts that. */
@@ -1331,4 +1382,4 @@ private data class GuideKey(val source: String, val stream: Int)
 class StoreException(message: String, cause: Throwable) : Exception(message, cause)
 
 /** How many Spanish-language titles per kind are looked for in each source, to see which source is the Spanish one. */
-private const val SPANISH_SCAN = 30
+private const val SPANISH_SCAN = 200

@@ -22,6 +22,8 @@ data class ViewerProfile(
     val karaokeWords: String = "BOTH",
     /** How loud the original singer is on a split karaoke song, in percent. */
     val karaokeVocals: Int = VocalMix.DEFAULT,
+    /** The source this person picked as the Spanish service. Null lets the app find it ([SpanishService]). */
+    val spanishSourceId: String? = null,
 )
 
 /**
@@ -177,6 +179,8 @@ data class ViewerProfiles(
 
     fun settingKaraokeWords(id: String, words: KaraokeWords): ViewerProfiles =
         changing(id) { it.copy(karaokeWords = words.name) }
+    /** Picks the source [id]'s Spanish pages and tabs read, or null for the app to find it. */
+    fun settingSpanishSource(id: String, sourceId: String?): ViewerProfiles = changing(id) { it.copy(spanishSourceId = sourceId) }
 
     fun settingKaraokeVocals(id: String, percent: Int): ViewerProfiles =
         changing(id) { it.copy(karaokeVocals = percent.coerceIn(0, 100)) }

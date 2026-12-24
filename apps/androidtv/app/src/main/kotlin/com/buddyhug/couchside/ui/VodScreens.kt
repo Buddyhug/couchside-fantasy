@@ -119,19 +119,20 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         EmptyState("Add an Xtream source in Settings to browse ${kind.label}.")
         return
     }
+    val isSpanishService = source.id == model.spanishHome?.id
     // A profile can keep to Spanish-language categories (Settings, Appearance, Tabs & Pages).
-    fun kept(all: List<XtreamCategory>?) = if (spanish) spanishOr(all) else all
-    var categories by remember(source.id, kind, spanish) { mutableStateOf(kept(model.vod.cachedCategories(kind, source))) }
-    val shelves = remember(source.id, kind, spanish) {
+    fun kept(all: List<XtreamCategory>?) = if (spanish) spanishOr(all, isSpanishService) else all
+    var categories by remember(source.id, kind, spanish, isSpanishService) { mutableStateOf(kept(model.vod.cachedCategories(kind, source))) }
+    val shelves = remember(source.id, kind, spanish, isSpanishService) {
         mutableStateMapOf<String, List<PosterItem>>().apply {
             for (category in categories.orEmpty().take(SHELVES)) {
                 model.vod.cachedPosters(kind, source, category.id)?.let { put(category.id, it) }
             }
         }
     }
-    var failed by remember(source.id, kind, spanish) { mutableStateOf(false) }
+    var failed by remember(source.id, kind, spanish, isSpanishService) { mutableStateOf(false) }
 
-    LaunchedEffect(source.id, kind, spanish, model.vod.changes) {
+    LaunchedEffect(source.id, kind, spanish, isSpanishService, model.vod.changes) {
         val all = orNull { model.vod.categories(kind, source) }
         failed = all == null && categories == null
         val loaded = kept(all) ?: return@LaunchedEffect
@@ -325,9 +326,9 @@ internal fun resume(item: WatchProgress, source: SourceConfig, model: AppModel):
     )
 }
 
-/** The Spanish-looking categories of [all], or all of them when none look Spanish, so a tab is never bare. */
-private fun spanishOr(all: List<XtreamCategory>?): List<XtreamCategory>? =
-    all?.filter { HomePages.isSpanish(it.name) }?.ifEmpty { all }
+/** The Spanish-looking categories of [all]. All of them in a Spanish service ([wholeService]), and when none look Spanish, so a tab is never bare. */
+private fun spanishOr(all: List<XtreamCategory>?, wholeService: Boolean): List<XtreamCategory>? =
+    if (wholeService) all else all?.filter { HomePages.isSpanish(it.name) }?.ifEmpty { all }
 
 /** Every title in a category as a grid, with the source's other categories along the top. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
@@ -338,14 +339,14 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
     val categoryId by screen.categoryId
     val spanish = model.profiles.active.spanishOnly
     var categories by remember {
-        mutableStateOf(model.vod.cachedCategories(kind, source).let { if (spanish) spanishOr(it) else it }.orEmpty())
+        mutableStateOf(model.vod.cachedCategories(kind, source).let { if (spanish) spanishOr(it, source.id == model.spanishHome?.id) else it }.orEmpty())
     }
     var posters by remember(categoryId) { mutableStateOf(model.vod.cachedPosters(kind, source, categoryId)) }
     var failed by remember(categoryId) { mutableStateOf(false) }
     val focus = rememberFocusMemory(categoryKey(categoryId))
 
     LaunchedEffect(categoryId, model.vod.changes) {
-        launch { orNull { model.vod.categories(kind, source) }?.let { all -> categories = if (spanish) spanishOr(all).orEmpty() else all } }
+        launch { orNull { model.vod.categories(kind, source) }?.let { all -> categories = if (spanish) spanishOr(all, source.id == model.spanishHome?.id).orEmpty() else all } }
         orNull { model.vod.posters(kind, source, categoryId) }?.let { posters = it }
         failed = posters == null
     }
