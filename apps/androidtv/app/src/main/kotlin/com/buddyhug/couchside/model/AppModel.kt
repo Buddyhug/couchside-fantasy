@@ -457,6 +457,10 @@ class AppModel(
         keepProfiles(profiles.addingColombia(profiles.activeId))
     }
 
+    fun addKaraokePage() {
+        keepProfiles(profiles.addingKaraoke(profiles.activeId))
+    }
+
     /** Adds a page of the watching profile's own: [title], and the category words found by [words]. */
     fun addPage(title: String, words: List<String>) {
         keepProfiles(profiles.addingPage(profiles.activeId, title, words))

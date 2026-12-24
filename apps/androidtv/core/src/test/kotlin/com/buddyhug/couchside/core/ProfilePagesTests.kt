@@ -32,6 +32,19 @@ class ProfilePagesTest {
     }
 
     @Test
+    fun `the karaoke page is added once, for one profile, and survives saving`() {
+        val b = book.addingKaraoke(wife).addingKaraoke(wife)
+        val page = b.find(wife)!!.pages.single()
+        assertTrue(page.isKaraoke)
+        assertEquals("Karaoke", page.title)
+        assertTrue(page.topics.isEmpty())
+        assertTrue(b.find(ViewerProfiles.FIRST_ID)!!.pages.isEmpty())
+        val json = kotlinx.serialization.json.Json.encodeToString(ViewerProfiles.serializer(), b)
+        assertTrue(kotlinx.serialization.json.Json.decodeFromString(ViewerProfiles.serializer(), json).find(wife)!!.pages.single().isKaraoke)
+        assertFalse(book.addingColombia(wife).find(wife)!!.pages.single().isKaraoke)
+    }
+
+    @Test
     fun `a page with no words is not added and removing one forgets its hidden mark`() {
         assertEquals(book, book.addingPage(wife, "Empty", listOf(" ", "")))
         val b = book.addingColombia(wife).settingHidden(wife, "CUSTOM_1", true).removingPage(wife, 1)
