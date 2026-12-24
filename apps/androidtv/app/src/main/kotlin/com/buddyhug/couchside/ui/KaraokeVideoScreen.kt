@@ -6,7 +6,11 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaCodecList
+import android.os.Build
 import android.os.SystemClock
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -88,6 +92,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fantasy: FantasyModel, onClose: () -> Unit) {
     val context = LocalContext.current
+    ClearForSinging(model)
     val focus = remember { FocusRequester() }
     val playerFocus = remember { FocusRequester() }
     // Read ten times a second, so only the clock and the key handler look at it whole.
@@ -417,6 +422,10 @@ private fun showButtons(web: WebView) {
     }
 }
 
+private fun playsAv1InHardware(): Boolean = Build.VERSION.SDK_INT >= 29 && MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
+    !codec.isEncoder && codec.isHardwareAccelerated && codec.supportedTypes.any { it.equals("video/av01", ignoreCase = true) }
+}
+
 /** YouTube's player in a web view that opens nothing else, or null when the TV has no web view. */
 @SuppressLint("SetJavaScriptEnabled")
 private fun youTubeView(context: Context, videoId: String, onCrash: () -> Unit): WebView? {
@@ -467,6 +476,9 @@ private fun youTubeView(context: Context, videoId: String, onCrash: () -> Unit):
             onCrash()
             return true
         }
+    }
+    if (!playsAv1InHardware() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+        WebViewCompat.addDocumentStartJavaScript(web, YouTubePage.ONLY_H264, setOf("*"))
     }
     web.loadDataWithBaseURL(YouTubePage.ORIGIN, YouTubePage.html(videoId), "text/html", "utf-8", null)
     return web

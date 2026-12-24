@@ -72,6 +72,8 @@ dependencies {
     // FFmpeg software decoders (AC-3, E-AC-3, DTS, MP2, etc.) as fallback behind Shield hardware codecs.
     implementation(libs.nextlib.media3ext)
 
+    // Only for YouTube's player: to tell its page which video this TV can play.
+    implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
     // Only to draw the pairing code's QR code.
     implementation(libs.zxing.core)

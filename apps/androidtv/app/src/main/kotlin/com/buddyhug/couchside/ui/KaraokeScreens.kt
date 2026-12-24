@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.tv.material3.LocalTextStyle
+import coil3.SingletonImageLoader
 import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeWords
 import com.buddyhug.couchside.core.karaoke.SingScorer
@@ -320,6 +321,17 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
     }
 }
 
+/** While it's on screen, the TV has its memory and its time for the song: no pictures or whole libraries kept, none read. */
+@Composable
+internal fun ClearForSinging(model: AppModel) {
+    val context = LocalContext.current
+    DisposableEffect(model) {
+        model.startSinging()
+        SingletonImageLoader.get(context).memoryCache?.clear()
+        onDispose { model.stopSinging() }
+    }
+}
+
 /**
  * Plays a song from the songs folder full screen, with its words timed to the music: the line being
  * sung fills in green as it goes, the next line under it. Back leaves (the singer keeps their turn);
@@ -329,6 +341,7 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
 @Composable
 internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fantasy: FantasyModel, http: OkHttpClient, onClose: () -> Unit) {
     val context = LocalContext.current
+    ClearForSinging(model)
     val media = remember(screen.songId) { fantasy.karaokeMedia(screen.songId) }
 
     // The singer's own slider, once the PC has split them from the music. Asked before the song starts,

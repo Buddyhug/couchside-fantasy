@@ -76,6 +76,24 @@ class XtreamFilesTest {
     }
 
     @Test
+    fun `a list far longer than what's held at once comes back, and a cut one doesn't`() {
+        // One plot is longer than the buffer by itself, and the others end anywhere in it.
+        val many = List(3_000) { XtreamSeries(it, "Show $it", plot = "Más ".repeat(it % 97), categoryId = "5", updated = it.toLong()) } +
+            XtreamSeries(9_999, "Long", plot = "ñ".repeat(100_000)) + XtreamSeries(10_000, "Last")
+        files.write(XtreamFileKind.SHOWS, "s1", null, many, null)
+        val file = folder.listFiles()!!.single()
+        assertTrue(file.length() > 500_000)
+        assertEquals(many, files.read(XtreamFileKind.SHOWS, "s1")?.value)
+        val whole = file.readBytes()
+        for (cut in listOf(1, 70_000, 250_000)) {
+            file.writeBytes(whole.copyOf(whole.size - cut))
+            file.setLastModified(clock.now.toEpochMilli())
+            assertNull(files.read(XtreamFileKind.SHOWS, "s1"))
+            assertFalse(file.exists())
+        }
+    }
+
+    @Test
     fun `so do a title's details, with a show's seasons in their order`() {
         files.write(XtreamFileKind.MOVIE_DETAILS, "s1", "7", listOf(movie), "s3cret")
         files.write(XtreamFileKind.SHOW_DETAILS, "s1", "7", listOf(show), "s3cret")
