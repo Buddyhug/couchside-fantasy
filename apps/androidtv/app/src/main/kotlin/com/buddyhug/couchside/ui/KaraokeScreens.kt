@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -111,6 +112,9 @@ internal val SINGER_COLORS = listOf(SUNG, Color(0xFFFF8AC2))
 
 private const val NO_USB_MIC = "No USB mic found. Plug one in to be scored."
 
+/** How often a song asks whether its words are written yet. */
+private const val WORDS_AGAIN_MS = 15_000L
+
 /** One press of Rewind or Fast-forward on the sound delay. */
 private const val DELAY_STEP_MS = 20
 
@@ -125,6 +129,8 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
     var problem by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    var wordsUrl by remember { mutableStateOf<String?>(null) }
+    var fixing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     // Asked for with a button, since the bridge has 100 YouTube searches a day.
@@ -142,6 +148,13 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
         }
     }
     LaunchedEffect(Unit) { first.requestFocus() }
+    LaunchedEffect(Unit) {
+        wordsUrl = try {
+            fantasy.karaoke(KaraokeAsk.LOAD).wordsUrl
+        } catch (_: BridgeHttpException) {
+            null
+        }
+    }
 
     fun findVideos(musicVideos: Boolean = false) {
         if (searching) return
@@ -215,12 +228,28 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
                     scope.launch {
                         note = try {
                             fantasy.karaokeSplitAll()
-                            "Your PC is splitting the singers from the music, a few minutes a song. Leave the bridge running."
+                            "Your PC is working through your songs, a few minutes each. Leave the bridge running."
                         } catch (e: BridgeHttpException) {
                             e.message
                         }
                     }
                 })
+                if (wordsUrl != null) ActionButton(if (fixing) "Done fixing" else "Fix the words", onClick = { fixing = !fixing })
+            }
+            wordsUrl?.takeIf { fixing }?.let { url ->
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    QrCode(url, Modifier.size(132.dp))
+                    Column(Modifier.width(420.dp)) {
+                        Text("Scan to fix words on your phone", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Pick a song, correct the words, and move lines sooner or later. Anyone who scans this can change your lyrics files.", color = Palette.mute, fontSize = 13.sp)
+                    }
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -278,7 +307,7 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
                         Text(
                             listOfNotNull(
                                 if (song.isVideo) "Video" else "Audio",
-                                if (song.lyrics) "Timed words" else null,
+                                if (song.auto) "Automatic words" else if (song.lyrics) "Timed words" else null,
                                 if (song.notes) "Notes" else null,
                             ).joinToString(" · "),
                             fontSize = 12.sp,
@@ -441,8 +470,15 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     LaunchedEffect(screen.songId, durationMs > 0 || failed != null) {
         if (lyrics != null || (durationMs <= 0 && failed == null)) return@LaunchedEffect
         try {
-            lyrics = fantasy.karaokeLyrics(screen.songId, durationMs.takeIf { it > 0 })
+            var found = fantasy.karaokeLyrics(screen.songId, durationMs.takeIf { it > 0 })
+            while (found.making) {
+                lyricsNote = "Your PC is writing the words. They'll show here when they're ready."
+                delay(WORDS_AGAIN_MS)
+                found = fantasy.karaokeLyrics(screen.songId, durationMs.takeIf { it > 0 })
+            }
+            lyrics = found
             lyricsNote = when {
+                lyrics?.source == "auto" -> "Words written automatically"
                 lyrics?.found != true -> "No words found for this song. Put a .lrc file beside it for timed words."
                 lyrics?.synced != true -> "These words aren't timed, so they don't follow the music."
                 else -> null

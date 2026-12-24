@@ -102,6 +102,35 @@ export async function weaveStems(musicPath: string, vocalsPath: string, outPath:
   }
 }
 
+/** Writes the vocals of a woven file as one channel at half its rate, for a listener that needs a file. */
+export async function writeVocals(path: string, outPath: string): Promise<void> {
+  const file = await open(path, 'r');
+  try {
+    const info = await readWavInfo(file);
+    if (info.channels !== 4) throw new Error('not a split song');
+    const total = Math.floor(info.dataBytes / 16) * 2;
+    const out = await open(outPath, 'w');
+    try {
+      await out.writeFile(wavHeader(1, info.sampleRate / 2, total));
+      const buf = Buffer.alloc(FRAMES * 8);
+      const one = Buffer.alloc(FRAMES);
+      for (let at = 0; at < total; at += FRAMES) {
+        const n = Math.min(FRAMES, total - at);
+        await readFully(file, buf.subarray(0, n * 8), info.dataStart + at * 8);
+        for (let i = 0; i < n; i += 2) {
+          const sum = buf.readInt16LE(i * 8 + 4) + buf.readInt16LE(i * 8 + 6) + buf.readInt16LE(i * 8 + 12) + buf.readInt16LE(i * 8 + 14);
+          one.writeInt16LE(Math.round(sum / 4), i);
+        }
+        await out.writeFile(one.subarray(0, n));
+      }
+    } finally {
+      await out.close();
+    }
+  } finally {
+    await file.close();
+  }
+}
+
 /** The vocals of a woven file, as one channel from -1 to 1, averaged down to a quarter of its rate: enough to find pitch. */
 export async function readVocals(path: string): Promise<{ samples: Float32Array; sampleRate: number }> {
   const file = await open(path, 'r');

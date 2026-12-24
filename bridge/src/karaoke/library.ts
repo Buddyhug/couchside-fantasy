@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { AUTOMATIC } from './lyrics.js';
 
 /**
  * Your own song files (KARAOKE_SONGS_DIR, C:\Users\you\Music\Karaoke by default on Windows): audio or video,
@@ -24,6 +25,8 @@ export type LibrarySong = {
   /** Relative to the songs folder, with / between folders. Never sent to phones. */
   path: string;
   lrcPath?: string;
+  /** The .lrc was made by listening to the song (words.ts). */
+  lrcAuto?: boolean;
   notesPath?: string;
   /** A video to play behind an audio song, and where it is when the song starts (UltraStar's #VIDEOGAP). */
   videoPath?: string;
@@ -37,9 +40,9 @@ export type Background = { id: string; path: string };
 const BACKGROUNDS = 'backgrounds';
 
 /** What a TV or phone sees of a song. */
-export type SongSummary = { id: string; title: string; artist: string; kind: 'audio' | 'video'; lyrics: boolean; notes: boolean };
+export type SongSummary = { id: string; title: string; artist: string; kind: 'audio' | 'video'; lyrics: boolean; notes: boolean; auto?: boolean };
 
-export const summary = (s: LibrarySong): SongSummary => ({ id: s.id, title: s.title, artist: s.artist, kind: s.kind, lyrics: Boolean(s.lrcPath), notes: Boolean(s.notesPath) });
+export const summary = (s: LibrarySong): SongSummary => ({ id: s.id, title: s.title, artist: s.artist, kind: s.kind, lyrics: Boolean(s.lrcPath), notes: Boolean(s.notesPath), ...(s.lrcAuto ? { auto: true } : {}) });
 
 /** "Artist - Title" (or "01. Artist - Title") from a file name; just the title when there's no dash. */
 export function namesFromFile(file: string): { title: string; artist: string } {
@@ -124,6 +127,19 @@ export class SongLibrary {
     const full = join(this.dir, ...path.split('/'));
     const rel = relative(this.dir, full);
     return rel.startsWith('..') || rel.includes(`..${sep}`) ? null : full;
+  }
+
+  /**
+   * Writes [lrc] beside [song], unless it has an .lrc by now: one put there meanwhile is somebody's own.
+   * The song keeps its id.
+   */
+  async addLyrics(song: LibrarySong, lrc: string): Promise<void> {
+    const source = this.file(song.path);
+    if (!source) return;
+    await writeFile(source.slice(0, -extname(source).length) + '.lrc', lrc, { flag: 'wx' }).catch((err: NodeJS.ErrnoException) => {
+      if (err.code !== 'EEXIST') throw err;
+    });
+    await this.rescan();
   }
 
   async rescan(): Promise<void> {
@@ -216,7 +232,10 @@ export class SongLibrary {
       const lrcFile = files.find((x) => x.toLowerCase() === lrc.toLowerCase());
       const names = us ? { title: us.header.title!, artist: us.header.artist ?? '' } : namesFromFile(f);
       const song: LibrarySong = { id: idOf(rel(f)), title: names.title, artist: names.artist, kind, path: rel(f) };
-      if (lrcFile) song.lrcPath = rel(lrcFile);
+      if (lrcFile) {
+        song.lrcPath = rel(lrcFile);
+        if ((await readFile(lrcFile, 'utf8').catch(() => '')).startsWith(AUTOMATIC)) song.lrcAuto = true;
+      }
       if (us) song.notesPath = rel(us.txt);
       const video = behind.get(f);
       if (video) {

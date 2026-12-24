@@ -20,6 +20,7 @@ import { registerKaraokeRoutes } from './karaoke/routes.js';
 import { SongLibrary } from './karaoke/library.js';
 import { LrclibLyrics } from './karaoke/lyrics.js';
 import { demucs, StemMaker } from './karaoke/stems.js';
+import { hasWhisper, whisper, WordMaker } from './karaoke/words.js';
 import { registerSpotifyRoutes, SpotifyPlaylists } from './karaoke/spotify.js';
 import { YouTubeKaraoke } from './karaoke/youtube.js';
 import type { GameFeed } from './feed/types.js';
@@ -90,6 +91,8 @@ export type AppDeps = {
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
         | 'karaokeDemucsPython'
+        | 'karaokeWhisperModel'
+        | 'karaokeLrclibUrl'
         | 'youtubeApiKey'
         | 'spotifyClientId'
       >
@@ -709,7 +712,12 @@ export async function buildBridge({
   registerMoneyRoutes(app, { db, demoLeague: Boolean(demoLeague), yahooApi, authenticate: authenticateDevice });
   const songs = new SongLibrary(config.karaokeSongsDir, now);
   const stems = new StemMaker(songs, config.karaokeDemucsPython ? demucs(config.karaokeDemucsPython) : null, (m) => app.log.warn(m));
-  app.addHook('onClose', () => stems.stop());
+  const lrclib = new LrclibLyrics(fetch, now, config.karaokeLrclibUrl);
+  const demucsPython = config.karaokeDemucsPython;
+  const words = new WordMaker(songs, stems, lrclib, demucsPython ? whisper(demucsPython, config.karaokeWhisperModel ?? 'large-v3-turbo') : null, () => (demucsPython ? hasWhisper(demucsPython) : Promise.resolve(false)), (m) => app.log.warn(m));
+  app.addHook('onClose', async () => {
+    await Promise.all([stems.stop(), words.stop()]);
+  });
   const spotify = new SpotifyPlaylists({ db, key: config.tokenEncryptionKey, clientId: config.spotifyClientId, publicUrl: config.publicUrl, now });
   registerKaraokeRoutes(app, {
     authenticate: authenticateDevice,
@@ -717,7 +725,8 @@ export async function buildBridge({
     now,
     library: songs,
     stems,
-    lyrics: new LrclibLyrics(fetch, now),
+    words,
+    lyrics: lrclib,
     youtube: new YouTubeKaraoke(config.youtubeApiKey, fetch, now),
     spotify: spotify.on,
   });
