@@ -17,7 +17,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.xtream.XtreamCategory
@@ -32,6 +44,11 @@ private class PageShelf(val kind: VodKind, val category: XtreamCategory) {
     var posters by mutableStateOf<List<PosterItem>?>(null)
 }
 
+/** A matching live folder with its first channels, shown as a row of logos. */
+private class LiveShelf(val folder: SourceFolder, val channels: List<LiveChannel>)
+
+private const val LIVE_SHELVES = 5
+private const val LIVE_SHELF_LENGTH = 24
 private const val PAGE_SHELVES = 8
 private const val PAGE_SHELF_LENGTH = 24
 
@@ -56,6 +73,7 @@ internal fun CustomPageTab(
     val shelves = remember(source.id, page) { mutableStateListOf<PageShelf>() }
     var folders by remember(source.id, page) { mutableStateOf<List<SourceFolder>?>(null) }
     var settled by remember(source.id, page) { mutableStateOf(false) }
+    val liveShelves = remember(source.id, page) { mutableStateListOf<LiveShelf>() }
 
     LaunchedEffect(source.id, page) {
         folders = orNull { model.folders(source) }.orEmpty().filter { page.matches(it.name) }
@@ -66,6 +84,12 @@ internal fun CustomPageTab(
         }
         shelves.clear()
         shelves.addAll(found.take(PAGE_SHELVES))
+        for (folder in folders.orEmpty().take(LIVE_SHELVES)) {
+            val content = ChannelListContent.Folder(folder)
+            val loaded = model.cachedChannels(source, content) ?: orNull { model.channels(source, content) } ?: continue
+            val channels = loaded.channels(folder.id).take(LIVE_SHELF_LENGTH)
+            if (channels.isNotEmpty()) liveShelves += LiveShelf(folder, channels)
+        }
         settled = true
         for (shelf in shelves.toList()) {
             shelf.posters = model.vod.cachedPosters(shelf.kind, source, shelf.category.id)
@@ -77,12 +101,17 @@ internal fun CustomPageTab(
     val keys = buildSet {
         addAll(tabKeys)
         liveFolders.forEach { add(liveKey(it)) }
+        liveShelves.forEach { shelf -> shelf.channels.forEach { add(channelKey(shelf.folder, it)) } }
+        add(VOD_HERO)
         for (shelf in shelves) {
             shelf.posters?.take(PAGE_SHELF_LENGTH)?.forEach { add(posterKey(shelf.key, it)) }
             add(seeAllKey(shelf.key))
         }
     }
     FocusFallback(focus, keys, tabKey, settled = settled && shelves.all { it.posters != null })
+    // The first titles of the matching movie and show categories turn in a hero, as on Movies and Shows.
+    val picks = shelves.flatMap { it.posters.orEmpty().take(4) }.take(10)
+        .mapIndexed { i, item -> HeroPick(source, item, i + 1, page.title) }
 
     if (!settled) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(Modifier.size(44.dp)) }
@@ -98,9 +127,33 @@ internal fun CustomPageTab(
         contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (liveFolders.isNotEmpty()) {
+        if (picks.isNotEmpty()) {
+            item("hero") { VodHero(picks, model, focus) { navigator.push(it.item.screen) } }
+        }
+        for (shelf in liveShelves) {
+            item("channels:${shelf.folder.id}") {
+                TileShelf(
+                    shelf.folder.name.trimStart('|', '★', '-', ' '),
+                    shelf.channels,
+                    { channelKey(shelf.folder, it) },
+                    focus,
+                    end = {
+                        SeeAllTile(shelf.channels.size, Modifier.remembersFocus(focus, liveKey(shelf.folder))) {
+                            navigator.push(Screen.Channels(source.id, ChannelListContent.Folder(shelf.folder)))
+                        }
+                    },
+                ) { channel, modifier ->
+                    ChannelTile(channel, modifier) {
+                        val all = shelf.channels
+                        navigator.push(Screen.Player(source.id, all, all.indexOf(channel), onChannel = {}))
+                    }
+                }
+            }
+        }
+        val otherFolders = liveFolders.filter { f -> liveShelves.none { it.folder.id == f.id } }
+        if (otherFolders.isNotEmpty()) {
             item("live") {
-                TileShelf("Live TV", liveFolders.withIndex().toList(), { liveKey(it.value) }, focus, spacing = 10.dp) { (index, folder), modifier ->
+                TileShelf("More Live TV", otherFolders.withIndex().toList(), { liveKey(it.value) }, focus, spacing = 10.dp) { (index, folder), modifier ->
                     CategoryTile(folder.name.trimStart('|', '★', '-', ' '), index, null, modifier) {
                         navigator.push(Screen.Channels(source.id, ChannelListContent.Folder(folder)))
                     }
@@ -129,6 +182,28 @@ internal fun CustomPageTab(
                     PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                 }
             }
+        }
+    }
+}
+
+private fun channelKey(folder: SourceFolder, channel: LiveChannel) = "ch:${folder.id}:${channel.id}"
+
+/** A channel as its logo over its name. OK plays it with the folder's other channels a press away. */
+@Composable
+private fun ChannelTile(channel: LiveChannel, modifier: Modifier, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, modifier = modifier.width(176.dp).height(112.dp), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            LogoTile(channel.iconUrl, false, Modifier.fillMaxWidth().height(58.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                channel.name,
+                color = RowInk.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
