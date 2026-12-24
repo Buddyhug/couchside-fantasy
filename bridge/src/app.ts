@@ -19,6 +19,7 @@ import { registerMoneyRoutes } from './league/money.js';
 import { registerKaraokeRoutes } from './karaoke/routes.js';
 import { SongLibrary } from './karaoke/library.js';
 import { LrclibLyrics } from './karaoke/lyrics.js';
+import { demucs, StemMaker } from './karaoke/stems.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
@@ -82,6 +83,7 @@ export type AppDeps = {
         | 'adminToken'
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
+        | 'karaokeDemucsPython'
       >
     >;
   db: Db;
@@ -592,8 +594,9 @@ export async function buildBridge({
     const query = (req.query ?? {}) as Record<string, unknown>;
     const kind = query.kind === 'tv' ? 'tv' : query.kind === 'movie' ? 'movie' : null;
     if (!kind) return reply.code(400).send({ error: 'bad_request', message: 'kind must be movie or tv.' });
+    if (query.genre !== undefined && (query.genre !== 'reality' || kind !== 'tv')) return reply.code(400).send({ error: 'bad_request', message: 'genre can only be reality, with kind=tv.' });
     try {
-      return await reply.send({ kind, titles: await tmdb.spanishTitles(kind) });
+      return await reply.send({ kind, titles: query.genre === 'reality' ? await tmdb.spanishReality() : await tmdb.spanishTitles(kind) });
     } catch (err) {
       req.log.warn({ err: String(err) }, "TMDB couldn't be read");
       return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
@@ -656,11 +659,15 @@ export async function buildBridge({
   });
 
   registerMoneyRoutes(app, { db, demoLeague: Boolean(demoLeague), yahooApi, authenticate: authenticateDevice });
+  const songs = new SongLibrary(config.karaokeSongsDir, now);
+  const stems = new StemMaker(songs, config.karaokeDemucsPython ? demucs(config.karaokeDemucsPython) : null, (m) => app.log.warn(m));
+  app.addHook('onClose', () => stems.stop());
   registerKaraokeRoutes(app, {
     authenticate: authenticateDevice,
     guestBaseUrl: config.karaokeGuestUrl ?? config.publicUrl,
     now,
-    library: new SongLibrary(config.karaokeSongsDir, now),
+    library: songs,
+    stems,
     lyrics: new LrclibLyrics(fetch, now),
   });
 

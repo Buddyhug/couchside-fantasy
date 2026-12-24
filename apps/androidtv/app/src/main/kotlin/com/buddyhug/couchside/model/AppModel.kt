@@ -431,6 +431,14 @@ class AppModel(
     suspend fun spanishTitles(tv: Boolean): SpanishTitles? =
         spanishKept[tv] ?: spanishSource?.invoke(tv)?.also { spanishKept[tv] = it }
 
+    /** Where TMDB's Spanish-language reality shows come from (the bridge); set by the app once it has one. */
+    var spanishRealitySource: (suspend () -> SpanishTitles?)? = null
+    private var spanishRealityKept: SpanishTitles? = null
+
+    /** TMDB's Spanish-language reality shows by their Spanish names, kept after the first read. Null when they can't be had. */
+    suspend fun spanishReality(): SpanishTitles? =
+        spanishRealityKept ?: spanishRealitySource?.invoke()?.inSpanish()?.also { spanishRealityKept = it }
+
     /**
      * The movies or shows of [source] that TMDB lists as Spanish-language, most popular first, found by name in
      * the provider's whole library, whatever it calls its categories. Empty when TMDB isn't reachable.
@@ -560,6 +568,11 @@ class AppModel(
     /** Where Sing mode shows the words for the profile watching now. */
     fun setKaraokeWords(words: com.buddyhug.couchside.core.karaoke.KaraokeWords) {
         keepProfiles(profiles.settingKaraokeWords(profiles.activeId, words))
+    }
+
+    /** How loud the original singer is on split karaoke songs, for the profile watching now. */
+    fun setKaraokeVocals(percent: Int) {
+        keepProfiles(profiles.settingKaraokeVocals(profiles.activeId, percent))
     }
 
     /** Adds the ready-made Colombia page to the profile watching now. */

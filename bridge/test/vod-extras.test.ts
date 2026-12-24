@@ -63,6 +63,27 @@ describe('TMDB Spanish titles', () => {
   });
 });
 
+describe('TMDB Spanish reality shows', () => {
+  it('lists Colombian ones first, each once, with no votes needed, and keeps them', async () => {
+    const calls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      calls.push(url);
+      if (!url.includes('page=1')) return Response.json({ results: [] });
+      const desafio = { name: 'The Challenge', original_name: 'Desafío', first_air_date: '2004-01-01' };
+      return Response.json({ results: url.includes('with_origin_country=CO') ? [desafio] : [{ name: 'The House of the Famous', original_name: 'La casa de los famosos' }, desafio] });
+    }) as unknown as typeof fetch;
+    const tmdb = new TmdbExtras({ token: 'SECRET-TOKEN-0123456789', fetch: fetchFn });
+    expect(await tmdb.spanishReality()).toEqual([
+      { title: 'The Challenge', original: 'Desafío', year: '2004', colombian: true },
+      { title: 'The House of the Famous', original: 'La casa de los famosos' },
+    ]);
+    expect(calls.every((c) => c.includes('with_genres=10764') && !c.includes('vote_count'))).toBe(true);
+    const n = calls.length;
+    await tmdb.spanishReality();
+    expect(calls).toHaveLength(n);
+  });
+});
+
 describe('TMDB extras', () => {
   it('prefers an official YouTube trailer over a teaser, and any trailer over none', () => {
     expect(pickTrailer(DETAIL.videos.results)).toEqual({ youtubeKey: 'good', name: 'Official Trailer' });

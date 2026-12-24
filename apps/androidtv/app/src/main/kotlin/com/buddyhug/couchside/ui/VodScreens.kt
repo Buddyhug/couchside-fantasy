@@ -150,7 +150,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
 
     // TMDB's popular Spanish-language titles, found in the library by name.
     val popular by produceState<List<PosterItem>?>(null, source.id, kind, spanish) {
-        value = if (spanish) model.spanishPicks(source, kind, SHELF_LENGTH) else emptyList()
+        value = if (spanish) model.spanishPicks(source, kind, ALL_POPULAR) else emptyList()
     }
 
     val shown = categories
@@ -188,7 +188,9 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         addAll(tabKeys)
         watching.forEach { add(watchingKey(it)) }
         saved.forEach { add(posterKey(WATCHLIST, it)) }
-        popular?.forEach { add(posterKey(POPULAR_SPANISH, it)) }
+        popular?.take(SHELF_LENGTH)?.forEach { add(posterKey(POPULAR_SPANISH, it)) }
+        add(seeAllKey(WATCHLIST))
+        add(seeAllKey(POPULAR_SPANISH))
         shown.forEach { add(categoryKey(it.id)) }
         for (category in shelved) {
             shelves[category.id]?.take(SHELF_LENGTH)?.forEach { add(posterKey(category.id, it)) }
@@ -224,14 +226,28 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         }
         if (saved.isNotEmpty()) {
             item("watchlist") {
-                TileShelf("My watchlist", saved, { posterKey(WATCHLIST, it) }, focus) { item, modifier ->
+                TileShelf(
+                    "My watchlist",
+                    saved,
+                    { posterKey(WATCHLIST, it) },
+                    focus,
+                    end = seeAll(saved.size, seeAllKey(WATCHLIST), focus) { navigator.push(Screen.Posters("My watchlist", saved)) },
+                ) { item, modifier ->
                     PosterTile(item.title, item.imageUrl, modifier, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                 }
             }
         }
         if (!popular.isNullOrEmpty()) {
             item("popular-spanish") {
-                TileShelf("Popular in Spanish", popular.orEmpty(), { posterKey(POPULAR_SPANISH, it) }, focus) { item, modifier ->
+                TileShelf(
+                    "Popular in Spanish",
+                    popular.orEmpty().take(SHELF_LENGTH),
+                    { posterKey(POPULAR_SPANISH, it) },
+                    focus,
+                    end = seeAll(popular.orEmpty().size, seeAllKey(POPULAR_SPANISH), focus) {
+                        navigator.push(Screen.Posters("Popular in Spanish · ${kind.label}", popular.orEmpty()))
+                    },
+                ) { item, modifier ->
                     PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                 }
             }
@@ -259,15 +275,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
                         posters.take(SHELF_LENGTH),
                         { posterKey(category.id, it) },
                         focus,
-                        end = if (posters.size <= SHELF_LENGTH) {
-                            null
-                        } else {
-                            {
-                                SeeAllTile(posters.size, Modifier.remembersFocus(focus, seeAllKey(category.id))) {
-                                    navigator.push(Screen.Browse(source.id, kind, category.id))
-                                }
-                            }
-                        },
+                        end = seeAll(posters.size, seeAllKey(category.id), focus) { navigator.push(Screen.Browse(source.id, kind, category.id)) },
                     ) { item, modifier ->
                         PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
                     }
@@ -280,6 +288,9 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
 internal const val WATCHLIST = "watchlist"
 
 private const val POPULAR_SPANISH = "popular-spanish"
+
+/** The most of TMDB's Spanish-language titles its See all shows. */
+private const val ALL_POPULAR = 300
 
 internal fun watchingKey(item: WatchProgress) = "watching:${item.key}"
 
@@ -381,28 +392,7 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
             shown == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(Modifier.size(44.dp)) }
             shown.isEmpty() -> EmptyState("No ${kind.label.lowercase()} in this category.")
             // Keyed, so another category starts at its top.
-            else -> key(categoryId) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(7),
-                    state = rememberLazyGridState(ROWS_AROUND),
-                    modifier = Modifier.fillMaxSize().sidewaysStaysInside(),
-                    contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 8.dp, bottom = 32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(shown, key = { it.id }) { item ->
-                        PosterTile(
-                            item.title,
-                            item.imageUrl,
-                            Modifier.remembersFocus(focus, posterKey(categoryId, item)),
-                            badge = formatRating(item.rating)?.let { "★ $it" },
-                            isNew = item.isNew,
-                            tagTitle = item.tagTitle,
-                            width = null,
-                        ) { navigator.push(item.screen) }
-                    }
-                }
-            }
+            else -> key(categoryId) { PosterGrid(shown, { posterKey(categoryId, it) }, focus, navigator) }
         }
     }
 }
@@ -1091,6 +1081,56 @@ internal fun CategoryTile(name: String, index: Int, imageUrl: String?, modifier:
 
 /** The ground of a picture that hasn't loaded. */
 internal val TILE = Color(0xFF2C303B)
+
+/** How many posters fit across the screen. A shelf with more has a See all. */
+private const val ACROSS = 7
+
+/** The See all at the end of a shelf of [count] titles in all, or null when they're all on screen already. */
+internal fun seeAll(count: Int, key: String, focus: FocusMemory, onClick: () -> Unit): (@Composable () -> Unit)? =
+    if (count <= ACROSS) null else ({ SeeAllTile(count, Modifier.remembersFocus(focus, key), onClick) })
+
+/** A row's titles, all of them, over the whole screen. */
+@Composable
+internal fun PostersScreen(screen: Screen.Posters, navigator: Navigator) {
+    fun keyOf(item: PosterItem) = "${item.sourceId}:${if (item is PosterItem.Movie) "movie" else "show"}:${item.id}"
+    val focus = rememberFocusMemory(screen.posters.firstOrNull()?.let { keyOf(it) }.orEmpty())
+    Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
+        Text(
+            screen.title,
+            color = Palette.text,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = SIDE, end = SIDE, bottom = 10.dp),
+        )
+        PosterGrid(screen.posters, ::keyOf, focus, navigator)
+    }
+}
+
+/** Posters over the width of the screen, as many rows as it takes. */
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun PosterGrid(posters: List<PosterItem>, keyOf: (PosterItem) -> String, focus: FocusMemory, navigator: Navigator) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(ACROSS),
+        state = rememberLazyGridState(ROWS_AROUND),
+        modifier = Modifier.fillMaxSize().sidewaysStaysInside(),
+        contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 8.dp, bottom = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(posters, key = { keyOf(it) }) { item ->
+            PosterTile(
+                item.title,
+                item.imageUrl,
+                Modifier.remembersFocus(focus, keyOf(item)),
+                badge = formatRating(item.rating)?.let { "★ $it" },
+                isNew = item.isNew,
+                tagTitle = item.tagTitle,
+                width = null,
+            ) { navigator.push(item.screen) }
+        }
+    }
+}
 
 /** At the end of a shelf, the way to the rest of its category. */
 @Composable

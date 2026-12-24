@@ -94,6 +94,8 @@ export const envSchema = z.object({
   // Karaoke: where guests' phones open the song queue page, as your home network sees the bridge (http://192.168.x.x:8787). Defaults to PUBLIC_URL.
   // Karaoke: the folder of your own songs (audio or video, .lrc lyrics, UltraStar .txt notes). Default on Windows: Music\Karaoke in your user folder.
   KARAOKE_SONGS_DIR: z.string().optional(),
+  // Karaoke: the python.exe that has Demucs installed, to split the singer from the music. Blank: no split.
+  KARAOKE_DEMUCS_PYTHON: z.string().optional(),
   KARAOKE_GUEST_URL: sourceUrl.transform((value) => value.replace(/\/+$/, '')).optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
@@ -150,6 +152,8 @@ export type Config = {
   karaokeGuestUrl: string | undefined;
   /** KARAOKE_SONGS_DIR, or Music\Karaoke in the user's folder on Windows; none elsewhere. */
   karaokeSongsDir: string | undefined;
+  /** KARAOKE_DEMUCS_PYTHON: the Python that runs Demucs. */
+  karaokeDemucsPython: string | undefined;
   sessionSecret: string | undefined;
   apns: {
     teamId: string | undefined;
@@ -224,6 +228,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     tmdbToken: e.TMDB_READ_TOKEN,
     anthropicKey: e.ANTHROPIC_API_KEY,
     karaokeGuestUrl: e.KARAOKE_GUEST_URL,
+    karaokeDemucsPython: e.KARAOKE_DEMUCS_PYTHON || undefined,
     karaokeSongsDir: e.KARAOKE_SONGS_DIR || (process.platform === 'win32' && process.env.USERPROFILE ? `${process.env.USERPROFILE}\\Music\\Karaoke` : undefined),
     sessionSecret: e.SESSION_SECRET,
     apns: {

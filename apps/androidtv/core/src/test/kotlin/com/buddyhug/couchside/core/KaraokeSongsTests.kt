@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.core
 
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
+import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeSongList
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -36,6 +37,16 @@ class KaraokeSongsTests {
         assertEquals(0.6f, lyrics.lines[1].sungShare(4000), 0.001f)
         assertEquals(0.8f, lyrics.lines[1].sungShare(4500), 0.001f)
         assertEquals(0f, lyrics.lines[1].sungShare(2000))
+    }
+
+    @Test
+    fun `a line without word times follows the notes sung on it`() {
+        val lyrics = KaraokeLyrics.decode("""{"found":true,"synced":true,"lines":[{"startMs":1000,"endMs":9000,"text":"carry me"},{"startMs":9000,"endMs":12000,"text":"home"}]}""")!!
+        val notes = KaraokeNotes.decode("""{"found":true,"lines":[{"startMs":1200,"endMs":3000,"notes":[{"startMs":1200,"durMs":800,"pitch":60,"text":"carry"},{"startMs":2000,"durMs":1000,"pitch":62,"text":" me"}]}]}""")!!
+        val timed = lyrics.following(notes)
+        assertEquals(5f / 8, timed.lines[0].sungShare(2000), 0.001f)
+        assertEquals(1f, timed.lines[0].sungShare(3000))
+        assertEquals(lyrics.lines[1], timed.lines[1])
     }
 
     @Test

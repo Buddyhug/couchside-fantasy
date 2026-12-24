@@ -97,7 +97,25 @@ data class KaraokeLyrics(
         return found
     }
 
+    /**
+     * These lyrics filling in with the notes: a line with no word times of its own takes them from the
+     * [notes] sung on it, so the line and the note bars go green together.
+     */
+    fun following(notes: KaraokeNotes): KaraokeLyrics {
+        if (!synced || !notes.found) return this
+        return copy(
+            lines = lines.map { line ->
+                if (!line.words.isNullOrEmpty()) return@map line
+                val sung = notes.lines.firstOrNull { it.startMs >= line.startMs - 500 && it.startMs < line.endMs && it.text == line.text.trim().replace(SPACES, " ") }
+                    ?: return@map line
+                line.copy(endMs = sung.endMs, words = sung.notes.map { KaraokeLyricWord(it.startMs, it.text.replace("~", "")) })
+            },
+        )
+    }
+
     companion object {
+        private val SPACES = Regex("\\s+")
+
         fun decode(body: String): KaraokeLyrics? = decodeOrNull(serializer(), body)
     }
 }

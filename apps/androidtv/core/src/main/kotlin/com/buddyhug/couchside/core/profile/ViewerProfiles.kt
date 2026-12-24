@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.core.profile
 
+import com.buddyhug.couchside.core.karaoke.KaraokeWords
+import com.buddyhug.couchside.core.karaoke.VocalMix
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -18,6 +20,8 @@ data class ViewerProfile(
     val spanishOnly: Boolean = false,
     /** Where Sing mode shows the words: [KaraokeWords] by name. */
     val karaokeWords: String = "BOTH",
+    /** How loud the original singer is on a split karaoke song, in percent. */
+    val karaokeVocals: Int = VocalMix.DEFAULT,
     /** The source this person picked as the Spanish service. Null lets the app find it ([SpanishService]). */
     val spanishSourceId: String? = null,
     /** The sources this person turned off, by id. Off by choice only, so a source added later shows for everyone. */
@@ -70,8 +74,19 @@ data class CustomPage(
  * A row on a page: the titles (movies and shows) whose name holds any of [titleWords], and the live
  * channels whose name holds any of [channelWords].
  */
-data class PageTopic(val title: String, val titleWords: List<String>, val channelWords: List<String> = emptyList()) {
-    val inTitles = NameWords(titleWords)
+data class PageTopic(
+    val title: String,
+    val titleWords: List<String>,
+    val channelWords: List<String> = emptyList(),
+    /** Names only Spanish-language shows have, so they're looked for in English libraries too. */
+    val showNames: List<String> = emptyList(),
+    /** Only shows, no movies. */
+    val showsOnly: Boolean = false,
+    /** TMDB's Spanish-language reality shows go in this row too. */
+    val reality: Boolean = false,
+) {
+    val inShowNames = NameWords(showNames)
+    val inTitles = NameWords(titleWords + showNames)
     val inChannels = NameWords(channelWords)
 
     fun matchesTitle(name: String): Boolean = inTitles.areIn(NameWords.plain(name))
@@ -98,19 +113,53 @@ object HomePages {
         "mexic", "telemundo", "univision", "cine", "peliculas", "tv colombia", "spain", "lat", "es", "esp", "mx", "spa",
     )
 
+    /** Cooking shows whose names only Spanish-language ones have. */
+    private val COOKING_SHOWS = listOf(
+        "masterchef celebrity mexico", "masterchef celebrity espana", "masterchef celebrity colombia", "masterchef colombia", "masterchef mexico",
+        "masterchef latino", "masterchef espana", "masterchef argentina", "masterchef chile", "masterchef peru", "masterchef ecuador",
+        "top chef vip", "top chef espana", "top chef mexico", "bake off espana", "bake off argentina", "bake off celebrity", "gran pastelero",
+        "pesadilla en la cocina", "el discipulo del chef", "el gran chef", "cocineros", "reto al chef",
+    )
+
+    /** Singing and talent shows whose names only Spanish-language ones have. */
+    private val SINGING_SHOWS = listOf(
+        "la voz", "yo me llamo", "tu cara me suena", "a otro nivel", "la academia", "pequenos gigantes", "juego de voces", "quien es la mascara",
+        "adivina quien canta", "factor x", "got talent espana", "got talent colombia", "colombia tiene talento", "operacion triunfo", "objetivo fama",
+        "la descarga", "idol colombia", "mexico tiene talento", "cantando por un sueno",
+    )
+
+    /** Celebrity and competition shows from Colombia, Mexico, Spain and Spanish-language US television. */
+    private val CELEBRITY_SHOWS = listOf(
+        "casa de los famosos", "desafio the box", "desafio super humanos", "desafio superhumanos", "desafio siglo", "desafio colombia", "exatlon",
+        "supervivientes", "survivor mexico", "gran hermano", "big brother vip", "la casa fuerte",
+        "isla de las tentaciones", "la isla el reality", "la isla: el reality", "acapulco shore", "la venganza de los ex", "mira quien baila",
+        "bailando con las estrellas", "bailando por un sueno", "asi se baila", 
+        "protagonistas de nuestra tele", "protagonistas de novela", "batalla de modelos", "nuestra belleza latina", "guerreros 20", "esto es guerra",
+        "reto 4 elementos", "reto cuatro elementos", "el conquistador del", "latinos dijeron", "mexicanos dijeron",
+        "colombianos dijeron", "minuto para ganar", "me caigo de risa", "enamorandonos", "la granja vip", "rica famosa latina",
+        "pasapalabra", "calle 7",
+    )
+
     /** The Colombia page's rows: what the household watches, found by name across every category. */
     val COLOMBIA_TOPICS = listOf(
         PageTopic(
             "Cooking shows",
-            listOf("masterchef", "top chef", "hell's kitchen", "hells kitchen", "cocina", "cocineros", "chef", "bake off", "pasteleros", "kitchen"),
+            listOf("masterchef", "top chef", "hell's kitchen", "hells kitchen", "cocina", "cocineros", "chef", "bake off", "pasteleros", "pastelero", "kitchen"),
+            showNames = COOKING_SHOWS,
         ),
         PageTopic(
             "Singing and talent shows",
             listOf("la voz", "the voice", "yo me llamo", "factor x", "got talent", "american idol", "star academy", "idol", "cantando", "tu cara me suena"),
+            showNames = SINGING_SHOWS,
+            showsOnly = true,
         ),
         PageTopic(
             "Competition and celebrity shows",
-            listOf("desafio", "exatlon", "survivor", "casa de los famosos", "protagonistas", "reality", "famosos", "retos", "gran hermano", "calle 7"),
+            listOf("desafio", "exatlon", "survivor", "casa de los famosos", "protagonistas", "reality", "famosos", "retos", "gran hermano", "calle 7", "celebrity", "concurso", "vip"),
+            channelWords = CELEBRITY_SHOWS,
+            showNames = CELEBRITY_SHOWS,
+            showsOnly = true,
+            reality = true,
         ),
     )
 
@@ -204,10 +253,13 @@ data class ViewerProfiles(
     /** Turns "Spanish only" for Movies and Shows on or off for [id]. */
     fun settingSpanish(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(spanishOnly = on) }
 
-    fun settingKaraokeWords(id: String, words: com.buddyhug.couchside.core.karaoke.KaraokeWords): ViewerProfiles =
+    fun settingKaraokeWords(id: String, words: KaraokeWords): ViewerProfiles =
         changing(id) { it.copy(karaokeWords = words.name) }
     /** Picks the source [id]'s Spanish pages and tabs read, or null for the app to find it. */
     fun settingSpanishSource(id: String, sourceId: String?): ViewerProfiles = changing(id) { it.copy(spanishSourceId = sourceId) }
+
+    fun settingKaraokeVocals(id: String, percent: Int): ViewerProfiles =
+        changing(id) { it.copy(karaokeVocals = percent.coerceIn(0, 100)) }
 
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {
