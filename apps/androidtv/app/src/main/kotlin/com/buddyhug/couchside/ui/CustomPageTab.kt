@@ -97,7 +97,7 @@ internal fun CustomPageTab(
             if (row.channels.isNotEmpty()) {
                 item("${row.key}:live") {
                     TileShelf(if (row.posters.isEmpty()) row.title else "${row.title} · live", row.channels, { rowChannelKey(row, it) }, focus) { channel, modifier ->
-                        ChannelTile(channel, modifier) { navigator.push(playing(source, row.channels, channel)) }
+                        ChannelTile(channel, modifier) { navigator.push(playing(live.firstOrNull() ?: source, row.channels, channel)) }
                     }
                 }
             }
@@ -185,7 +185,7 @@ private fun lowerKeys(content: PageContent): Set<String> = buildSet {
 }
 
 /** A row can have a movie and a show with the same number. */
-private fun rowPosterKey(row: PageRow, item: PosterItem) = posterKey("${row.key}:${if (item is PosterItem.Movie) "movie" else "show"}", item)
+private fun rowPosterKey(row: PageRow, item: PosterItem) = posterKey("${row.key}:${item.sourceId}:${if (item is PosterItem.Movie) "movie" else "show"}", item)
 
 private fun rowChannelKey(row: PageRow, channel: LiveChannel) = "tch:${row.key}:${channel.id}"
 

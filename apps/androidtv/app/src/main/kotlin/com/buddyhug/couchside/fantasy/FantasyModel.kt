@@ -538,12 +538,13 @@ class FantasyModel(
     }
 
     /** TMDB's popular Spanish-language movies or shows, through the bridge. Null with no paired bridge, no TMDB token on it, or any failure. */
-    suspend fun spanishTitles(tv: Boolean): SpanishTitles? {
+    suspend fun spanishTitles(tv: Boolean, reality: Boolean = false): SpanishTitles? {
         val base = bridge ?: return null
         val token = settings.deviceToken ?: return null
         return withContext(Dispatchers.IO) {
             try {
-                val url = BridgeHttp.endpoint(base, "vod/spanish").newBuilder().addQueryParameter("kind", if (tv) "tv" else "movie").build()
+                val url = BridgeHttp.endpoint(base, "vod/spanish").newBuilder().addQueryParameter("kind", if (tv) "tv" else "movie")
+                    .apply { if (reality) addQueryParameter("genre", "reality") }.build()
                 http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { res ->
                     if (res.isSuccessful) SpanishTitles.decode(res.body.string()) else null
                 }

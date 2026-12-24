@@ -5,11 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.NameWords
 import com.buddyhug.couchside.core.profile.SpanishService
+import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.xtream.VodPicks
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import kotlinx.coroutines.Dispatchers
@@ -137,7 +139,7 @@ internal class PageLibrary(private val model: AppModel) {
         val popular = VodKind.entries.flatMap { content.spanishPicks[it].orEmpty().take(HERO / 2) }.take(HERO)
         if (popular.isNotEmpty()) content.hero = popular
         else if (content.shelves.isNullOrEmpty()) firstOf(content.hot)?.let { content.hero = it }
-        loadTopics(source, page, content)
+        loadTopics(source, live, page, content)
         if (content.hero == null) content.hero = firstOf(content.topics).orEmpty()
         content.settled = true
     }
@@ -238,25 +240,42 @@ internal class PageLibrary(private val model: AppModel) {
         )
     }
 
-    private suspend fun loadTopics(source: SourceConfig, page: CustomPage, content: PageContent) {
+    /**
+     * The rows picked by name: out of the page's own titles, and for the names only Spanish shows have, out
+     * of every source's shows.
+     */
+    private suspend fun loadTopics(source: SourceConfig, live: List<SourceConfig>, page: CustomPage, content: PageContent) {
         val topics = page.topics
         if (topics.isEmpty()) {
             content.topics = emptyList()
             return
         }
-        val (titles, channels) = coroutineScope {
-            val titles = VodKind.entries.flatMap { content.matched[it].orEmpty() }
-            val channels = async { if (topics.all { it.inChannels.isEmpty }) null else orNull { model.wholeList(source) } }
-            titles to channels.await()
+        val movies = content.matched[VodKind.MOVIES].orEmpty()
+        val shows = content.matched[VodKind.SHOWS].orEmpty()
+        val everywhere = (listOf(source) + live).distinctBy { it.id }.filter { it.kind == SourceKind.XTREAM }
+        val (libraries, channels, reality) = coroutineScope {
+            val libraries = everywhere.map { async { wholeLibrary(VodKind.SHOWS, it) } }
+            val channels = async { live.firstOrNull()?.takeIf { topics.any { !it.inChannels.isEmpty } }?.let { orNull { model.wholeList(it) } } }
+            val reality = async { if (topics.any { it.reality }) model.spanishReality() else null }
+            Triple(libraries.awaitAll(), channels.await(), reality.await())
         }
         // It's tens of thousands of names to go through, for the same rows when the lists are the same.
-        val from = titles + listOfNotNull(channels)
+        val from = movies + shows + libraries + listOfNotNull(channels, reality)
         if (content.topics != null && from.size == content.pickedFrom.size && from.indices.all { from[it] === content.pickedFrom[it].get() }) return
         content.topics = withContext(Dispatchers.Default) {
-            val posters = NameWords.pick(titles.flatten(), topics.map { it.inTitles }, ROW) { it.title }
+            val everyShow = libraries.flatten()
+            val named = NameWords.pick(everyShow, topics.map { it.inShowNames }, TOPIC_ROW) { it.title }
+            val inShows = NameWords.pick(shows.flatten(), topics.map { it.inTitles }, TOPIC_ROW) { it.title }
+            val inMovies = NameWords.pick(movies.flatten(), topics.map { if (it.showsOnly) NameWords(emptyList()) else it.inTitles }, TOPIC_ROW) { it.title }
             val live = NameWords.pick(channels?.all().orEmpty(), topics.map { it.inChannels }, ROW) { it.name }
-            topics.mapIndexed { i, topic -> PageRow("topic:${topic.title}", topic.title, posters[i], live[i]) }
-                .filter { it.posters.isNotEmpty() || it.channels.isNotEmpty() }
+            topics.mapIndexed { i, topic ->
+                val popular = if (topic.reality) reality?.pick(everyShow, TOPIC_ROW) { it.title }.orEmpty() else emptyList()
+                // Those of the other rows stay there, unless this one names them.
+                val others = topics.filter { it !== topic }
+                val added = popular.filter { item -> others.none { it.matchesTitle(item.title) } }
+                val posters = (named[i] + added + inMovies[i] + inShows[i]).distinctBy { (it is PosterItem.Movie) to SpanishTitles.key(it.title) }.take(TOPIC_ROW)
+                PageRow("topic:${topic.title}", topic.title, posters, live[i])
+            }.filter { it.posters.isNotEmpty() || it.channels.isNotEmpty() }
         }
         content.pickedFrom = from.map { WeakReference(it) }
     }
@@ -275,6 +294,7 @@ internal class PageLibrary(private val model: AppModel) {
 
         /** The most in a row. */
         const val ROW = 24
+        const val TOPIC_ROW = 40
 
         /** Pages kept, the ones opened last. */
         const val KEPT = 6

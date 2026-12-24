@@ -244,6 +244,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     // TMDB's Spanish-language titles come through the bridge.
     SideEffect {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
+        model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
         model.teamGamesSource = { team, kind -> fantasy.teamGames(team, kind) }
     }
     LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }

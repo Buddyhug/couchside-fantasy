@@ -62,8 +62,19 @@ data class CustomPage(
  * A row on a page: the titles (movies and shows) whose name holds any of [titleWords], and the live
  * channels whose name holds any of [channelWords].
  */
-data class PageTopic(val title: String, val titleWords: List<String>, val channelWords: List<String> = emptyList()) {
-    val inTitles = NameWords(titleWords)
+data class PageTopic(
+    val title: String,
+    val titleWords: List<String>,
+    val channelWords: List<String> = emptyList(),
+    /** Names only Spanish-language shows have, so they're looked for in English libraries too. */
+    val showNames: List<String> = emptyList(),
+    /** Only shows, no movies. */
+    val showsOnly: Boolean = false,
+    /** TMDB's Spanish-language reality shows go in this row too. */
+    val reality: Boolean = false,
+) {
+    val inShowNames = NameWords(showNames)
+    val inTitles = NameWords(titleWords + showNames)
     val inChannels = NameWords(channelWords)
 
     fun matchesTitle(name: String): Boolean = inTitles.areIn(NameWords.plain(name))
@@ -90,6 +101,18 @@ object HomePages {
         "mexic", "telemundo", "univision", "cine", "peliculas", "tv colombia", "spain", "lat", "es", "esp", "mx", "spa",
     )
 
+    /** Celebrity and competition shows from Colombia, Mexico, Spain and Spanish-language US television. */
+    private val CELEBRITY_SHOWS = listOf(
+        "casa de los famosos", "desafio the box", "desafio super humanos", "desafio superhumanos", "desafio siglo", "desafio colombia", "exatlon",
+        "yo me llamo", "masterchef celebrity", "top chef vip", "supervivientes", "survivor mexico", "gran hermano", "big brother vip", "la casa fuerte",
+        "isla de las tentaciones", "la isla el reality", "la isla: el reality", "acapulco shore", "la venganza de los ex", "mira quien baila",
+        "bailando con las estrellas", "bailando por un sueno", "asi se baila", "tu cara me suena", "quien es la mascara", "adivina quien canta",
+        "protagonistas de nuestra tele", "protagonistas de novela", "batalla de modelos", "nuestra belleza latina", "guerreros 20", "esto es guerra",
+        "reto 4 elementos", "reto cuatro elementos", "el conquistador del", "a otro nivel", "pequenos gigantes", "latinos dijeron", "mexicanos dijeron",
+        "colombianos dijeron", "minuto para ganar", "me caigo de risa", "juego de voces", "enamorandonos", "la granja vip", "rica famosa latina",
+        "got talent espana", "got talent colombia", "pasapalabra", "calle 7",
+    )
+
     /** The Colombia page's rows: what the household watches, found by name across every category. */
     val COLOMBIA_TOPICS = listOf(
         PageTopic(
@@ -102,7 +125,11 @@ object HomePages {
         ),
         PageTopic(
             "Competition and celebrity shows",
-            listOf("desafio", "exatlon", "survivor", "casa de los famosos", "protagonistas", "reality", "famosos", "retos", "gran hermano", "calle 7"),
+            listOf("desafio", "exatlon", "survivor", "casa de los famosos", "protagonistas", "reality", "famosos", "retos", "gran hermano", "calle 7", "celebrity", "concurso", "vip"),
+            channelWords = CELEBRITY_SHOWS,
+            showNames = CELEBRITY_SHOWS,
+            showsOnly = true,
+            reality = true,
         ),
     )
 
