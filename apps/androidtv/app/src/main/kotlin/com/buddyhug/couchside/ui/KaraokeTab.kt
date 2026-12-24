@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -306,6 +307,19 @@ private fun QueuePanel(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionButton("Scoreboard", onClick = onScores, modifier = Modifier.remembersFocus(focus, KEY_SCORES))
             ActionButton("Sound delay", onClick = onDelay, modifier = Modifier.remembersFocus(focus, KEY_DELAY))
+        }
+        // Whether the TV sees the mic at all, known here before a song needs it.
+        val mics by rememberUsbMics(LocalContext.current)
+        mics?.let { found ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                when (found.size) {
+                    0 -> "No USB mic connected"
+                    1 -> found[0].second.removePrefix("USB-Audio - ").ifBlank { "USB mic" } + " connected"
+                    else -> "${found.size} USB mics connected"
+                },
+                color = if (found.isEmpty()) Palette.mute else SUNG, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
