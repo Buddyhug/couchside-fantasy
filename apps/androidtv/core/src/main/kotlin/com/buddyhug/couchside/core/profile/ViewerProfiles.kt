@@ -66,7 +66,7 @@ object HomePages {
     val COLOMBIA_WORDS = listOf(
         "colombia", "colombiano", "colombiana", "latino", "latina", "latin", "latam", "hispan", "spanish",
         "espanol", "telenovela", "novela", "vallenato", "salsa", "reggaeton", "caracol", "rcn",
-        "mexic", "telemundo", "univision", "cine", "peliculas", "tv colombia", "spain", "lat",
+        "mexic", "telemundo", "univision", "cine", "peliculas", "tv colombia", "spain", "lat", "es", "esp", "mx", "spa",
     )
 
     /** The Colombia page's rows: what the household watches, found by name across every category. */
