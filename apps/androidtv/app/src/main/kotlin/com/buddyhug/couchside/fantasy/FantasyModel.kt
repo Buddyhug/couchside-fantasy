@@ -103,6 +103,8 @@ sealed interface PairingEvent {
  */
 class FantasyModel(
     private val bridgeStore: BridgeStore,
+    /** What [bridgeStore] had when Couchside opened. */
+    saved: BridgeSettings,
     private val http: OkHttpClient,
     private val appVersion: String,
     private val scope: CoroutineScope,
@@ -115,7 +117,7 @@ class FantasyModel(
     private val _remoteCommands = MutableSharedFlow<ServerMessage.RemoteCommand>(extraBufferCapacity = 16)
     val remoteCommands: SharedFlow<ServerMessage.RemoteCommand> = _remoteCommands.asSharedFlow()
 
-    var settings by mutableStateOf(bridgeStore.load())
+    var settings by mutableStateOf(saved)
         private set
 
     init {

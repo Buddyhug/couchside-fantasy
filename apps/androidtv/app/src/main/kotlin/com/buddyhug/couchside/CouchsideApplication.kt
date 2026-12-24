@@ -1,10 +1,12 @@
 package com.buddyhug.couchside
 
 import android.app.Application
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.data.BridgeStore
@@ -14,16 +16,45 @@ import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.data.ViewingPrefs
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.FirstLists
+import com.buddyhug.couchside.model.SavedState
+import com.buddyhug.couchside.ui.Quicksand
+import com.buddyhug.couchside.ui.heroPicture
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.runBlocking
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import java.io.File
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
-/** Holds what lives as long as the app: the HTTP client and the model. */
+/** Holds what lives as long as the app: the HTTP clients and the models. */
 class CouchsideApplication : Application(), SingletonImageLoader.Factory {
+    /**
+     * Making the window takes Android a while. What the first screen needs is read on other threads
+     * meanwhile, in the order it's needed, and the main thread only waits for what isn't here when it
+     * gets to it. It's slow for its size: some of what's saved is sealed with a key in the Shield's
+     * Keystore, and an HTTP client reads the certificates Android trusts.
+     */
+    override fun onCreate() {
+        super.onCreate()
+        val lists = FutureTask { FirstLists.read(files, saved, viewingPrefs.channelFilter) }
+        firstLists = lists
+        thread(name = "opening-saved") {
+            pairing
+            saved
+            lists.run()
+            inTime(lists)?.picture?.let(::readPicture)
+        }
+        thread(name = "opening-network") {
+            streamHttp
+            runBlocking { createFontFamilyResolver(this@CouchsideApplication).preload(Quicksand) }
+        }
+    }
+
     /**
      * For provider APIs, guides, logos and streams alike. It has no logging:
      * stream and API addresses carry logins. Requests go out as Couchside,
@@ -48,45 +79,60 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
      * Uses its own Dispatcher and ConnectionPool so live segments never queue
      * behind Coil logos, EPG fetches, or channel-list downloads on the same host,
      * forces HTTP/1.1 to avoid Nginx/Xtream HTTP/2 flow-control stalls, and uses
-     * a short keep-alive window so stale edge sockets don't hang reads.
+     * a short keep-alive window so stale edge sockets don't hang reads. The rest is [http]'s,
+     * down to the certificates it has read.
      */
     val streamHttp: OkHttpClient by lazy {
         val dispatcher = Dispatcher().apply {
             maxRequests = 64
             maxRequestsPerHost = 16
         }
-        OkHttpClient.Builder()
+        http.newBuilder()
             .dispatcher(dispatcher)
             .connectionPool(ConnectionPool(8, 30, TimeUnit.SECONDS))
             .protocols(listOf(Protocol.HTTP_1_1))
-            .retryOnConnectionFailure(true)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
-            .addInterceptor { chain ->
-                val request = chain.request()
-                chain.proceed(
-                    if (request.header("User-Agent") != null) request
-                    else request.newBuilder().header("User-Agent", USER_AGENT).build(),
-                )
-            }
             .build()
     }
 
+    private val scope by lazy { MainScope() }
+    private val sources by lazy { SourceStore(this) }
+    private val profiles by lazy { ProfileLibrary(this, scope) }
+    private val viewingPrefs by lazy { ViewingPrefs(this) }
+    private val files by lazy { XtreamFiles(File(cacheDir, "lists")) }
+    private val saved by lazy { SavedState.read(sources, profiles) }
+
+    /** Read as the app opens, and let go once [model] has them. */
+    private var firstLists: FutureTask<FirstLists>? = null
+
     val model: AppModel by lazy {
-        val scope = MainScope()
-        AppModel(
-            SourceStore(this),
-            ProfileLibrary(this, scope),
-            OkHttpGetting(http, cacheDir),
-            scope,
-            XtreamFiles(File(cacheDir, "lists")),
-            viewingPrefs = ViewingPrefs(this),
-        )
+        AppModel(sources, profiles, OkHttpGetting(http, cacheDir), scope, files, saved, firstLists?.let(::inTime), viewingPrefs)
+            .also { firstLists = null }
     }
+
+    /**
+     * What the first screen shows, if it's read or nearly. It's worth a short wait: without it, the
+     * first frame is a page that's still loading. The page loads all the same when reading it failed.
+     */
+    private fun inTime(lists: FutureTask<FirstLists>): FirstLists? = try {
+        lists.get(FIRST_LISTS_MS, TimeUnit.MILLISECONDS)
+    } catch (e: Exception) {
+        null
+    }
+
+    private val bridge by lazy { BridgeStore(this) }
+    private val pairing by lazy { bridge.load() }
 
     /** The fantasy bridge: pairing, the matchup over its WebSocket, and the overlay's settings. */
     val fantasy: FantasyModel by lazy {
-        FantasyModel(BridgeStore(this), http, BuildConfig.VERSION_NAME, MainScope())
+        FantasyModel(bridge, pairing, http, BuildConfig.VERSION_NAME, MainScope())
+    }
+
+    /** Has the hero's first picture in memory by the time it shows, if it's on the Shield. */
+    private fun readPicture(url: String) {
+        val request = heroPicture(this, url).newBuilder().networkCachePolicy(CachePolicy.DISABLED).build()
+        runBlocking { SingletonImageLoader.get(this@CouchsideApplication).execute(request) }
     }
 
     /** Channel logos come through the same client. */
@@ -98,5 +144,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
 
     companion object {
         val USER_AGENT = "Couchside/${BuildConfig.VERSION_NAME} (Android TV)"
+
+        private const val FIRST_LISTS_MS = 100L
     }
 }

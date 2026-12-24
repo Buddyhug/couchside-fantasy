@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import android.content.Context
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -45,6 +46,8 @@ import androidx.tv.material3.Text
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Scale
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.xtream.XtreamVodInfo
 import com.buddyhug.couchside.model.AppModel
@@ -53,6 +56,7 @@ import com.buddyhug.couchside.model.TopTen
 import com.buddyhug.couchside.model.VodKind
 import com.buddyhug.couchside.model.orNull
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** The hero's place in a screen's [FocusMemory]. */
 internal const val VOD_HERO = "hero"
@@ -64,6 +68,9 @@ private const val TURN_AFTER_MS = 9_000L
 private const val REST_MS = 200L
 
 private val HERO_HEIGHT = 232.dp
+
+/** How much of the hero's width its picture takes, from the right. */
+private const val PICTURE_PART = 0.66f
 
 /** The hero's ground, which its picture fades into. */
 private val GROUND = Color(0xFF171A22)
@@ -122,7 +129,7 @@ internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory
         delay(REST_MS)
         loadDetails(pick, model)
         loadDetails(picks[(index + 1) % picks.size], model).wideUrl?.let {
-            SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(it).build())
+            SingletonImageLoader.get(context).enqueue(heroPicture(context, it))
         }
     }
 
@@ -152,7 +159,22 @@ internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory
     }
 }
 
-/** A title's details, at once when they're here. A list has all there is to say of a show. A movie's are asked for once the hero rests on it. */
+/** Asks for a hero's wide picture ahead of time, no larger than the hero shows it: a source's own can be a whole 4K frame. */
+internal fun heroPicture(context: Context, url: String): ImageRequest {
+    val screen = context.resources.displayMetrics
+    val width = (screen.widthPixels - 2 * SIDE.value * screen.density) * PICTURE_PART
+    return ImageRequest.Builder(context)
+        .data(url)
+        .size(width.roundToInt(), (HERO_HEIGHT.value * screen.density).roundToInt())
+        .scale(Scale.FILL)
+        .precision(Precision.INEXACT)
+        .build()
+}
+
+/**
+ * A title's details, at once when they're here or kept on the Shield. A list has all there is to say
+ * of a show. A movie's source is asked for them once the hero rests on it.
+ */
 @Composable
 private fun rememberDetails(pick: HeroPick, model: AppModel): HeroDetails? {
     var details by remember(pick) {
@@ -164,7 +186,11 @@ private fun rememberDetails(pick: HeroPick, model: AppModel): HeroDetails? {
         )
     }
     LaunchedEffect(pick, model.vod.changes) {
-        if (details == null) delay(REST_MS)
+        val item = pick.item
+        if (details == null && item is PosterItem.Movie) {
+            details = model.vod.keptMovie(pick.source, item.id)?.let { movieDetails(item, it) }
+            if (details == null) delay(REST_MS)
+        }
         details = loadDetails(pick, model)
     }
     return details
@@ -194,7 +220,7 @@ private fun stars(item: PosterItem) = formatRating(item.rating)?.let { "★ $it"
 private fun HeroFace(pick: HeroPick, details: HeroDetails?) {
     Box(Modifier.fillMaxSize().background(GROUND)) {
         if (details?.wideUrl != null) {
-            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.66f)) {
+            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(PICTURE_PART)) {
                 AsyncImage(model = details.wideUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(
                     Modifier

@@ -194,6 +194,39 @@ class TimedLoadsTest {
     }
 
     @Test
+    fun `what was read ahead of time is there at once, and loaded again when it's old`() = runTest {
+        val source = Source(listOf("b"))
+        val loads = loads()
+        loads.put("k", Kept(listOf("a"), start.minus(Duration.ofDays(1))))
+        assertEquals(listOf("a"), loads.cached("k"))
+        assertFalse(loads.isFresh("k"))
+        assertEquals(listOf("a"), loads.get("k", source.load))
+        assertEquals(0, currentTime)
+        advanceTimeBy(1_001)
+        assertEquals(listOf("b"), loads.cached("k"))
+        assertEquals(1, replaced)
+
+        // What's here is newer than anything read before it.
+        loads.put("k", Kept(listOf("a"), start))
+        assertEquals(listOf("b"), loads.cached("k"))
+    }
+
+    @Test
+    fun `looking at what's kept doesn't load anything`() = runTest {
+        val files = Files()
+        files.kept["k"] = Kept(listOf("a"), start.minus(Duration.ofDays(1)))
+        val loads = loads(files)
+        assertEquals(listOf("a"), loads.kept("k"))
+        assertNull(loads.kept("none"))
+        assertNull(loads.cached("k"))
+
+        loads.get("k", Source(listOf("b")).load)
+        advanceTimeBy(1_001)
+        assertEquals(listOf("b"), loads.kept("k"))
+        assertNull(loads(shelf = null).kept("k"))
+    }
+
+    @Test
     fun `something from the future is old, since the clock was wrong when it came`() = runTest {
         val source = Source(listOf("b"))
         val files = Files()

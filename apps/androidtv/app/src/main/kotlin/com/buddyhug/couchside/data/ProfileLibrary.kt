@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.data
 
 import android.content.Context
+import com.buddyhug.couchside.core.channels.RecentChannels
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import kotlinx.coroutines.CoroutineScope
 import java.io.File
@@ -11,6 +12,17 @@ class ProfileStores(
     val watchlist: WatchlistStore,
     val edits: ChannelEditStore,
     val recent: RecentChannelStore,
+) {
+    /** Reads all of it from the Shield. */
+    fun load() = ProfileContents(watchProgress.load(), watchlist.load(), edits.load(), recent.load())
+}
+
+/** What was in a profile's [ProfileStores]. */
+class ProfileContents(
+    val watchProgress: List<WatchProgress>,
+    val watchlist: List<WatchlistItem>,
+    val edits: ChannelEditStore.Loaded,
+    val recent: RecentChannels,
 )
 
 /**
