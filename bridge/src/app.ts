@@ -90,7 +90,9 @@ export type AppDeps = {
         | 'pairingApproval'
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
-        | 'karaokeDemucsPython' | 'karaokeWhisperModel'
+        | 'karaokeDemucsPython'
+        | 'karaokeWhisperModel'
+        | 'karaokeLrclibUrl'
         | 'youtubeApiKey'
         | 'spotifyClientId'
       >
@@ -710,7 +712,7 @@ export async function buildBridge({
   registerMoneyRoutes(app, { db, demoLeague: Boolean(demoLeague), yahooApi, authenticate: authenticateDevice });
   const songs = new SongLibrary(config.karaokeSongsDir, now);
   const stems = new StemMaker(songs, config.karaokeDemucsPython ? demucs(config.karaokeDemucsPython) : null, (m) => app.log.warn(m));
-  const lrclib = new LrclibLyrics(fetch, now);
+  const lrclib = new LrclibLyrics(fetch, now, config.karaokeLrclibUrl);
   const demucsPython = config.karaokeDemucsPython;
   const words = new WordMaker(songs, stems, lrclib, demucsPython ? whisper(demucsPython, config.karaokeWhisperModel ?? 'large-v3-turbo') : null, () => (demucsPython ? hasWhisper(demucsPython) : Promise.resolve(false)), (m) => app.log.warn(m));
   app.addHook('onClose', async () => {

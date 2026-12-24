@@ -80,6 +80,30 @@ describe('lrc files', () => {
   });
 });
 
+describe('a copy of LRCLIB', () => {
+  it('asks a copy of LRCLIB first, and the site for what the copy lacks', async () => {
+    const asked: string[] = [];
+    const answers: Record<string, unknown> = {};
+    const fake = (async (u: URL) => {
+      asked.push(u.host);
+      return u.host in answers ? Response.json(answers[u.host]) : new Response('', { status: 503 });
+    }) as unknown as typeof fetch;
+    const lyrics = () => new LrclibLyrics(fake, () => 0, 'http://localhost:3300');
+    const timed = (text: string) => [{ duration: 200, syncedLyrics: `[00:01.00]${text}` }];
+    answers['localhost:3300'] = timed('near');
+    expect((await lyrics().find('Song', ''))!.lines[0]!.text).toBe('near');
+    expect(asked).toEqual(['localhost:3300']);
+    answers['localhost:3300'] = [{ duration: 200, plainLyrics: 'untimed' }];
+    expect((await lyrics().find('Song', ''))!.synced).toBe(false);
+    answers['lrclib.net'] = timed('far');
+    expect((await lyrics().find('Song', ''))!.lines[0]!.text).toBe('far');
+    delete answers['localhost:3300'];
+    expect((await lyrics().find('Song', ''))!.lines[0]!.text).toBe('far');
+    delete answers['lrclib.net'];
+    await expect(lyrics().find('Song', '')).rejects.toThrow('503');
+  });
+});
+
 describe('writing words', () => {
   const heard: HeardWord[][] = [[word(1000, 1400, 'We'), word(1400, 1900, 'left')], [word(3000, 3500, 'Subtitles')]];
   const split: Splitter = async (_song, out) => {

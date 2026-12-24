@@ -141,7 +141,9 @@ const MAX_ENTRIES = 300;
 
 /**
  * Timed lyrics by song name from LRCLIB (lrclib.net): free and keyless, but crowd-sourced and not licensed by
- * the publishers, so it's for home use. Answers are kept in memory for a day (a miss for an hour), never on disk.
+ * the publishers, so it's for home use. Answers are kept in memory for a day (a miss for an hour).
+ * A copy of its database on this network (KARAOKE_LRCLIB_URL, the same API) is asked first, and the site for
+ * what the copy lacks or while it's away.
  */
 export class LrclibLyrics {
   private readonly kept = new Map<string, { at: number; lyrics: Lyrics | null }>();
@@ -149,7 +151,8 @@ export class LrclibLyrics {
   constructor(
     private readonly fetch: Fetch = globalThis.fetch,
     private readonly now: () => number = Date.now,
-    private readonly base = 'https://lrclib.net',
+    private readonly copy?: string,
+    private readonly site = 'https://lrclib.net',
   ) {}
 
   /** [within]: how far a version's length may be from [durationMs]. */
@@ -157,10 +160,27 @@ export class LrclibLyrics {
     const key = `${title.toLowerCase()}|${artist.toLowerCase()}|${durationMs ? Math.round(durationMs / 2000) : ''}|${within}`;
     const hit = this.kept.get(key);
     if (hit && this.now() - hit.at < (hit.lyrics ? HIT_MS : MISS_MS)) return hit.lyrics;
-    const url = new URL('/api/search', this.base);
+    const near = this.copy ? await this.ask(this.copy, 3000, title, artist, durationMs, within).catch(() => null) : null;
+    let lyrics = near;
+    if (!near?.synced) {
+      try {
+        lyrics = (await this.ask(this.site, 8000, title, artist, durationMs, within)) ?? near;
+      } catch (err) {
+        // Untimed words are better than none, but not worth keeping for a day.
+        if (near) return near;
+        throw err;
+      }
+    }
+    if (this.kept.size >= MAX_ENTRIES) this.kept.delete(this.kept.keys().next().value!);
+    this.kept.set(key, { at: this.now(), lyrics });
+    return lyrics;
+  }
+
+  private async ask(base: string, patienceMs: number, title: string, artist: string, durationMs: number | undefined, within: number): Promise<Lyrics | null> {
+    const url = new URL('/api/search', base);
     url.searchParams.set('track_name', title);
     if (artist) url.searchParams.set('artist_name', artist);
-    const res = await this.fetch(url, { headers: { 'User-Agent': 'Couchside-karaoke/0.1', Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    const res = await this.fetch(url, { headers: { 'User-Agent': 'Couchside-karaoke/0.1', Accept: 'application/json' }, signal: AbortSignal.timeout(patienceMs) });
     if (!res.ok) throw new Error(`LRCLIB answered ${res.status}`);
     const parsed = lrclibAnswer.safeParse(await res.json());
     const candidates = (parsed.success ? parsed.data : []).filter((c) => !c.instrumental && (c.syncedLyrics || c.plainLyrics));
@@ -168,9 +188,6 @@ export class LrclibLyrics {
     const off = (c: (typeof candidates)[number]) => (durationMs ? Math.abs(c.duration * 1000 - durationMs) : 0);
     candidates.sort((a, b) => Number(Boolean(b.syncedLyrics)) - Number(Boolean(a.syncedLyrics)) || off(a) - off(b));
     const best = candidates.find((c) => !durationMs || off(c) < within) ?? null;
-    const lyrics = best ? parseLrc(best.syncedLyrics ?? best.plainLyrics ?? '', 'lrclib') : null;
-    if (this.kept.size >= MAX_ENTRIES) this.kept.delete(this.kept.keys().next().value!);
-    this.kept.set(key, { at: this.now(), lyrics });
-    return lyrics;
+    return best ? parseLrc(best.syncedLyrics ?? best.plainLyrics ?? '', 'lrclib') : null;
   }
 }
