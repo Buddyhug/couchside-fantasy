@@ -70,6 +70,8 @@ import com.buddyhug.couchside.core.sports.TeamFeed
 import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.fantasy.TeamGamesAnswer
 import com.buddyhug.couchside.core.vod.AskedTitles
+import com.buddyhug.couchside.core.vod.FoundCollection
+import com.buddyhug.couchside.core.vod.MovieCollections
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
@@ -463,6 +465,48 @@ class AppModel(
     private class KeptPicks(val titles: SpanishTitles, val library: WeakReference<List<PosterItem>>, val picks: List<PosterItem>)
 
     private val picksKept = HashMap<Triple<String, VodKind, Int>, KeptPicks>()
+
+    /** Where TMDB's movie series come from (the bridge); set by the app once it has one. */
+    var collectionsSource: (suspend () -> MovieCollections?)? = null
+
+    /** The bridge's whole list, once it has one, and when it was read. */
+    private var collectionsKept: Pair<MovieCollections, Instant>? = null
+
+    /** TMDB's movie series, asked for once a day. While the bridge is still making its list, each call has what there is so far. */
+    suspend fun movieCollections(): MovieCollections? {
+        val kept = collectionsKept
+        if (kept != null && Duration.between(kept.second, Instant.now()) < Duration.ofDays(1)) return kept.first
+        val list = collectionsSource?.invoke() ?: return kept?.first
+        if (!list.building) collectionsKept = list to Instant.now()
+        return list
+    }
+
+    /**
+     * The series in [list] that [source] has at least two movies of, best known first, found by name in its whole
+     * library. The adult categories are left out, and a dubbed copy is only used when there's no other.
+     */
+    suspend fun collectionsIn(source: SourceConfig, list: MovieCollections): List<FoundCollection<PosterItem>> {
+        val library = orNull { vod.posters(VodKind.MOVIES, source, null) } ?: return emptyList()
+        collectionsFound[source.id]?.takeIf { it.list === list && it.library.get() === library }?.let { return it.found }
+        val categories = orNull { vod.categories(VodKind.MOVIES, source) }.orEmpty()
+        val found = withContext(Dispatchers.Default) {
+            fun foreign(name: String) = ChannelFilter.countryMark(name)?.let { it !in ChannelFilter.ENGLISH } ?: false
+            val adult = categories.filter { ChannelFilter.isAdult(it.name) }.mapTo(HashSet()) { it.id }
+            val dubbed = categories.filter { foreign(it.name) }.mapTo(HashSet()) { it.id }
+            val shown = if (adult.isEmpty()) library else library.filter { it.categoryId !in adult }
+            list.find(shown, { it.categoryId in dubbed || foreign(it.name) }) { it.name }
+        }
+        collectionsFound[source.id] = KeptCollections(list, WeakReference(library), found)
+        return found
+    }
+
+    /** What [collectionsIn] found, and the lists it found it in. */
+    private class KeptCollections(val list: MovieCollections, val library: WeakReference<List<PosterItem>>, val found: List<FoundCollection<PosterItem>>)
+
+    private val collectionsFound = HashMap<String, KeptCollections>()
+
+    /** The series found last on [source], to show at once on the way back to Movies. */
+    fun cachedCollections(source: SourceConfig): List<FoundCollection<PosterItem>> = collectionsFound[source.id]?.found.orEmpty()
 
     /** Turns AI search on or off for the profile [profileId]. */
     fun setAsksAi(profileId: String, on: Boolean) {
