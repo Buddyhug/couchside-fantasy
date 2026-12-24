@@ -5,15 +5,14 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
-import coil3.request.crossfade
 import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.data.BridgeStore
 import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.ProfileLibrary
 import com.buddyhug.couchside.data.SourceStore
 import com.buddyhug.couchside.data.ViewingPrefs
+import com.buddyhug.couchside.data.pictureLoader
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.FirstLists
@@ -135,12 +134,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
         runBlocking { SingletonImageLoader.get(this@CouchsideApplication).execute(request) }
     }
 
-    /** Channel logos come through the same client. */
-    override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { http })) }
-            .crossfade(true)
-            .build()
+    override fun newImageLoader(context: PlatformContext): ImageLoader = pictureLoader(context, http)
 
     companion object {
         val USER_AGENT = "Couchside/${BuildConfig.VERSION_NAME} (Android TV)"
