@@ -18,6 +18,12 @@ export const CODE_LENGTH = 8;
 /** What POST /pair gives the TV. */
 export type PairingStarted = { code: string; url: string; expiresAt: string; pairingToken: string };
 
+/** A pairing a paired TV is asked to allow: its code, as the new device shows it, and when it runs out. */
+export type PairingRequest = { id: string; code: string; expiresAt: string };
+
+/** How a finished sign-in left the pairing: the TV's token is ready, or waits for a yes on a paired TV. */
+export type Finished = { pairingId: string; deviceId: string; deviceToken: string; pending: PairingRequest | null };
+
 /** A pairing that's still open, as a TV's pairing token finds it. */
 export type OpenPairing = { pairingId: string; expiresAt: number };
 
@@ -51,6 +57,8 @@ export type PairingsDeps = {
   now: () => number;
   /** How long a code works. Tests shorten it. */
   ttlMs?: number;
+  /** PAIRING_APPROVAL=false: no paired TV is asked about new pairings. */
+  approval?: boolean;
 };
 
 /**
@@ -70,8 +78,10 @@ export class Pairings {
   /**
    * A new pairing for a TV, or null when too many are open. Its link is under PUBLIC_URL,
    * or without one, under `askedAt`: the address the TV reached the bridge at.
+   * `byPairedDevice`: a device that's paired already asked (a TV pairing again), so nobody
+   * has to allow it.
    */
-  start(askedAt?: string): PairingStarted | null {
+  start(askedAt?: string, byPairedDevice = false): PairingStarted | null {
     const { db, now } = this.deps;
     const publicUrl = this.deps.publicUrl ?? askedAt;
     if (publicUrl === undefined) throw new Error('A pairing link needs PUBLIC_URL, or the address the TV asked at');
@@ -84,12 +94,13 @@ export class Pairings {
     const pairingToken = newToken();
     const at = now();
     const expiresAt = new Date(at + (this.deps.ttlMs ?? PAIRING_TTL_MS)).toISOString();
-    db.prepare('INSERT INTO pairings (id, code, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').run(
+    db.prepare('INSERT INTO pairings (id, code, token_hash, created_at, expires_at, approval) VALUES (?, ?, ?, ?, ?, ?)').run(
       randomUUID(),
       code,
       hashToken(pairingToken),
       new Date(at).toISOString(),
       expiresAt,
+      byPairedDevice ? 'approved' : null,
     );
     return { code, url: `${publicUrl}/pair/${code}`, expiresAt, pairingToken };
   }
@@ -113,7 +124,7 @@ export class Pairings {
    * and is asked to pair again. Its token waits, sealed, for the TV, as after a sign-in.
    * Null when the code is unknown, expired or already used.
    */
-  finishWithoutSignIn(code: string): { pairingId: string; deviceToken: string } | null {
+  finishWithoutSignIn(code: string): Finished | null {
     const { db, key, devices } = this.deps;
     if (this.signsIn) throw new Error('Only the demo league pairs without signing in');
     return db.transaction(() => {
@@ -125,7 +136,54 @@ export class Pairings {
         seal(key, deviceToken, pairingContext(pairingId)),
         pairingId,
       );
-      return { pairingId, deviceToken };
+      return { pairingId, deviceId, deviceToken, pending: this.askIfNeeded(pairingId) };
+    })();
+  }
+
+  /**
+   * Marks a pairing whose phone just finished as waiting for a yes, when one is needed: a
+   * device that can approve has been here lately, and no paired device started this pairing.
+   * Until the yes, the TV's token stays sealed here (waitingDeviceToken gives nothing).
+   */
+  private askIfNeeded(pairingId: string): PairingRequest | null {
+    const { db, devices } = this.deps;
+    if (this.deps.approval === false) return null;
+    const row = db.prepare('SELECT code, expires_at, approval FROM pairings WHERE id = ?').get(pairingId) as
+      | { code: string; expires_at: string; approval: string | null }
+      | undefined;
+    if (!row || row.approval === 'approved' || !devices.hasApprover()) return null;
+    db.prepare("UPDATE pairings SET approval = 'pending' WHERE id = ?").run(pairingId);
+    return { id: pairingId, code: row.code, expiresAt: row.expires_at };
+  }
+
+  /** The pairings waiting for a yes right now, oldest first. */
+  requests(): PairingRequest[] {
+    const rows = this.deps.db
+      .prepare("SELECT id, code, expires_at FROM pairings WHERE approval = 'pending' AND expires_at > ? ORDER BY created_at")
+      .all(this.nowIso()) as Array<{ id: string; code: string; expires_at: string }>;
+    return rows.map((r) => ({ id: r.id, code: r.code, expiresAt: r.expires_at }));
+  }
+
+  /**
+   * A paired TV answered "Let this device pair?". Yes: the new device's token, for its TV.
+   * No: the pairing and its device are forgotten, with the Yahoo tokens kept for it.
+   * Null when the pairing isn't waiting any more (answered on another TV, or expired).
+   */
+  decide(pairingId: string, allow: boolean): { deviceToken: string | null } | null {
+    const { db, devices } = this.deps;
+    return db.transaction(() => {
+      const deviceId = db
+        .prepare("SELECT device_id FROM pairings WHERE id = ? AND approval = 'pending' AND expires_at > ?")
+        .pluck()
+        .get(pairingId, this.nowIso()) as string | undefined;
+      if (!deviceId) return null;
+      if (!allow) {
+        devices.remove(deviceId); // the pairing goes with it
+        db.prepare('DELETE FROM pairings WHERE id = ?').run(pairingId);
+        return { deviceToken: null };
+      }
+      db.prepare("UPDATE pairings SET approval = 'approved' WHERE id = ?").run(pairingId);
+      return { deviceToken: this.waitingDeviceToken(pairingId) };
     })();
   }
 
@@ -153,7 +211,7 @@ export class Pairings {
    * Yahoo sent the phone back with a sign-in code: trades it for tokens, adds the device
    * with them, and keeps the device's token, sealed, for the TV. Throws PairingError.
    */
-  async complete(state: string, code: string): Promise<{ pairingId: string; deviceId: string; deviceToken: string }> {
+  async complete(state: string, code: string): Promise<Finished> {
     const { db, key, yahoo, devices, now } = this.deps;
     if (!yahoo || !this.pairingForState(state)) throw expired();
 
@@ -176,7 +234,7 @@ export class Pairings {
         seal(key, deviceToken, pairingContext(pairingId)),
         pairingId,
       );
-      return { pairingId, deviceId, deviceToken };
+      return { pairingId, deviceId, deviceToken, pending: this.askIfNeeded(pairingId) };
     })();
   }
 
@@ -189,13 +247,14 @@ export class Pairings {
   }
 
   /**
-   * The device token waiting for a pairing's TV, once the phone has finished, or null.
+   * The device token waiting for a pairing's TV, once the phone has finished (and, when a
+   * paired TV is asked, once it said yes), or null.
    * Also null for one sealed under another key, as by an earlier run of the demo league:
    * nobody can open it, so that TV waits for its code to run out and starts again.
    */
   waitingDeviceToken(pairingId: string): string | null {
     const sealed = this.deps.db
-      .prepare('SELECT device_token FROM pairings WHERE id = ? AND expires_at > ?')
+      .prepare("SELECT device_token FROM pairings WHERE id = ? AND expires_at > ? AND (approval IS NULL OR approval = 'approved')")
       .pluck()
       .get(pairingId, this.nowIso()) as string | null | undefined;
     if (!sealed) return null;

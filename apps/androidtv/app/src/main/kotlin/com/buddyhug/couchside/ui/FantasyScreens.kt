@@ -419,6 +419,7 @@ fun PairScreen(fantasy: FantasyModel, onClose: () -> Unit) {
                         expired = true
                         status = event.message
                     }
+                    PairingEvent.Waiting -> status = "Signed in. Now pick Allow on a TV that's already paired with this bridge."
                     is PairingEvent.Lost -> status = "${event.reason} Trying again…"
                 }
             }

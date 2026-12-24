@@ -54,9 +54,11 @@ import com.buddyhug.couchside.core.fantasy.IslandColumn
 import com.buddyhug.couchside.core.fantasy.IslandSpot
 import com.buddyhug.couchside.core.fantasy.LeagueInfo
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
+import com.buddyhug.couchside.core.fantasy.PairRequest
 import com.buddyhug.couchside.core.fantasy.PairStart
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.fantasy.SleeperAccount
+import com.buddyhug.couchside.core.fantasy.StarterOutWatch
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
@@ -69,8 +71,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -102,6 +107,9 @@ sealed interface PairingEvent {
     /** The phone's sign-in didn't finish. The code still works. */
     data class Failed(val message: String) : PairingEvent
 
+    /** The phone signed in, and a TV that's paired already has to say yes. The code still stands. */
+    data object Waiting : PairingEvent
+
     /** The code ran out, or was used: get a new one. */
     data class Expired(val message: String) : PairingEvent
 
@@ -129,11 +137,25 @@ class FantasyModel(
 ) {
     val store = FantasyStore()
 
+    /** Which starters listed out were already told, in the player or outside it. In memory only. */
+    val starterOut = StarterOutWatch()
+
     /** The Sports tab's leagues, from the bridge's `sports` messages. */
     val sports = SportsStore()
 
     private val _remoteCommands = MutableSharedFlow<ServerMessage.RemoteCommand>(extraBufferCapacity = 16)
     val remoteCommands: SharedFlow<ServerMessage.RemoteCommand> = _remoteCommands.asSharedFlow()
+
+    private val _pairRequests = MutableStateFlow<List<PairRequest>>(emptyList())
+
+    /** The devices waiting for this TV's yes before they pair with the bridge. */
+    val pairRequests: StateFlow<List<PairRequest>> = _pairRequests.asStateFlow()
+
+    /** This TV's answer about a waiting device. It's off the list either way, also when the bridge couldn't be told. */
+    suspend fun answerPairRequest(id: String, allow: Boolean) {
+        _pairRequests.value = _pairRequests.value.filterNot { it.id == id }
+        call("pair/requests/$id", method = "POST", body = BridgeProtocol.pairAnswer(allow)) { }
+    }
 
     var settings by mutableStateOf(saved)
         private set
@@ -928,6 +950,8 @@ class FantasyModel(
 
     fun setRedZonePopup(on: Boolean) = update { it.copy(redZonePopup = on) }
 
+    fun setStarterOutAlerts(on: Boolean) = update { it.copy(starterOutAlerts = on) }
+
     fun setScoreReplayCard(on: Boolean) = update { it.copy(scoreReplayCard = on) }
 
     fun setCatchUp(on: Boolean) = update { it.copy(catchUp = on) }
@@ -1031,11 +1055,13 @@ class FantasyModel(
         generation++
         socket?.close(1000, null)
         socket = null
+        _pairRequests.value = emptyList()
     }
 
     /** The socket dropped: try again a little later, longer each time, up to 30 seconds. */
     private fun lost(reason: String) {
         socket = null
+        _pairRequests.value = emptyList()
         if (!shouldStayConnected) return
         probe?.cancel()
         probe = null
@@ -1107,6 +1133,8 @@ class FantasyModel(
             onMain(id) {
                 if (message is ServerMessage.RemoteCommand) {
                     _remoteCommands.tryEmit(message)
+                } else if (message is ServerMessage.PairRequests) {
+                    _pairRequests.value = message.requests
                 } else if (message is ServerMessage.SportsChanged) {
                     sports.apply(message)
                 } else {
@@ -1138,7 +1166,11 @@ class FantasyModel(
     }
 
     /** Asks the bridge for a pairing code. */
-    suspend fun startPairing(): PairStart = call("pair", method = "POST", signedIn = false) { BridgeHttp.pairStart(it) }
+    /**
+     * Asks the bridge for a pairing code. A TV that's paired already says so with its token:
+     * the bridge then lets it pair again without asking another TV, and while pairing is locked.
+     */
+    suspend fun startPairing(): PairStart = call("pair", method = "POST", signedIn = false, offerToken = true) { BridgeHttp.pairStart(it) }
 
     /**
      * Waits on the bridge for the phone's sign-in with [start]'s pairing token,
@@ -1163,6 +1195,7 @@ class FantasyModel(
                                 outcome.complete(PairingEvent.Paired)
                             }
                             // The phone's sign-in didn't finish, but the code still works and the socket stays open.
+                            ServerMessage.PairWaiting -> scope.launch { onEvent(PairingEvent.Waiting) }
                             is ServerMessage.Error -> if (message.code == "pairing_failed") {
                                 scope.launch { onEvent(PairingEvent.Failed(message.message)) }
                             } else {
@@ -1423,6 +1456,7 @@ class FantasyModel(
         body: String? = null,
         signedIn: Boolean = true,
         query: Pair<String, String>? = null,
+        offerToken: Boolean = false,
         read: (String) -> T,
     ): T {
         val first = bridge ?: throw BridgeHttpException(0, null, "Type your bridge's address first.")
@@ -1433,7 +1467,7 @@ class FantasyModel(
                 if (query == null) endpoint else endpoint.newBuilder().addQueryParameter(query.first, query.second).build()
             }
             val request = Request.Builder().url(url).apply {
-                if (signedIn) header("Authorization", "Bearer $token")
+                if (signedIn || (offerToken && token != null)) header("Authorization", "Bearer $token")
                 when (method) {
                     // With no body, send no content type too: the bridge refuses an empty JSON body.
                     "POST" -> post(body?.toRequestBody(JSON) ?: ByteArray(0).toRequestBody(null))

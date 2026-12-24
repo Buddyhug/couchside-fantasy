@@ -108,6 +108,8 @@ export type LiveHubDeps = {
   projections?: ProjectionSource;
   /** One ID per player across Yahoo, ESPN and Sleeper (HANDOFF 4.11), sent as each player's `pid`. None by default. */
   playerId?: (player: YahooPlayer) => string | undefined;
+  /** Sleeper's public injury status for a player (calc/matchup.ts), looked up each time a matchup is built. None by default. */
+  injury?: (player: YahooPlayer, pid: string | undefined) => string | undefined;
   /** Polled while devices are connected. Leave it out when games are pushed with setGames, as a replay does. */
   feed?: GameFeed;
   /** Your sources' channels and guides, for matching games to channels (HANDOFF 4.3). None: no matches. */
@@ -1088,6 +1090,7 @@ export class LiveHub {
       projections: watch.projections,
       winHistory: watch.history,
       ...(this.deps.playerId ? { playerId: this.deps.playerId } : {}),
+      ...(this.deps.injury ? { injury: this.deps.injury } : {}),
     });
   }
 

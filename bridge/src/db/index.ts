@@ -282,6 +282,17 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 17,
+    name: 'approving new devices on a paired TV',
+    sql: `
+      -- A device that said it can show "Let this device pair?" (hello, approvals: true).
+      ALTER TABLE devices ADD COLUMN approves INTEGER NOT NULL DEFAULT 0;
+      -- 'approved': a paired device started the pairing or said yes to it. 'pending': the phone
+      -- finished and a paired TV still has to say yes. NULL: nobody is asked.
+      ALTER TABLE pairings ADD COLUMN approval TEXT;
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

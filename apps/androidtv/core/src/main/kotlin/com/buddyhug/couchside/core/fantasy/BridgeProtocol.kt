@@ -78,6 +78,12 @@ sealed interface ServerMessage {
         val delaySec: Int? = null,
     ) : ServerMessage
 
+    /** The devices waiting for this TV's yes before they pair, whole, each time the list changes. */
+    data class PairRequests(val requests: List<PairRequest>) : ServerMessage
+
+    /** While pairing: the phone finished, and a TV that's paired already has to say yes. */
+    data object PairWaiting : ServerMessage
+
     /** Pairing finished. Only on a pairing socket, which then closes. */
     data class Paired(val deviceToken: String) : ServerMessage
 
@@ -89,6 +95,20 @@ sealed interface ServerMessage {
 
     /** One this app doesn't read: a later phase's, such as `chat`, or one that couldn't be made out. */
     data class Ignored(val type: String?, val reason: String) : ServerMessage
+}
+
+/** A device waiting for a paired TV's yes: the [code] it shows, and when its request runs out (`pair.requests`). */
+@Serializable
+data class PairRequest(val id: String, val code: String, val expiresAt: String? = null) {
+    /** The code as the waiting device shows it: ABCD EFGH. */
+    val spaced: String get() = if (code.length == 8) "${code.take(4)} ${code.drop(4)}" else code
+
+    /** Whether it has run out by [now]. One with no readable time hasn't. */
+    fun expired(now: java.time.Instant): Boolean = try {
+        expiresAt != null && !now.isBefore(java.time.Instant.parse(expiresAt))
+    } catch (e: java.time.format.DateTimeParseException) {
+        false
+    }
 }
 
 /**
@@ -188,6 +208,11 @@ object BridgeProtocol {
                         delaySec = (message["delaySec"] as? JsonPrimitive)?.intOrNull,
                     )
                 }
+                "pair.requests" -> {
+                    val requests = message["requests"] ?: return ServerMessage.Ignored(type, "no requests")
+                    ServerMessage.PairRequests(json.decodeFromJsonElement<List<PairRequest>>(requests))
+                }
+                "pair.waiting" -> ServerMessage.PairWaiting
                 "paired" -> message.string("deviceToken")?.let { ServerMessage.Paired(it) }
                     ?: ServerMessage.Ignored(type, "no device token")
                 "error" -> ServerMessage.Error(message.string("code") ?: "unknown", message.string("message") ?: "", message.string("teamKey"))
@@ -214,7 +239,12 @@ object BridgeProtocol {
         put("teams", true)
         if (sports) put("sports", true)
         if (sports && sportsLeagues != null) put("sportsLeagues", JsonArray(sportsLeagues.map(::JsonPrimitive)))
+        // This app can show "Let this device pair?", so the bridge holds new devices for its yes.
+        put("approvals", true)
     }.toString()
+
+    /** The body of `POST /pair/requests/:id`: this TV's answer about a waiting device. */
+    fun pairAnswer(allow: Boolean): String = buildJsonObject { put("allow", allow) }.toString()
 
     /** The Sports tab's leagues picked on this TV (besides the NFL, which always comes). */
     fun sportsLeagues(leagues: List<String>): String = buildJsonObject {

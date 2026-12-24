@@ -1,3 +1,4 @@
+import { worseInjury } from '../sleeper/injury.js';
 import type { Game } from '../feed/types.js';
 import { gameOf, hasWeek } from '../match/players.js';
 import { isStarter, type YahooMatchup, type YahooPlayer } from '../yahoo/matchup.js';
@@ -13,6 +14,8 @@ export type MatchupInputs = {
   winHistory?: readonly WinPoint[];
   /** One ID per player across leagues (HANDOFF 4.11, match/crosswalk.ts), sent as `pid`. None by default. */
   playerId?: (player: YahooPlayer) => string | undefined;
+  /** Sleeper's public injury status for a player, given their shared ID when known. The more serious of it and the league's own is sent. */
+  injury?: (player: YahooPlayer, pid: string | undefined) => string | undefined;
 };
 
 type Side = YahooMatchup['me'];
@@ -35,7 +38,7 @@ const NONE: ReadonlyMap<string, number> = new Map();
  * Win chance: by the score once nobody has a game left, else Yahoo's win probability,
  * else HANDOFF 4.6's formula.
  */
-export function buildMatchup({ yahoo, league, games, projections = NONE, winHistory = [], playerId }: MatchupInputs): Matchup {
+export function buildMatchup({ yahoo, league, games, projections = NONE, winHistory = [], playerId, injury }: MatchupInputs): Matchup {
   const known = hasWeek(games, yahoo.week);
   const place = (side: Side): Placed[] =>
     side.roster.map((player) => {
@@ -50,8 +53,8 @@ export function buildMatchup({ yahoo, league, games, projections = NONE, winHist
   const decided = yahoo.status === 'final' || toPlay.length === 0;
   const perPlayer = projections.size > 0 && toPlay.every(({ player }) => projections.has(player.id));
 
-  const me = team(yahoo.me, mine, perPlayer ? projections : shareOut(yahoo.me), perPlayer, decided, playerId);
-  const opp = team(yahoo.opp, theirs, perPlayer ? projections : shareOut(yahoo.opp), perPlayer, decided, playerId);
+  const me = team(yahoo.me, mine, perPlayer ? projections : shareOut(yahoo.me), perPlayer, decided, playerId, injury);
+  const opp = team(yahoo.opp, theirs, perPlayer ? projections : shareOut(yahoo.opp), perPlayer, decided, playerId, injury);
   const myPoints = yahoo.me.points;
   const yahooChance = yahoo.me.winProbability ?? (yahoo.opp.winProbability === undefined ? undefined : 1 - yahoo.opp.winProbability);
 
@@ -85,7 +88,8 @@ function team(
   projected: ReadonlyMap<string, number>,
   perPlayer: boolean,
   decided: boolean,
-  playerId?: (player: YahooPlayer) => string | undefined,
+  playerId?: MatchupInputs['playerId'],
+  injury?: MatchupInputs['injury'],
 ) {
   const left = new Map<string, number>();
   const roster = placed.map(({ player, game, state }): FantasyPlayer => {
@@ -93,6 +97,7 @@ function team(
     const rest = projection === undefined ? undefined : remaining(projection, player.points, state, game);
     if (rest !== undefined && isStarter(player.slot)) left.set(player.id, rest);
     const pid = playerId?.(player);
+    const status = worseInjury(player.status, injury?.(player, pid));
     return {
       id: player.id,
       ...(pid ? { pid } : {}),
@@ -104,7 +109,7 @@ function team(
       points: round1(player.points),
       projected: perPlayer && projection !== undefined ? round1(projection) : null,
       remaining: perPlayer && rest !== undefined ? round1(rest) : null,
-      ...(player.status ? { injuryStatus: player.status } : {}),
+      ...(status ? { injuryStatus: status } : {}),
       state,
     };
   });

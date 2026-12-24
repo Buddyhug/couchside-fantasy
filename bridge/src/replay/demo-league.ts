@@ -36,7 +36,14 @@ const LEAGUE = { name: 'Couchside Demo League', scoring: '½-PPR', settings: { r
 type Pos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF';
 
 /** A made-up player. A defense goes by its NFL team's name. */
-type MadeUp = { name?: string; pos: Pos; slot: string; status?: 'IR' };
+type MadeUp = {
+  name?: string;
+  pos: Pos;
+  slot: string;
+  status?: 'IR';
+  /** A status only until their game starts, so the TV's starter-out alert can be tried. They play after all. */
+  pregame?: 'D';
+};
 
 type DemoTeam = { teamId: string; teamName: string; projected: number; players: readonly MadeUp[] };
 
@@ -57,7 +64,7 @@ const TEAMS: readonly [DemoTeam, DemoTeam] = [
       { name: 'Toby Marsh', pos: 'RB', slot: 'RB' },
       { name: 'Jamie Cruz', pos: 'RB', slot: 'RB' },
       { name: 'Dana Holt', pos: 'TE', slot: 'TE' },
-      { name: 'Remy Fox', pos: 'WR', slot: 'FLEX' },
+      { name: 'Remy Fox', pos: 'WR', slot: 'FLEX', pregame: 'D' },
       { name: 'Kit Ramos', pos: 'K', slot: 'K' },
       { pos: 'DEF', slot: 'DEF' },
       { name: 'Alex Merritt', pos: 'RB', slot: 'BN' },
@@ -212,6 +219,7 @@ export class DemoLeague implements MatchupReader {
 
   private yahooPlayer(p: Dealt): YahooPlayer {
     const points = p.made.pos === 'DEF' ? this.defensePoints(p.nflTeam) : (this.points.get(p.id) ?? 0);
+    const status = p.made.status ?? (this.notStarted(p.nflTeam) ? p.made.pregame : undefined);
     return {
       id: p.id,
       name: p.name,
@@ -219,8 +227,12 @@ export class DemoLeague implements MatchupReader {
       slot: p.made.slot,
       nflTeam: p.nflTeam,
       points: points / 100,
-      ...(p.made.status ? { status: p.made.status } : {}),
+      ...(status ? { status } : {}),
     };
+  }
+
+  private notStarted(team: string): boolean {
+    return [...this.games.values()].some((g) => this.dealtGames.has(g.id) && g.status === 'pre' && (g.home.abbr === team || g.away.abbr === team));
   }
 
   private defensePoints(team: string): number {
