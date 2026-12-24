@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,19 @@ class TimedLoads<K : Any, V : Any>(
 
     /** What's here for a key, however old. */
     fun cached(key: K): V? = entries[key]?.value
+
+    /** What's here or on [shelf] for a key, however old. Its source isn't asked for anything. */
+    suspend fun kept(key: K): V? = cached(key) ?: shelf?.read(key)?.value
+
+    /** Starts with what was read from [shelf] ahead of time, for the first to ask. What's here already stays. */
+    fun put(key: K, kept: Kept<V>) {
+        if (key in entries) return
+        entries[key] = Entry<V>().apply {
+            first = CompletableDeferred(kept.value)
+            value = kept.value
+            at = kept.at
+        }
+    }
 
     /** When what's here for a key came from its source. */
     fun cameAt(key: K): Instant? = entries[key]?.takeIf { it.value != null }?.at

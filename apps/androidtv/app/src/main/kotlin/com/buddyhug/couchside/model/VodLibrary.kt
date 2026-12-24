@@ -33,6 +33,12 @@ class TopTen(val category: String, val items: List<PosterItem>) {
 
     companion object {
         val NONE = TopTen("", emptyList())
+
+        private const val MOST = 10
+
+        /** The top ten out of what's in [category]. */
+        fun of(category: XtreamCategory, posters: List<PosterItem>) =
+            TopTen(category.label, VodPicks.top(posters, VodPicks.isRanked(category), MOST, PosterItem::title, PosterItem::rating))
     }
 }
 
@@ -135,6 +141,16 @@ internal class VodLibrary(
         override suspend fun renew(key: ListKey) = of(key).renew(key)
     }
 
+    /** Starts with what was read while the app opened. */
+    fun startWith(first: FirstLists) {
+        for (titles in first.titles) {
+            categories.put(titles.kind to titles.sourceId, titles.categories)
+            lists.put(ListKey(titles.kind, titles.sourceId, titles.category.id), titles.posters)
+            tops[TopKey(titles.kind, titles.sourceId, first.filter)] = titles.top
+        }
+        first.movie?.let { movies.put(it.sourceId to it.id, it.details) }
+    }
+
     /** A page of shelves takes turns, so channels and pictures from the same server don't wait behind all of it. */
     private val turns = Semaphore(LISTS_AT_ONCE)
 
@@ -183,9 +199,7 @@ internal class VodLibrary(
             TopTen.NONE
         } else {
             val posters = posters(kind, source, category.id)
-            withContext(Dispatchers.Default) {
-                TopTen(category.label, VodPicks.top(posters, VodPicks.isRanked(category), TOP, PosterItem::title, PosterItem::rating))
-            }
+            withContext(Dispatchers.Default) { TopTen.of(category, posters) }
         }
         val key = TopKey(kind, source.id, filter)
         return tops[key]?.takeIf { it.isSameAs(top) } ?: top.also { tops[key] = it }
@@ -196,6 +210,9 @@ internal class VodLibrary(
     suspend fun movie(source: SourceConfig, id: Int): XtreamVodInfo = movies.get(source.id to id) { client(source).vodInfo(id) }
 
     fun cachedMovie(source: SourceConfig, id: Int): XtreamVodInfo? = movies.cached(source.id to id)
+
+    /** A movie's details as the source sent them last, from the Shield. The source isn't asked. */
+    suspend fun keptMovie(source: SourceConfig, id: Int): XtreamVodInfo? = movies.kept(source.id to id)
 
     suspend fun show(source: SourceConfig, id: Int): XtreamSeriesInfo = shows.get(source.id to id) { client(source).seriesInfo(id) }
 
@@ -246,7 +263,6 @@ internal class VodLibrary(
         /** How long before a source is asked again. It adds titles about once a day. */
         val KEEP: Duration = Duration.ofHours(12)
 
-        const val TOP = 10
         const val LISTS_AT_ONCE = 3
 
         /** Categories kept, the ones opened last. Both tabs' shelves are twelve of them. */

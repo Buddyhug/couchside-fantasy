@@ -108,10 +108,14 @@ class AppModel(
     private val scope: CoroutineScope,
     /** Where what Xtream sources answered is kept for the next time Couchside opens. */
     files: XtreamFiles,
+    /** What [store] and [library] had when Couchside opened. */
+    saved: SavedState,
+    /** What there was time to read of [files] before the first screen. */
+    first: FirstLists? = null,
     private val viewingPrefs: ViewingPrefs? = null,
 ) {
     /** The people who watch on this Shield, and who is watching now. */
-    var profiles: ViewerProfiles by mutableStateOf(library.load())
+    var profiles: ViewerProfiles by mutableStateOf(saved.profiles)
         private set
 
     /** The stores of the profile watching now. */
@@ -122,18 +126,18 @@ class AppModel(
     private val watchlistStore: WatchlistStore get() = stores.watchlist
 
     /** The saved sources, in priority order. */
-    var sources: List<SourceConfig> by mutableStateOf(emptyList())
+    var sources: List<SourceConfig> by mutableStateOf(saved.sources.orEmpty())
         private set
 
     /** Set when the saved sources couldn't be read or written. */
-    var storeProblem: String? by mutableStateOf(null)
+    var storeProblem: String? by mutableStateOf(if (saved.sources == null) "Couldn't read your saved sources. Add them again." else null)
         private set
 
     /** Each source's channel edits, by source id. */
-    private var channelEdits: Map<String, ChannelEdits> by mutableStateOf(emptyMap())
+    private var channelEdits: Map<String, ChannelEdits> by mutableStateOf(saved.contents.edits.edits)
 
     /** Set when channel edits couldn't be read or saved. */
-    var editsProblem: String? by mutableStateOf(null)
+    var editsProblem: String? by mutableStateOf(problemReading(saved.contents.edits))
         private set
 
     /** The audio and captions picked last in the player, for the channels after. */
@@ -364,13 +368,18 @@ class AppModel(
         if (id == profiles.activeId || profiles.find(id) == null) return
         stores = library.open(id)
         keepProfiles(profiles.switchedTo(id))
-        watchProgress = watchProgressStore.load()
-        watchlist = watchlistStore.load()
-        val kept = editStore.load()
-        channelEdits = kept.edits
-        editsProblem = if (kept.unreadable > 0) "Couldn't read some of your channel changes. Make them again." else null
-        recent = recentStore.load().onlySources(sources.mapTo(HashSet()) { it.id })
+        val contents = stores.load()
+        watchProgress = contents.watchProgress
+        watchlist = contents.watchlist
+        channelEdits = contents.edits.edits
+        editsProblem = problemReading(contents.edits)
+        recent = ofSavedSources(contents.recent)
     }
+
+    private fun problemReading(edits: ChannelEditStore.Loaded) =
+        if (edits.unreadable > 0) "Couldn't read some of your channel changes. Make them again." else null
+
+    private fun ofSavedSources(recent: RecentChannels) = recent.onlySources(sources.mapTo(HashSet()) { it.id })
 
     /** True unless the profile watching now hid the top-bar tab [name] ([com.buddyhug.couchside.ui.HomeTab] names). */
     fun tabShown(name: String): Boolean {
@@ -465,15 +474,17 @@ class AppModel(
         synchronized(filteredLists) {
             filteredLists[loaded]?.takeIf { it.first == filter }?.let { return it.second ?: loaded }
         }
-        val result = loaded.filtered(filter)
+        return loaded.filtered(filter).also { keepFiltered(loaded, filter, it) }
+    }
+
+    private fun keepFiltered(loaded: LoadedChannels, filter: ChannelFilter, result: LoadedChannels) {
         synchronized(filteredLists) { filteredLists[loaded] = filter to result.takeIf { it !== loaded } }
-        return result
     }
 
     /** Persists watch-progress and watchlist updates in order, off the main thread. */
     private val vodSaving = Dispatchers.IO.limitedParallelism(1)
 
-    var watchProgress: List<WatchProgress> by mutableStateOf(watchProgressStore.load())
+    var watchProgress: List<WatchProgress> by mutableStateOf(saved.contents.watchProgress)
         private set
 
     fun saveWatchProgress(item: WatchProgress) {
@@ -485,7 +496,7 @@ class AppModel(
 
     fun progressFor(key: String): WatchProgress? = watchProgress.firstOrNull { it.key == key }
 
-    var watchlist: List<WatchlistItem> by mutableStateOf(watchlistStore.load())
+    var watchlist: List<WatchlistItem> by mutableStateOf(saved.contents.watchlist)
         private set
 
     fun isInWatchlist(key: String): Boolean = watchlist.any { it.key == key }
@@ -498,7 +509,7 @@ class AppModel(
     }
 
     /** The channels played lately, the latest first, for Recent in Live TV. */
-    var recent: RecentChannels by mutableStateOf(RecentChannels())
+    var recent: RecentChannels by mutableStateOf(ofSavedSources(saved.contents.recent))
         private set
 
     /** Xtream channels' guides, shared by all the channel lists. */
@@ -593,16 +604,17 @@ class AppModel(
     private val xmltvGuides = HashMap<String, SharedValue<XMLTVGuide>>()
 
     init {
-        try {
-            sources = store.load()
-        } catch (e: Exception) {
-            storeProblem = "Couldn't read your saved sources. Add them again."
-        }
-        val kept = editStore.load()
-        channelEdits = kept.edits
-        if (kept.unreadable > 0) editsProblem = "Couldn't read some of your channel changes. Make them again."
-        recent = recentStore.load().onlySources(sources.mapTo(HashSet()) { it.id })
+        first?.let(::startWith)
         shelves.tidy { sources }
+    }
+
+    private fun startWith(first: FirstLists) {
+        vod.startWith(first)
+        for ((sourceId, folders) in first.folders) xtreamFolders.put(sourceId, folders)
+        for (channels in first.channels) {
+            xtreamFolderLists.put(channels.sourceId to channels.folderId, channels.list)
+            keepFiltered(channels.list.value, first.filter, channels.filtered)
+        }
     }
 
     fun source(id: String): SourceConfig? = sources.firstOrNull { it.id == id }
