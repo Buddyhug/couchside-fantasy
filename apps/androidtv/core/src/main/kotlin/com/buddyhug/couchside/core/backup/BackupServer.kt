@@ -32,6 +32,9 @@ class BackupServer(
     private var wrong = 0
     private val work = Any()
 
+    @Volatile
+    private var closed = false
+
     /** Starts listening on [port], or on any free port when that one is taken. Returns the port. */
     fun start(port: Int = PORT): Int {
         val open = try {
@@ -41,7 +44,7 @@ class BackupServer(
         }
         socket = open
         thread(isDaemon = true, name = "backup-server") {
-            while (!open.isClosed) {
+            while (!closed) {
                 val client = try {
                     open.accept()
                 } catch (e: IOException) {
@@ -54,6 +57,7 @@ class BackupServer(
     }
 
     override fun close() {
+        closed = true
         try {
             socket?.close()
         } catch (e: IOException) {
@@ -73,6 +77,8 @@ class BackupServer(
 
     private fun serve(client: Socket) {
         client.use {
+            // While the socket closes, one more can still get through to a thread that's waiting on it.
+            if (closed) return
             try {
                 client.soTimeout = TIMEOUT_MS
                 val input = BufferedInputStream(client.getInputStream())
