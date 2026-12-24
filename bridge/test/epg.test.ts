@@ -7,7 +7,7 @@ import { readM3u } from '../src/epg/m3u.js';
 import { aboutTheNfl, onBetween } from '../src/epg/nfl.js';
 import { guideSources, type GuideSource } from '../src/epg/sources.js';
 import { GuideError, type GuideProgram } from '../src/epg/types.js';
-import { readXmltv, xmltvTime } from '../src/epg/xmltv.js';
+import { readXmltv, xmltvTime, type During } from '../src/epg/xmltv.js';
 import { xtreamAccount, xtreamApiUrl, xtreamChannels, xtreamGuideUrl, xtreamLogin } from '../src/epg/xtream.js';
 import type { Fetch } from '../src/yahoo/oauth.js';
 
@@ -15,6 +15,7 @@ const fixture = (name: string) => readFileSync(new URL(`./fixtures/epg/${name}`,
 const json = (name: string): unknown => JSON.parse(fixture(name));
 
 const SUNDAY = fixture('sunday.xml');
+const ODD = fixture('odd.xml');
 const PLAYLIST = fixture('playlist.m3u');
 const HOUR = 3_600_000;
 /** Noon UTC on Sunday 20 December 2026, when the recorder would read the guides. */
@@ -110,6 +111,69 @@ describe('readXmltv', () => {
     const xml = '<tv><programme channel="a" start="20261220180000"><title>Bills &amp;amp; Jets</title><desc><![CDATA[Live &amp; local]]></desc></programme></tv>';
     const { programs } = await readXmltv(inPieces(xml), () => true);
     expect(programs[0]).toMatchObject({ title: 'Bills & Jets', desc: 'Live & local' });
+  });
+});
+
+describe('readXmltv for a time', () => {
+  /** The guide as read for a time, and as read whole, keeping what's on then. They should be the same. */
+  async function bothWays(text: string, size: number, during: During, offset = 0) {
+    const keep = (p: GuideProgram) => p.title !== 'Fishing Weekly';
+    const whole = await readXmltv(inPieces(text, size), (p) => onBetween(p, during.from, during.to) && keep(p), offset);
+    return { whole, read: await readXmltv(inPieces(text, size), keep, offset, during) };
+  }
+  const THE_DAY = { from: NOON - HOUR, to: NOON + 16 * HOUR };
+
+  it("keeps and counts what it would have from the whole guide, however its text arrives", async () => {
+    const times = [THE_DAY, { from: NOON - 100 * HOUR, to: NOON - 40 * HOUR }, { from: NOON, to: NOON }, { from: 0, to: NOON * 2 }];
+    for (const text of [SUNDAY, ODD]) {
+      for (const during of times) {
+        for (const size of [1, 2, 3, 7, 50, 999, text.length]) {
+          const { whole, read } = await bothWays(text, size, during);
+          expect(read, `${size} characters at a time`).toEqual(whole);
+        }
+        const moved = await bothWays(text, 40, during, -90);
+        expect(moved.read).toEqual(moved.whole);
+      }
+    }
+  });
+
+  it('reads the odd ways to write a guide', async () => {
+    const { read } = await bothWays(ODD, 200, THE_DAY);
+    expect(read.programs.map((p) => p.title)).toEqual([
+      'Sunday Football',
+      'Sunday Football in Central time',
+      'Over a second later',
+      'On a second earlier',
+      'No stop time, less than four hours before',
+      'Stops before it starts',
+      'Quoted',
+      'Sunday & Football',
+    ]);
+    // The bare ampersands in CDATA count as mistakes too, though XML allows them there.
+    expect(read).toMatchObject({ seen: 30, unreadable: 11, xmlErrors: 3, until: '2026-12-29T07:30:00.000Z' });
+  });
+
+  it("doesn't parse a program that's on at another time, so a mistake in one costs nothing", async () => {
+    const program = (day: number, title: string, desc: string) => `<programme start="202612${day}180000" channel="a"><title>${title}</title><desc>${desc}</desc></programme>`;
+    const xml = `<tv><channel id="a"/>${program(18, 'Friday', 'He said </b> and left')}${program(20, 'Sunday', 'x')}${program(27, 'Next Sunday', '2 < 3')}</tv>`;
+    const { whole, read } = await bothWays(xml, 30, THE_DAY);
+    expect(read).toMatchObject({ seen: 3, unreadable: 0, xmlErrors: 0, until: '2026-12-27T18:00:00.000Z' });
+    expect(read.programs.map((p) => p.title)).toEqual(['Sunday']);
+    expect(whole.xmlErrors).toBeGreaterThan(0);
+  });
+
+  it('reads a guide with a program that never ends as it always did', async () => {
+    const program = (day: number, title: string) => `<programme start="202612${day}180000" channel="a"><title>${title}</title></programme>`;
+    const start = `<tv><channel id="a"/>${program(18, 'Friday')}${program(20, 'Sunday')}`;
+    const open = '<programme start="20261218200000" channel="a"><title>No end tag</title>';
+    // Another program starts inside it; or its text goes on for longer than any program's.
+    for (const rest of [`${program(18, 'Later')}${program(20, 'Sunday night')}`, `<desc>${'word '.repeat(60_000)}</desc>${program(20, 'Sunday night')}`, '']) {
+      for (const size of [4_000, 65_536, 1_000_000]) {
+        const { whole, read } = await bothWays(`${start}${open}${rest}</tv>`, size, THE_DAY);
+        expect(read).toEqual(whole);
+        expect(read.programs.map((p) => p.title)).toContain('Sunday');
+      }
+    }
   });
 });
 

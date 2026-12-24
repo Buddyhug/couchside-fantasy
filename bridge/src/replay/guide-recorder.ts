@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { aboutTheNfl, onBetween } from '../epg/nfl.js';
+import { aboutTheNfl } from '../epg/nfl.js';
 import type { GuideSource } from '../epg/sources.js';
-import { GuideError, whyItFailed, type GuideChannel, type GuideProgram } from '../epg/types.js';
+import { GuideError, whyItFailed, type GuideChannel } from '../epg/types.js';
 import type { XmltvRead } from '../epg/xmltv.js';
 import type { Game } from '../feed/types.js';
 import type { Fetch } from '../yahoo/oauth.js';
@@ -141,7 +141,7 @@ export async function recordGuides(options: GuideRecorderOptions): Promise<Guide
     const from = at - KEEP_BEFORE_MS;
     const to = at + KEEP_AHEAD_MS;
     try {
-      const guide = await source.guide((p: GuideProgram) => aboutTheNfl(p) && onBetween(p, from, to), reading, playlistGuide);
+      const guide = await source.guide(aboutTheNfl, { ...reading, during: { from, to } }, playlistGuide);
       read.programs = guide.programs.length;
       read.seen = guide.seen;
       const body: RecordedPrograms = { window: { from: new Date(from).toISOString(), to: new Date(to).toISOString() }, ...guide };

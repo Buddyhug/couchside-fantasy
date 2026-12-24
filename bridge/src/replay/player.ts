@@ -75,6 +75,8 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
   readonly #programs = new Map<string, GuideProgram[]>();
   /** Each source's guide channels with their names, from its latest recorded guide read. */
   readonly #guideChannels = new Map<string, GuideChannelNames[]>();
+  /** What guides() gives until the next recorded guide read, so channels are tied to the guide and made ready for matching once. */
+  #guides: SourceGuide[] | undefined;
   #clock: { recorded: number; wall: number } | undefined;
   /**
    * Settles once playback starts: at the first entry, or with `from` once the entries
@@ -144,12 +146,13 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
    * Each recorded source's channel list and programs as of the point the replay has
    * reached: the latest read of each, in the header's order, which is their priority.
    */
-  guides(): SourceGuide[] {
-    return this.#guideIds().flatMap((id, i) => {
+  guides(): readonly SourceGuide[] {
+    this.#guides ??= this.#guideIds().flatMap((id, i) => {
       const channels = this.#channels.get(id);
       // As the live bridge does: channels without a usable guide id get one from the guide's channel names.
       return channels ? [{ sourceId: id, priority: i + 1, channels: automapGuideIds(channels, this.#guideChannels.get(id) ?? []).channels, programs: this.#programs.get(id) ?? [] }] : [];
     });
+    return this.#guides;
   }
 
   #guideIds(): string[] {
@@ -163,6 +166,7 @@ export class Replay implements GameFeed, RecordedAnswers, GuideBook {
   #guideEntry(source: string, body: unknown): boolean {
     const guide = GUIDE_SOURCE.exec(source);
     if (!guide) return false;
+    this.#guides = undefined;
     const [, id = '', kind] = guide;
     if (!isObject(body)) return true;
     if (kind === 'channels' && Array.isArray(body.channels)) this.#channels.set(id, body.channels as GuideChannel[]);

@@ -3,7 +3,7 @@ import type { Fetch } from '../yahoo/oauth.js';
 import { downloadAll, downloadText, linesOf } from './download.js';
 import { readM3u } from './m3u.js';
 import { GuideError, type GuideChannel, type GuideProgram } from './types.js';
-import { readXmltv, type XmltvRead } from './xmltv.js';
+import { readXmltv, type During, type XmltvRead } from './xmltv.js';
 import {
   xtreamAccount,
   xtreamApiUrl,
@@ -16,6 +16,9 @@ import {
 } from './xtream.js';
 
 export type ReadOptions = { fetch: Fetch; signal?: AbortSignal };
+
+/** For a guide, `during` leaves out the programs on outside that time, before `keep` sees them. */
+export type GuideReadOptions = ReadOptions & { during?: During };
 
 export type SourceChannels = {
   channels: GuideChannel[];
@@ -46,7 +49,7 @@ export type GuideSource = {
   account?: (options: ReadOptions) => Promise<XtreamAccount>;
   channels: (options: ReadOptions) => Promise<SourceChannels>;
   /** Reads the guide, keeping the programs `keep` wants. An M3U source needs the guide its playlist named, when XMLTV_URL is empty. */
-  guide: (keep: (program: GuideProgram) => boolean, options: ReadOptions, playlistGuide?: string) => Promise<XmltvRead>;
+  guide: (keep: (program: GuideProgram) => boolean, options: GuideReadOptions, playlistGuide?: string) => Promise<XmltvRead>;
 };
 
 /** Channel lists: an IPTV provider's can run to 100 MB. */
@@ -87,7 +90,7 @@ function xtreamSource(login: XtreamLogin, offsetMinutes: number): GuideSource {
       if (!Array.isArray(streams)) throw new GuideError("its channel list wasn't a list, which happens when it turns the login down", 'login');
       return xtreamChannels(categories, streams);
     },
-    guide: (keep, options) => readXmltv(downloadText(xtreamGuideUrl(login), { ...GUIDE, ...options }), keep, offsetMinutes),
+    guide: (keep, options) => readXmltv(downloadText(xtreamGuideUrl(login), { ...GUIDE, ...options }), keep, offsetMinutes, options.during),
   };
 }
 
@@ -101,11 +104,11 @@ function m3uSource(m3uUrl: string, xmltvUrl: string | undefined, offsetMinutes: 
     guideFromPlaylist: xmltvUrl === undefined,
     channels: async (options) => readM3u(linesOf(downloadText(m3uUrl, { ...CHANNELS, ...options }))),
     guide: (keep, options, playlistGuide) => {
-      if (xmltvUrl) return readXmltv(downloadText(xmltvUrl, { ...GUIDE, ...options }), keep, offsetMinutes);
+      if (xmltvUrl) return readXmltv(downloadText(xmltvUrl, { ...GUIDE, ...options }), keep, offsetMinutes, options.during);
       if (playlistGuide === undefined) return Promise.reject(new GuideError('it has no guide: the playlist names none, so set XMLTV_URL', 'format'));
       const url = webLink(playlistGuide, m3uUrl);
       if (!url) return Promise.reject(new GuideError("the guide its playlist names isn't an http or https link, so set XMLTV_URL", 'format'));
-      return readXmltv(downloadText(url, { ...GUIDE, ...options }), keep, offsetMinutes);
+      return readXmltv(downloadText(url, { ...GUIDE, ...options }), keep, offsetMinutes, options.during);
     },
   };
 }

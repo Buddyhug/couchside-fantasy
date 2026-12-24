@@ -23,12 +23,12 @@
  *
  * A match needs 3 or more, as for the NFL. Each game keeps its best 10 channels.
  */
-import { airtime, onBetween } from '../epg/nfl.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import type { SportsLeagueId } from '../sports/leagues.js';
 import type { Broadcast, SportsGame, SportsTeam } from '../sports/types.js';
-import { ACCEPT_AT, fromHome, order, toMatch, type Candidate, type ChannelMatch, type SourceGuide } from './channels.js';
-import { EVENT_SHAPE, eventTiming } from './events.js';
+import { ACCEPT_AT, bestFirst, fromHome, toMatch, type Candidate, type ChannelMatch, type SourceGuide } from './channels.js';
+import { eventTiming } from './events.js';
+import { indexOf, type GuideIndex, type Listed } from './guide-index.js';
 import type { HomeMarket } from './market.js';
 
 const MINUTE = 60_000;
@@ -99,10 +99,28 @@ function named(text: string | undefined, words: TeamWords): 'sure' | 'unsure' | 
   return words.unsure.some((w) => w.test(text)) ? 'unsure' : undefined;
 }
 
-function programScore(program: GuideProgram, sport: Sport, home: TeamWords, away: TeamWords): { score: number; reasons: string[] } | undefined {
+/** A listing that says a sport, with what every game of it asks of the listing already read. */
+type SportListing = Listed & {
+  /** The title and subtitle. */
+  headline: string;
+  /** The sport is in a category. */
+  inCategory: boolean;
+  /** The word that says it isn't the game itself ("Pregame"), if it has one. */
+  notTheGame: string | undefined;
+};
+
+/** The listing read for a sport, or undefined when it doesn't say the sport, or says another level of it. */
+function sportListing(listed: Listed, sport: Sport): SportListing | undefined {
+  const { program } = listed;
+  const categories = program.categories ?? [];
   const headline = program.subTitle ? `${program.title} ${program.subTitle}` : program.title;
-  const all = [headline, program.desc ?? '', ...(program.categories ?? [])].join(' ');
-  if (!sport.says.test(all) || sport.other.test(headline) || (program.categories ?? []).some((c) => sport.other.test(c))) return undefined;
+  if (!sport.says.test([headline, program.desc ?? '', ...categories].join(' '))) return undefined;
+  if (sport.other.test(headline) || categories.some((c) => sport.other.test(c))) return undefined;
+  const notTheGame = NOT_THE_GAME.exec(headline) ?? categories.map((c) => NOT_THE_GAME.exec(c)).find(Boolean);
+  return { ...listed, headline, inCategory: categories.some((c) => sport.says.test(c)), notTheGame: notTheGame?.[0] };
+}
+
+function programScore({ program, headline, inCategory, notTheGame }: SportListing, home: TeamWords, away: TeamWords): { score: number; reasons: string[] } | undefined {
   const homeInTitle = named(headline, home);
   const awayInTitle = named(headline, away);
   const homeAnywhere = homeInTitle ?? named(program.desc, home);
@@ -118,21 +136,24 @@ function programScore(program: GuideProgram, sport: Sport, home: TeamWords, away
     score = 2;
     reasons.push('both teams, one only in the description');
   }
-  if ((program.categories ?? []).some((c) => sport.says.test(c))) {
+  if (inCategory) {
     score += 1;
     reasons.push("the sport's category");
   }
-  const notTheGame = NOT_THE_GAME.exec(headline) ?? (program.categories ?? []).map((c) => NOT_THE_GAME.exec(c)).find(Boolean);
   if (notTheGame) {
     score -= 5;
-    reasons.push(`not the game itself ("${notTheGame[0]}")`);
+    reasons.push(`not the game itself ("${notTheGame}")`);
   }
   return { score, reasons };
 }
 
-function eventScore(channel: GuideChannel, sport: Sport, start: number, home: TeamWords, away: TeamWords): { score: number; reasons: string[] } | undefined {
-  if (NOT_THE_GAME.test(channel.name) || sport.other.test(channel.name)) return undefined;
-  if (!sport.says.test(channel.name) && !(channel.group && sport.says.test(channel.group))) return undefined;
+/** Whether an event channel's name can be a game of this sport: it or its group says the sport, and no word rules it out. */
+function eventOf(channel: GuideChannel, sport: Sport): boolean {
+  if (NOT_THE_GAME.test(channel.name) || sport.other.test(channel.name)) return false;
+  return sport.says.test(channel.name) || (channel.group !== undefined && sport.says.test(channel.group));
+}
+
+function eventScore(channel: GuideChannel, start: number, home: TeamWords, away: TeamWords): { score: number; reasons: string[] } | undefined {
   if (!named(channel.name, home) || !named(channel.name, away)) return undefined;
   const timing = eventTiming(channel.name, start);
   if (!timing.agrees) return undefined;
@@ -212,88 +233,117 @@ function networkAliases(broadcast: Broadcast): { aliases: string[]; overTheAir: 
   return { aliases: NETWORKS[key] ?? [key], overTheAir: OVER_THE_AIR.has(key) };
 }
 
-type GameNetwork = { broadcast: Broadcast; aliases: string[]; /** Finds an over-the-air network in a station's name. */ station?: RegExp };
+type GameNetwork = { broadcast: Broadcast; aliases: string[]; /** Its games air on each city's own station. */ overTheAir: boolean };
 
 /** The networks showing a game that could be channels, worked out once per game. */
 function networksOf(broadcasts: readonly Broadcast[]): GameNetwork[] {
   return broadcasts.flatMap((broadcast) => {
     const network = networkAliases(broadcast);
-    if (!network) return [];
-    const { aliases, overTheAir } = network;
-    return [{ broadcast, aliases, ...(overTheAir ? { station: new RegExp(`\\b(?:${aliases.map(escape).join('|')})\\b`) } : {}) }];
+    return network ? [{ broadcast, ...network }] : [];
   });
 }
 
-/** Whether a channel, by its bare name, carries one of the game's networks, and which. */
-function networkOf(channel: GuideChannel, bare: string, networks: readonly GameNetwork[], market: HomeMarket | undefined): Broadcast | undefined {
-  if (!bare) return undefined;
-  for (const { broadcast, aliases, station } of networks) {
-    if (aliases.includes(bare)) return broadcast;
-    // A city's station: "FOX 5 New York", "WNYW FOX 5". Only your market's.
-    if (station && market && station.test(bare) && fromHome(channel, market)) return broadcast;
-  }
-  return undefined;
+/** A channel and its place in the source's list. */
+type Placed = { channel: GuideChannel; at: number };
+
+/** Adds to one of the lists in a map, starting it with the first. */
+function addTo<K, V>(lists: Map<K, V[]>, key: K, value: V): void {
+  const list = lists.get(key);
+  if (list) list.push(value);
+  else lists.set(key, [value]);
 }
 
-/** Each source's guide grouped for lookups: its channels by guide id, and its programs by channel. */
-type Indexed = {
-  guide: SourceGuide;
-  programsOf: Map<string, GuideProgram[]>;
-  /** Each channel with its bare name and whether its name could be a game's (EVENT_SHAPE), worked out once for all the games. */
-  channels: { channel: GuideChannel; bare: string; event: boolean }[];
-  /** Programs on a channel the source has, with their times read. */
-  listed: { program: GuideProgram; channels: GuideChannel[]; start: number; stop: number }[];
+/** A guide's channels by the names networks go by. */
+type NetworkPart = {
+  /** Every channel by its bare name. */
+  byName: ReadonlyMap<string, readonly Placed[]>;
+  /** The channels with an over-the-air network in their name, "FOX 5 New York" and "FOX News" alike, by network. */
+  stations: ReadonlyMap<string, readonly Placed[]>;
+  /** The guide's listings by its own channel ids. */
+  listingsOf: ReadonlyMap<string, readonly Listed[]>;
 };
 
-function indexGuides(guides: readonly SourceGuide[]): Indexed[] {
-  return guides.map((guide) => {
-    const carriers = new Map<string, GuideChannel[]>();
-    for (const channel of guide.channels) {
-      if (!channel.guideId) continue;
-      const list = carriers.get(channel.guideId);
-      if (list) list.push(channel);
-      else carriers.set(channel.guideId, [channel]);
-    }
-    const programsOf = new Map<string, GuideProgram[]>();
-    const listed: Indexed['listed'] = [];
-    for (const program of guide.programs) {
-      const list = programsOf.get(program.channel);
-      if (list) list.push(program);
-      else programsOf.set(program.channel, [program]);
-      const channels = carriers.get(program.channel);
-      if (channels) listed.push({ program, channels, ...airtime(program) });
-    }
-    const channels = guide.channels.map((channel) => ({ channel, bare: bareName(channel.name), event: EVENT_SHAPE.test(channel.name) }));
-    return { guide, programsOf, channels, listed };
+const NETWORK_PART = Symbol('channels by network name');
+const STATION = new RegExp(`\\b(?:${[...OVER_THE_AIR].join('|')})\\b`, 'g');
+function networkPart(index: GuideIndex): NetworkPart {
+  const byName = new Map<string, Placed[]>();
+  const stations = new Map<string, Placed[]>();
+  const listingsOf = new Map<string, Listed[]>();
+  index.channels.forEach((channel, at) => {
+    const bare = bareName(channel.name);
+    if (!bare) return;
+    const placed = { channel, at };
+    addTo(byName, bare, placed);
+    for (const network of new Set(bare.match(STATION))) addTo(stations, network, placed);
   });
+  for (const listing of index.listed) addTo(listingsOf, listing.program.channel, listing);
+  return { byName, stations, listingsOf };
+}
+
+/** The over-the-air stations that are your home market's, by network. */
+function homeStations(index: GuideIndex, market: HomeMarket): ReadonlyMap<string, readonly Placed[]> {
+  const { stations } = index.once(NETWORK_PART, networkPart);
+  return new Map([...stations].map(([network, placed]) => [network, placed.filter((p) => fromHome(p.channel, market))]));
+}
+
+/** The channels that carry one of the game's networks, and which, in the source's order. A channel two of them fit is the first's. */
+function networkChannels(index: GuideIndex, networks: readonly GameNetwork[], market: HomeMarket | undefined): { channel: GuideChannel; network: Broadcast }[] {
+  const { byName } = index.once(NETWORK_PART, networkPart);
+  const found = new Map<number, { channel: GuideChannel; network: Broadcast }>();
+  const add = (placed: readonly Placed[] | undefined, network: Broadcast) => {
+    for (const { channel, at } of placed ?? []) if (!found.has(at)) found.set(at, { channel, network });
+  };
+  for (const { broadcast, aliases, overTheAir } of networks) {
+    for (const alias of aliases) add(byName.get(alias), broadcast);
+    // A city's station: "FOX 5 New York", "WNYW FOX 5". Only your market's.
+    if (overTheAir && market) for (const alias of aliases) add(index.once(market, (i) => homeStations(i, market)).get(alias), broadcast);
+  }
+  return [...found].sort(([a], [b]) => a - b).map(([, channel]) => channel);
+}
+
+/** The part of a guide about one sport: its listings, and the channels that could be named for one of its games. */
+type SportPart = { listings: readonly SportListing[]; events: readonly GuideChannel[] };
+
+function sportPart(index: GuideIndex, sport: Sport): SportPart {
+  return {
+    listings: index.listed.flatMap((l) => sportListing(l, sport) ?? []),
+    events: index.events.filter((c) => eventOf(c, sport)),
+  };
 }
 
 /** A Candidate with whether it came from a network name (tier 3). */
 type SportsCandidate = Candidate & { network: boolean };
 
 /** Every channel that could show the game, scored, one per channel: its best. Accepted, then listings before networks, then the NFL's order. */
-export function sportsCandidatesFor(game: SportsGame, guides: readonly SourceGuide[], market?: HomeMarket, indexed: Indexed[] = indexGuides(guides)): SportsCandidate[] {
+export function sportsCandidatesFor(game: SportsGame, guides: readonly SourceGuide[], market?: HomeMarket): SportsCandidate[] {
   if (game.league === 'nfl') return [];
   const sport = SPORTS[game.league];
   const start = Date.parse(game.start);
   const home = teamWords(game.home);
   const away = teamWords(game.away);
+  const networks = networksOf(game.broadcasts);
+  let during: { start: string; stop: string } | undefined;
+  /** What a channel without a listing for the game is taken to show. */
+  const standIn = (channel: GuideChannel, title: string): GuideProgram => {
+    during ??= { start: new Date(start).toISOString(), stop: new Date(start + sport.lengthMs).toISOString() };
+    return { channel: channel.guideId ?? `event:${channel.id}`, ...during, title };
+  };
   const found: SportsCandidate[] = [];
 
-  const networks = networksOf(game.broadcasts);
-
-  for (const { guide, programsOf, channels: named, listed: programs } of indexed) {
+  for (const guide of guides) {
+    const index = indexOf(guide);
+    const { listings, events } = index.once(sport, (i) => sportPart(i, sport));
     const best = new Map<string, SportsCandidate>();
     const keep = (c: SportsCandidate) => {
       const before = best.get(c.channel.id);
       if (!before || (before.network && !c.network) || (before.network === c.network && c.score > before.score)) best.set(c.channel.id, c);
     };
-    for (const { program, channels, start: from, stop: to } of programs) {
-      const on = from < start + sport.lengthMs && to > start - BEFORE_START_MS;
+    for (const listing of listings) {
+      const on = listing.start < start + sport.lengthMs && listing.stop > start - BEFORE_START_MS;
       if (!on) continue;
-      const scored = programScore(program, sport, home, away);
+      const scored = programScore(listing, home, away);
       if (!scored) continue;
-      for (const channel of channels) {
+      for (const channel of listing.channels) {
         let score = scored.score;
         const reasons = [...scored.reasons];
         if (channel.group && SPORTS_GROUP.test(channel.group)) {
@@ -304,55 +354,52 @@ export function sportsCandidatesFor(game: SportsGame, guides: readonly SourceGui
           score += 1;
           reasons.push('a UHD channel');
         }
-        keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program, score, reasons, accepted: score >= ACCEPT_AT, network: false });
+        keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program: listing.program, score, reasons, accepted: score >= ACCEPT_AT, network: false });
       }
     }
-    for (const { channel, bare, event: couldBeEvent } of named) {
-      const program = (title: string): GuideProgram => ({
-        channel: channel.guideId ?? `event:${channel.id}`,
-        start: new Date(start).toISOString(),
-        stop: new Date(start + sport.lengthMs).toISOString(),
-        title,
-      });
-      const event = couldBeEvent ? eventScore(channel, sport, start, home, away) : undefined;
-      if (event) {
-        let score = event.score;
-        if (channel.group && SPORTS_GROUP.test(channel.group)) {
-          score += 1;
-          event.reasons.push('a sports group');
-        }
-        if (UHD.test(channel.name)) {
-          score += 1;
-          event.reasons.push('a UHD channel');
-        }
-        keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program: program(channel.name), score, reasons: event.reasons, accepted: score >= ACCEPT_AT, network: false });
-        continue;
+    /** Channels named for this game are never taken for a network's as well. */
+    const namedForIt = new Set<GuideChannel>();
+    for (const channel of events) {
+      const event = eventScore(channel, start, home, away);
+      if (!event) continue;
+      namedForIt.add(channel);
+      let score = event.score;
+      if (channel.group && SPORTS_GROUP.test(channel.group)) {
+        score += 1;
+        event.reasons.push('a sports group');
       }
-      const network = networkOf(channel, bare, networks, market);
-      if (!network) continue;
+      if (UHD.test(channel.name)) {
+        score += 1;
+        event.reasons.push('a UHD channel');
+      }
+      keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program: standIn(channel, channel.name), score, reasons: event.reasons, accepted: score >= ACCEPT_AT, network: false });
+    }
+    const { listingsOf } = index.once(NETWORK_PART, networkPart);
+    for (const { channel, network } of networkChannels(index, networks, market)) {
+      if (namedForIt.has(channel)) continue;
       // Its own listing at the start says what's on: a network match only stands when that's this game, or nothing is listed.
-      const listed = channel.guideId ? (programsOf.get(channel.guideId) ?? []).filter((p) => onBetween(p, start, start + MINUTE)) : [];
-      if (listed.length > 0 && !listed.some((p) => (programScore(p, sport, home, away)?.score ?? 0) >= ACCEPT_AT)) continue;
+      const atStart = channel.guideId ? (listingsOf.get(channel.guideId) ?? []).filter((l) => l.start < start + MINUTE && l.stop > start) : [];
+      const showsIt = (l: Listed) => {
+        const listing = sportListing(l, sport);
+        return listing !== undefined && (programScore(listing, home, away)?.score ?? 0) >= ACCEPT_AT;
+      };
+      if (atStart.length > 0 && !atStart.some(showsIt)) continue;
       const reasons = [`ESPN lists it on ${network.name}${network.market === 'national' ? '' : ` (${network.market} team's channel)`}`];
-      keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program: program(network.name), score: ACCEPT_AT, reasons, accepted: true, network: true });
+      keep({ sourceId: guide.sourceId, priority: guide.priority, channel, program: standIn(channel, network.name), score: ACCEPT_AT, reasons, accepted: true, network: true });
     }
     found.push(...best.values());
   }
-  if (market) {
-    for (const c of found) if (fromHome(c.channel, market)) c.reasons.push(`your home market (${market.label})`);
-  }
-  return found.sort((a, b) => Number(b.accepted) - Number(a.accepted) || Number(a.network) - Number(b.network) || order(a, b, market));
+  return bestFirst(found, market, (a, b) => Number(a.network) - Number(b.network));
 }
 
 /** Each game's channels, best first, for one league's games (the `sports` message's `matches`). The NFL's are in `matches`, not here. */
 export function matchSportsGames(games: readonly SportsGame[], guides: readonly SourceGuide[], market?: HomeMarket): ChannelMatch[] {
   if (guides.length === 0) return [];
-  const indexed = indexGuides(guides);
   const matches: ChannelMatch[] = [];
   for (const game of games) {
     if (game.status === 'final' || game.status === 'postponed') continue;
     let kept = 0;
-    for (const c of sportsCandidatesFor(game, guides, market, indexed)) {
+    for (const c of sportsCandidatesFor(game, guides, market)) {
       if (!c.accepted || kept >= MAX_PER_GAME) continue;
       matches.push(toMatch(game.id, c.sourceId, c.channel, c.network ? NETWORK_CONFIDENCE : Math.min(1, c.score / TOP_SCORE), false));
       kept++;

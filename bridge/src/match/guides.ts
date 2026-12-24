@@ -3,7 +3,8 @@
  * list and the NFL and other sports programs in its guide (epg/sports.ts), read from the sources in .env while devices are
  * connected, at most hourly, or played back from a recording.
  */
-import { aboutTheNfl, onBetween } from '../epg/nfl.js';
+import { isDeepStrictEqual } from 'node:util';
+import { aboutTheNfl } from '../epg/nfl.js';
 import { aboutSports } from '../epg/sports.js';
 import { automapGuideIds, type GuideChannelNames } from '../epg/automap.js';
 import type { GuideSource } from '../epg/sources.js';
@@ -50,7 +51,7 @@ export type LiveGuidesOptions = {
 export class LiveGuides implements GuideBook {
   readonly #options: LiveGuidesOptions;
   readonly #now: () => number;
-  readonly #held = new Map<string, { channels: GuideChannel[]; programs: GuideProgram[]; guideChannels: GuideChannelNames[] }>();
+  readonly #held = new Map<string, { programs: GuideProgram[]; guideChannels: GuideChannelNames[]; channels: GuideChannel[] }>();
   #readAt: number | undefined;
   #nextDelay = GUIDE_READ_MS;
   #reading: Promise<void> | undefined;
@@ -119,10 +120,8 @@ export class LiveGuides implements GuideBook {
   /** One read of every source. Resolves with whether every source answered. */
   async #readAll(signal: AbortSignal): Promise<boolean> {
     const at = this.#now();
-    const from = at - KEEP_BEFORE_MS;
-    const to = at + KEEP_AHEAD_MS;
-    // The dates first: they rule out most of a guide's week for less than reading every description.
-    const keep = (p: GuideProgram) => onBetween(p, from, to) && (aboutTheNfl(p) || aboutSports(p));
+    const during = { from: at - KEEP_BEFORE_MS, to: at + KEEP_AHEAD_MS };
+    const keep = (p: GuideProgram) => aboutTheNfl(p) || aboutSports(p);
     const reading = { fetch: this.#options.fetch, signal };
     let changed = false;
     let ok = true;
@@ -144,7 +143,7 @@ export class LiveGuides implements GuideBook {
       let programs: GuideProgram[];
       let guideChannels: GuideChannelNames[];
       try {
-        const guide = await source.guide(keep, reading, playlistGuide);
+        const guide = await source.guide(keep, { ...reading, during }, playlistGuide);
         programs = guide.programs;
         guideChannels = guide.channels;
       } catch (err) {
@@ -157,9 +156,9 @@ export class LiveGuides implements GuideBook {
       }
       // Channels the playlist gives no usable guide id get one from the guide's channel names.
       channels = automapGuideIds(channels, guideChannels).channels;
-      const before = this.#held.get(source.id);
-      const next = { channels, programs, guideChannels };
-      if (!before || JSON.stringify(before) !== JSON.stringify(next)) {
+      // The programs first: from one hour to the next they nearly always differ, and then there's no need to compare the rest.
+      const next = { programs, guideChannels, channels };
+      if (!isDeepStrictEqual(this.#held.get(source.id), next)) {
         this.#held.set(source.id, next);
         changed = true;
       }
