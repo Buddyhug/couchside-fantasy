@@ -65,7 +65,7 @@ fun ChannelListScreen(
     onClose: () -> Unit,
     onCatchup: (LiveChannel) -> Unit = {},
 ) {
-    val source = model.source(screen.sourceId)
+    val source = model.savedSource(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { onClose() }
         return

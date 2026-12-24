@@ -136,6 +136,9 @@ sealed interface Screen {
     /** Which tabs the profile watching now shows, and the pages it added. */
     data object TabsEditor : Screen
 
+    /** Which sources a profile shows. */
+    data class ProfileSources(val profileId: String) : Screen
+
     /** The page for saving and restoring a backup. */
     data object Backup : Screen
 
@@ -255,6 +258,11 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val background = rememberBackgroundPlayer(model, http)
     val watching = remember { WatchingNow() }
     // Play goes back to what this viewer watched, not the one before: their movie would land in this one's Continue watching.
+    // A source turned off or removed stops playing, in the small window too, and Play doesn't go back to it.
+    LaunchedEffect(model.sources) {
+        if (background.tuned?.let { model.source(it.source.id) == null } == true) background.stop()
+        if (listOfNotNull(watching.live?.sourceId, watching.vod?.sourceId).any { model.source(it) == null }) watching.forget()
+    }
     val profileId = model.profiles.activeId
     val lastProfile = remember { arrayOf(profileId) }
     LaunchedEffect(profileId) {
@@ -387,7 +395,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.Home ->
             if (!model.profileChosen) {
                 ProfilesScreen(model, navigator, onDone = {})
-            } else if (model.sources.isEmpty()) {
+            } else if (model.savedSources.isEmpty()) {
                 WelcomeScreen(
                     model,
                     onAddXtream = { navigator.push(Screen.AddXtream()) },
@@ -467,6 +475,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
         Screen.Profiles -> ProfilesScreen(model, navigator, onDone = { navigator.pop() })
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
+        is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         Screen.KaraokeSongs -> KaraokeSongsScreen(fantasy, model.profiles.active.name, navigator)

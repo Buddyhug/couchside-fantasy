@@ -121,6 +121,10 @@ internal fun LiveTvHub(
     tabKeys: Set<String>,
     fallbackKey: String,
 ) {
+    if (model.sources.isEmpty()) {
+        EmptyState("Every source is off for ${model.profiles.active.name}. Turn one on in Settings, Sources & TV.")
+        return
+    }
     val uiScope = rememberCoroutineScope()
     val background = LocalBackground.current ?: error("No background player")
     val watching = LocalWatching.current

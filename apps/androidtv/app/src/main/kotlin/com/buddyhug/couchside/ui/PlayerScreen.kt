@@ -187,7 +187,7 @@ fun PlayerScreen(
     var activeChannels by remember { mutableStateOf(screen.channels) }
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
     var preferHls by remember { mutableStateOf(model.trackPreferences.preferHls) }
-    val source = model.source(activeSourceId)
+    val source = model.savedSource(activeSourceId)
     val channels = activeChannels
     if (source == null || channels.isEmpty()) {
         LaunchedEffect(Unit) { onClose() }

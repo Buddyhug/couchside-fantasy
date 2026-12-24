@@ -16,6 +16,7 @@ import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeRoom
 import com.buddyhug.couchside.core.karaoke.KaraokeSongList
+import com.buddyhug.couchside.core.karaoke.KaraokeVocals
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
@@ -509,11 +510,18 @@ class FantasyModel(
     suspend fun karaokeNotes(songId: String): KaraokeNotes =
         call("karaoke/songs/$songId/notes") { KaraokeNotes.decode(it) ?: throw IllegalArgumentException("not notes") }
 
-    /** Where the player streams [songId] from, and the header it needs. Null while the TV isn't paired. */
-    fun karaokeMedia(songId: String): Pair<String, Map<String, String>>? {
+    /** Whether [songId]'s singer is split from its music yet. */
+    suspend fun karaokeVocals(songId: String): KaraokeVocals =
+        call("karaoke/songs/$songId/vocals") { KaraokeVocals.decode(it) ?: throw IllegalArgumentException("not a split") }
+
+    /** Splits every song in the folder that isn't yet, on the PC. Throws with words to show when Demucs isn't set up. */
+    suspend fun karaokeSplitAll() = call("karaoke/songs/split", "POST") { }
+
+    /** Where the player streams [songId] from ([split]: its music and singer apart), and the header it needs. Null while the TV isn't paired. */
+    fun karaokeMedia(songId: String, split: Boolean = false): Pair<String, Map<String, String>>? {
         val base = bridge ?: return null
         val token = settings.deviceToken ?: return null
-        return BridgeHttp.endpoint(base, "karaoke/songs/$songId/media").toString() to mapOf("Authorization" to "Bearer $token")
+        return BridgeHttp.endpoint(base, "karaoke/songs/$songId/${if (split) "split" else "media"}").toString() to mapOf("Authorization" to "Bearer $token")
     }
 
     /** A team's games on now and next from the bridge, with channels when this TV is paired. [TeamGamesAnswer.problem] says why there are none. */

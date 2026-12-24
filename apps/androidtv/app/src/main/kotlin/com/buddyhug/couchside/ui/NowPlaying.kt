@@ -86,7 +86,7 @@ class WatchingNow {
     /** The live channel last watched, for a preview to start on. */
     fun liveTuned(model: AppModel): Tuned? {
         val screen = live ?: return null
-        val source = model.source(screen.sourceId) ?: return null
+        val source = model.savedSource(screen.sourceId) ?: return null
         val channel = screen.channels.getOrNull(screen.index) ?: return null
         return Tuned(source, channel)
     }

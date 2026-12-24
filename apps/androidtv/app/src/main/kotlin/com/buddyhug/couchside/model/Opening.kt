@@ -24,6 +24,9 @@ class SavedState(
     /** Null when they couldn't be read. */
     val sources: List<SourceConfig>?,
 ) {
+    /** The ones the profile watching now shows. */
+    val shownSources: List<SourceConfig> get() = sources.orEmpty().filter { profiles.active.showsSource(it.id) }
+
     companion object {
         /** Reads several files, and asks the Shield's Keystore to unseal one: not for the main thread. */
         fun read(store: SourceStore, library: ProfileLibrary): SavedState {
@@ -75,7 +78,7 @@ class FirstLists private constructor(
     companion object {
         /** Reads them from [files], off the main thread. */
         fun read(files: XtreamFiles, saved: SavedState, filter: ChannelFilter): FirstLists {
-            val sources = saved.sources.orEmpty().filter { it.kind == SourceKind.XTREAM }
+            val sources = saved.shownSources.filter { it.kind == SourceKind.XTREAM }
             val titles = sources.firstOrNull()?.let { source -> VodKind.entries.mapNotNull { titles(files, it, source.id, filter) } }.orEmpty()
             val first = titles.firstOrNull { it.kind == VodKind.MOVIES }?.run { top.items.firstOrNull() }
             val folders = HashMap<String, Kept<List<SourceFolder>>>()

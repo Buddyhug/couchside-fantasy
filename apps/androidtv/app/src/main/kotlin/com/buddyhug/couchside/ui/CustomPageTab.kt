@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.profile.CustomPage
@@ -54,7 +55,7 @@ internal fun CustomPageTab(
     val live = if (spanish) model.spanishLiveSources else listOfNotNull(model.xtreamFor(false))
     val source = model.xtreamFor(spanish) ?: live.firstOrNull()
     if (source == null) {
-        EmptyState("Add a source in Settings to fill ${page.title}.")
+        EmptyState(noSourceText(model, "fill ${page.title}") { it.kind != SourceKind.APP })
         return
     }
     val content = remember(source.id, live, model.spanishHome?.id, page, model.channelFilter) { model.pages.content(source, live, page) }

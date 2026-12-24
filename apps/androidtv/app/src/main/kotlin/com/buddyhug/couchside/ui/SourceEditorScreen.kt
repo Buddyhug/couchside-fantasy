@@ -46,7 +46,7 @@ private fun folderRow(id: String) = "folder:$id"
  */
 @Composable
 fun SourceEditorScreen(sourceId: String, model: AppModel, navigator: Navigator) {
-    val source = model.source(sourceId)
+    val source = model.savedSource(sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { navigator.pop() }
         return

@@ -164,7 +164,7 @@ internal class SearchResults(
 @Composable
 fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     val query by screen.query
-    val sources = model.sources
+    val sources = model.searchSources
     val fantasyState by fantasy.store.state.collectAsState()
     val uiScope = rememberCoroutineScope()
     var scopeFilter by remember { mutableStateOf(SearchScope.ALL) }
@@ -360,6 +360,17 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchScope.entries, key = { it.name }) { sc ->
                     Pill(sc.label, onClick = { scopeFilter = sc }, selected = scopeFilter == sc)
+                }
+                // Only for a profile that has sources off (Settings, Sources & TV).
+                if (model.sources.size < model.savedSources.size) {
+                    item(key = "off-sources") {
+                        val on = model.profiles.active.searchesHidden
+                        Pill(
+                            if (on) "Sources that are off: included" else "Include sources that are off",
+                            onClick = { model.setSearchesHidden(model.profiles.activeId, !on) },
+                            selected = on,
+                        )
+                    }
                 }
             }
             playProblem?.let { ProblemText(it) }
