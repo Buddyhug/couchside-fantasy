@@ -323,4 +323,26 @@ class TimedLoadsTest {
         assertEquals(listOf("a"), loads.get("k", source.load))
         assertEquals(1, source.asked)
     }
+
+    @Test
+    fun `what something else put on the shelf is taken up when it's newer`() = runTest {
+        val shelf = Files()
+        val source = Source(listOf("a"))
+        val loads = loads(shelf)
+        loads.get("k", source.load)
+        loads.get("same", source.load)
+        advanceTimeBy(Duration.ofHours(6).toMillis())
+        shelf.kept["k"] = Kept(listOf("a", "b"), start.plusMillis(currentTime))
+        shelf.kept["same"] = Kept(listOf("a"), start.plusMillis(currentTime))
+        loads.takeNewer()
+        assertEquals(listOf("a", "b"), loads.cached("k"))
+        assertEquals(1, replaced)
+        // Both count as new, so neither is asked for again.
+        assertTrue(loads.isFresh("k"))
+        assertTrue(loads.isFresh("same"))
+
+        shelf.kept["k"] = Kept(listOf("old"), start)
+        loads.takeNewer()
+        assertEquals(listOf("a", "b"), loads.cached("k"))
+    }
 }

@@ -6,6 +6,10 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
+import com.buddyhug.couchside.core.xtream.ListRefresh
+import com.buddyhug.couchside.core.xtream.RefreshEvery
+import com.buddyhug.couchside.core.xtream.XtreamClient
+import com.buddyhug.couchside.core.xtream.XtreamException
 import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.data.BridgeStore
 import com.buddyhug.couchside.data.CrashLog
@@ -20,8 +24,13 @@ import com.buddyhug.couchside.model.FirstLists
 import com.buddyhug.couchside.model.SavedState
 import com.buddyhug.couchside.ui.Quicksand
 import com.buddyhug.couchside.ui.heroPicture
+import com.buddyhug.couchside.refresh.RefreshJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -110,7 +119,54 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
     /** Read as the app opens, and let go once [model] has them. */
     private var firstLists: FutureTask<FirstLists>? = null
 
-    val model: AppModel by lazy {
+    /** Whether Couchside is on screen: then it asks for what's shown itself, and [refreshLists] keeps out of the way. */
+    var onScreen = false
+        set(value) {
+            field = value
+            if (value) refreshing?.cancel()
+        }
+
+    private var refreshing: Job? = null
+
+    /**
+     * Asks again for the lists of the sources that a profile shows, for [RefreshJob], and calls
+     * [done] when that's over, or the app came on screen or [stopRefresh] ended it. Call it on the
+     * main thread.
+     */
+    fun refreshLists(done: () -> Unit) {
+        val open = if (modelLazy.isInitialized()) model else null
+        refreshing = scope.launch {
+            try {
+                val came = withContext(Dispatchers.IO) {
+                    val profiles = (open?.profiles ?: saved.profiles).profiles
+                    val sources = (open?.savedSources ?: saved.sources.orEmpty()).filter { source -> profiles.any { it.showsSource(source.id) } }
+                    val getting = OkHttpGetting(http, cacheDir)
+                    ListRefresh(files, { XtreamClient(it.xtream ?: throw XtreamException.MissingLogin, getting.askingAs(it.player)) }).run(sources)
+                }
+                if (came > 0) RefreshJob.finished(this@CouchsideApplication)
+            } finally {
+                // This can be the process the app opens in next, so what it has in memory is brought up to date.
+                if (modelLazy.isInitialized()) {
+                    model.takeNewerLists()
+                } else {
+                    val lists = FutureTask { FirstLists.read(files, saved, viewingPrefs.channelFilter) }
+                    firstLists = lists
+                    thread(name = "refreshed-lists") { lists.run() }
+                }
+                done()
+            }
+        }
+    }
+
+    fun stopRefresh() {
+        refreshing?.cancel()
+    }
+
+    val refreshEvery: RefreshEvery get() = viewingPrefs.refreshEvery
+
+    val model: AppModel get() = modelLazy.value
+
+    private val modelLazy = lazy {
         AppModel(sources, profiles, OkHttpGetting(http, cacheDir), scope, files, saved, firstLists?.let(::inTime), viewingPrefs)
             .also { firstLists = null }
     }
