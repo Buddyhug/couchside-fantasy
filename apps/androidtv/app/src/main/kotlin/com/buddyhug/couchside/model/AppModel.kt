@@ -16,6 +16,7 @@ import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.TimeWindow
 import com.buddyhug.couchside.core.TimedLoads
+import com.buddyhug.couchside.core.UpdateStatus
 import com.buddyhug.couchside.core.checkM3USource
 import com.buddyhug.couchside.core.checkXtreamSource
 import com.buddyhug.couchside.core.channels.ChannelEditException
@@ -591,6 +592,18 @@ class AppModel(
 
     private val shelves = XtreamShelves(files, scope, ::source)
 
+    /** What's loading again in the background, for the small status text. */
+    val updates = UpdateStatus()
+
+    /** Whether that status text is shown (Settings → Appearance & App). */
+    var updateStatusShown: Boolean by mutableStateOf(viewingPrefs?.updateStatus ?: true)
+        private set
+
+    fun changeUpdateStatusShown(on: Boolean) {
+        updateStatusShown = on
+        viewingPrefs?.updateStatus = on
+    }
+
     /** Loading again what was kept waits until the app has opened, and doesn't crowd out what's asked for. */
     private val reloads = ReloadGate(scope, quiet = Duration.ofSeconds(4), atOnce = 2)
 
@@ -604,6 +617,8 @@ class AppModel(
             result = { _, rows -> rows.map { SourceFolder(it.id, it.name) } },
         ),
         gate = reloads,
+        status = updates,
+        label = "channels",
         onReplaced = { channelChanges += 1 },
     )
 
@@ -628,6 +643,8 @@ class AppModel(
         ),
         gate = reloads,
         same = LoadedChannels::isSameAs,
+        status = updates,
+        label = "channels",
         onReplaced = { channelChanges += 1 },
     )
 
@@ -642,6 +659,8 @@ class AppModel(
         ),
         gate = reloads,
         same = LoadedChannels::isSameAs,
+        status = updates,
+        label = "channels",
         onReplaced = ::wholeListReplaced,
     )
 
@@ -651,6 +670,8 @@ class AppModel(
         KEEP_LISTS,
         gate = reloads,
         same = LoadedChannels::isSameAs,
+        status = updates,
+        label = "channels",
         onReplaced = ::wholeListReplaced,
     )
 
@@ -660,7 +681,7 @@ class AppModel(
     }
 
     /** The sources' movies and shows. */
-    internal val vod = VodLibrary(scope, shelves, reloads) { xtreamClient(it) }
+    internal val vod = VodLibrary(scope, shelves, reloads, updates) { xtreamClient(it) }
 
     /** What's on the viewers' own pages. */
     internal val pages = PageLibrary(this)

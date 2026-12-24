@@ -489,6 +489,9 @@ private fun AppearanceSettings(
         row("poster-titles", "Titles Under Posters", "Off shows movies and shows as artwork alone", onOff(model.posterTitles)) {
             model.changePosterTitles(!model.posterTitles)
         }
+        row("update-status", "Update Status", "A small text in the corner while channels and titles update, then \"Up to date\"", onOff(model.updateStatusShown)) {
+            model.changeUpdateStatusShown(!model.updateStatusShown)
+        }
         row("pip", "Picture in Picture", "Keeps your channel playing in a small window while you browse", onOff(model.pipEnabled)) {
             model.changePipEnabled(!model.pipEnabled)
         }
