@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.karaoke.KaraokeEntry
 import com.buddyhug.couchside.core.karaoke.KaraokeRoom
+import com.buddyhug.couchside.core.karaoke.KaraokeVocals
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.fantasy.FantasyModel.KaraokeAsk
@@ -72,6 +73,7 @@ internal fun KaraokeTab(
     var picked by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    var vocals by remember { mutableStateOf<KaraokeVocals?>(null) }
 
     fun ask(what: KaraokeAsk, entryId: String? = null) {
         scope.launch {
@@ -92,6 +94,21 @@ internal fun KaraokeTab(
             } catch (e: BridgeHttpException) {
                 problem = e.message
             }
+            delay(KARAOKE_POLL_MS)
+        }
+    }
+
+    // How the split of the song about to be sung is going.
+    val coming = (room?.current ?: room?.upNext)?.song?.takeIf { it.source == "library" }?.ref
+    LaunchedEffect(coming) {
+        vocals = null
+        while (coming != null) {
+            vocals = try {
+                fantasy.karaokeVocals(coming)
+            } catch (_: BridgeHttpException) {
+                null
+            }
+            if (vocals?.state != "waiting" && vocals?.state != "working") break
             delay(KARAOKE_POLL_MS)
         }
     }
@@ -120,15 +137,16 @@ internal fun KaraokeTab(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Hero(current, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) }, onSing = onSing)
+            Hero(current, vocals, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) }, onSing = onSing)
             Spacer(Modifier.height(22.dp))
             JoinCard(current)
             Spacer(Modifier.weight(1f))
             problem?.let { Text(it, color = Palette.hot, fontSize = 13.sp) }
             Text(
-                "Songs from your songs folder play here with their words. A song typed on a phone that isn't in the folder only keeps its place in the queue. YouTube comes next.",
+                "Songs from your songs folder play here with their words. A song typed on a phone that isn't in the folder only keeps its place in the queue.",
                 color = Palette.dim,
                 fontSize = 12.sp,
+                lineHeight = 16.sp,
             )
         }
         QueuePanel(
@@ -152,7 +170,7 @@ internal fun KaraokeTab(
 }
 
 @Composable
-private fun Hero(room: KaraokeRoom, focus: FocusMemory, onMain: () -> Unit, onStop: () -> Unit, onSing: (KaraokeEntry) -> Unit) {
+private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, onMain: () -> Unit, onStop: () -> Unit, onSing: (KaraokeEntry) -> Unit) {
     val singing = room.current
     val next = room.upNext
     val label = when {
@@ -177,6 +195,7 @@ private fun Hero(room: KaraokeRoom, focus: FocusMemory, onMain: () -> Unit, onSt
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+    vocals?.line?.let { Text(it, color = if (vocals.state == "failed") Palette.gold else Palette.mute, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     Spacer(Modifier.height(16.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val mainLabel = when {

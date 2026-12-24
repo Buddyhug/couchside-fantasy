@@ -3,7 +3,8 @@ import type { Lyrics } from './lyrics.js';
 /** One note to sing: when, how long, which pitch (MIDI number: 60 is middle C) and its syllable. */
 export type SungNote = { startMs: number; durMs: number; pitch: number; text: string; kind: 'normal' | 'golden' | 'freestyle' | 'rap' };
 export type NoteLine = { startMs: number; endMs: number; notes: SungNote[] };
-export type SongNotes = { lines: NoteLine[]; duet: boolean };
+/** `heard`: made by listening to the split-off vocals, not written by a person. */
+export type SongNotes = { lines: NoteLine[]; duet: boolean; heard?: boolean };
 
 const KIND: Record<string, SungNote['kind']> = { ':': 'normal', '*': 'golden', F: 'freestyle', R: 'rap', G: 'rap' };
 
