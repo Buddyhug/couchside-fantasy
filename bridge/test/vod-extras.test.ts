@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { Devices } from '../src/devices.js';
 import { pickTrailer, TmdbExtras } from '../src/vod/extras.js';
+import { MdbListScores, readScores } from '../src/vod/scores.js';
 import { memoryDb, PAIRING_CONFIG, testClock } from './helpers/bridge.js';
 
 const SEARCH = { results: [{ id: 1, title: 'Heat Wave', release_date: '2001-01-01' }, { id: 603, title: 'Heat', release_date: '1995-12-15' }] };
@@ -144,5 +145,102 @@ describe('GET /vod/extras', () => {
       await app.close();
       await none.close();
     }
+  });
+});
+
+/** The shape in MDBList's API documentation (github.com/linaspurinis/api.mdblist.com), with its audience score added. */
+const MDBLIST = {
+  title: 'Heat',
+  ratings: [
+    { source: 'imdb', value: 8.3, score: 83, votes: 673852, url: 99 },
+    { source: 'metacritic', value: 76, score: 76, votes: 21, url: '/heat' },
+    { source: 'metacriticuser', value: null, score: null, votes: null, url: null },
+    { source: 'tomatoes', value: 84, score: 84, votes: 102, url: '/m/heat' },
+    { source: 'popcorn', value: 94, score: 94, votes: 250000, url: '/m/heat' },
+    { source: 'tmdb', value: 79, score: 79, votes: 9000, url: null },
+  ],
+};
+const SCORES = [
+  { source: 'rottenTomatoes', value: 84, votes: 102 },
+  { source: 'rottenTomatoesAudience', value: 94, votes: 250000 },
+  { source: 'imdb', value: 8.3, votes: 673852 },
+  { source: 'metacritic', value: 76, votes: 21 },
+];
+
+describe("MDBList's scores", () => {
+  it('puts Rotten Tomatoes first and leaves out what is missing', () => {
+    expect(readScores(MDBLIST)).toEqual(SCORES);
+    expect(readScores({ ratings: [{ source: 'tomatoes', value: null, votes: null }, { source: 'imdb', value: 7, votes: null }, null, 'x'] })).toEqual([{ source: 'imdb', value: 7 }]);
+    expect(readScores({ ratings: [{ source: 'tomatoes', value: 0, votes: 12 }, { source: 'popcorn', value: 0, votes: 0 }] })).toEqual([{ source: 'rottenTomatoes', value: 0, votes: 12 }]);
+    expect(readScores({ title: 'nothing' })).toEqual([]);
+  });
+
+  it('asks for a show by TMDB id once a day, and an unknown title has none', async () => {
+    const calls: string[] = [];
+    let now = 0;
+    const scores = new MdbListScores({
+      key: 'SECRET-KEY',
+      now: () => now,
+      fetch: (async (url: string) => {
+        calls.push(url);
+        return url.includes('/show/9?') ? new Response('', { status: 404 }) : Response.json(MDBLIST);
+      }) as unknown as typeof fetch,
+    });
+    const [a] = await Promise.all([scores.read('tv', 1396), scores.read('tv', 1396)]);
+    expect(a).toEqual(SCORES);
+    expect(calls).toEqual(['https://api.mdblist.com/tmdb/show/1396?apikey=SECRET-KEY']);
+    expect(await scores.read('tv', 9)).toEqual([]);
+    now += 25 * 3_600_000;
+    await scores.read('tv', 1396);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('asks nothing more once the day is used up, until MDBList says', async () => {
+    let now = 0;
+    let asked = 0;
+    const scores = new MdbListScores({
+      key: 'SECRET-KEY',
+      now: () => now,
+      fetch: (async () => (asked++ ? Response.json(MDBLIST) : new Response('', { status: 429, headers: { 'retry-after': '3600' } }))) as unknown as typeof fetch,
+    });
+    await expect(scores.read('movie', 1)).rejects.toThrow('429');
+    await expect(scores.read('movie', 2)).rejects.toThrow('used up');
+    expect(asked).toBe(1);
+    now += 3_601_000;
+    expect(await scores.read('movie', 2)).toEqual(SCORES);
+  });
+
+  it('never repeats the key when MDBList is out of reach', async () => {
+    const scores = new MdbListScores({
+      key: 'SECRET-KEY',
+      fetch: (async (url: string) => {
+        throw new TypeError(`fetch failed: ${url}`);
+      }) as unknown as typeof fetch,
+    });
+    const err = await scores.read('movie', 1).catch((e: unknown) => String(e));
+    expect(err).toContain('TypeError');
+    expect(err).not.toContain('SECRET');
+  });
+
+  it('joins the page extras, which still come when MDBList fails', async () => {
+    const clock = testClock();
+    const db = memoryDb();
+    const { deviceToken } = new Devices(db, clock.now).add();
+    let down = false;
+    const tmdb = new TmdbExtras({ token: 'SECRET-TOKEN-0123456789', fetch: fake([]) });
+    const bridge = () =>
+      buildApp({ config: PAIRING_CONFIG, db, now: clock.now, tmdb, scores: new MdbListScores({ key: 'SECRET-KEY', fetch: (async () => (down ? new Response('', { status: 401 }) : Response.json(MDBLIST))) as unknown as typeof fetch }) });
+    const get = async () => {
+      const app = await bridge();
+      const res = await app.inject({ method: 'GET', url: '/vod/extras?kind=movie&title=Heat&year=1995', headers: { authorization: `Bearer ${deviceToken}` } });
+      await app.close();
+      return res;
+    };
+    expect((await get()).json()).toMatchObject({ rating: 7.9, scores: SCORES });
+    down = true;
+    const res = await get();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ rating: 7.9, trailer: { youtubeKey: 'good' } });
+    expect(res.json()).not.toHaveProperty('scores');
   });
 });

@@ -66,6 +66,7 @@ import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.profile.HomePages
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.vod.ScoreFact
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.xtream.ShowTag
 import com.buddyhug.couchside.core.xtream.ShowTagKind
@@ -456,8 +457,8 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
                     ),
                     plot = if (info == null) "Loading details…" else info?.plot,
                 )
+                ScoresRow(extras, movie.rating)
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    extras?.ratingLine?.let { Fact("TMDB", it) } ?: formatRating(movie.rating)?.let { Fact("Rating", "★ $it") }
                     extras?.certification?.let { Fact("Rated", it) }
                     firstGenre(info?.genre)?.let { Fact("Genre", it) }
                     info?.director?.takeIf { it.isNotBlank() }?.let { Fact("Director", it) }
@@ -553,11 +554,11 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: Fa
                         year(loaded?.releaseDate ?: series.releaseDate) ?: extractYearFromTitle(series.name),
                         loaded?.seasons?.size?.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
                         firstGenre(loaded?.genre ?: series.genre),
-                        extras?.ratingLine?.let { "TMDB $it" } ?: formatRating(series.rating)?.let { "★ $it" },
                         extras?.certification,
                     ),
                     plot = loaded?.plot ?: series.plot,
                 )
+                ScoresRow(extras, series.rating)
                 if (loaded != null) {
                     Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (next != null) {
@@ -764,6 +765,17 @@ private fun Fact(label: String, value: String) {
     Column(Modifier.widthIn(max = 200.dp)) {
         Text(label, color = Palette.mute, fontSize = 11.sp, maxLines = 1)
         Text(value, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** What critics and viewers made of it: every score the bridge has, or the provider's own rating when it has none. */
+@Composable
+private fun ScoresRow(extras: VodExtras?, providerRating: String?) {
+    val scores = extras?.scoreFacts?.ifEmpty { null }
+        ?: formatRating(providerRating)?.let { listOf(ScoreFact("Rating", "★ $it")) }
+        ?: return
+    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        scores.forEach { Fact(it.label, it.value) }
     }
 }
 
