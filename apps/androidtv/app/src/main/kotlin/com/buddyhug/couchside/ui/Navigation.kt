@@ -326,6 +326,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             }
         }
         BackgroundHost(model, background, watching, entry.screen)
+        UpdateStatusPill(model, hidden = playing)
         ReminderWatch(model) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
