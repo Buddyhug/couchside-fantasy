@@ -51,6 +51,10 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             },
         )
     }
+    var startupGuideLaunched by rememberSaveable { mutableStateOf(false) }
+    /** A game picked on Home, for the Sports tab to open. */
+    var openGame by rememberSaveable { mutableStateOf<String?>(null) }
+    val focus = rememberFocusMemory(tab.key)
     // The profile may hide the tab this opened on, or one that was showing when the profile changed.
     LaunchedEffect(model.profiles) {
         if (!model.tabShown(tab.name) && tab != HomeTab.SETTINGS) {
@@ -58,10 +62,6 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             focus.moveTo(tab.key)
         }
     }
-    var startupGuideLaunched by rememberSaveable { mutableStateOf(false) }
-    /** A game picked on Home, for the Sports tab to open. */
-    var openGame by rememberSaveable { mutableStateOf<String?>(null) }
-    val focus = rememberFocusMemory(tab.key)
     // A tab picked from the guide's top bar.
     remember {
         navigator.takeTab()?.let {
