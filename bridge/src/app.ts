@@ -49,6 +49,7 @@ import { VERSION } from './version.js';
 import type { SportsBoard } from './sports/board.js';
 import { isSportsLeague, SPORTS_LEAGUES } from './sports/leagues.js';
 import { type SportsDays, sportsDayOf } from './sports/days.js';
+import type { TeamGamesBook, TeamKind } from './sports/teamgames.js';
 import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
 import type { TmdbExtras } from './vod/extras.js';
@@ -121,6 +122,8 @@ export type AppDeps = {
   tmdb?: TmdbExtras;
   /** Other days' games, for the Sports tab. None, as in a replay: GET /sports/day answers 404. */
   sportsDays?: SportsDays;
+  /** A team's next games, for the Colombia page's banners. None, as in a replay: GET /sports/team answers 404. */
+  teamGames?: TeamGamesBook;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -156,6 +159,7 @@ export async function buildBridge({
   drives,
   tmdb,
   sportsDays,
+  teamGames,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -535,6 +539,23 @@ export async function buildBridge({
     } catch (err) {
       req.log.warn({ date, err: String(err) }, "a day's games couldn't be read");
       return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving that day's games right now. Try again in a minute." });
+    }
+  });
+
+  // One team's games on now and next, with channels for a paired TV: a national team or a club, from ESPN's soccer scoreboards.
+  app.get('/sports/team', async (req, reply) => {
+    const paired = authenticateDevice(req) !== null;
+    if (!teamGames) return reply.code(404).send({ error: 'not_found', message: "This bridge doesn't read team schedules. A replay never does." });
+    const query = (req.query ?? {}) as Record<string, unknown>;
+    const team = typeof query.team === 'string' ? query.team.trim() : '';
+    const kind: TeamKind | null = query.kind === 'national' ? 'national' : query.kind === 'club' ? 'club' : null;
+    if (!kind || team.length < 3 || team.length > 60) return reply.code(400).send({ error: 'bad_request', message: 'kind must be national or club, and team 3 to 60 characters.' });
+    try {
+      const answer = await teamGames.read(team, kind);
+      return await reply.send(paired ? answer : { ...answer, matches: [] });
+    } catch (err) {
+      req.log.warn({ team, err: String(err) }, "a team's games couldn't be read");
+      return reply.code(502).send({ error: 'espn_unavailable', message: "ESPN isn't giving that team's games right now. Try again in a minute." });
     }
   });
 

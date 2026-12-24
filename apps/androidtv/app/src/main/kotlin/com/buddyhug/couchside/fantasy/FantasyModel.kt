@@ -9,6 +9,7 @@ import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.sports.SportsDrives
 import com.buddyhug.couchside.core.sports.SportsStandings
+import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.sports.SportsState
@@ -447,6 +448,20 @@ class FantasyModel(
                 http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { res ->
                     if (res.isSuccessful) VodExtras.decode(res.body.string()) else null
                 }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /** A team's games on now and next from the bridge, with channels when this TV is paired. Null when it gave none (an older bridge, no ESPN). */
+    suspend fun teamGames(team: String, kind: String): TeamGames? {
+        val base = bridge ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "sports/team").newBuilder().addQueryParameter("team", team).addQueryParameter("kind", kind).build()
+                val req = Request.Builder().url(url).apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }.build()
+                http.newCall(req).execute().use { res -> if (res.isSuccessful) TeamGames.decode(res.body.string()) else null }
             } catch (_: Exception) {
                 null
             }

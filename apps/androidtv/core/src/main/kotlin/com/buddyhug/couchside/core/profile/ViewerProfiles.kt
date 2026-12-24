@@ -28,6 +28,8 @@ data class CustomPage(
     val slot: Int,
     val title: String,
     val words: List<String>,
+    /** The club of the player the Colombia page follows (Richard Ríos), for its second banner. */
+    val club: String = HomePages.DEFAULT_CLUB,
 ) {
     /** The tab name the app gives this page's place in the bar. */
     val tabName: String get() = HomePages.pageTab(slot)
@@ -59,6 +61,9 @@ data class PageTopic(val title: String, val titleWords: List<String>, val channe
 object HomePages {
     const val MAX_PAGES = 3
 
+    /** Richard Ríos's club when this was written (Benfica, from Palmeiras in 2025): editable, since players move. */
+    const val DEFAULT_CLUB = "Benfica"
+
     /** The tabs a person can hide. Settings stays, so there is always a way back. */
     val TABS = listOf("HOME", "LIVE_TV", "GUIDE", "MOVIES", "SHOWS", "SPORTS", "FANTASY")
 
@@ -84,11 +89,6 @@ object HomePages {
         PageTopic(
             "Competition and celebrity shows",
             listOf("desafio", "exatlon", "survivor", "casa de los famosos", "protagonistas", "reality", "famosos", "retos", "gran hermano", "calle 7"),
-        ),
-        PageTopic(
-            "Seleccion Colombia and football",
-            listOf("seleccion colombia", "richard rios", "james rodriguez", "luis diaz", "copa america", "eliminatorias", "palmeiras"),
-            listOf("win sports", "gol caracol", "caracol", "rcn", "tudn", "fox deportes", "espn deportes", "directv sports", "bein"),
         ),
     )
 
@@ -177,6 +177,12 @@ data class ViewerProfiles(
         val kept = words.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (kept.isEmpty()) return this
         return changing(id) { me -> me.copy(pages = me.pages.map { if (it.slot == slot) it.copy(words = kept) else it }) }
+    }
+
+    fun settingClub(id: String, slot: Int, club: String): ViewerProfiles {
+        val name = clean(club)
+        if (name.length < 3) return this
+        return changing(id) { me -> me.copy(pages = me.pages.map { if (it.slot == slot) it.copy(club = name) else it }) }
     }
 
     fun renamingPage(id: String, slot: Int, title: String): ViewerProfiles {

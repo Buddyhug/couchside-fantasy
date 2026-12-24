@@ -236,7 +236,10 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     var confirmExitApp by remember { mutableStateOf(false) }
 
     // TMDB's Spanish-language titles come through the bridge.
-    SideEffect { model.spanishSource = { tv -> fantasy.spanishTitles(tv) } }
+    SideEffect {
+        model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
+        model.teamGamesSource = { team, kind -> fantasy.teamGames(team, kind) }
+    }
     LaunchedEffect(model.sources) { model.findSpanishHome() }
     val background = rememberBackgroundPlayer(model, http)
     val watching = remember { WatchingNow() }

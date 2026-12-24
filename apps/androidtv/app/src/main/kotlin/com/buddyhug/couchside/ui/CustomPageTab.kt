@@ -59,7 +59,7 @@ internal fun CustomPageTab(
     val picks = remember(content.hero) { content.hero?.mapIndexed { i, item -> HeroPick(source, item, i + 1, page.title) } }
     val topics = rememberTopics(content, focus)
     FocusFallback(focus, tabKey, settled = content.settled) { key ->
-        key in tabKeys || key == VOD_HERO || key in rowKeys(content.hot.orEmpty() + topics) || key in lowerKeys(content)
+        key in tabKeys || key == VOD_HERO || content.banners?.any { it.key == key } == true || key in rowKeys(content.hot.orEmpty() + topics) || key in lowerKeys(content)
     }
 
     if (content.settled && picks.isNullOrEmpty() && content.hot.isNullOrEmpty() && topics.isEmpty() && lowerKeys(content).isEmpty()) {
@@ -74,6 +74,9 @@ internal fun CustomPageTab(
     }
 
     ShelfPage(spacing = 20.dp) {
+        content.banners?.let { banners ->
+            item("banners") { TeamBanners(banners, model, navigator, focus) }
+        }
         if (picks == null || picks.isNotEmpty()) {
             item("hero") { VodHero(picks, model, focus) { navigator.push(it.item.screen) } }
         }

@@ -60,6 +60,11 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
                         ),
                     )
                 }
+                if (page.topics.isNotEmpty()) {
+                    row("club:${page.slot}", "Richard Ríos's Club", "The second banner shows this club's games. Change it when he moves", page.club) {
+                        navigator.push(Screen.EnterText(TextEntry("His club", page.club) { model.setPageClub(page.slot, it) }))
+                    }
+                }
                 row("rename:${page.slot}", "Rename ${page.title}") {
                     navigator.push(Screen.EnterText(TextEntry("Page name", page.title) { model.renamePage(page.slot, it) }))
                 }
