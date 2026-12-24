@@ -3,6 +3,7 @@ package com.buddyhug.couchside.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -47,16 +48,17 @@ internal val LocalOnCream = compositionLocalOf { false }
  * remote is on it, then dark ones that read on cream.
  */
 object RowInk {
-    val text: Color @Composable get() = pick(Palette.text, Palette.ink)
-    val mute: Color @Composable get() = pick(Palette.mute, Palette.ink.copy(alpha = 0.74f))
-    val dim: Color @Composable get() = pick(Palette.dim, Palette.ink.copy(alpha = 0.64f))
-    val accent: Color @Composable get() = pick(Palette.accent, onCream(Palette.accent))
-    val accent2: Color @Composable get() = pick(Palette.accent2, onCream(Palette.accent2))
-    val hot: Color @Composable get() = pick(Palette.hot, Color(0xFFB4173A))
-    val gold: Color @Composable get() = pick(Palette.gold, Color(0xFF7D5400))
-    val line: Color @Composable get() = pick(Palette.line, Palette.ink.copy(alpha = 0.18f))
+    val text: Color @Composable @ReadOnlyComposable get() = pick(Palette.text, Palette.ink)
+    val mute: Color @Composable @ReadOnlyComposable get() = pick(Palette.mute, Palette.ink.copy(alpha = 0.74f))
+    val dim: Color @Composable @ReadOnlyComposable get() = pick(Palette.dim, Palette.ink.copy(alpha = 0.64f))
+    val accent: Color @Composable @ReadOnlyComposable get() = pick(Palette.accent, onCream(Palette.accent))
+    val accent2: Color @Composable @ReadOnlyComposable get() = pick(Palette.accent2, onCream(Palette.accent2))
+    val hot: Color @Composable @ReadOnlyComposable get() = pick(Palette.hot, Color(0xFFB4173A))
+    val gold: Color @Composable @ReadOnlyComposable get() = pick(Palette.gold, Color(0xFF7D5400))
+    val line: Color @Composable @ReadOnlyComposable get() = pick(Palette.line, Palette.ink.copy(alpha = 0.18f))
 
     @Composable
+    @ReadOnlyComposable
     private fun pick(onDark: Color, onCream: Color) = if (LocalOnCream.current) onCream else onDark
 
     /** A team's color, dark enough to read on cream. */
