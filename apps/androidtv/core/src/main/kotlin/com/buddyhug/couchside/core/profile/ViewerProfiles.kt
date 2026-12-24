@@ -18,6 +18,8 @@ data class ViewerProfile(
     val spanishOnly: Boolean = false,
     /** Where Sing mode shows the words: [KaraokeWords] by name. */
     val karaokeWords: String = "BOTH",
+    /** The source this person picked as the Spanish service. Null lets the app find it ([SpanishService]). */
+    val spanishSourceId: String? = null,
 )
 
 /**
@@ -173,6 +175,8 @@ data class ViewerProfiles(
 
     fun settingKaraokeWords(id: String, words: com.buddyhug.couchside.core.karaoke.KaraokeWords): ViewerProfiles =
         changing(id) { it.copy(karaokeWords = words.name) }
+    /** Picks the source [id]'s Spanish pages and tabs read, or null for the app to find it. */
+    fun settingSpanishSource(id: String, sourceId: String?): ViewerProfiles = changing(id) { it.copy(spanishSourceId = sourceId) }
 
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {
