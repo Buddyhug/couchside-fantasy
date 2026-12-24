@@ -42,9 +42,20 @@ export type TeamGames = {
 
 const DAY_MS = 24 * 60 * 60_000;
 const WINDOW_AHEAD_DAYS = 75;
+const RECENT_DAYS = 2;
 
 const norm = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
-const ymd = (ms: number): string => new Date(ms).toISOString().slice(0, 10).replaceAll('-', '');
+/** Every calendar month from [from] to [to], as ESPN's scoreboard takes them: "202612", "202701". */
+export function monthsBetween(from: number, to: number): string[] {
+  const months: string[] = [];
+  const at = new Date(from);
+  for (let ms = Date.UTC(at.getUTCFullYear(), at.getUTCMonth()); ms <= to; ) {
+    const month = new Date(ms);
+    months.push(month.toISOString().slice(0, 7).replace('-', ''));
+    ms = Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1);
+  }
+  return months;
+}
 
 /** True when [game] has the team: a national team by its exact name ("Colombia", not "Colombia U20"), a club by part of it. */
 export function hasTeam(game: SportsGame, team: string, kind: TeamKind): boolean {
@@ -57,9 +68,10 @@ export function hasTeam(game: SportsGame, team: string, kind: TeamKind): boolean
 }
 
 /**
- * A team's games out of ESPN's public soccer scoreboards for a date range: only when a TV asks,
- * kept 15 minutes (a minute while one is on). The scoreboards are read side by side, and a
- * competition ESPN doesn't answer for is skipped.
+ * A team's games out of ESPN's public soccer scoreboards, a month at a time: only when a TV asks,
+ * kept 15 minutes (a minute while one is on). ESPN answers HTTP 400 to a range of dates (seen
+ * Dec 24 2026), but takes a month. The competitions are read side by side, and a month ESPN
+ * doesn't answer for is skipped.
  */
 export class TeamGamesBook {
   readonly #book: OnDemand<{ games: SportsGame[]; recent?: SportsGame; matches: ChannelMatch[] }>;
@@ -90,21 +102,38 @@ export class TeamGamesBook {
   async #read(team: string, kind: TeamKind): Promise<{ games: SportsGame[]; recent?: SportsGame }> {
     const places = kind === 'national' ? NATIONAL : CLUB;
     const now = this.#now();
-    const range = `${ymd(now - DAY_MS)}-${ymd(now + WINDOW_AHEAD_DAYS * DAY_MS)}`;
-    const answers = await Promise.allSettled(
+    const from = now - RECENT_DAYS * DAY_MS;
+    const to = now + WINDOW_AHEAD_DAYS * DAY_MS;
+    const months = monthsBetween(from, to);
+    let answered = false;
+    const found = new Map<string, SportsGame>();
+    await Promise.all(
       Object.entries(places).map(async ([slug, label]) => {
-        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${range}&limit=300`;
-        const res = await this.#fetch(url, { signal: AbortSignal.timeout(8000) });
-        if (!res.ok) throw new Error(`ESPN's ${slug} scoreboard answered HTTP ${res.status}`);
-        const { games } = normalizeSportsScoreboard(await res.json(), 'epl');
-        // Ids are unique within a competition only, and the matcher takes the sport from the league, so these ride as 'epl'.
-        return games.filter((g) => hasTeam(g, team, kind)).map((g) => ({ ...g, id: `${slug}:${g.id}`, note: g.note ?? label }));
+        // One month after another, so ESPN gets one request per competition at a time.
+        for (const month of months) {
+          const games = await this.#month(slug, month).catch(() => null);
+          if (!games) continue;
+          answered = true;
+          for (const g of games) {
+            const start = Date.parse(g.start);
+            // Ids are unique within a competition only, and the matcher takes the sport from the league, so these ride as 'epl'.
+            if (start >= from && start <= to && hasTeam(g, team, kind)) found.set(`${slug}:${g.id}`, { ...g, id: `${slug}:${g.id}`, note: g.note ?? label });
+          }
+        }
       }),
     );
-    if (answers.every((a) => a.status === 'rejected')) throw new Error(`ESPN gave no games for ${team}`);
-    const all = answers.flatMap((a) => (a.status === 'fulfilled' ? a.value : [])).sort((a, b) => a.start.localeCompare(b.start));
+    if (!answered) throw new Error(`ESPN gave no games for ${team}`);
+    const all = [...found.values()].sort((a, b) => a.start.localeCompare(b.start));
     const coming = all.filter((g) => g.status !== 'final' && g.status !== 'postponed');
-    const recent = all.filter((g) => g.status === 'final' && Date.parse(g.start) > now - 2 * DAY_MS).at(-1);
+    const recent = all.filter((g) => g.status === 'final').at(-1);
     return { games: coming.slice(0, 4), ...(recent ? { recent } : {}) };
+  }
+
+  /** One competition's games in [month] ("202612"). */
+  async #month(slug: string, month: string): Promise<SportsGame[]> {
+    const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${month}&limit=300`;
+    const res = await this.#fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`ESPN's ${slug} scoreboard answered HTTP ${res.status}`);
+    return normalizeSportsScoreboard(await res.json(), 'epl').games;
   }
 }
