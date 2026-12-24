@@ -63,6 +63,7 @@ import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
 import { askProblem, type AskTitles } from './vod/ask.js';
 import type { VodThemes } from './vod/themes.js';
+import type { MovieCollections } from './vod/collections.js';
 import type { TmdbExtras } from './vod/extras.js';
 import type { MdbListScores } from './vod/scores.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
@@ -143,6 +144,8 @@ export type AppDeps = {
   tmdb?: TmdbExtras;
   /** The themed collections under the TV's search bar (TMDB_READ_TOKEN). None: GET /vod/themes answers 404. */
   themes?: VodThemes;
+  /** The movie series on TMDB, for the Movies page (TMDB_READ_TOKEN). None: GET /vod/collections answers 404. */
+  collections?: MovieCollections;
   /** Search in plain words (ANTHROPIC_API_KEY). None: POST /vod/ask answers 404. */
   ask?: AskTitles;
   /** Rotten Tomatoes, IMDb and Metacritic scores for the same pages (MDBLIST_API_KEY). None: GET /vod/extras has no `scores`. */
@@ -190,6 +193,7 @@ export async function buildBridge({
   drives,
   tmdb,
   themes,
+  collections,
   ask,
   scores,
   sportsDays,
@@ -683,6 +687,18 @@ export async function buildBridge({
     if (language !== 'en' && language !== 'es') return reply.code(400).send({ error: 'bad_request', message: 'language must be en or es.' });
     try {
       return await reply.send(await themes.read(language));
+    } catch (err) {
+      req.log.warn({ err: String(err) }, "TMDB couldn't be read");
+      return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
+    }
+  });
+
+  // Movie series (all the Avengers movies), best known first, to find in a provider's library by name.
+  app.get('/vod/collections', async (req, reply) => {
+    if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
+    if (!collections) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no TMDB_READ_TOKEN.' });
+    try {
+      return await reply.send(await collections.read());
     } catch (err) {
       req.log.warn({ err: String(err) }, "TMDB couldn't be read");
       return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });

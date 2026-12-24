@@ -13,6 +13,7 @@ import com.buddyhug.couchside.core.sports.SportsDrives
 import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.AskedTitles
+import com.buddyhug.couchside.core.vod.MovieCollections
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.vod.VodThemes
 import com.buddyhug.couchside.core.vod.VodExtras
@@ -660,6 +661,20 @@ class FantasyModel(
                 http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { res ->
                     if (res.isSuccessful) SpanishTitles.decode(res.body.string()) else null
                 }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /** TMDB's movie series, through the bridge. Null with no paired bridge, no TMDB token on it, an older bridge, or any failure. */
+    suspend fun movieCollections(): MovieCollections? {
+        val base = bridge ?: return null
+        val token = settings.deviceToken ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(BridgeHttp.endpoint(base, "vod/collections")).header("Authorization", "Bearer $token").build()
+                http.newCall(req).execute().use { res -> if (res.isSuccessful) MovieCollections.decode(res.body.string()) else null }
             } catch (_: Exception) {
                 null
             }

@@ -353,7 +353,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             programHits.forEach { add(programKey(it)) }
             askedItems.forEach { add(askedKey(it)) }
             if (canAsk) add(ASK)
-            if (query.isEmpty()) collections.forEach { add(collectionKey(it.collection.id)) }
+            if (query.isEmpty()) collections.forEach { add(themeKey(it.collection.id)) }
         }
     }
     FocusFallback(
@@ -505,7 +505,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             }
         }
         if (query.isEmpty() && collections.isNotEmpty()) {
-            CollectionGrid(collections, focus) { picked ->
+            ThemeGrid(collections, focus) { picked ->
                 navigator.push(Screen.Posters(picked.collection.title, picked.items, note = JUST_WATCH.takeIf { picked.collection.justWatch }))
             }
             return@Column

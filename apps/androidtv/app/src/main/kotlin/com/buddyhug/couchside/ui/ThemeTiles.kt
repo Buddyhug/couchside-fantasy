@@ -33,16 +33,16 @@ import com.buddyhug.couchside.model.PosterItem
 /** TMDB's lists of what a streaming service has are JustWatch's, and it asks to be named with them. */
 internal const val JUST_WATCH = "Streaming catalog from JustWatch"
 
-private const val ACROSS = 5
+private const val THEMES_ACROSS = 5
 
-internal fun collectionKey(id: String) = "collection:$id"
+internal fun themeKey(id: String) = "collection:$id"
 
 /** The themed collections, as rows of wide tiles over what's left of the screen. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun CollectionGrid(collections: List<FilledCollection<PosterItem>>, focus: FocusMemory, onOpen: (FilledCollection<PosterItem>) -> Unit) {
+internal fun ThemeGrid(collections: List<FilledCollection<PosterItem>>, focus: FocusMemory, onOpen: (FilledCollection<PosterItem>) -> Unit) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(ACROSS),
+        columns = GridCells.Fixed(THEMES_ACROSS),
         state = rememberLazyGridState(ROWS_AROUND),
         modifier = Modifier.fillMaxSize().padding(top = 9.dp).sidewaysStaysInside(),
         // Room at the sides for the tile that grows, or its ring is cut off.
@@ -51,14 +51,14 @@ internal fun CollectionGrid(collections: List<FilledCollection<PosterItem>>, foc
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
         items(collections, key = { it.collection.id }) { item ->
-            CollectionTile(item, Modifier.remembersFocus(focus, collectionKey(item.collection.id))) { onOpen(item) }
+            ThemeTile(item, Modifier.remembersFocus(focus, themeKey(item.collection.id))) { onOpen(item) }
         }
     }
 }
 
 /** A collection's name over a picture from one of its titles, washed in the collection's color. */
 @Composable
-private fun CollectionTile(item: FilledCollection<PosterItem>, modifier: Modifier, onClick: () -> Unit) {
+private fun ThemeTile(item: FilledCollection<PosterItem>, modifier: Modifier, onClick: () -> Unit) {
     val color = remember(item) { VodThemes.argb(item.collection.tint)?.let { Color(it) } ?: TILE }
     val wash = remember(color) { Brush.verticalGradient(0f to color.copy(alpha = 0.22f), 0.35f to color.copy(alpha = 0.42f), 0.7f to color.copy(alpha = 0.8f), 1f to color.copy(alpha = 0.95f)) }
     FocusSurface(

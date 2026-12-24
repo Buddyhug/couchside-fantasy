@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.buddyhug.couchside.core.channels.SourceChannel
+import com.buddyhug.couchside.core.vod.FoundCollection
 import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -221,6 +222,12 @@ sealed interface Screen {
         val note: String? = null,
     ) : Screen
 
+    /** Every movie series a source has, as a grid. */
+    class Collections(val sourceId: String, val found: List<FoundCollection<PosterItem>>) : Screen
+
+    /** A movie series: the source's movies of it in the order they came out, and what's missing. */
+    class Collection(val sourceId: String, val found: FoundCollection<PosterItem>) : Screen
+
     /** A movie: what it's about, its cast, and Play. */
     class MovieDetail(val sourceId: String, val movie: XtreamVodStream) : Screen
 
@@ -315,6 +322,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     // TMDB's Spanish-language titles come through the bridge.
     SideEffect {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
+        model.collectionsSource = { fantasy.movieCollections() }
         model.askSource = { text -> fantasy.askTitles(text) }
         model.themes.source = { spanish -> fantasy.vodThemes(spanish) }
         model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
@@ -573,6 +581,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, model, fantasy, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.Posters -> PostersScreen(screen, navigator)
+        is Screen.Collections -> CollectionsScreen(screen, navigator)
+        is Screen.Collection -> CollectionScreen(screen, model, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, fantasy, navigator)
         is Screen.Actor -> ActorScreen(screen, model, navigator)
