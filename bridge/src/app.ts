@@ -455,6 +455,10 @@ export async function buildBridge({
       : (deviceId) => settings?.teams(deviceId) ?? [],
     ...(settings && !demoLeague ? { selectTeam: (deviceId: string, teamKey: string) => settings!.select(deviceId, teamKey) } : {}),
     ...(crosswalk ? { playerId: (player: YahooPlayer) => crosswalk.playerId(player) } : {}),
+    // Injury news for every league's players, from the Sleeper projections the bridge reads anyway.
+    ...(!replayed && projections instanceof SleeperProjectionSource
+      ? { injury: (player: YahooPlayer, pid: string | undefined) => projections.injury(player, pid) }
+      : {}),
     projections,
     feed,
     guides,

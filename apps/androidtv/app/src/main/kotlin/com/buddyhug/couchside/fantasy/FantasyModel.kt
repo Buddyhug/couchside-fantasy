@@ -56,6 +56,7 @@ import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.PairStart
 import com.buddyhug.couchside.core.fantasy.ServerMessage
 import com.buddyhug.couchside.core.fantasy.SleeperAccount
+import com.buddyhug.couchside.core.fantasy.StarterOutWatch
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.fantasy.TeamSwitcher
 import com.buddyhug.couchside.core.fantasy.ToastSpot
@@ -127,6 +128,9 @@ class FantasyModel(
     private val scope: CoroutineScope,
 ) {
     val store = FantasyStore()
+
+    /** Which starters listed out were already told, in the player or outside it. In memory only. */
+    val starterOut = StarterOutWatch()
 
     /** The Sports tab's leagues, from the bridge's `sports` messages. */
     val sports = SportsStore()
@@ -912,6 +916,8 @@ class FantasyModel(
     }
 
     fun setRedZonePopup(on: Boolean) = update { it.copy(redZonePopup = on) }
+
+    fun setStarterOutAlerts(on: Boolean) = update { it.copy(starterOutAlerts = on) }
 
     fun setScoreReplayCard(on: Boolean) = update { it.copy(scoreReplayCard = on) }
 
