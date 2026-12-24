@@ -269,6 +269,19 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 16,
+    name: 'spotify sign-in per device',
+    sql: `
+      -- A TV's Spotify sign-in, to read playlist names for karaoke. Sealed with TOKEN_ENCRYPTION_KEY
+      -- (src/secrets.ts). Playlists and songs are never kept here.
+      CREATE TABLE spotify_tokens (
+        device_id     TEXT PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+        refresh_token TEXT NOT NULL,
+        updated_at    TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Opens (or creates) DATA_DIR/bridge.db and brings its schema up to date. */

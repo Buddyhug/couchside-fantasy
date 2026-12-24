@@ -125,7 +125,7 @@ class PartyScorer {
     }
 }
 
-private fun <T> decodeKaraoke(serializer: kotlinx.serialization.KSerializer<T>, body: String): T? = try {
+internal fun <T> decodeKaraoke(serializer: kotlinx.serialization.KSerializer<T>, body: String): T? = try {
     BridgeProtocol.json.decodeFromString(serializer, body)
 } catch (_: SerializationException) {
     null

@@ -30,6 +30,8 @@ data class KaraokeSongList(
     val problem: String? = null,
     /** The bridge has a YouTube key, so karaoke videos can be searched. */
     val youtube: Boolean = false,
+    /** The bridge has a Spotify app, so songs can be picked from playlists. */
+    val spotify: Boolean = false,
 ) {
     companion object {
         fun decode(body: String): KaraokeSongList? = decodeOrNull(serializer(), body)
