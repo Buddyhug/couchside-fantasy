@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.model.LiveChannel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.buddyhug.couchside.core.channels.SourceFolder
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.xtream.XtreamCategory
@@ -46,6 +48,9 @@ private class PageShelf(val kind: VodKind, val category: XtreamCategory) {
 
 /** A matching live folder with its first channels, shown as a row of logos. */
 private class LiveShelf(val folder: SourceFolder, val channels: List<LiveChannel>)
+
+/** A row picked by name, from the whole library: titles, or live channels. */
+private class TopicShelf(val key: String, val title: String, val posters: List<PosterItem>, val channels: List<LiveChannel>)
 
 private const val LIVE_SHELVES = 5
 private const val LIVE_SHELF_LENGTH = 24
@@ -74,6 +79,7 @@ internal fun CustomPageTab(
     var folders by remember(source.id, page) { mutableStateOf<List<SourceFolder>?>(null) }
     var settled by remember(source.id, page) { mutableStateOf(false) }
     val liveShelves = remember(source.id, page) { mutableStateListOf<LiveShelf>() }
+    val topicShelves = remember(source.id, page) { mutableStateListOf<TopicShelf>() }
 
     LaunchedEffect(source.id, page) {
         folders = orNull { model.folders(source) }.orEmpty().filter { page.matches(it.name) }
@@ -91,9 +97,31 @@ internal fun CustomPageTab(
             if (channels.isNotEmpty()) liveShelves += LiveShelf(folder, channels)
         }
         settled = true
+        // What's hot: the top ten of movies and of shows.
+        for (kind in VodKind.entries) {
+            val top = orNull { model.vod.topTen(kind, source, model.channelFilter) }?.items.orEmpty()
+            if (top.isNotEmpty()) topicShelves += TopicShelf("hot:${kind.name}", "What's hot · ${kind.label}", top, emptyList())
+        }
         for (shelf in shelves.toList()) {
             shelf.posters = model.vod.cachedPosters(shelf.kind, source, shelf.category.id)
                 ?: orNull { model.vod.posters(shelf.kind, source, shelf.category.id) }.orEmpty()
+        }
+        // Rows picked by name across every category: cooking, singing, competitions, the national team.
+        if (page.topics.isNotEmpty()) {
+            val titles = VodKind.entries.flatMap { orNull { model.vod.posters(it, source, null) }.orEmpty() }
+            val channels = orNull { model.channels(source, ChannelListContent.Favorites) }?.all().orEmpty()
+            val found = withContext(Dispatchers.Default) {
+                page.topics.map { topic ->
+                    TopicShelf(
+                        "topic:${topic.title}",
+                        topic.title,
+                        titles.filter { topic.matchesTitle(it.title) }.distinctBy { (it is PosterItem.Movie) to it.id }.take(PAGE_SHELF_LENGTH),
+                        if (topic.channelWords.isEmpty()) emptyList() else channels.filter { topic.matchesChannel(it.name) }.take(LIVE_SHELF_LENGTH),
+                    )
+                }.filter { it.posters.isNotEmpty() || it.channels.isNotEmpty() }
+            }
+            // After the first, so What's hot stays at the front.
+            topicShelves.addAll(found)
         }
     }
 
@@ -103,6 +131,10 @@ internal fun CustomPageTab(
         liveFolders.forEach { add(liveKey(it)) }
         liveShelves.forEach { shelf -> shelf.channels.forEach { add(channelKey(shelf.folder, it)) } }
         add(VOD_HERO)
+        for (t in topicShelves) {
+            t.posters.forEach { add(posterKey(t.key, it)) }
+            t.channels.forEach { add(topicChannelKey(t, it)) }
+        }
         for (shelf in shelves) {
             shelf.posters?.take(PAGE_SHELF_LENGTH)?.forEach { add(posterKey(shelf.key, it)) }
             add(seeAllKey(shelf.key))
@@ -110,14 +142,15 @@ internal fun CustomPageTab(
     }
     FocusFallback(focus, keys, tabKey, settled = settled && shelves.all { it.posters != null })
     // The first titles of the matching movie and show categories turn in a hero, as on Movies and Shows.
-    val picks = shelves.flatMap { it.posters.orEmpty().take(4) }.take(10)
+    val picks = shelves.flatMap { it.posters.orEmpty().take(4) }
+        .ifEmpty { topicShelves.flatMap { it.posters.take(4) } }.take(10)
         .mapIndexed { i, item -> HeroPick(source, item, i + 1, page.title) }
 
     if (!settled) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(Modifier.size(44.dp)) }
         return
     }
-    if (liveFolders.isEmpty() && shelves.isEmpty()) {
+    if (liveFolders.isEmpty() && shelves.isEmpty() && topicShelves.isEmpty()) {
         EmptyState("Nothing in ${source.label} matches ${page.words.take(4).joinToString(", ")}. Change the words in Settings, Appearance.")
         return
     }
@@ -129,6 +162,24 @@ internal fun CustomPageTab(
     ) {
         if (picks.isNotEmpty()) {
             item("hero") { VodHero(picks, model, focus) { navigator.push(it.item.screen) } }
+        }
+        for (t in topicShelves) {
+            if (t.posters.isNotEmpty()) {
+                item("topic:${t.key}") {
+                    TileShelf(t.title, t.posters, { posterKey(t.key, it) }, focus) { item, modifier ->
+                        PosterTile(item.title, item.imageUrl, modifier, isNew = item.isNew, tagTitle = item.tagTitle) { navigator.push(item.screen) }
+                    }
+                }
+            }
+            if (t.channels.isNotEmpty()) {
+                item("topic-live:${t.key}") {
+                    TileShelf(if (t.posters.isEmpty()) t.title else "${t.title} · live", t.channels, { topicChannelKey(t, it) }, focus) { channel, modifier ->
+                        ChannelTile(channel, modifier) {
+                            navigator.push(Screen.Player(source.id, t.channels, t.channels.indexOf(channel), onChannel = {}))
+                        }
+                    }
+                }
+            }
         }
         for (shelf in liveShelves) {
             item("channels:${shelf.folder.id}") {
@@ -185,6 +236,8 @@ internal fun CustomPageTab(
         }
     }
 }
+
+private fun topicChannelKey(t: TopicShelf, channel: LiveChannel) = "tch:${t.key}:${channel.id}"
 
 private fun channelKey(folder: SourceFolder, channel: LiveChannel) = "ch:${folder.id}:${channel.id}"
 

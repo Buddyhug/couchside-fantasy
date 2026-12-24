@@ -36,11 +36,26 @@ data class CustomPage(
         val tokens = name.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
         // The ready-made Colombia page saved before its word list grew gets the new words too.
         val all = if (HomePages.isColombiaList(words)) (words + HomePages.COLOMBIA_WORDS).distinct() else words
-        return all.any { raw ->
-            val word = HomePages.normalize(raw).trim()
-            // A short word ("cine", "rcn") must be a whole word, so "cine" doesn't find "cinema".
-            word.isNotEmpty() && if (word.length <= 4) word in tokens else name.contains(word)
-        }
+        return all.any { HomePages.hit(name, tokens, it) }
+    }
+
+    /** Rows of titles and channels picked by name, for the ready-made Colombia page. Other pages have none. */
+    val topics: List<PageTopic> get() = if (HomePages.isColombiaList(words)) HomePages.COLOMBIA_TOPICS else emptyList()
+}
+
+/**
+ * A row on a page: the titles (movies and shows) whose name holds any of [titleWords], and the live
+ * channels whose name holds any of [channelWords].
+ */
+data class PageTopic(val title: String, val titleWords: List<String>, val channelWords: List<String> = emptyList()) {
+    fun matchesTitle(name: String): Boolean = anyHit(name, titleWords)
+
+    fun matchesChannel(name: String): Boolean = anyHit(name, channelWords)
+
+    private fun anyHit(text: String, words: List<String>): Boolean {
+        val name = HomePages.normalize(text)
+        val tokens = name.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        return words.any { HomePages.hit(name, tokens, it) }
     }
 }
 
@@ -58,6 +73,33 @@ object HomePages {
         "colombia", "colombiano", "colombiana", "latino", "latina", "latin", "latam", "hispan", "spanish",
         "espanol", "telenovela", "novela", "vallenato", "salsa", "reggaeton", "caracol", "rcn",
         "mexic", "telemundo", "univision", "cine", "peliculas", "tv colombia", "spain", "lat",
+    )
+
+    /** True when [raw] is in the normalized [name]. A short word ("cine", "rcn") must be a whole word, so "cine" doesn't find "cinema". */
+    fun hit(name: String, tokens: List<String>, raw: String): Boolean {
+        val word = normalize(raw).trim()
+        return word.isNotEmpty() && if (word.length <= 4) word in tokens else name.contains(word)
+    }
+
+    /** The Colombia page's rows: what the household watches, found by name across every category. */
+    val COLOMBIA_TOPICS = listOf(
+        PageTopic(
+            "Cooking shows",
+            listOf("masterchef", "top chef", "hell's kitchen", "hells kitchen", "cocina", "cocineros", "chef", "bake off", "pasteleros", "kitchen"),
+        ),
+        PageTopic(
+            "Singing and talent shows",
+            listOf("la voz", "the voice", "yo me llamo", "factor x", "got talent", "american idol", "star academy", "idol", "cantando", "tu cara me suena"),
+        ),
+        PageTopic(
+            "Competition and celebrity shows",
+            listOf("desafio", "exatlon", "survivor", "casa de los famosos", "protagonistas", "reality", "famosos", "retos", "gran hermano", "calle 7"),
+        ),
+        PageTopic(
+            "Seleccion Colombia and football",
+            listOf("seleccion colombia", "richard rios", "james rodriguez", "luis diaz", "copa america", "eliminatorias", "palmeiras"),
+            listOf("win sports", "gol caracol", "caracol", "rcn", "tudn", "fox deportes", "espn deportes", "directv sports", "bein"),
+        ),
     )
 
     /** True for a word list that starts as the ready-made Colombia one does. */
