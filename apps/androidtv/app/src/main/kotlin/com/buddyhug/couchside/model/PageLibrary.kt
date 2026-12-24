@@ -129,7 +129,7 @@ internal class PageLibrary(private val model: AppModel) {
             }
         }
         // What's hot, and the hero, come out of the page's own categories: a page of Spanish content never shows English top tens.
-        content.hot = hotOf(content)
+        content.hot = withContext(Dispatchers.Default) { hotOf(content) }
         // The hero turns through TMDB's popular Spanish titles when there are any, else the first matched categories.
         val popular = VodKind.entries.flatMap { content.spanishPicks[it].orEmpty().take(HERO / 2) }.take(HERO)
         if (popular.isNotEmpty()) content.hero = popular

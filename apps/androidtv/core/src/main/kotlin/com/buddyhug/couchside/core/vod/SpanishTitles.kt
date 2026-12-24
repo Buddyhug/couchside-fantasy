@@ -53,11 +53,43 @@ class SpanishTitles(val titles: List<SpanishTitle>) {
             null
         }
 
-        /** A name to compare: no country mark, tags or year, no accents or capitals, only letters and digits. */
+        /**
+         * A name to compare: no country mark, tags or year, no accents or capitals, only letters and digits.
+         * It runs for every title of a library, tens of thousands of them, so it makes no pattern and
+         * only takes accents apart in a name that has any.
+         */
         fun key(name: String): String {
             val plain = TitleText.plain(TitleText.shown(name))
-            val bare = Normalizer.normalize(plain.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-            return bare.replace(Regex("[^a-z0-9]+"), " ").trim()
+            var ascii = true
+            for (c in plain) {
+                if (c.code >= 128) {
+                    ascii = false
+                    break
+                }
+            }
+            val text = if (ascii) plain else Normalizer.normalize(plain.lowercase(), Normalizer.Form.NFD)
+            val out = StringBuilder(text.length)
+            var gap = false
+            var i = 0
+            while (i < text.length) {
+                var point = text.codePointAt(i)
+                i += Character.charCount(point)
+                if (point in 'A'.code..'Z'.code) point += 32
+                if (point in 'a'.code..'z'.code || point in '0'.code..'9'.code) {
+                    if (gap && out.isNotEmpty()) out.append(' ')
+                    gap = false
+                    out.append(point.toChar())
+                } else if (!isMark(point)) {
+                    gap = true
+                }
+            }
+            return out.toString()
+        }
+
+        /** An accent or other mark that sits on the letter before it: left out, so the letters around it stay together. */
+        private fun isMark(point: Int): Boolean = when (Character.getType(point)) {
+            Character.NON_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt() -> true
+            else -> false
         }
     }
 }

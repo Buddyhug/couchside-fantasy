@@ -27,6 +27,18 @@ object TitleText {
         var title = MARK.replace(name, "")
         if ('(' in title) title = YEAR.replace(title, "")
         if ('[' in title) title = BRACKETS.replace(title, "")
-        return SPACES.replace(QUALITY.replace(title, ""), " ").trim()
+        title = QUALITY.replace(title, "")
+        return (if (hasSpacesToJoin(title)) SPACES.replace(title, " ") else title).trim()
+    }
+
+    /** True when [text] has anything [SPACES] would change: two spaces in a row, or a tab or other space that isn't a plain one. */
+    private fun hasSpacesToJoin(text: String): Boolean {
+        var before = false
+        for (c in text) {
+            val space = c.isWhitespace()
+            if (space && (before || c != ' ')) return true
+            before = space
+        }
+        return false
     }
 }
