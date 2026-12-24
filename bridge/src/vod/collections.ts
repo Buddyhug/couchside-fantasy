@@ -148,7 +148,7 @@ export class VodCollections {
       spec.movie ? this.discover('movie', spec.movie, order, language, report) : [],
       spec.tv ? this.discover('tv', spec.tv, order, language, report) : [],
     ]);
-    const left = both.map((hits) => unique(hits).filter((h) => !spec.leaveOut?.some((name) => isNamed(h.title.original ?? h.title.title, name))));
+    const left = both.map((hits) => unique(hits).filter((h) => !spec.leaveOut?.some((name) => isNamed(h.title.title, name) || isNamed(h.title.original ?? '', name))));
     // Shows get fewer votes than movies, so each kind keeps its own order and they're dealt out evenly.
     return left
       .flatMap((hits) => hits.map((hit, i) => ({ hit, at: (i + 0.5) / hits.length })))
