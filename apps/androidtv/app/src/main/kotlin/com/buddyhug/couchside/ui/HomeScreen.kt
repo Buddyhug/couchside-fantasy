@@ -226,6 +226,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             focus,
             onSearch = { openSearch(navigator, model) },
             onTab = { if (it == HomeTab.GUIDE) openTopGuide(fromBar = true) else tab = it },
+            onProfile = { navigator.push(Screen.Profiles) },
             requesters = barRequesters,
             modifier = Modifier.align(Alignment.TopCenter),
         )
