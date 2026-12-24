@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.profile.HomePages
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.xtream.ShowTag
@@ -117,20 +118,23 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         EmptyState("Add an Xtream source in Settings to browse ${kind.label}.")
         return
     }
-    var categories by remember(source.id, kind) { mutableStateOf(model.vod.cachedCategories(kind, source)) }
-    val shelves = remember(source.id, kind) {
+    // A profile can keep to Spanish-language categories (Settings, Appearance, Tabs & Pages).
+    val spanish = model.profiles.active.spanishOnly
+    fun kept(all: List<XtreamCategory>?) = if (spanish) all?.filter { HomePages.isSpanish(it.name) } else all
+    var categories by remember(source.id, kind, spanish) { mutableStateOf(kept(model.vod.cachedCategories(kind, source))) }
+    val shelves = remember(source.id, kind, spanish) {
         mutableStateMapOf<String, List<PosterItem>>().apply {
             for (category in categories.orEmpty().take(SHELVES)) {
                 model.vod.cachedPosters(kind, source, category.id)?.let { put(category.id, it) }
             }
         }
     }
-    var failed by remember(source.id, kind) { mutableStateOf(false) }
+    var failed by remember(source.id, kind, spanish) { mutableStateOf(false) }
 
-    LaunchedEffect(source.id, kind, model.vod.changes) {
-        val loaded = orNull { model.vod.categories(kind, source) }
-        failed = loaded == null && categories == null
-        if (loaded == null) return@LaunchedEffect
+    LaunchedEffect(source.id, kind, spanish, model.vod.changes) {
+        val all = orNull { model.vod.categories(kind, source) }
+        failed = all == null && categories == null
+        val loaded = kept(all) ?: return@LaunchedEffect
         categories = loaded
 
         suspend fun fill(category: XtreamCategory) {
@@ -154,7 +158,13 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
             return
         }
         shown.isEmpty() -> {
-            EmptyState("${source.label} has no ${kind.label.lowercase()}.")
+            EmptyState(
+                if (spanish) {
+                    "No Spanish ${kind.label.lowercase()} found in ${source.label}. Turn off Spanish only in Settings, Appearance, Tabs & Pages."
+                } else {
+                    "${source.label} has no ${kind.label.lowercase()}."
+                },
+            )
             return
         }
     }
@@ -178,7 +188,18 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
             add(seeAllKey(category.id))
         }
     }
-    val top = rememberTopTen(kind, model, source)
+    val englishTop = rememberTopTen(kind, model, source)
+    // Spanish only: the hero turns through the first Spanish categories instead of the provider's top ten.
+    val top = if (spanish) {
+        if (shelved.all { shelves.containsKey(it.id) }) {
+            shelved.flatMap { shelves[it.id].orEmpty().take(4) }.take(10)
+                .mapIndexed { i, item -> HeroPick(source, item, i + 1, "Spanish ${kind.label.lowercase()}") }
+        } else {
+            null
+        }
+    } else {
+        englishTop
+    }
     FocusFallback(focus, keys + VOD_HERO, tabKey, settled = shelved.all { shelves.containsKey(it.id) } && top != null)
 
     ShelfPage(spacing = 20.dp) {
@@ -294,13 +315,16 @@ internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Nav
     val source = model.source(screen.sourceId) ?: return
     val kind = screen.kind
     val categoryId by screen.categoryId
-    var categories by remember { mutableStateOf(model.vod.cachedCategories(kind, source).orEmpty()) }
+    val spanish = model.profiles.active.spanishOnly
+    var categories by remember {
+        mutableStateOf(model.vod.cachedCategories(kind, source).orEmpty().filter { !spanish || HomePages.isSpanish(it.name) })
+    }
     var posters by remember(categoryId) { mutableStateOf(model.vod.cachedPosters(kind, source, categoryId)) }
     var failed by remember(categoryId) { mutableStateOf(false) }
     val focus = rememberFocusMemory(categoryKey(categoryId))
 
     LaunchedEffect(categoryId, model.vod.changes) {
-        launch { orNull { model.vod.categories(kind, source) }?.let { categories = it } }
+        launch { orNull { model.vod.categories(kind, source) }?.let { all -> categories = all.filter { !spanish || HomePages.isSpanish(it.name) } } }
         orNull { model.vod.posters(kind, source, categoryId) }?.let { posters = it }
         failed = posters == null
     }

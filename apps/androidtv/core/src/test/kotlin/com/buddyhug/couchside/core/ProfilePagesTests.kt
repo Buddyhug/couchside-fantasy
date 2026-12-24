@@ -81,6 +81,16 @@ class ProfilePagesTest {
     }
 
     @Test
+    fun `Spanish only is for one profile and finds Latin category names`() {
+        val on = book.settingSpanish(wife, true)
+        assertTrue(on.find(wife)!!.spanishOnly)
+        assertFalse(on.find(ViewerProfiles.FIRST_ID)!!.spanishOnly)
+        assertTrue(HomePages.isSpanish("ES| Peliculas Estrenos"))
+        assertTrue(HomePages.isSpanish("USA| Latino Cinema"))
+        assertFalse(HomePages.isSpanish("USA| Action Movies"))
+    }
+
+    @Test
     fun `profiles saved before pages still read`() {
         val old = """{"profiles":[{"id":"main","name":"Me","color":0}],"activeId":"main"}"""
         val read = ViewerProfiles.fromJson(old)!!
