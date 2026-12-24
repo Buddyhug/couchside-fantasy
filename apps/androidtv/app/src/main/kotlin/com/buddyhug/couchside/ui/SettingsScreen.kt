@@ -430,7 +430,7 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
         }
         row("hls", "Prefer HLS", "Otherwise MPEG-TS; each falls back to the other", onOff(preferHls)) {
             preferHls = !preferHls
-            model.trackPreferences.preferHls = preferHls
+            model.preferHls(preferHls)
         }
         row("picture", "Picture Size", "For video that doesn't fill the screen", model.pictureSize.label) {
             model.changePictureSize(model.pictureSize.next())

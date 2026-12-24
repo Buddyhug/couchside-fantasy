@@ -1,11 +1,8 @@
 package com.buddyhug.couchside.ui
 
-import android.content.Context
 import android.os.SystemClock
 import android.view.KeyEvent
-import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
-import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,19 +76,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.ChannelRecall
+import com.buddyhug.couchside.core.ChannelHops
 import com.buddyhug.couchside.core.DoublePressDetector
 import com.buddyhug.couchside.core.RemoteGestures
 import com.buddyhug.couchside.core.TimeShift
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ProviderCapacity
-import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
@@ -194,7 +188,6 @@ fun PlayerScreen(
     var activeChannels by remember { mutableStateOf(screen.channels) }
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
     var preferHls by remember { mutableStateOf(model.trackPreferences.preferHls) }
-    var preferSoftwareDecoders by remember { mutableStateOf(model.trackPreferences.preferSoftwareDecoders) }
     val source = model.source(activeSourceId)
     val channels = activeChannels
     if (source == null || channels.isEmpty()) {
@@ -203,10 +196,9 @@ fun PlayerScreen(
     }
     val channel = channels[index.coerceIn(channels.indices)]
     val context = LocalContext.current
-    val bufferProfile = model.bufferProfile
-    val playback = remember(preferSoftwareDecoders, bufferProfile) {
-        LivePlayback(context, http, model.trackPreferences, preferSoftwareDecoders = preferSoftwareDecoders, bufferProfile = bufferProfile)
-    }
+    // The preview's and the small window's player too: a channel they show goes on here as it is.
+    val live = LocalBackground.current ?: error("No live player")
+    val playback = live.playback ?: live.player()
     FrameRateMatch(playback.player, model.frameRateMatching == FrameRateMatching.ALL)
     // Signal check: off each time the player opens, turned on from the menu.
     var signalCheck by rememberSaveable { mutableStateOf(false) }
@@ -257,15 +249,18 @@ fun PlayerScreen(
         multiviewMode = MultiviewMode.Browse
         multiviewMenu = false
     }
-    DisposableEffect(playback) {
-        onDispose { playback.release() }
+    // A multiview's tiles play their own streams, so this one stops before they start.
+    val tiled = multiviewOpen || liveMultiviewOpen
+    DisposableEffect(live, tiled) {
+        if (tiled) live.pause(true)
+        onDispose { }
     }
-    LifecycleStartEffect(playback, multiviewOpen, liveMultiviewOpen) {
-        if (!multiviewOpen && !liveMultiviewOpen) playback.start()
-        onStopOrDispose { playback.stop() }
+    DisposableEffect(live) {
+        onDispose { live.pause(false) }
     }
 
     // Holding up or down runs through the channels; only the one it stops on opens.
+    val hops = remember { ChannelHops() }
     var lastLoadedChannel by remember { mutableStateOf<Pair<String, String>?>(null) }
     var bannerShows by remember { mutableIntStateOf(0) }
     var bannerVisible by remember { mutableStateOf(true) }
@@ -302,44 +297,38 @@ fun PlayerScreen(
         val previous = lastLoadedChannel
         val channelChanged = previous != null && previous != currentKey
         val opened = previous == null
-        if (channelChanged) delay(400)
+        if (channelChanged) delay(hops.waitMs(SystemClock.uptimeMillis()))
         lastLoadedChannel = currentKey
-        // A provider with every stream in use turns the next one away. Ask it first when
-        // the player opens or moves to this source: on the same source, this TV's own
-        // stream stops as the next starts, so flipping channels never waits on it. With no
-        // other source to move to there's nothing to decide, so the channel opens at once.
-        if (source.kind == SourceKind.XTREAM && previous?.first != source.id && model.hasOtherSource(source)) {
-            val account = model.liveAccount(source)
-            if (account != null && ProviderCapacity.isFull(account)) {
-                val usage = ProviderCapacity.usage(account).orEmpty()
-                val backup = model.sameChannelElsewhere(source, channel)
-                if (backup != null) {
-                    moveToBackup(backup, "${source.label} is full ($usage)")
-                    return@LaunchedEffect
+        val target = Tuned(source, channel)
+        if (!live.isOn(target)) {
+            // A provider with every stream in use turns the next one away. Ask it first when the
+            // player moves to this source: on the same source, this TV's own stream (the last
+            // channel, or a preview) stops as the next starts, so flipping channels never waits on
+            // it. With no other source to move to there's nothing to decide, so it opens at once.
+            if (source.kind == SourceKind.XTREAM && live.tuned?.source?.id != source.id && model.hasOtherSource(source)) {
+                val account = model.liveAccount(source)
+                if (account != null && ProviderCapacity.isFull(account)) {
+                    val usage = ProviderCapacity.usage(account).orEmpty()
+                    val backup = model.sameChannelElsewhere(source, channel)
+                    if (backup != null) {
+                        moveToBackup(backup, "${source.label} is full ($usage)")
+                        return@LaunchedEffect
+                    }
+                    capacityNotice = "${source.label} shows $usage · trying anyway"
                 }
-                capacityNotice = "${source.label} shows $usage · trying anyway"
             }
+            live.open(target)
         }
-        val primaryUrl: String?
-        val fallbackUrl: String?
-        if (source.kind == SourceKind.XTREAM && channel.origin is LiveChannel.Origin.Xtream) {
-            val primaryFmt = if (preferHls) XtreamStreamFormat.HLS else XtreamStreamFormat.MPEG_TS
-            val fallbackFmt = if (preferHls) XtreamStreamFormat.MPEG_TS else XtreamStreamFormat.HLS
-            primaryUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, primaryFmt)
-            fallbackUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, fallbackFmt)
-        } else {
-            primaryUrl = model.streamUrl(channel, source)
-            fallbackUrl = null
-        }
-        if (primaryUrl == null) {
-            playback.fail("Couldn't make a stream address for this channel.")
-        } else {
-            playback.play(primaryUrl, userAgent = source.player?.userAgent, fallbackUrl = fallbackUrl)
+        if (playback.state !is LivePlayback.State.Failed) {
             // For Recent in Live TV: the channel opened counts at once, and one reached with
             // up or down once it's been on a while, so flicking past channels doesn't fill it.
             if (!opened && channelChanged) delay(WATCHED_AFTER_MS)
             model.played(source, channel)
         }
+    }
+    // The tiles are gone: this stream goes on, by now on the channel that was picked from them.
+    LaunchedEffect(live, tiled) {
+        if (!tiled) live.pause(false)
     }
 
     // A stream turned away: if the provider says it's full, move to the same channel on
@@ -701,21 +690,21 @@ fun PlayerScreen(
             add(
                 MenuAction(if (preferHls) "Stream format: HLS (switch to MPEG-TS)" else "Stream format: MPEG-TS (switch to HLS)") {
                     preferHls = !preferHls
-                    model.trackPreferences.preferHls = preferHls
+                    model.preferHls(preferHls)
                     menus = emptyList()
                 },
             )
         }
         add(
             MenuAction(
-                if (preferSoftwareDecoders) {
+                if (playback.preferSoftwareDecoders) {
                     "Decoders: FFmpeg software (switch to Hardware)"
                 } else {
                     "Decoders: Hardware + FFmpeg fallback (switch to FFmpeg)"
                 },
             ) {
-                preferSoftwareDecoders = !preferSoftwareDecoders
-                model.trackPreferences.preferSoftwareDecoders = preferSoftwareDecoders
+                model.trackPreferences.preferSoftwareDecoders = !playback.preferSoftwareDecoders
+                live.player()
                 menus = emptyList()
             },
         )
@@ -1638,7 +1627,7 @@ fun PlayerScreen(
                 else Modifier,
             )
         AndroidView(
-            factory = { viewContext -> playerView(viewContext, playback) },
+            factory = { viewContext -> videoView(viewContext, playback.player).apply { keepScreenOn = true } },
             update = {
                 if (it.player !== playback.player) it.player = playback.player
                 it.resizeMode = model.pictureSize.resizeMode
@@ -2424,18 +2413,6 @@ private fun LiveMultiviewMenu(
         onDismiss = onDismiss,
         focused = layouts.indexOf(mv.layout),
     )
-}
-
-/** The video, with no controls of its own: the remote's keys go to the screen around it. */
-@OptIn(UnstableApi::class)
-private fun playerView(context: Context, playback: LivePlayback) = PlayerView(context).apply {
-    useController = false
-    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-    setShutterBackgroundColor(android.graphics.Color.BLACK)
-    keepScreenOn = true
-    isFocusable = false
-    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-    player = playback.player
 }
 
 /** What's on, on which channel, with the player's buttons, along the bottom for a few seconds after a change. */

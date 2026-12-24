@@ -2,6 +2,8 @@ package com.buddyhug.couchside.playback
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.CaptioningManager
@@ -28,7 +30,6 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -38,7 +39,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
-import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -46,6 +46,7 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.buddyhug.couchside.core.SignalReading
 import com.buddyhug.couchside.core.SignalWindow
 import com.buddyhug.couchside.core.TimeShift
+import com.buddyhug.couchside.core.BufferLimits
 import com.buddyhug.couchside.core.BufferProfile
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.FileNotFoundException
@@ -116,11 +117,12 @@ class LivePlayback(
     private val preferences: TrackPreferences,
     handleAudioFocus: Boolean = true,
     maxVideoHeight: Int? = null,
-    preferSoftwareDecoders: Boolean = false,
-    disableTextTracks: Boolean = false,
+    /** FFmpeg's decoders before the Shield's own. Settled for good when the player is made. */
+    val preferSoftwareDecoders: Boolean = false,
+    private val disableTextTracks: Boolean = false,
     private val isVod: Boolean = false,
-    /** How much live video to keep ahead, from Settings. Tiles in a multiview always keep little. */
-    bufferProfile: BufferProfile = BufferProfile.BALANCED,
+    /** How much video to keep ahead. Tiles in a multiview always keep little. */
+    bufferLimits: BufferLimits = if (maxVideoHeight != null) BufferLimits.SMALL else BufferLimits.of(BufferProfile.BALANCED),
 ) {
     sealed interface State {
         data object Loading : State
@@ -151,8 +153,6 @@ class LivePlayback(
      */
     @Volatile
     private var userAgent: String? = null
-
-    private val lowMemory = maxVideoHeight != null
 
     private val dataSourceFactory = ResolvingDataSource.Factory(OkHttpDataSource.Factory(http)) { spec ->
         userAgent?.let { spec.withAdditionalHeaders(mapOf("User-Agent" to it)) } ?: spec
@@ -190,31 +190,7 @@ class LivePlayback(
         // async queueing offloads buffer handling off the playback thread to prevent frame drops.
         .forceEnableMediaCodecAsynchronousQueueing()
 
-    private val loadControl = DefaultLoadControl.Builder()
-        .setAllocator(DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
-        .apply {
-            if (lowMemory) {
-                setBufferDurationsMs(
-                    /* minBufferMs = */ 8_000,
-                    /* maxBufferMs = */ 15_000,
-                    /* bufferForPlaybackMs = */ 2_000,
-                    /* bufferForPlaybackAfterRebufferMs = */ 4_000,
-                )
-                setTargetBufferBytes(10 * 1024 * 1024)
-            } else {
-                setBufferDurationsMs(
-                    bufferProfile.minBufferMs,
-                    bufferProfile.maxBufferMs,
-                    bufferProfile.bufferForPlaybackMs,
-                    bufferProfile.bufferForPlaybackAfterRebufferMs,
-                )
-                // Keep buffer bounded on the Shield's 192 MB JVM heap to avoid GC pauses.
-                setTargetBufferBytes(bufferProfile.targetBufferBytes)
-            }
-        }
-        .setPrioritizeTimeOverSizeThresholds(false)
-        .setBackBuffer(/* backBufferDurationMs = */ 0, /* retainBackBufferFromKeyframe = */ false)
-        .build()
+    private val loadControl = StreamLoadControl(bufferLimits)
 
     val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory)
         .setMediaSourceFactory(progressiveSourceFactory)
@@ -230,10 +206,7 @@ class LivePlayback(
         )
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .setStuckBufferingDetectionTimeoutMs(STUCK_BUFFERING_TIMEOUT_MS)
-        .setAudioAttributes(
-            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-            /* handleAudioFocus = */ handleAudioFocus,
-        )
+        .setAudioAttributes(MOVIE_SOUND, handleAudioFocus)
         .build()
         .apply {
             if (maxVideoHeight != null) {
@@ -245,6 +218,29 @@ class LivePlayback(
 
     fun setMuted(muted: Boolean) {
         player.volume = if (muted) 0f else 1f
+    }
+
+    private var takesAudioFocus = handleAudioFocus
+
+    /**
+     * What a live stream is for from now on, without opening it again: the whole screen, which has the
+     * sound to itself and keeps as much ahead as [limits] says, or a preview or the small window
+     * ([full] false), which goes on from live when it was paused or behind.
+     */
+    fun suit(full: Boolean, muted: Boolean, limits: BufferLimits) {
+        if (released) return
+        loadControl.limits = limits
+        setMuted(muted)
+        if (takesAudioFocus != full) {
+            takesAudioFocus = full
+            player.setAudioAttributes(MOVIE_SOUND, full)
+            if (full) {
+                // What went wrong in the preview isn't held against it here.
+                signal.reset()
+                diagnostics = diagnostics.copy(droppedFrames = 0, rebuffers = 0)
+            }
+        }
+        if (!full && started && (!player.playWhenReady || timeShift.isBehind(SystemClock.elapsedRealtime()))) goLive()
     }
 
     /** How far behind live the picture is after a pause or a skip (see [TimeShift]). Back at live whenever a stream opens. */
@@ -314,6 +310,11 @@ class LivePlayback(
     /** What the network last measured it could deliver, in bits per second; 0 until known. */
     private var bandwidthBps = 0L
 
+    /** Told once for each channel that starts to play: whether that took the address in the other format. */
+    var onFirstPlayed: ((inFallback: Boolean) -> Unit)? = null
+
+    /** The address [play] or [playVod] was given. [url] is the other format's once that one has taken over. */
+    private var asked: String? = null
     private var url: String? = null
     private var fallbackUrl: String? = null
     private var usedFallbackUrl = false
@@ -330,7 +331,10 @@ class LivePlayback(
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
                 Player.STATE_READY -> {
-                    hasPlayedCurrentStream = true
+                    if (!hasPlayedCurrentStream) {
+                        hasPlayedCurrentStream = true
+                        onFirstPlayed?.invoke(usedFallbackUrl)
+                    }
                     refreshMeasuredDelay()
                     Log.i(TAG, "READY buffered=${player.totalBufferedDuration}ms container=${diagnostics.container} delay=${measuredDelaySec}s")
                     state = State.Playing
@@ -355,6 +359,10 @@ class LivePlayback(
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             refreshMeasuredDelay()
+        }
+
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) loadControl.opening()
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -490,11 +498,16 @@ class LivePlayback(
         }
     }
 
+    private val captioning = context.getSystemService(CaptioningManager::class.java)
+
     init {
         player.addListener(listener)
         player.addAnalyticsListener(analytics)
-        // Until the person picks in the player, captions follow the Shield's own captions setting.
-        val captioning = context.getSystemService(CaptioningManager::class.java)
+        followPreferences()
+    }
+
+    /** Sound and captions as last picked in the player. Until then, captions follow the Shield's own captions setting. */
+    private fun followPreferences() {
         val captionsOn = if (disableTextTracks) {
             false
         } else {
@@ -537,6 +550,8 @@ class LivePlayback(
      */
     fun play(url: String, userAgent: String?, fallbackUrl: String? = null) {
         if (released) return
+        followPreferences()
+        asked = url
         this.url = url
         this.fallbackUrl = fallbackUrl?.takeIf { it != url }
         this.userAgent = userAgent
@@ -554,6 +569,7 @@ class LivePlayback(
      */
     fun playVod(url: String, userAgent: String?, startPositionMs: Long = 0L) {
         if (released) return
+        asked = url
         this.url = url
         this.fallbackUrl = null
         this.userAgent = userAgent
@@ -567,6 +583,7 @@ class LivePlayback(
         val uri = url.toUri()
         val isHls = inferIsHls(uri)
         signal.reset()
+        loadControl.opening(fillsUp = true)
         diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "VOD")
         val item = MediaItem.Builder()
             .setUri(uri)
@@ -589,7 +606,7 @@ class LivePlayback(
 
     /** Opens the channel or VOD stream again, such as after a problem. */
     fun retry() {
-        val current = url ?: return
+        val current = asked ?: return
         if (isVod) {
             val resumeAt = player.currentPosition.takeIf { it > 0L } ?: pendingVodSeekMs
             playVod(current, userAgent, resumeAt)
@@ -598,15 +615,26 @@ class LivePlayback(
         }
     }
 
+    /** Whether it's playing what [url] would, or about to: it was asked for it, or it's on it after the other format failed. */
+    fun carries(url: String): Boolean = !released && (url == asked || url == this.url) && state !is State.Failed
+
     /** Shows [message] in place of a channel that can't play at all. */
     fun fail(message: String) {
         if (released) return
+        clear()
+        state = State.Failed(message)
+    }
+
+    /** Lets go of the channel, with nothing to go on with when the app is back on screen. */
+    fun clear() {
+        if (released) return
+        asked = null
         url = null
         fallbackUrl = null
         hasPlayedCurrentStream = false
         player.stop()
         player.clearMediaItems()
-        state = State.Failed(message)
+        state = State.Loading
     }
 
     /** The app is on screen: play, opening the stream again if it was let go. */
@@ -619,6 +647,7 @@ class LivePlayback(
                 if (pendingVodSeekMs > 0L) player.seekTo(pendingVodSeekMs)
             } else {
                 player.seekToDefaultPosition()
+                timeShift = timeShift.live()
             }
             player.prepare()
         }
@@ -641,7 +670,11 @@ class LivePlayback(
         released = true
         player.removeAnalyticsListener(analytics)
         player.removeListener(listener)
-        player.release()
+        // Stopping lets go of the stream and the decoders on the player's own thread. Releasing waits
+        // for that, up to half a second with the screen frozen, so it's left until there's nothing to wait for.
+        player.clearVideoSurface()
+        player.stop()
+        Handler(Looper.getMainLooper()).postDelayed({ player.release() }, RELEASE_AFTER_MS)
     }
 
     /**
@@ -698,6 +731,7 @@ class LivePlayback(
         measuredDelaySec = null
         val uri = targetUrl.toUri()
         val isHls = forceHls || inferIsHls(uri)
+        loadControl.opening(fillsUp = isHls)
         diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "MPEG-TS")
         val item = MediaItem.Builder()
             .setUri(uri)
@@ -740,10 +774,12 @@ class LivePlayback(
     private companion object {
         const val TAG = "CouchsidePlayback"
         const val STUCK_BUFFERING_TIMEOUT_MS = 20_000
+        const val RELEASE_AFTER_MS = 500L
         const val RECONNECT_WINDOW_MS = 120_000L
         const val MAX_RECONNECTS = 5
 
-        val IO_ERRORS = 2000..2999
+        val MOVIE_SOUND: AudioAttributes =
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
 
         val TS_PAYLOAD_FLAGS =
             DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or

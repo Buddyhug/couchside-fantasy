@@ -1,6 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,8 +39,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
+import com.buddyhug.couchside.core.BufferLimits
+import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
@@ -101,27 +101,31 @@ class WatchingNow {
 }
 
 /**
- * One muted-or-not live stream kept while the viewer browses: the preview on Live TV and the Guide,
- * and the small picture-in-picture window on other screens. A preview only changes channel when
- * the viewer picks one with OK, not as the focus moves.
+ * The app's one live stream, wherever it shows: the preview on Live TV and the Guide, the small
+ * window on other screens, and the full-screen player. Going from one to another moves the picture
+ * and changes how it plays, but never opens the channel again, which takes seconds and which a
+ * provider that allows one stream can refuse. A preview only changes channel when the viewer picks
+ * one with OK, not as the focus moves.
+ *
+ * [BackgroundHost] says what it's for on the screen that's up. Movies, a multiview's tiles and
+ * replays have players of their own.
  */
 @OptIn(UnstableApi::class)
-class BackgroundPlayer(context: android.content.Context, http: OkHttpClient, model: AppModel) {
-    val playback = LivePlayback(
-        context,
-        http,
-        model.trackPreferences,
-        handleAudioFocus = false,
-        maxVideoHeight = 720,
-        disableTextTracks = true,
-    )
+class BackgroundPlayer(private val context: android.content.Context, private val http: OkHttpClient, private val model: AppModel) {
+    /**
+     * The player itself, or null until something is first played: making one loads the video
+     * decoders, which would hold up the app's start.
+     */
+    var playback: LivePlayback? by mutableStateOf(null)
+        private set
 
     /** The channel picked, playing or about to. */
     var tuned: Tuned? by mutableStateOf(null)
         private set
 
-    /** The channel that has actually started, for the preview to show the picture or a placeholder. */
+    /** The channel that was last opened, for the preview to show the picture or a placeholder. */
     var playingKey: String? by mutableStateOf(null)
+        private set
 
     /** A tab with controls where the window would sit, such as Settings, sets this to keep it away. */
     var pipHidden: Boolean by mutableStateOf(false)
@@ -140,18 +144,96 @@ class BackgroundPlayer(context: android.content.Context, http: OkHttpClient, mod
     /** How many screens show a preview now. While there is one, the picture-in-picture window stays away. */
     var previewHosts: Int by mutableIntStateOf(0)
 
-    val live: Boolean get() = tuned != null && playingKey == tuned?.key && playback.state == LivePlayback.State.Playing
+    val live: Boolean get() = tuned != null && playingKey == tuned?.key && playback?.state == LivePlayback.State.Playing
 
-    fun tune(target: Tuned) {
-        if (tuned?.key != target.key) tuned = target
+    /** What the stream is shown in. */
+    enum class Place { PREVIEW, WINDOW, FULL }
+
+    private var place = Place.PREVIEW
+    private var limits = BufferLimits.SMALL
+    private var appShown = false
+    private var paused = false
+
+    /** The player, made now if there isn't one, or again if the decoders to use have changed. */
+    fun player(): LivePlayback {
+        val software = model.trackPreferences.preferSoftwareDecoders
+        playback?.let { if (it.preferSoftwareDecoders == software) return it else it.release() }
+        playingKey = null
+        return LivePlayback(
+            context,
+            http,
+            model.trackPreferences,
+            handleAudioFocus = false,
+            preferSoftwareDecoders = software,
+            bufferLimits = limits,
+        ).also {
+            it.suit(full = place == Place.FULL, muted = place == Place.PREVIEW, limits)
+            it.onFirstPlayed = { inFallback -> tuned?.let { on -> model.formatPlayed(on.source, inFallback) } }
+            if (appShown && !paused) it.start()
+            playback = it
+        }
     }
 
+    /** Whether [target] is playing already, or about to, and as it would now: opening it would only start it over. */
+    fun isOn(target: Tuned): Boolean {
+        val player = playback?.takeIf { playingKey == target.key } ?: return false
+        val address = model.liveAddress(target.channel, target.source) ?: return false
+        return player.carries(address.url) && player.preferSoftwareDecoders == model.trackPreferences.preferSoftwareDecoders
+    }
+
+    /** Picks [target] for the preview. */
+    fun tune(target: Tuned) {
+        if (!isOn(target)) open(target)
+    }
+
+    /** Opens [target] in place of what was playing. */
+    fun open(target: Tuned) {
+        val player = player()
+        tuned = target
+        playingKey = target.key
+        val address = model.liveAddress(target.channel, target.source)
+        if (address == null) {
+            player.fail("Couldn't make a stream address for this channel.")
+        } else {
+            player.play(address.url, target.source.player?.userAgent, address.fallback)
+        }
+    }
+
+    /** Lets go of the stream. */
     fun stop() {
         if (tuned == null) return
         tuned = null
         playingKey = null
-        playback.player.stop()
-        playback.player.clearMediaItems()
+        playback?.clear()
+    }
+
+    /** Suits the stream to where it's shown: its sound, and how much of it is kept ahead ([profile] when full screen). */
+    fun showIn(place: Place, profile: BufferProfile) {
+        val limits = if (place == Place.FULL) BufferLimits.of(profile) else BufferLimits.SMALL
+        if (place == this.place && limits == this.limits) return
+        this.place = place
+        this.limits = limits
+        playback?.suit(full = place == Place.FULL, muted = place == Place.PREVIEW, limits)
+    }
+
+    /** The app came on screen, or left it: away from it, no stream is held. */
+    fun appShown(shown: Boolean) {
+        appShown = shown
+        if (!paused) playback?.run { if (shown) start() else stop() }
+    }
+
+    /** Lets go while a multiview's tiles play their own streams (a provider allows only so many), and goes on after. */
+    fun pause(pause: Boolean) {
+        if (pause == paused) return
+        paused = pause
+        if (appShown) playback?.run { if (pause) stop() else start() }
+    }
+
+    fun release() {
+        playback?.release()
+        playback = null
+        tuned = null
+        playingKey = null
     }
 }
 
@@ -199,11 +281,10 @@ private fun pipAllowed(screen: Screen): Boolean = when (screen) {
 fun isPlayerScreen(screen: Screen): Boolean = screen is Screen.Player || screen is Screen.VodPlayer
 
 /**
- * Drives the [background] stream for the whole app and draws the picture-in-picture window.
- * Full-screen players let go of it (some providers allow one stream), and leaving a live
- * player starts the same channel in the small window.
+ * Says what the [background] stream is for on this [screen], and draws the picture-in-picture
+ * window. Leaving a live player, its channel goes on in the small window or in the screen's own
+ * preview. A movie's player lets go of it: some providers allow one stream.
  */
-@OptIn(UnstableApi::class)
 @Composable
 fun BackgroundHost(
     model: AppModel,
@@ -211,11 +292,10 @@ fun BackgroundHost(
     watching: WatchingNow,
     screen: Screen,
 ) {
-    val playback = background.playback
-    androidx.compose.runtime.DisposableEffect(playback) { onDispose { playback.release() } }
-    LifecycleStartEffect(playback) {
-        playback.start()
-        onStopOrDispose { playback.stop() }
+    androidx.compose.runtime.DisposableEffect(background) { onDispose { background.release() } }
+    LifecycleStartEffect(background) {
+        background.appShown(true)
+        onStopOrDispose { background.appShown(false) }
     }
 
     val inPlayer = isPlayerScreen(screen)
@@ -227,36 +307,41 @@ fun BackgroundHost(
     // A screen with no preview where the window stays away (Settings, editors, catch-up lists):
     // nothing would show the stream, so it shouldn't hold the provider's connection or the bandwidth.
     val parked = !inPlayer && !previewShown && !allowed
-    // Let go before the full-screen player asks for its own stream.
-    SideEffect { if (inPlayer) background.stop() }
+    // A replay can keep the live game going in a corner. A movie can't: let go before its player asks for a stream.
+    val keepsLive = (screen as? Screen.VodPlayer)?.replayLive != null
+    SideEffect { if (screen is Screen.VodPlayer && !keepsLive) background.stop() }
+
+    // A screen says it has a preview once it's drawn. Until then the stream stays as it was, or
+    // leaving the player for Live TV would show it in the small window for a moment, or drop it.
+    var drawn by remember { mutableStateOf<Screen?>(null) }
+    LaunchedEffect(screen) {
+        withFrameNanos { }
+        drawn = screen
+    }
+    val settled = drawn === screen
 
     // Leaving a live player, or a screen that parked it: the same channel goes on in the small window.
     // Not while a screen's own preview is up: that one decides when its video starts.
-    LaunchedEffect(inPlayer, pipOn, previewShown, parked) {
-        if (!inPlayer && pipOn && !previewShown && !parked && !watching.lastIsVod && background.tuned == null) {
+    LaunchedEffect(settled, inPlayer, pipOn, previewShown, parked) {
+        if (settled && !inPlayer && pipOn && !previewShown && !parked && !watching.lastIsVod && background.tuned == null) {
             watching.liveTuned(model)?.let(background::tune)
         }
     }
     // Nothing to show it in: no preview on screen and the window turned off or kept away.
-    LaunchedEffect(inPlayer, previewShown, pipOn, parked) {
-        if (!inPlayer && !previewShown && (!pipOn || parked)) background.stop()
+    LaunchedEffect(settled, inPlayer, previewShown, pipOn, parked) {
+        if (settled && !inPlayer && !previewShown && (!pipOn || parked)) background.stop()
     }
 
-    val shown = pipOn && !inPlayer && !previewShown && allowed && background.tuned != null
+    val shown = settled && pipOn && !inPlayer && !previewShown && allowed && background.tuned != null
     SideEffect { background.pipShown = shown }
-    LaunchedEffect(shown, background.tuned?.key) { playback.setMuted(!shown) }
-
-    val target = background.tuned
-    LaunchedEffect(target?.key) {
-        background.playingKey = null
-        playback.player.stop()
-        playback.player.clearMediaItems()
-        val tuned = target ?: return@LaunchedEffect
-        val url = model.streamUrl(tuned.channel, tuned.source) ?: return@LaunchedEffect
-        playback.setMuted(!shown)
-        playback.play(url, userAgent = tuned.source.player?.userAgent)
-        background.playingKey = tuned.key
+    val place = when {
+        screen is Screen.Player -> BackgroundPlayer.Place.FULL
+        shown -> BackgroundPlayer.Place.WINDOW
+        settled || keepsLive -> BackgroundPlayer.Place.PREVIEW
+        else -> null
     }
+    val profile = model.bufferProfile
+    SideEffect { place?.let { background.showIn(it, profile) } }
 
     if (!inPlayer && !previewShown && allowed) {
         // The window sits bottom right, and moves up to the top right (under the bar) while focus is
@@ -344,18 +429,12 @@ private fun ReturnHint(text: String) {
 /** The background stream's picture, with nothing on top. */
 @OptIn(UnstableApi::class)
 @Composable
-fun PreviewSurface(background: BackgroundPlayer, modifier: Modifier = Modifier.fillMaxSize()) {
+fun PreviewSurface(background: BackgroundPlayer, modifier: Modifier = Modifier.fillMaxSize(), onTop: Boolean = false) {
+    val player = background.playback?.player ?: return
     AndroidView(
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                useController = false
-                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                setShutterBackgroundColor(android.graphics.Color.BLACK)
-                isFocusable = false
-                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                player = background.playback.player
-            }
-        },
+        factory = { videoView(it, player, captions = false, onTop = onTop) },
+        update = { if (it.player !== player) it.player = player },
+        onRelease = { it.player = null },
         modifier = modifier,
     )
 }
@@ -377,7 +456,7 @@ fun PreviewVideo(
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        PreviewSurface(background)
+        if (background.tuned != null) PreviewSurface(background)
         if (!background.live) {
             Column(
                 Modifier.fillMaxSize().background(Color(0xFF14171E)),

@@ -1,7 +1,6 @@
 package com.buddyhug.couchside.ui
 
 import android.view.KeyEvent
-import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -47,7 +46,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.fantasy.InstantReplay
 import com.buddyhug.couchside.core.xtream.TitleText
@@ -335,18 +333,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             .focusable(),
     ) {
         AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    keepScreenOn = true
-                    isFocusable = false
-                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    this.player = player
-                }
-            },
+            factory = { ctx -> videoView(ctx, player).apply { keepScreenOn = true } },
             update = { it.resizeMode = model.pictureSize.resizeMode },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
@@ -386,7 +373,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         }
 
         screen.replayLive?.let { live ->
-            ReplayLiveWindow(live, model, http, Modifier.align(Alignment.TopStart).padding(top = 24.dp, start = 48.dp))
+            ReplayLiveWindow(live, Modifier.align(Alignment.TopStart).padding(top = 24.dp, start = 48.dp))
         }
 
         AnimatedVisibility(backToLive != null, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {

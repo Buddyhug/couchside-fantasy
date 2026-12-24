@@ -45,6 +45,30 @@ class DoublePressDetector(private val windowMs: Long = RemoteGestures.DOUBLE_WIN
     fun reset() = lastPress.clear()
 }
 
+/**
+ * How long the player waits before it opens the channel it was just moved to. One press opens at
+ * once. While they keep coming, as with Up or Down held or pressed again and again, only the
+ * channel they stop on opens: a provider can turn a TV away that asks for ten streams in a row.
+ */
+class ChannelHops {
+    private var lastMs: Long? = null
+
+    /** The channel changed at [atMs]: how many ms to wait before opening it, if nothing changes until then. */
+    fun waitMs(atMs: Long): Long {
+        val before = lastMs
+        lastMs = atMs
+        return if (before != null && atMs - before in 0..RUN_MS) REST_MS else 0L
+    }
+
+    companion object {
+        /** Two changes this close together (ms) are a run through the channels. */
+        const val RUN_MS = 800L
+
+        /** How long a run has to rest (ms) before its last channel opens. */
+        const val REST_MS = 450L
+    }
+}
+
 /** The channel before this one, for double-press OK: each recall swaps the two. */
 class ChannelRecall<K : Any> {
     var current: K? = null

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.CheckedSource
+import com.buddyhug.couchside.core.FormatMemory
 import com.buddyhug.couchside.core.FrameRateMatching
 import com.buddyhug.couchside.core.PictureSize
 import com.buddyhug.couchside.core.PinLock
@@ -1016,6 +1017,36 @@ class AppModel(
 
     fun seriesEpisodeUrl(source: SourceConfig, episodeId: String, extension: String?): String? =
         source.xtream?.seriesEpisodeUrl(episodeId, extension)
+
+    /** Where a channel plays from: [url], or [fallback] (the other format) if that one won't play. They can carry a login: don't log them. */
+    class LiveAddress(val url: String, val fallback: String?)
+
+    /**
+     * Where to play a channel from, in the format picked in Settings or in the player, unless its
+     * source has only been playing in the other one. Null when no address can be made.
+     */
+    fun liveAddress(channel: LiveChannel, source: SourceConfig): LiveAddress? = when (val origin = channel.origin) {
+        is LiveChannel.Origin.Xtream -> {
+            val (first, other) = if (trackPreferences.preferHls != formats.isSwapped(source.id)) {
+                XtreamStreamFormat.HLS to XtreamStreamFormat.MPEG_TS
+            } else {
+                XtreamStreamFormat.MPEG_TS to XtreamStreamFormat.HLS
+            }
+            source.xtream?.liveStreamUrl(origin.stream.id, first)?.let { LiveAddress(it, source.xtream?.liveStreamUrl(origin.stream.id, other)) }
+        }
+        is LiveChannel.Origin.M3U -> LiveAddress(origin.channel.url, null)
+    }
+
+    private val formats = FormatMemory()
+
+    /** One of [source]'s channels started to play, [inFallback] when its address's first format failed. */
+    fun formatPlayed(source: SourceConfig, inFallback: Boolean) = formats.played(source.id, inFallback)
+
+    /** Someone picked which format live channels are asked for in first. */
+    fun preferHls(on: Boolean) {
+        trackPreferences.preferHls = on
+        formats.clear()
+    }
 
     /** Where to play a channel from. It can carry a login: don't log it. */
     fun streamUrl(channel: LiveChannel, source: SourceConfig): String? = when (val origin = channel.origin) {

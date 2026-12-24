@@ -691,6 +691,7 @@ private fun HubChannelRow(
         onFocused = onFocused,
         onLongClick = onLongClick,
         onDoubleClick = onDoubleClick,
+        eager = true,
     ) { focused ->
         Row(Modifier.fillMaxWidth().height(43.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             LogoTile(channel.iconUrl, focused, Modifier.width(70.dp).fillMaxHeight())
@@ -915,7 +916,7 @@ private fun PreviewPanel(
                     ChannelLogo(tuned.channel.iconUrl, Modifier.size(width = 120.dp, height = 70.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (background.playback.state is LivePlayback.State.Failed && background.playingKey == tuned.key) "Preview unavailable" else "Preview…",
+                        if (background.playback?.state is LivePlayback.State.Failed && background.playingKey == tuned.key) "Preview unavailable" else "Preview…",
                         color = Palette.mute,
                         fontSize = 12.sp,
                     )
