@@ -1,0 +1,64 @@
+package com.buddyhug.couchside.core.karaoke
+
+import com.buddyhug.couchside.core.fantasy.BridgeProtocol
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import java.nio.ByteBuffer
+import kotlin.math.roundToInt
+
+/** Where the bridge is with splitting a song's singer from its music (docs/bridge-api.md, Vocals). */
+@Serializable
+data class KaraokeVocals(
+    /** `off` (Demucs isn't set up on the PC), `none`, `waiting`, `working`, `ready` or `failed`. */
+    val state: String = "off",
+    val problem: String? = null,
+) {
+    val ready: Boolean get() = state == "ready"
+
+    /** A line for the screen, or null when there's nothing worth saying. */
+    val line: String?
+        get() = when (state) {
+            "waiting" -> "In line to split the singer from the music"
+            "working" -> "Splitting the singer from the music on your PC, a few minutes"
+            "ready" -> "Vocal slider ready"
+            "failed" -> "Couldn't split the singer from the music" + problem?.let { ": $it" }.orEmpty()
+            else -> null
+        }
+
+    companion object {
+        fun decode(body: String): KaraokeVocals? = try {
+            BridgeProtocol.json.decodeFromString(serializer(), body)
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+}
+
+/** Mixes a split song down to stereo with the singer as loud as asked: a guide to sing along to, or gone. */
+object VocalMix {
+    const val CHANNELS_IN = 4
+    const val STEP = 10
+    const val DEFAULT = 30
+
+    /** The next level, in percent, [steps] presses up or down. */
+    fun level(from: Int, steps: Int): Int = (from + steps * STEP).coerceIn(0, 100)
+
+    /**
+     * Reads 16-bit samples from [input] (music left and right, then vocals left and right) and writes
+     * stereo to [output], with the vocals at [percent]. Whole moments only; both buffers move along.
+     */
+    fun mix(input: ByteBuffer, output: ByteBuffer, percent: Int) {
+        val gain = percent / 100f
+        repeat(input.remaining() / (CHANNELS_IN * 2)) {
+            val left = input.short
+            val right = input.short
+            output.putShort(add(left, input.short, gain))
+            output.putShort(add(right, input.short, gain))
+        }
+    }
+
+    private fun add(music: Short, vocal: Short, gain: Float): Short =
+        (music + vocal * gain).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+}

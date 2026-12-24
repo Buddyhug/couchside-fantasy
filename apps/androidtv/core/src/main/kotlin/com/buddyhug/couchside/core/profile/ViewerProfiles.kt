@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.core.profile
 
+import com.buddyhug.couchside.core.karaoke.KaraokeWords
+import com.buddyhug.couchside.core.karaoke.VocalMix
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -18,6 +20,8 @@ data class ViewerProfile(
     val spanishOnly: Boolean = false,
     /** Where Sing mode shows the words: [KaraokeWords] by name. */
     val karaokeWords: String = "BOTH",
+    /** How loud the original singer is on a split karaoke song, in percent. */
+    val karaokeVocals: Int = VocalMix.DEFAULT,
     /** The source this person picked as the Spanish service. Null lets the app find it ([SpanishService]). */
     val spanishSourceId: String? = null,
     /** The sources this person turned off, by id. Off by choice only, so a source added later shows for everyone. */
@@ -199,10 +203,13 @@ data class ViewerProfiles(
     /** Turns "Spanish only" for Movies and Shows on or off for [id]. */
     fun settingSpanish(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(spanishOnly = on) }
 
-    fun settingKaraokeWords(id: String, words: com.buddyhug.couchside.core.karaoke.KaraokeWords): ViewerProfiles =
+    fun settingKaraokeWords(id: String, words: KaraokeWords): ViewerProfiles =
         changing(id) { it.copy(karaokeWords = words.name) }
     /** Picks the source [id]'s Spanish pages and tabs read, or null for the app to find it. */
     fun settingSpanishSource(id: String, sourceId: String?): ViewerProfiles = changing(id) { it.copy(spanishSourceId = sourceId) }
+
+    fun settingKaraokeVocals(id: String, percent: Int): ViewerProfiles =
+        changing(id) { it.copy(karaokeVocals = percent.coerceIn(0, 100)) }
 
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {

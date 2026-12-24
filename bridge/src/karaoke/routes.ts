@@ -5,8 +5,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { summary, type LibrarySong, type SongLibrary } from './library.js';
 import { parseLrc, type LrclibLyrics, type Lyrics } from './lyrics.js';
+import { notesFromVoice } from './melody.js';
 import { lyricsFromNotes, parseUltraStar, type SongNotes } from './notes.js';
 import { guestPage } from './page.js';
+import type { StemMaker } from './stems.js';
 import { KaraokeRooms, RoomError, songSchema, type KaraokeRoom, type QueueEntry, type RoomView } from './room.js';
 
 /**
@@ -33,6 +35,8 @@ export function registerKaraokeRoutes(
     library?: SongLibrary;
     /** Timed lyrics by song name. None: only .lrc files next to your songs. */
     lyrics?: LrclibLyrics;
+    /** Splits the singer from the music. None: songs only play as they are. */
+    stems?: StemMaker;
   },
 ): KaraokeRooms {
   const now = opts.now ?? Date.now;
@@ -144,10 +148,7 @@ export function registerKaraokeRoutes(
     return reply.send(await songsAnswer(''));
   });
 
-  app.get('/karaoke/songs/:id/media', async (req, reply) => {
-    const song = await tvSong(req, reply);
-    if (!song) return reply;
-    const file = opts.library?.file(song.path);
+  const sendFile = async (req: FastifyRequest, reply: FastifyReply, file: string | null | undefined) => {
     if (!file) return reply.code(404).send({ error: 'not_found', message: 'Not in the songs folder.' });
     let size: number;
     try {
@@ -166,7 +167,39 @@ export function registerKaraokeRoutes(
       return reply.code(206).header('Content-Range', `bytes ${start}-${end}/${size}`).header('Content-Length', end - start + 1).send(createReadStream(file, { start, end }));
     }
     return reply.header('Content-Length', size).send(createReadStream(file));
+  };
+
+  app.get('/karaoke/songs/:id/media', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    return song ? sendFile(req, reply, opts.library?.file(song.path)) : reply;
   });
+
+  // ---- The singer's voice, apart from the music ----
+
+  app.get('/karaoke/songs/:id/vocals', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    if (!song) return reply;
+    return reply.send(opts.stems ? await opts.stems.status(song) : { state: 'off' });
+  });
+
+  /** Music and vocals in one WAV: channels 1 and 2 are the music, 3 and 4 the singer. */
+  app.get('/karaoke/songs/:id/split', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    return song ? sendFile(req, reply, await opts.stems?.file(song)) : reply;
+  });
+
+  app.post('/karaoke/songs/split', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    if (!opts.stems?.on) return reply.code(409).send({ error: 'demucs_off', message: "Demucs isn't set up on the PC yet (KARAOKE_DEMUCS_PYTHON in the bridge's .env)." });
+    for (const song of (await opts.library?.list()) ?? []) await opts.stems.want(song, false);
+    return reply.send({ waiting: opts.stems.waiting });
+  });
+
+  /** Splits a song as soon as somebody queues it, so it's ready by their turn. */
+  const splitSoon = async (song: { source: string; ref?: string | undefined }): Promise<void> => {
+    const found = song.source === 'library' && song.ref ? await opts.library?.find(song.ref) : null;
+    if (found) await opts.stems?.want(found);
+  };
 
   /** Lyrics for a song: its .lrc file, else LRCLIB by name. Null when neither has any. */
   /** The notes of a song with an UltraStar file beside it. Null when it has none or it can't be read. */
@@ -222,9 +255,19 @@ export function registerKaraokeRoutes(
   app.get('/karaoke/songs/:id/notes', async (req, reply) => {
     const song = await tvSong(req, reply);
     if (!song) return reply;
-    const notes = await notesFor(song);
+    const notes = (await notesFor(song)) ?? (await notesHeard(song));
     return reply.send(notes ? { found: true, ...notes } : { found: false });
   });
+
+  /** Notes for a song with none written: what was heard in its split-off vocals, under its timed words. */
+  const notesHeard = async (song: LibrarySong): Promise<SongNotes | null> => {
+    const heard = await opts.stems?.heard(song).catch(() => null);
+    const last = heard?.[heard.length - 1];
+    if (!heard || !last) return null;
+    const words = await lyricsFor(song.title, song.artist, await opts.stems?.durationMs(song), song.lrcPath).catch(() => null);
+    const notes = notesFromVoice(heard, words);
+    return notes && { ...notes, heard: true };
+  };
 
   app.get('/karaoke/lyrics', async (req, reply) => {
     if (!tv(req, reply)) return reply;
@@ -255,6 +298,7 @@ export function registerKaraokeRoutes(
     if (!song) return reply.code(404).send({ error: 'not_found', message: "That song isn't in your songs folder any more." });
     try {
       room.addAs(singerName, song);
+      await splitSoon(song);
     } catch (err) {
       return failed(reply, err);
     }
@@ -346,6 +390,7 @@ export function registerKaraokeRoutes(
     if (!song) return reply.code(404).send({ error: 'not_found', message: "That song isn't on the list any more." });
     try {
       room.add(me.id, song);
+      await splitSoon(song);
     } catch (err) {
       return failed(reply, err);
     }
