@@ -6,6 +6,7 @@ import com.buddyhug.couchside.core.FrameRateMatching
 import com.buddyhug.couchside.core.PictureSize
 import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.guide.ProgramReminder
+import com.buddyhug.couchside.core.xtream.RefreshEvery
 import kotlinx.serialization.json.Json
 
 /**
@@ -101,7 +102,15 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_UPDATE_STATUS, value).apply()
         }
 
+    /** How often the sources' lists are asked for again while the app is closed. */
+    var refreshEvery: RefreshEvery
+        get() = RefreshEvery.fromKey(prefs.getString(KEY_REFRESH, null))
+        set(value) {
+            prefs.edit().putString(KEY_REFRESH, value.key).apply()
+        }
+
     private companion object {
+        const val KEY_REFRESH = "refresh_while_closed"
         const val KEY_UPDATE_STATUS = "update_status"
         const val KEY_REPLAY_PIP = "replay_pip"
         const val KEY_HIDE_ADULT = "hide_adult_channels"

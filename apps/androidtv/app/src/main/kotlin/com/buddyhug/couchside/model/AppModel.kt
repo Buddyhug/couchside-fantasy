@@ -54,6 +54,7 @@ import com.buddyhug.couchside.core.sports.SportsListing
 import com.buddyhug.couchside.core.sports.SportsSource
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
 import com.buddyhug.couchside.core.xtream.XtreamAccount
+import com.buddyhug.couchside.core.xtream.RefreshEvery
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
@@ -825,6 +826,25 @@ class AppModel(
         label = "channels",
         onReplaced = ::wholeListReplaced,
     )
+
+    /** Takes up what was asked for while Couchside was closed, when it's still in memory from before. */
+    fun takeNewerLists() {
+        scope.launch {
+            xtreamFolders.takeNewer()
+            xtreamLists.takeNewer()
+            xtreamFolderLists.takeNewer()
+            vod.takeNewer()
+        }
+    }
+
+    /** How often the lists are asked for again while Couchside is closed (Settings → Sources & TV). */
+    var refreshEvery: RefreshEvery by mutableStateOf(viewingPrefs?.refreshEvery ?: RefreshEvery.OFF)
+        private set
+
+    fun changeRefreshEvery(every: RefreshEvery) {
+        refreshEvery = every
+        viewingPrefs?.refreshEvery = every
+    }
 
     private fun wholeListReplaced() {
         channelChanges += 1
