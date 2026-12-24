@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,6 +60,10 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
         }
     }
     val fantasyState by fantasy.store.state.collectAsState()
+
+    // Back from a page goes up to its pill in the top bar first; Back from the bar is the app's (exit question).
+    val onBar = focus.key.let { it != null && (it in HomeTab.KEYS || it == NOW_PLAYING_KEY) }
+    BackHandler(enabled = !onBar) { focus.moveTo(tab.key) }
 
     fun openTopGuide(fromBar: Boolean = false) {
         val src = model.sources.firstOrNull { it.kind != SourceKind.APP } ?: model.sources.firstOrNull()
