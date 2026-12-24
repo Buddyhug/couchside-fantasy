@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 
@@ -25,6 +26,9 @@ internal data class PageRow(
     val posters: List<PosterItem>,
     val channels: List<LiveChannel> = emptyList(),
 )
+
+/** A page's banner for a team's games: its title, and what the bridge says (null while loading or when it can't be reached). */
+internal data class PageBanner(val key: String, val title: String, val games: com.buddyhug.couchside.core.sports.TeamGames?)
 
 /** A page's live folder: its first channels, and how many it has. */
 internal data class PageFolder(val folder: SourceFolder, val channels: List<LiveChannel>, val size: Int)
@@ -40,6 +44,9 @@ internal data class PageShelf(val kind: VodKind, val category: XtreamCategory, v
  */
 @Stable
 internal class PageContent {
+    /** The banners for the teams the page follows. */
+    var banners: List<PageBanner>? by mutableStateOf(null)
+
     /** The titles that turn in the hero. */
     var hero: List<PosterItem>? by mutableStateOf(null)
 
@@ -104,6 +111,7 @@ internal class PageLibrary(private val model: AppModel) {
         coroutineScope {
             val folders = async { loadFolders(source, page, content) }
             val shelves = async { loadShelves(source, page, content) }
+            if (page.topics.isNotEmpty()) launch { loadBanners(page, content) }
             val foldersCame = folders.await()
             content.failed = !shelves.await() && !foldersCame
         }
@@ -184,6 +192,16 @@ internal class PageLibrary(private val model: AppModel) {
         content.shelves = shown.zip(loaded) { (kind, category), posters -> PageShelf(kind, category, posters.take(ROW), posters.size) }
             .filter { it.posters.isNotEmpty() }
         all.any { it != null }
+    }
+
+    /** The national team's games, and its player's club's. Read again on every visit: a game can go live. */
+    private suspend fun loadBanners(page: CustomPage, content: PageContent) = coroutineScope {
+        val national = async { model.teamGames("Colombia", "national") }
+        val club = async { model.teamGames(page.club, "club") }
+        content.banners = listOf(
+            PageBanner("banner:national", "Selección Colombia", national.await()),
+            PageBanner("banner:club", "Richard Ríos · ${page.club}", club.await()),
+        )
     }
 
     private suspend fun loadTopics(source: SourceConfig, page: CustomPage, content: PageContent) {

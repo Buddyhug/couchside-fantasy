@@ -74,9 +74,7 @@ class ProfilePagesTest {
         assertFalse(topics.getValue("Cooking shows").matchesTitle("Chefs Table of Death"))
         assertTrue(topics.getValue("Singing and talent shows").matchesTitle("La Voz Kids"))
         assertTrue(topics.getValue("Competition and celebrity shows").matchesTitle("Desafío The Box"))
-        val team = topics.getValue("Seleccion Colombia and football")
-        assertTrue(team.matchesChannel("CO| WIN SPORTS+ HD"))
-        assertTrue(team.matchesTitle("Richard Ríos: el camino"))
+        assertFalse(topics.containsKey("Seleccion Colombia and football"))
         assertTrue(book.addingPage(wife, "Mine", listOf("anime")).find(wife)!!.pages.single().topics.isEmpty())
     }
 
@@ -88,6 +86,14 @@ class ProfilePagesTest {
         assertTrue(HomePages.isSpanish("ES| Peliculas Estrenos"))
         assertTrue(HomePages.isSpanish("USA| Latino Cinema"))
         assertFalse(HomePages.isSpanish("USA| Action Movies"))
+    }
+
+    @Test
+    fun `the club of the player a page follows can change, and is never blank`() {
+        val b = book.addingColombia(wife)
+        assertEquals("Benfica", b.find(wife)!!.pages.single().club)
+        assertEquals("Palmeiras", b.settingClub(wife, 1, " Palmeiras ").find(wife)!!.pages.single().club)
+        assertEquals("Benfica", b.settingClub(wife, 1, " ").find(wife)!!.pages.single().club)
     }
 
     @Test

@@ -61,6 +61,7 @@ import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.profile.CustomPage
+import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
@@ -417,6 +418,11 @@ class AppModel(
         return withContext(Dispatchers.Default) { titles.pick(library, limit) { it.title } }
     }
 
+    /** Where a team's games come from (the bridge); set by the app once it has one. */
+    var teamGamesSource: (suspend (team: String, kind: String) -> TeamGames?)? = null
+
+    suspend fun teamGames(team: String, kind: String): TeamGames? = teamGamesSource?.invoke(team, kind)
+
     /** Which Xtream source has the most Spanish-language titles, once there are two or more to choose from. */
     var spanishHomeId: String? by mutableStateOf(null)
         private set
@@ -462,6 +468,10 @@ class AppModel(
 
     fun renamePage(slot: Int, title: String) {
         keepProfiles(profiles.renamingPage(profiles.activeId, slot, title))
+    }
+
+    fun setPageClub(slot: Int, club: String) {
+        keepProfiles(profiles.settingClub(profiles.activeId, slot, club))
     }
 
     fun removePage(slot: Int) {

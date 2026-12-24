@@ -16,6 +16,7 @@ import { openRecording, RecordingFormatError } from './replay/recording.js';
 import { RecordedLeagues } from './replay/yahoo-answers.js';
 import { SportsBoard } from './sports/board.js';
 import { SportsDays } from './sports/days.js';
+import { TeamGamesBook } from './sports/teamgames.js';
 import { EspnSportsFeed } from './sports/espn.js';
 import type { SportsLeagueId } from './sports/leagues.js';
 import { StandingsBook } from './sports/standings.js';
@@ -139,7 +140,7 @@ const bridge = await buildBridge({
   overrides: replay ? new MemoryOverrides() : undefined,
   sports,
   ...(config.tmdbToken ? { tmdb: new TmdbExtras({ token: config.tmdbToken }) } : {}),
-  ...(replay ? {} : { standings: new StandingsBook(), drives: new DriveBook(), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
+  ...(replay ? {} : { standings: new StandingsBook(), drives: new DriveBook(), teamGames: new TeamGamesBook(matcher ? { matcher: (games) => matcher('epl', games) } : {}), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
 });
 const { app } = bridge;
 live = bridge.live;
