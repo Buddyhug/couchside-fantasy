@@ -62,13 +62,15 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             focus.moveTo(tab.key)
         }
     }
-    // A tab picked from the guide's top bar.
-    remember {
+    // A tab picked from the guide's top bar, or by the starter-out card.
+    fun openAskedTab() {
         navigator.takeTab()?.let {
             tab = it
             focus.moveTo(it.key)
         }
     }
+    remember { openAskedTab() }
+    LaunchedEffect(navigator.tabToOpen) { openAskedTab() }
     val fantasyState by fantasy.store.state.collectAsState()
 
     // Back from a page goes up to its pill in the top bar first; Back from the bar is the app's (exit question).

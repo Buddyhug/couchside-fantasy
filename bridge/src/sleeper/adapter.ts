@@ -3,6 +3,7 @@ import { scoringLabel, type LeagueSettings } from '../yahoo/leagues.js';
 import type { ScoreboardMatchup, ScoreboardTeam, YahooMatchup, YahooPlayer } from '../yahoo/matchup.js';
 import type { LeagueInfo } from '../yahoo/reader.js';
 import { SleeperApi, type SleeperLeague, type SleeperMatchupEntry, type SleeperPlayerInfo, type SleeperRoster } from './api.js';
+import { injuryCode } from './injury.js';
 
 export type PlayerDirectory = (playerId: string) => SleeperPlayerInfo | undefined;
 
@@ -221,7 +222,7 @@ export function normalizeSleeperRoster(
     const name = info?.full_name || [info?.first_name, info?.last_name].filter(Boolean).join(' ') || id;
     const pos = info?.position || (slot === 'DEF' ? 'DEF' : '');
     const nflTeam = normalizeTeam(info?.team ?? (pos === 'DEF' ? id : ''));
-    const status = normalizeInjury(info?.injury_status);
+    const status = injuryCode(info?.injury_status);
     return {
       id: `sleeper.p.${id}`,
       name,
@@ -262,24 +263,6 @@ function normalizeTeam(team: string): string {
   if (up === 'WAS') return 'WSH';
   if (up === 'JAC') return 'JAX';
   return up;
-}
-
-function normalizeInjury(status: string | null | undefined): string | undefined {
-  if (!status) return undefined;
-  switch (status.toUpperCase()) {
-    case 'OUT':
-      return 'O';
-    case 'DOUBTFUL':
-      return 'D';
-    case 'QUESTIONABLE':
-      return 'Q';
-    case 'IR':
-      return 'IR';
-    case 'PUP':
-      return 'PUP';
-    default:
-      return status;
-  }
 }
 
 function stripPrefix(leagueId: string): string {

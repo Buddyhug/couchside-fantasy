@@ -237,6 +237,9 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
         row("rz-popup", "Red-Zone Pop-up", "A Watch card on any screen when your starter is inside the 20", onOff(settings.redZonePopup)) {
             fantasy.setRedZonePopup(!settings.redZonePopup)
         }
+        row("starter-out", "Starter Out Alerts", "When a starter is listed out or doubtful before kickoff, on any team you follow", onOff(settings.starterOutAlerts)) {
+            fantasy.setStarterOutAlerts(!settings.starterOutAlerts)
+        }
         row("score-replay", "Replay Card", "A Replay button on any screen when your player scores (needs catch-up)", onOff(settings.scoreReplayCard)) {
             fantasy.setScoreReplayCard(!settings.scoreReplayCard)
         }

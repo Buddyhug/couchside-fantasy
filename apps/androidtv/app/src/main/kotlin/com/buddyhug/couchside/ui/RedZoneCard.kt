@@ -36,10 +36,13 @@ import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.fantasy.FantasyState
 import com.buddyhug.couchside.core.fantasy.OverlayAlert
 import com.buddyhug.couchside.core.fantasy.RedZonePopup
+import com.buddyhug.couchside.core.fantasy.StarterOutNotice
+import com.buddyhug.couchside.core.fantasy.StarterOutWatch
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,6 +59,8 @@ internal fun RedZoneWatch(
     active: Boolean,
     /** True while the score card is up: one card at a time, and the newer score wins. */
     giveWay: Boolean = false,
+    /** Hears whether the card is up, so the starter-out card can wait. */
+    onShowing: (Boolean) -> Unit = {},
     onWatch: (SourceConfig, LiveChannel) -> Unit,
 ) {
     val state by fantasy.store.state.collectAsState()
@@ -76,6 +81,8 @@ internal fun RedZoneWatch(
     LaunchedEffect(enabled, giveWay) {
         if (!enabled || giveWay) card = null
     }
+    val up = card != null
+    LaunchedEffect(up) { onShowing(up) }
     val shown = card ?: return
     var notice by remember(shown.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -175,6 +182,42 @@ internal fun RedZoneCard(
             }
         }
     }
+}
+
+/**
+ * Brings up a card when a starter on any followed team is listed out or doubtful before kickoff,
+ * over any screen outside the player (which shows a toast). It waits its turn while a score or
+ * red-zone card is up ([active]), and one it had to make way for comes back after.
+ */
+@Composable
+internal fun StarterOutCard(fantasy: FantasyModel, active: Boolean, onSeeLineup: () -> Unit) {
+    val state by fantasy.store.state.collectAsState()
+    var card by remember { mutableStateOf<StarterOutNotice?>(null) }
+    val enabled = active && fantasy.settings.starterOutAlerts
+    LaunchedEffect(state, enabled, card == null) {
+        if (!enabled) card = null
+        else if (card == null) card = fantasy.starterOut.next(state, Instant.now(), ZoneId.systemDefault())
+    }
+    val shown = card ?: return
+    fun close() {
+        fantasy.starterOut.shown(shown)
+        card = null
+    }
+    LaunchedEffect(shown) {
+        delay(StarterOutWatch.CARD_MS)
+        close()
+    }
+    RedZoneCard(
+        alert = shown.alert,
+        notice = null,
+        header = "YOUR LINEUP",
+        watchLabel = "See lineup",
+        onWatch = {
+            close()
+            onSeeLineup()
+        },
+        onDismiss = { close() },
+    )
 }
 
 /**
