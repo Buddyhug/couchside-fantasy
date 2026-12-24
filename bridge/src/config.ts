@@ -96,6 +96,7 @@ export const envSchema = z.object({
   KARAOKE_SONGS_DIR: z.string().optional(),
   // Karaoke: the python.exe that has Demucs installed, to split the singer from the music. Blank: no split.
   KARAOKE_DEMUCS_PYTHON: z.string().optional(),
+  KARAOKE_WHISPER_MODEL: z.string().optional(),
   // Karaoke: a YouTube Data API v3 key, to search karaoke videos. Blank: no YouTube search.
   YOUTUBE_API_KEY: z.string().optional(),
   // Karaoke: your Spotify app's Client ID, to pick songs from your playlists. Blank: no Spotify.
@@ -166,6 +167,8 @@ export type Config = {
   karaokeSongsDir: string | undefined;
   /** KARAOKE_DEMUCS_PYTHON: the Python that runs Demucs. */
   karaokeDemucsPython: string | undefined;
+  /** KARAOKE_WHISPER_MODEL: which Whisper writes the words of songs without lyrics. */
+  karaokeWhisperModel: string | undefined;
   /** YOUTUBE_API_KEY: for karaoke video searches. Secret. */
   youtubeApiKey: string | undefined;
   /** SPOTIFY_CLIENT_ID: for song names from the owner's playlists. */
@@ -250,6 +253,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     mdblistKey: e.MDBLIST_API_KEY,
     karaokeGuestUrl: e.KARAOKE_GUEST_URL,
     karaokeDemucsPython: e.KARAOKE_DEMUCS_PYTHON || undefined,
+    karaokeWhisperModel: e.KARAOKE_WHISPER_MODEL || undefined,
     youtubeApiKey: e.YOUTUBE_API_KEY || undefined,
     spotifyClientId: e.SPOTIFY_CLIENT_ID || undefined,
     karaokeSongsDir: e.KARAOKE_SONGS_DIR || (process.platform === 'win32' && process.env.USERPROFILE ? `${process.env.USERPROFILE}\\Music\\Karaoke` : undefined),

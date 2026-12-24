@@ -61,6 +61,8 @@ const newId = (): string => randomBytes(9).toString('base64url');
 
 export class KaraokeRoom {
   readonly code: string;
+  /** Opens the page that fixes lyrics on the PC. Only the TV shows it, so guests with the code can't. */
+  readonly wordsKey = randomBytes(18).toString('base64url');
   private readonly singers = new Map<string, Singer & { token: string; sung: number }>();
   private waiting: QueueEntry[] = [];
   private current: QueueEntry | null = null;
@@ -211,6 +213,12 @@ export class KaraokeRooms {
   byCode(code: string): KaraokeRoom | null {
     this.sweep();
     for (const room of this.byDevice.values()) if (room.code === code) return room;
+    return null;
+  }
+
+  byWordsKey(key: string): KaraokeRoom | null {
+    this.sweep();
+    for (const room of this.byDevice.values()) if (room.wordsKey === key) return room;
     return null;
   }
 

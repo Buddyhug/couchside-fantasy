@@ -12,15 +12,24 @@ data class KaraokeVocals(
     /** `off` (Demucs isn't set up on the PC), `none`, `waiting`, `working`, `ready` or `failed`. */
     val state: String = "off",
     val problem: String? = null,
+    /** Words for a song nobody has lyrics for: `waiting`, `working`, `failed` or `silent`. Null: nothing to say. */
+    val words: String? = null,
 ) {
     val ready: Boolean get() = state == "ready"
+
+    /** The PC is still at work on this song. */
+    val busy: Boolean get() = state == "waiting" || state == "working" || words == "waiting" || words == "working"
 
     /** A line for the screen, or null when there's nothing worth saying. */
     val line: String?
         get() = when (state) {
             "waiting" -> "In line to split the singer from the music"
             "working" -> "Splitting the singer from the music on your PC, a few minutes"
-            "ready" -> "Vocal slider ready"
+            "ready" -> when (words) {
+                "waiting", "working" -> "Vocal slider ready · your PC is writing the words"
+                "failed" -> "Vocal slider ready · the words couldn't be written"
+                else -> "Vocal slider ready"
+            }
             "failed" -> "Couldn't split the singer from the music" + problem?.let { ": $it" }.orEmpty()
             else -> null
         }

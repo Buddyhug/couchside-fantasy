@@ -3,7 +3,13 @@ import { z } from 'zod';
 /** One sung line: when it starts, and (with word timing) when each word starts. Times are ms from the song's start. */
 export type LyricWord = { startMs: number; text: string };
 export type LyricLine = { startMs: number; endMs: number; text: string; words?: LyricWord[] };
-export type Lyrics = { source: 'file' | 'lrclib'; synced: boolean; lines: LyricLine[] };
+export type Lyrics = { source: 'file' | 'auto' | 'lrclib'; synced: boolean; lines: LyricLine[] };
+
+/** Marks an .lrc Couchside made by listening (words.ts), until somebody saves it by hand. */
+export const AUTOMATIC = '[re:Couchside automatic]';
+
+/** Marks an .lrc kept from LRCLIB's answer, so the song has its words with no connection. */
+export const FROM_LRCLIB = '[re:Couchside from LRCLIB]';
 
 const TIME = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 const WORD_TIME = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
@@ -34,6 +40,8 @@ function words(raw: string, lineStart: number): { text: string; words?: LyricWor
  * Text with no times at all comes back unsynced, one line per row, so it can still be shown.
  */
 export function parseLrc(text: string, source: Lyrics['source'] = 'file'): Lyrics | null {
+  if (source === 'file' && text.includes(AUTOMATIC)) source = 'auto';
+  if (source === 'file' && text.includes(FROM_LRCLIB)) source = 'lrclib';
   let offset = 0;
   const lines: Omit<LyricLine, 'endMs'>[] = [];
   const plain: string[] = [];
@@ -72,6 +80,47 @@ export function parseLrc(text: string, source: Lyrics['source'] = 'file'): Lyric
   });
   // Empty timed lines mark where singing pauses: they end the line before them and aren't shown.
   return { source, synced: true, lines: out.filter((l) => l.text.length > 0) };
+}
+
+const stamp = (at: number): string => {
+  const hundredths = Math.max(0, Math.round(at / 10));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(hundredths / 6000))}:${two(Math.floor(hundredths / 100) % 60)}.${two(hundredths % 100)}`;
+};
+
+/** [lines] as an .lrc file under [header]. A pause after a line is a time with no words, which ends it. */
+export function toLrc(lines: LyricLine[], header?: string): string {
+  const clean = (t: string) => t.replace(TIME, ' ').replace(WORD_TIME, ' ').replace(/\s+/g, ' ').trim();
+  const rows = header ? [header] : [];
+  lines.forEach((line, i) => {
+    const text = line.words?.length ? line.words.map((w) => `<${stamp(w.startMs)}>${clean(w.text)}`).join(' ') : clean(line.text);
+    rows.push(`[${stamp(line.startMs)}]${text}`);
+    const next = lines[i + 1];
+    if (!next || next.startMs - line.endMs > 300) rows.push(`[${stamp(line.endMs)}]`);
+  });
+  return rows.join('\n') + '\n';
+}
+
+/** A line as the phone page sends it back: [from] is the line it was, when it isn't new. */
+export type LineEdit = { from?: number | undefined; startMs: number; text: string };
+
+/**
+ * [lines] with somebody's fixes. A moved line takes its word times along, a changed word keeps its time when
+ * the line has as many words as before, and otherwise the line fills in evenly.
+ */
+export function mend(lines: LyricLine[], edits: LineEdit[]): LyricLine[] {
+  const out = edits
+    .map((e) => ({ startMs: Math.max(0, Math.round(e.startMs)), text: e.text.replace(/\s+/g, ' ').trim(), was: e.from === undefined ? undefined : lines[e.from] }))
+    .filter((e) => e.text)
+    .sort((a, b) => a.startMs - b.startMs);
+  return out.map(({ startMs, text, was }, i) => {
+    const moved = was ? startMs - was.startMs : 0;
+    const next = out[i + 1]?.startMs ?? Infinity;
+    const line: LyricLine = { startMs, endMs: Math.min(next, Math.max(startMs + 300, was ? was.endMs + moved : startMs + 5000)), text };
+    const parts = text === was?.text ? was.words?.map((w) => w.text) : text.split(' ');
+    if (was?.words && parts?.length === was.words.length) line.words = was.words.map((w, k) => ({ startMs: Math.max(0, w.startMs + moved), text: parts[k]! }));
+    return line;
+  });
 }
 
 const lrclibAnswer = z.array(

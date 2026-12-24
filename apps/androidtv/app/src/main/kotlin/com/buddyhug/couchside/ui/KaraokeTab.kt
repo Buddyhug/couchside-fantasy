@@ -120,7 +120,7 @@ internal fun KaraokeTab(
             } catch (_: BridgeHttpException) {
                 null
             }
-            if (vocals?.state != "waiting" && vocals?.state != "working") break
+            if (vocals?.busy != true) break
             delay(KARAOKE_POLL_MS)
         }
     }
