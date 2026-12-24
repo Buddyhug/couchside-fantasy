@@ -52,6 +52,17 @@ export function demucs(python: string): Splitter {
     });
 }
 
+/** Lets one heavy job run at a time, in the order they ask. */
+export class Turns {
+  private last: Promise<unknown> = Promise.resolve();
+
+  run<T>(job: () => Promise<T>): Promise<T> {
+    const mine = this.last.then(job);
+    this.last = mine.catch(() => {});
+    return mine;
+  }
+}
+
 /**
  * Splits songs into music and vocals, one at a time, and keeps the result in `.couchside-stems` inside
  * the songs folder: `<id>.wav` (four channels, see weaveStems) and `<id>.notes.json` (the notes heard in
@@ -62,6 +73,10 @@ export class StemMaker {
   private readonly line: LibrarySong[] = [];
   private working: Promise<void> | null = null;
   private readonly stopper = new AbortController();
+  /** Shared with what else works the PC hard (words.ts), so the two never run at once. */
+  readonly turns = new Turns();
+  /** Told of each song as its split is ready. */
+  onSplit: ((song: LibrarySong) => Promise<void>) | null = null;
 
   constructor(
     private readonly library: SongLibrary,
@@ -166,30 +181,38 @@ export class StemMaker {
   }
 
   private async work(): Promise<void> {
-    for (let song = this.line.shift(); song; song = this.line.shift()) {
-      this.states.set(song.id, { state: 'working' });
-      const temp = this.path(song, '.tmp');
-      try {
-        const source = this.library.file(song.path);
-        if (!source || !this.split) throw new Error('that song is gone');
-        await rm(temp, { recursive: true, force: true });
-        await mkdir(temp, { recursive: true });
-        await this.split(source, temp, AbortSignal.any([this.stopper.signal, AbortSignal.timeout(LIMIT_MS)]));
-        const woven = join(temp, 'song.wav');
-        await weaveStems(join(temp, 'htdemucs', 'no_vocals.wav'), join(temp, 'htdemucs', 'vocals.wav'), woven);
-        // Notes first: once the split file is in place the song counts as ready.
-        await this.listen(song, woven);
-        await rename(woven, this.path(song, '.wav'));
-        this.states.set(song.id, { state: 'ready' });
-      } catch (err) {
-        const problem = err instanceof Error ? err.message : String(err);
-        this.states.set(song.id, { state: 'failed', problem: problem.slice(0, 300) });
-        if (!this.stopper.signal.aborted) this.log(`Karaoke: couldn't split "${song.title}": ${problem}`);
-      } finally {
-        await rm(temp, { recursive: true, force: true }).catch(() => {});
-      }
+    while (this.line.length) {
+      await this.turns.run(async () => {
+        const song = this.line.shift();
+        if (song) await this.make(song);
+      });
     }
     // In the same step that found the line empty, so a song added next starts a new round.
     this.working = null;
+  }
+
+  private async make(song: LibrarySong): Promise<void> {
+    this.states.set(song.id, { state: 'working' });
+    const temp = this.path(song, '.tmp');
+    try {
+      const source = this.library.file(song.path);
+      if (!source || !this.split) throw new Error('that song is gone');
+      await rm(temp, { recursive: true, force: true });
+      await mkdir(temp, { recursive: true });
+      await this.split(source, temp, AbortSignal.any([this.stopper.signal, AbortSignal.timeout(LIMIT_MS)]));
+      const woven = join(temp, 'song.wav');
+      await weaveStems(join(temp, 'htdemucs', 'no_vocals.wav'), join(temp, 'htdemucs', 'vocals.wav'), woven);
+      // Notes first: once the split file is in place the song counts as ready.
+      await this.listen(song, woven);
+      await rename(woven, this.path(song, '.wav'));
+      this.states.set(song.id, { state: 'ready' });
+      await this.onSplit?.(song);
+    } catch (err) {
+      const problem = err instanceof Error ? err.message : String(err);
+      this.states.set(song.id, { state: 'failed', problem: problem.slice(0, 300) });
+      if (!this.stopper.signal.aborted) this.log(`Karaoke: couldn't split "${song.title}": ${problem}`);
+    } finally {
+      await rm(temp, { recursive: true, force: true }).catch(() => {});
+    }
   }
 }

@@ -112,10 +112,14 @@ describe('UltraStar notes', () => {
     expect(lyricsFromNotes(notes).lines.map((l) => l.text)).toEqual(['Hello', 'hey']);
   });
 
-  it('keeps the first singer of a duet, and gives null without notes', () => {
-    const duet = parseUltraStar('#BPM:240\nP1\n: 0 4 0 one\nP2\n: 0 4 5 two\nE\n')!;
+  it('keeps both singers of a duet apart, puts their words together, and gives null without notes', () => {
+    const duet = parseUltraStar('#BPM:240\nP1\n: 0 4 0 one\nP2\n: 8 4 5 two\nP3\n: 20 4 5 both\nE\n')!;
     expect(duet.duet).toBe(true);
-    expect(duet.lines.flatMap((l) => l.notes.map((n) => n.text))).toEqual(['one']);
+    expect(duet.lines.flatMap((l) => l.notes.map((n) => n.text))).toEqual(['one', 'both']);
+    expect(duet.second!.flatMap((l) => l.notes.map((n) => n.text))).toEqual(['two', 'both']);
+    expect(lyricsFromNotes(duet).lines.map((l) => l.text)).toEqual(['one', 'two', 'both']);
+    const alone = parseUltraStar('#BPM:240\nP2\n: 0 4 5 two\nE\n')!;
+    expect(alone).toMatchObject({ duet: false, lines: [{ notes: [{ text: 'two' }] }] });
     expect(parseUltraStar('#TITLE:x\n')).toBeNull();
   });
 });
@@ -192,5 +196,57 @@ describe('karaoke song routes', () => {
     const list = (await app.inject({ method: 'GET', url: '/karaoke/songs?q=kitchen', headers: tv })).json();
     const room = (await app.inject({ method: 'POST', url: '/karaoke/room/queue', headers: tv, payload: { singerName: 'Sam', source: 'library', ref: list.songs[0].id, title: '' } })).json();
     expect(room.queue[0]).toMatchObject({ singerName: 'Sam', song: { title: 'Slow Dance in the Kitchen' } });
+  });
+});
+
+describe('videos behind a song', () => {
+  const folder = () => {
+    const dir = songsFolder();
+    writeFileSync(join(dir, 'Ivy Marlow - Slow Dance in the Kitchen.mp4'), 'its video');
+    writeFileSync(join(dir, 'Neon', 'clip.webm'), 'neon video');
+    writeFileSync(join(dir, 'Neon', 'notes.txt'), ULTRA.replace('#BPM', '#VIDEO:clip.webm\n#VIDEOGAP:-1,5\n#BPM'));
+    writeFileSync(join(dir, 'Plain Song.mp3'), 'x');
+    writeFileSync(join(dir, 'Whole Video.mp4'), 'x');
+    mkdirSync(join(dir, 'Backgrounds'));
+    writeFileSync(join(dir, 'Backgrounds', 'waves.mp4'), 'waves');
+    writeFileSync(join(dir, 'Backgrounds', 'notes.txt'), 'not a video');
+    return dir;
+  };
+
+  it('takes the video of the same name or the one the UltraStar file names, and lists neither as a song', async () => {
+    const songs = await new SongLibrary(folder()).list();
+    expect(songs.map((s) => [s.title, s.kind, s.videoPath, s.videoStartMs])).toEqual([
+      ['Neon Harbor', 'audio', 'Neon/clip.webm', -1500],
+      ['Plain Song', 'audio', undefined, undefined],
+      ['Slow Dance in the Kitchen', 'audio', 'Ivy Marlow - Slow Dance in the Kitchen.mp4', 0],
+      ['Whole Video', 'video', undefined, undefined],
+    ]);
+  });
+
+  it('serves a song its own video, any other the Backgrounds folder, and a video song neither', async () => {
+    const library = new SongLibrary(folder());
+    const app = Fastify();
+    registerKaraokeRoutes(app, { authenticate: () => 'tv', library });
+    const id = async (title: string) => (await library.list()).find((s) => s.title === title)!.id;
+    const get = (url: string) => app.inject({ url });
+
+    expect((await get(`/karaoke/songs/${await id('Neon Harbor')}/backdrop`)).json()).toEqual({ own: true, startMs: -1500, loops: [] });
+    const own = await get(`/karaoke/songs/${await id('Neon Harbor')}/backdrop/media`);
+    expect([own.statusCode, own.headers['content-type'], own.body]).toEqual([200, 'video/webm', 'neon video']);
+
+    const plain = (await get(`/karaoke/songs/${await id('Plain Song')}/backdrop`)).json();
+    expect(plain).toMatchObject({ own: false, loops: [expect.any(String)] });
+    expect((await get(`/karaoke/backgrounds/${plain.loops[0]}/media`)).body).toBe('waves');
+    expect((await get(`/karaoke/songs/${await id('Plain Song')}/backdrop/media`)).statusCode).toBe(404);
+    expect((await get('/karaoke/backgrounds/nope/media')).statusCode).toBe(404);
+    expect((await get(`/karaoke/songs/${await id('Whole Video')}/backdrop`)).json().loops).toEqual([]);
+  });
+
+  it('keeps the videos for paired TVs', async () => {
+    const app = Fastify();
+    registerKaraokeRoutes(app, { authenticate: () => null, library: new SongLibrary(folder()) } as never);
+    for (const url of ['/karaoke/songs/x/backdrop', '/karaoke/songs/x/backdrop/media', '/karaoke/backgrounds/x/media']) {
+      expect((await app.inject({ url })).statusCode).toBe(401);
+    }
   });
 });

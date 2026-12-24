@@ -54,6 +54,7 @@ import com.buddyhug.couchside.core.sports.SportsListing
 import com.buddyhug.couchside.core.sports.SportsSource
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
 import com.buddyhug.couchside.core.xtream.XtreamAccount
+import com.buddyhug.couchside.core.xtream.RefreshEvery
 import com.buddyhug.couchside.core.xtream.XtreamCategory
 import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
@@ -65,9 +66,12 @@ import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.profile.BannerTeam
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.TeamList
+import com.buddyhug.couchside.core.sports.TeamFeed
 import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.fantasy.TeamGamesAnswer
 import com.buddyhug.couchside.core.vod.AskedTitles
+import com.buddyhug.couchside.core.vod.FoundCollection
+import com.buddyhug.couchside.core.vod.MovieCollections
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
@@ -462,6 +466,51 @@ class AppModel(
 
     private val picksKept = HashMap<Triple<String, VodKind, Int>, KeptPicks>()
 
+    /** The themed collections under the search bar. */
+    internal val themes = CollectionLibrary(this)
+
+    /** Where TMDB's movie series come from (the bridge); set by the app once it has one. */
+    var collectionsSource: (suspend () -> MovieCollections?)? = null
+
+    /** The bridge's whole list, once it has one, and when it was read. */
+    private var collectionsKept: Pair<MovieCollections, Instant>? = null
+
+    /** TMDB's movie series, asked for once a day. While the bridge is still making its list, each call has what there is so far. */
+    suspend fun movieCollections(): MovieCollections? {
+        val kept = collectionsKept
+        if (kept != null && Duration.between(kept.second, Instant.now()) < Duration.ofDays(1)) return kept.first
+        val list = collectionsSource?.invoke() ?: return kept?.first
+        if (!list.building) collectionsKept = list to Instant.now()
+        return list
+    }
+
+    /**
+     * The series in [list] that [source] has at least two movies of, best known first, found by name in its whole
+     * library. The adult categories are left out, and a dubbed copy is only used when there's no other.
+     */
+    suspend fun collectionsIn(source: SourceConfig, list: MovieCollections): List<FoundCollection<PosterItem>> {
+        val library = orNull { vod.posters(VodKind.MOVIES, source, null) } ?: return emptyList()
+        collectionsFound[source.id]?.takeIf { it.list === list && it.library.get() === library }?.let { return it.found }
+        val categories = orNull { vod.categories(VodKind.MOVIES, source) }.orEmpty()
+        val found = withContext(Dispatchers.Default) {
+            fun foreign(name: String) = ChannelFilter.countryMark(name)?.let { it !in ChannelFilter.ENGLISH } ?: false
+            val adult = categories.filter { ChannelFilter.isAdult(it.name) }.mapTo(HashSet()) { it.id }
+            val dubbed = categories.filter { foreign(it.name) }.mapTo(HashSet()) { it.id }
+            val shown = if (adult.isEmpty()) library else library.filter { it.categoryId !in adult }
+            list.find(shown, { it.categoryId in dubbed || foreign(it.name) }) { it.name }
+        }
+        collectionsFound[source.id] = KeptCollections(list, WeakReference(library), found)
+        return found
+    }
+
+    /** What [collectionsIn] found, and the lists it found it in. */
+    private class KeptCollections(val list: MovieCollections, val library: WeakReference<List<PosterItem>>, val found: List<FoundCollection<PosterItem>>)
+
+    private val collectionsFound = HashMap<String, KeptCollections>()
+
+    /** The series found last on [source], to show at once on the way back to Movies. */
+    fun cachedCollections(source: SourceConfig): List<FoundCollection<PosterItem>> = collectionsFound[source.id]?.found.orEmpty()
+
     /** Turns AI search on or off for the profile [profileId]. */
     fun setAsksAi(profileId: String, on: Boolean) {
         keepProfiles(profiles.settingAsksAi(profileId, on))
@@ -496,6 +545,11 @@ class AppModel(
 
     /** Where a team's games come from (the bridge); set by the app once it has one. */
     var teamGamesSource: (suspend (team: String, kind: String, id: String?) -> TeamGamesAnswer)? = null
+
+    /** Where headlines and clips about a banner's team come from (the bridge). */
+    var teamFeedSource: (suspend (about: String) -> TeamFeed?)? = null
+
+    suspend fun teamFeed(about: String): TeamFeed? = teamFeedSource?.invoke(about)
 
     /** Where the teams to pick for banners come from (the bridge): the leagues for null, else that league's teams. */
     var teamListSource: (suspend (league: String?) -> TeamList?)? = null
@@ -597,6 +651,48 @@ class AppModel(
     /** How loud the original singer is on split karaoke songs, for the profile watching now. */
     fun setKaraokeVocals(percent: Int) {
         keepProfiles(profiles.settingKaraokeVocals(profiles.activeId, percent))
+    }
+
+    /** How far behind this TV's speakers are, in ms: karaoke's words, notes and score wait that long. */
+    var karaokeDelayMs: Int by mutableIntStateOf(viewingPrefs?.karaokeDelayMs ?: 0)
+        private set
+
+    fun setKaraokeDelay(ms: Int) {
+        karaokeDelayMs = com.buddyhug.couchside.core.karaoke.BeatTest.clamp(ms)
+        viewingPrefs?.karaokeDelayMs = karaokeDelayMs
+    }
+
+    /** How long the mic's sound takes to reach the TV, in ms: the score allows for it. */
+    var karaokeMicDelayMs: Int by mutableIntStateOf(viewingPrefs?.karaokeMicDelayMs ?: 0)
+        private set
+
+    fun setKaraokeMicDelay(ms: Int) {
+        karaokeMicDelayMs = com.buddyhug.couchside.core.karaoke.BeatTest.clamp(ms)
+        viewingPrefs?.karaokeMicDelayMs = karaokeMicDelayMs
+    }
+
+    /** How much later than timed a YouTube video's words show, in ms, as last set beside it on this TV. */
+    fun karaokeWordShift(videoId: String): Int = viewingPrefs?.karaokeWordShift(videoId) ?: 0
+
+    fun setKaraokeWordShift(videoId: String, ms: Int) {
+        viewingPrefs?.setKaraokeWordShift(videoId, ms)
+    }
+
+    /** How the mic sounds in the TV's speakers, for the profile watching now. */
+    fun setKaraokeMix(mix: com.buddyhug.couchside.core.karaoke.VoiceMix, scored: Boolean) {
+        keepProfiles(profiles.settingKaraokeMix(profiles.activeId, mix, scored))
+    }
+
+    /** Puts a song on the singer's scoreboard. True when it's their best at that song. */
+    fun addKaraokeScore(score: com.buddyhug.couchside.core.karaoke.KaraokeScore): Boolean {
+        val after = profiles.addingKaraokeScore(score)
+        if (after === profiles) return false
+        keepProfiles(after)
+        return true
+    }
+
+    fun clearKaraokeScores(profileId: String) {
+        keepProfiles(profiles.clearingKaraokeScores(profileId))
     }
 
     /** Adds the ready-made Colombia page to the profile watching now. */
@@ -825,6 +921,25 @@ class AppModel(
         label = "channels",
         onReplaced = ::wholeListReplaced,
     )
+
+    /** Takes up what was asked for while Couchside was closed, when it's still in memory from before. */
+    fun takeNewerLists() {
+        scope.launch {
+            xtreamFolders.takeNewer()
+            xtreamLists.takeNewer()
+            xtreamFolderLists.takeNewer()
+            vod.takeNewer()
+        }
+    }
+
+    /** How often the lists are asked for again while Couchside is closed (Settings → Sources & TV). */
+    var refreshEvery: RefreshEvery by mutableStateOf(viewingPrefs?.refreshEvery ?: RefreshEvery.OFF)
+        private set
+
+    fun changeRefreshEvery(every: RefreshEvery) {
+        refreshEvery = every
+        viewingPrefs?.refreshEvery = every
+    }
 
     private fun wholeListReplaced() {
         channelChanges += 1

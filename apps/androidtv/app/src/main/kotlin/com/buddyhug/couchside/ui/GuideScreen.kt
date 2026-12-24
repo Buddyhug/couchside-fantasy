@@ -152,6 +152,7 @@ fun GuideScreen(
     onPlay: (List<LiveChannel>, Int) -> Unit,
     onSearch: () -> Unit,
     onTab: (HomeTab) -> Unit,
+    onProfile: () -> Unit,
     onClose: () -> Unit,
     /** A channel's past shows. */
     onCatchup: (sourceId: String, channel: LiveChannel) -> Unit = { _, _ -> },
@@ -362,6 +363,7 @@ fun GuideScreen(
             barFocus,
             onSearch = onSearch,
             onTab = { if (it == HomeTab.GUIDE) drawerOpen = !drawerOpen else onTab(it) },
+            onProfile = onProfile,
             requesters = barRequesters,
             modifier = Modifier.align(Alignment.TopCenter),
         )

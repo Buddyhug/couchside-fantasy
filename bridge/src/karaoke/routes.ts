@@ -1,15 +1,18 @@
-import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { constants, createReadStream } from 'node:fs';
+import { copyFile, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { summary, type LibrarySong, type SongLibrary } from './library.js';
-import { parseLrc, type LrclibLyrics, type Lyrics } from './lyrics.js';
+import { FROM_LRCLIB, mend, parseLrc, toLrc, type LrclibLyrics, type Lyrics } from './lyrics.js';
 import { notesFromVoice } from './melody.js';
 import { lyricsFromNotes, parseUltraStar, type SongNotes } from './notes.js';
 import { guestPage } from './page.js';
 import type { StemMaker } from './stems.js';
-import { YouTubeError, type YouTubeKaraoke } from './youtube.js';
+import type { WordMaker } from './words.js';
+import { wordsPage } from './words-page.js';
+import { hasOwnWords, songOf, YouTubeError, type VideoKind, type YouTubeKaraoke } from './youtube.js';
 import { KaraokeRooms, RoomError, songSchema, type KaraokeRoom, type QueueEntry, type RoomView } from './room.js';
 
 /**
@@ -20,12 +23,19 @@ import { KaraokeRooms, RoomError, songSchema, type KaraokeRoom, type QueueEntry,
 const joinSchema = z.object({ code: z.string().regex(/^\d{4}$/), name: z.string().max(60).default('') });
 const addSchema = songSchema.extend({ code: z.string().regex(/^\d{4}$/) });
 
+const fixSchema = z.object({
+  version: z.string().max(40),
+  lines: z.array(z.object({ from: z.number().int().min(0).optional(), startMs: z.number().min(0).max(4 * 60 * 60_000), text: z.string().max(300) })).max(1000),
+});
+
 /** Wrong room codes allowed from one address in a window, so the 9,000 codes can't simply be tried in turn. */
 const MAX_MISSES = 15;
 const MISS_WINDOW_MS = 10 * 60_000;
 
 /** YouTube searches one guest may make in an hour: the whole house shares 100 a day. */
 const MAX_GUEST_SEARCHES = 10;
+/** A music video can run longer than its song: a scene before it, credits after. */
+const VIDEO_EXTRA_MS = 90_000;
 const SEARCH_WINDOW_MS = 60 * 60_000;
 
 export function registerKaraokeRoutes(
@@ -42,6 +52,8 @@ export function registerKaraokeRoutes(
     lyrics?: LrclibLyrics;
     /** Splits the singer from the music. None: songs only play as they are. */
     stems?: StemMaker;
+    /** Writes timed words for songs without any. None: those songs have none. */
+    words?: WordMaker;
     /** Karaoke videos on YouTube. None, or no key: no YouTube search. */
     youtube?: YouTubeKaraoke;
     /** Spotify playlists can be picked from (spotify.ts). */
@@ -56,6 +68,8 @@ export function registerKaraokeRoutes(
   const tvView = (room: KaraokeRoom) => ({
     ...room.view(),
     joinUrl: opts.guestBaseUrl ? `${opts.guestBaseUrl}/sing?room=${room.code}` : null,
+    // After the #, so it stays out of the server's log.
+    wordsUrl: opts.guestBaseUrl && opts.library?.dir ? `${opts.guestBaseUrl}/sing/words#${room.wordsKey}` : null,
   });
 
   const tv = (req: FastifyRequest, reply: FastifyReply): KaraokeRoom | null => {
@@ -126,7 +140,10 @@ export function registerKaraokeRoutes(
 
   // ---- Your songs ----
 
-  const MEDIA_TYPES: Record<string, string> = {
+  /** More background videos than a song needs. */
+const MAX_LOOPS = 20;
+
+const MEDIA_TYPES: Record<string, string> = {
     '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.wav': 'audio/wav',
     '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
   };
@@ -184,12 +201,44 @@ export function registerKaraokeRoutes(
     return song ? sendFile(req, reply, opts.library?.file(song.path)) : reply;
   });
 
+  // ---- Videos behind the words of an audio song ----
+
+  /** The song's own video, and where it is when the song starts; else videos for any song, in a new order each time. */
+  app.get('/karaoke/songs/:id/backdrop', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    if (!song) return reply;
+    // A song that is a video shows its own picture.
+    if (song.kind === 'video') return reply.send({ own: false, startMs: 0, loops: [] });
+    if (song.videoPath) return reply.send({ own: true, startMs: song.videoStartMs ?? 0, loops: [] });
+    const ids = ((await opts.library?.backgrounds()) ?? []).map((b) => b.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    return reply.send({ own: false, startMs: 0, loops: ids.slice(0, MAX_LOOPS) });
+  });
+
+  app.get('/karaoke/songs/:id/backdrop/media', async (req, reply) => {
+    const song = await tvSong(req, reply);
+    return song ? sendFile(req, reply, song.videoPath ? opts.library?.file(song.videoPath) : null) : reply;
+  });
+
+  app.get('/karaoke/backgrounds/:id/media', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    const { id } = req.params as { id: string };
+    const loop = (await opts.library?.backgrounds())?.find((b) => b.id === id);
+    return sendFile(req, reply, loop ? opts.library?.file(loop.path) : null);
+  });
+
   // ---- The singer's voice, apart from the music ----
 
   app.get('/karaoke/songs/:id/vocals', async (req, reply) => {
     const song = await tvSong(req, reply);
     if (!song) return reply;
-    return reply.send(opts.stems ? await opts.stems.status(song) : { state: 'off' });
+    if (!opts.stems) return reply.send({ state: 'off' });
+    const words = await opts.words?.status(song);
+    const busy = words && words.state !== 'none' && words.state !== 'off';
+    return reply.send({ ...(await opts.stems.status(song)), ...(busy ? { words: words.state } : {}) });
   });
 
   /** Music and vocals in one WAV: channels 1 and 2 are the music, 3 and 4 the singer. */
@@ -201,14 +250,19 @@ export function registerKaraokeRoutes(
   app.post('/karaoke/songs/split', async (req, reply) => {
     if (!tv(req, reply)) return reply;
     if (!opts.stems?.on) return reply.code(409).send({ error: 'demucs_off', message: "Demucs isn't set up on the PC yet (KARAOKE_DEMUCS_PYTHON in the bridge's .env)." });
-    for (const song of (await opts.library?.list()) ?? []) await opts.stems.want(song, false);
+    for (const song of (await opts.library?.list()) ?? []) {
+      await opts.stems.want(song, false);
+      await opts.words?.want(song, false);
+    }
     return reply.send({ waiting: opts.stems.waiting });
   });
 
   /** Splits a song as soon as somebody queues it, so it's ready by their turn. */
   const splitSoon = async (song: { source: string; ref?: string | undefined }): Promise<void> => {
     const found = song.source === 'library' && song.ref ? await opts.library?.find(song.ref) : null;
-    if (found) await opts.stems?.want(found);
+    if (!found) return;
+    await opts.stems?.want(found);
+    await opts.words?.want(found);
   };
 
   /** Lyrics for a song: its .lrc file, else LRCLIB by name. Null when neither has any. */
@@ -238,7 +292,12 @@ export function registerKaraokeRoutes(
     // An UltraStar file times every syllable.
     const notes = song ? await notesFor(song) : null;
     if (notes) return lyricsFromNotes(notes);
-    return opts.lyrics ? await opts.lyrics.find(title, artist, durationMs) : null;
+    const found = opts.lyrics ? await opts.lyrics.find(title, artist, durationMs) : null;
+    // Kept beside the song once its length has picked the right version, so the next time needs no connection.
+    if (song && !song.lrcPath && durationMs && found?.synced) {
+      await opts.library?.addLyrics(song, toLrc(found.lines, FROM_LRCLIB)).catch((err: unknown) => app.log.warn(err, "Karaoke: couldn't keep a song's lyrics"));
+    }
+    return found;
   };
 
   const durationOf = (q: Record<string, unknown> | undefined): number | undefined => {
@@ -246,10 +305,10 @@ export function registerKaraokeRoutes(
     return Number.isFinite(n) && n > 0 && n < 60 * 60_000 ? n : undefined;
   };
 
-  const sendLyrics = async (reply: FastifyReply, find: () => Promise<Lyrics | null>) => {
+  const sendLyrics = async (reply: FastifyReply, find: () => Promise<Lyrics | null>, making = false) => {
     try {
       const lyrics = await find();
-      return await reply.send(lyrics ? { found: true, ...lyrics } : { found: false });
+      return await reply.send(lyrics ? { found: true, ...lyrics } : { found: false, ...(making ? { making } : {}) });
     } catch {
       return reply.code(502).send({ error: 'lyrics_unavailable', message: "The lyrics service isn't answering. Try again in a minute." });
     }
@@ -259,7 +318,8 @@ export function registerKaraokeRoutes(
     const song = await tvSong(req, reply);
     if (!song) return reply;
     const q = req.query as Record<string, unknown> | undefined;
-    return sendLyrics(reply, () => lyricsFor(song.title, song.artist, durationOf(q), song.lrcPath, song));
+    const { state } = (await opts.words?.status(song)) ?? { state: 'none' };
+    return sendLyrics(reply, () => lyricsFor(song.title, song.artist, durationOf(q), song.lrcPath, song), state === 'waiting' || state === 'working');
   });
 
   app.get('/karaoke/songs/:id/notes', async (req, reply) => {
@@ -290,9 +350,9 @@ export function registerKaraokeRoutes(
 
   // ---- Karaoke videos on YouTube ----
 
-  const sendVideos = async (reply: FastifyReply, q: unknown) => {
+  const sendVideos = async (reply: FastifyReply, q: unknown, kind: VideoKind = 'karaoke') => {
     try {
-      const videos = (await opts.youtube?.search(typeof q === 'string' ? q : '')) ?? [];
+      const videos = (await opts.youtube?.search(typeof q === 'string' ? q : '', kind)) ?? [];
       return await reply.send({ videos });
     } catch (err) {
       return youtubeFailed(reply, err);
@@ -308,6 +368,35 @@ export function registerKaraokeRoutes(
   app.get('/karaoke/youtube', async (req, reply) => {
     if (!tv(req, reply)) return reply;
     return sendVideos(reply, (req.query as Record<string, unknown> | undefined)?.q);
+  });
+
+  app.get('/karaoke/youtube/official', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    return sendVideos(reply, (req.query as Record<string, unknown> | undefined)?.q, 'official');
+  });
+
+  /** Timed words to show beside a music video, never over it. A karaoke video has its own. */
+  app.get('/karaoke/youtube/:id/lyrics', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    let video: Awaited<ReturnType<YouTubeKaraoke['find']>> | undefined;
+    try {
+      video = await opts.youtube?.find((req.params as { id: string }).id);
+    } catch (err) {
+      return youtubeFailed(reply, err);
+    }
+    if (!video) return reply.code(404).send({ error: 'not_found', message: NO_VIDEO });
+    if (hasOwnWords(video.title)) return reply.send({ found: false, onVideo: true });
+    const { title, artist } = songOf(video);
+    const { durationMs } = video;
+    return sendLyrics(reply, async () => {
+      // Without times there's nothing to follow beside a video.
+      const timed = async (song: string, by: string) => {
+        const found = await opts.lyrics?.find(song, by, durationMs, VIDEO_EXTRA_MS);
+        return found?.synced ? found : null;
+      };
+      // Some titles put the song before the artist.
+      return (await timed(title, artist)) ?? (artist ? await timed(artist, title) : null);
+    });
   });
 
   /** A queued song as the room keeps it: a library song or a video takes its own names, and must exist. */
@@ -342,6 +431,100 @@ export function registerKaraokeRoutes(
       return failed(reply, err);
     }
     return reply.send(tvView(room));
+  });
+
+  // ---- Fixing words, from a phone that scanned the TV's code for it ----
+
+  app.get('/sing/words', async (_req, reply) => {
+    return reply
+      .header('Cache-Control', 'no-store')
+      .header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+      .header('Referrer-Policy', 'no-referrer')
+      .type('text/html; charset=utf-8')
+      .send(wordsPage());
+  });
+
+  const mayFix = (reply: FastifyReply, key: unknown): boolean => {
+    void reply.header('Cache-Control', 'no-store');
+    if (typeof key === 'string' && rooms.byWordsKey(key)) return true;
+    void reply.code(401).send({ error: 'scan_again', message: 'This link has run out. Scan the code on the TV again.' });
+    return false;
+  };
+
+  /** The song to fix, or null after answering. An UltraStar song's words are its notes, so they're fixed in that file. */
+  const songToFix = async (req: FastifyRequest, reply: FastifyReply): Promise<LibrarySong | null> => {
+    const song = await opts.library?.find((req.params as { id: string }).id);
+    if (song && !song.notesPath) return song;
+    void reply.code(404).send({ error: 'not_found', message: song ? "This song's words are in its UltraStar .txt file. Fix them there." : "That song isn't in your songs folder any more." });
+    return null;
+  };
+
+  const wordsNow = async (song: LibrarySong): Promise<Lyrics | null> => lyricsFor(song.title, song.artist, await opts.stems?.durationMs(song), song.lrcPath, song);
+
+  /** By starts and words only, to the hundredth an .lrc holds: the same lyrics read back from a file count as the same. */
+  const versionOf = (lyrics: Lyrics | null): string => createHash('sha256').update(JSON.stringify((lyrics?.lines ?? []).map((l) => [Math.round(l.startMs / 10), l.text]))).digest('base64url').slice(0, 16);
+
+  app.get('/sing/words/songs', async (req, reply) => {
+    if (!mayFix(reply, req.headers['x-words-key'])) return reply;
+    const q = (req.query as Record<string, unknown> | undefined)?.q;
+    const songs = (await opts.library?.search(typeof q === 'string' ? q.slice(0, 120) : '', 500)) ?? [];
+    // The ones most likely to need it first.
+    return reply.send({ songs: songs.filter((s) => !s.notesPath).sort((a, b) => Number(b.lrcAuto ?? false) - Number(a.lrcAuto ?? false)).slice(0, 100).map(summary) });
+  });
+
+  app.get('/sing/words/:id', async (req, reply) => {
+    if (!mayFix(reply, req.headers['x-words-key'])) return reply;
+    const song = await songToFix(req, reply);
+    if (!song) return reply;
+    try {
+      const lyrics = await wordsNow(song);
+      return await reply.send({ song: summary(song), version: versionOf(lyrics), source: lyrics?.source ?? null, synced: lyrics?.synced ?? false, lines: (lyrics?.lines ?? []).map((l) => ({ startMs: l.startMs, text: l.text })) });
+    } catch {
+      return reply.code(502).send({ error: 'lyrics_unavailable', message: "The lyrics service isn't answering. Try again in a minute." });
+    }
+  });
+
+  /** Saves fixes as the song's .lrc, which then comes before every other lyrics. The first file there was is kept as .lrc.bak. */
+  app.put('/sing/words/:id', async (req, reply) => {
+    if (!mayFix(reply, req.headers['x-words-key'])) return reply;
+    const song = await songToFix(req, reply);
+    if (!song) return reply;
+    const body = fixSchema.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'bad_request', message: 'Those lyrics could not be read.' });
+    let lyrics: Lyrics | null;
+    try {
+      lyrics = await wordsNow(song);
+    } catch {
+      return reply.code(502).send({ error: 'lyrics_unavailable', message: "The lyrics service isn't answering. Try again in a minute." });
+    }
+    if (versionOf(lyrics) !== body.data.version) return reply.code(409).send({ error: 'changed', message: 'These lyrics changed since you opened them. Open the song again.' });
+    const lines = mend(lyrics?.lines ?? [], body.data.lines);
+    if (lines.length === 0) return reply.code(400).send({ error: 'bad_request', message: 'Leave at least one line.' });
+    const source = opts.library?.file(song.path);
+    const known = song.lrcPath ? opts.library?.file(song.lrcPath) : null;
+    if (!source) return reply.code(404).send({ error: 'not_found', message: "That song isn't in your songs folder any more." });
+    const file = known ?? source.slice(0, -extname(source).length) + '.lrc';
+    try {
+      if (known) {
+        await copyFile(known, `${known}.bak`, constants.COPYFILE_EXCL).catch((err: NodeJS.ErrnoException) => {
+          if (err.code !== 'EEXIST') throw err;
+        });
+      }
+      // Words nobody has timed yet stay plain text.
+      const plain = lines.length > 1 && lines.every((l) => l.startMs === 0);
+      await writeFile(file, plain ? lines.map((l) => l.text).join('\n') + '\n' : toLrc(lines));
+    } catch {
+      return reply.code(500).send({ error: 'not_saved', message: "The bridge couldn't write in your songs folder." });
+    }
+    await opts.library?.rescan();
+    return reply.send({ saved: true, lines: lines.length });
+  });
+
+  /** The song itself, to hear a line while fixing it. A player can't send a header, so the key is in the address. */
+  app.get('/sing/words/:id/media', { logLevel: 'silent' }, async (req, reply) => {
+    if (!mayFix(reply, (req.query as Record<string, unknown> | undefined)?.key)) return reply;
+    const song = await songToFix(req, reply);
+    return song ? sendFile(req, reply, opts.library?.file(song.path)) : reply;
   });
 
   // ---- Guests ----
@@ -430,7 +613,7 @@ export function registerKaraokeRoutes(
     const recent = (searches.get(me.id) ?? []).filter((at) => at > t - SEARCH_WINDOW_MS);
     if (recent.length >= MAX_GUEST_SEARCHES) return reply.code(429).send({ error: 'slow_down', message: "That's a lot of YouTube searches. Try again in a while, or type the song's name." });
     searches.set(me.id, [...recent, t]);
-    return sendVideos(reply, q.q);
+    return sendVideos(reply, q.q, q.kind === 'official' ? 'official' : 'karaoke');
   });
 
   app.post('/sing/queue', async (req, reply) => {

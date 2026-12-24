@@ -14,6 +14,7 @@ export const PICKABLE = {
   'mex.1': 'Liga MX',
   'bra.1': 'Brasileirão',
   'usa.1': 'MLS',
+  'ksa.1': 'Saudi Pro League',
 } as const;
 
 export type PickableLeague = keyof typeof PICKABLE;

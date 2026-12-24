@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelEdits
+import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.ChannelSearchResult
 import com.buddyhug.couchside.core.channels.EditedChannelList
@@ -172,7 +174,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val sources = model.searchSources
     val fantasyState by fantasy.store.state.collectAsState()
     val uiScope = rememberCoroutineScope()
-    var scopeFilter by remember { mutableStateOf(SearchScope.ALL) }
+    var scopeFilter by rememberSaveable { mutableStateOf(SearchScope.ALL) }
     var vodVersion by remember { mutableIntStateOf(0) }
     // Shown at once when they're here already, such as on the way back from a channel.
     val lists = remember {
@@ -226,18 +228,47 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             }
         }
     }
+    // The collections under the field, while nothing is typed. They take the sources' whole libraries, which
+    // is also more for a search to find.
+    var findingCollections by remember { mutableStateOf(false) }
+    LaunchedEffect(sources, query.isEmpty(), model.profiles.active.spanishOnly, model.spanishHome?.id, model.channelFilter, model.vod.changes) {
+        if (query.isNotEmpty()) return@LaunchedEffect
+        findingCollections = true
+        model.themes.load()
+        findingCollections = false
+        vodVersion += 1
+    }
+    val foundCollections = model.themes.found
+    val collections = remember(foundCollections, scopeFilter) {
+        when (scopeFilter) {
+            SearchScope.ALL -> foundCollections?.shown(null)
+            SearchScope.MOVIES -> foundCollections?.shown(VodKind.MOVIES)
+            SearchScope.SHOWS -> foundCollections?.shown(VodKind.SHOWS)
+            else -> null
+        }.orEmpty()
+    }
     // What's loaded so far of each source's movies and shows.
     val libraries = remember(sources, vodVersion, model.vod.changes) {
         val from = sources.filter { it.kind == SourceKind.XTREAM }
         VodKind.entries.associateWith { kind -> from.map { model.vod.loaded(kind, it.id) } }
+    }
+    // Categories whose titles a search passes over: a whole library has the adult ones too.
+    val hidden = remember(sources, vodVersion, model.vod.changes, model.channelFilter.hideAdult) {
+        if (!model.channelFilter.hideAdult) return@remember emptySet()
+        buildSet {
+            for (source in sources) for (kind in VodKind.entries) {
+                if (source.kind != SourceKind.XTREAM) continue
+                model.vod.cachedCategories(kind, source).orEmpty().filter { ChannelFilter.isAdult(it.name) }.forEach { add(Triple(kind, source.id, it.id)) }
+            }
+        }
     }
 
     val edits = sources.associate { it.id to model.edits(it) }
     val loadedLists = lists.toMap()
     val loadedFolders = folders.toMap()
     // Starts with the last results, so they're there at once on the way back from a channel.
-    val results by produceState(screen.results.value, query, sources, edits, loadedLists, loadedFolders, libraries) {
-        val found = withContext(Dispatchers.Default) { find(query, sources, loadedLists, loadedFolders, edits, libraries) }
+    val results by produceState(screen.results.value, query, sources, edits, loadedLists, loadedFolders, libraries, hidden) {
+        val found = withContext(Dispatchers.Default) { find(query, sources, loadedLists, loadedFolders, edits, libraries, hidden) }
         value = found
         screen.results.value = found
     }
@@ -312,7 +343,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
         }
     }
 
-    val keys = remember(rows, titleKeys, programHits, problems.isEmpty(), voice.available, askedItems, canAsk) {
+    val keys = remember(rows, titleKeys, programHits, problems.isEmpty(), voice.available, askedItems, canAsk, collections) {
         buildSet {
             add(SEARCH_FIELD)
             if (voice.available) add(MIC)
@@ -322,6 +353,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             programHits.forEach { add(programKey(it)) }
             askedItems.forEach { add(askedKey(it)) }
             if (canAsk) add(ASK)
+            if (query.isEmpty()) collections.forEach { add(themeKey(it.collection.id)) }
         }
     }
     FocusFallback(
@@ -460,6 +492,9 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 )
             }
             when {
+                query.isEmpty() && collections.isNotEmpty() -> Unit
+                query.isEmpty() && findingCollections && foundCollections == null && sources.any { it.kind == SourceKind.XTREAM } ->
+                    Loading("Looking for collections in your library…")
                 query.isEmpty() -> Message("Type a channel, movie, show, or fantasy player to search everywhere at once.")
                 loading.isNotEmpty() && !hasAnyResults -> Loading("Loading channels from ${loading.joinToString { it.label }}…")
                 !upToDate && !hasAnyResults -> Loading("Searching…")
@@ -468,6 +503,12 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                     problems.size < sources.size -> Message("Nothing matches “$query” in your other sources.")
                 }
             }
+        }
+        if (query.isEmpty() && collections.isNotEmpty()) {
+            ThemeGrid(collections, focus) { picked ->
+                navigator.push(Screen.Posters(picked.collection.title, picked.items, note = JUST_WATCH.takeIf { picked.collection.justWatch }))
+            }
+            return@Column
         }
         // Titles, people and players on the left and channels on the right, or one of them over the whole width.
         val showsTitles = askedItems.isNotEmpty() || (showMovies && movieMatches.isNotEmpty()) || (showShows && showMatches.isNotEmpty()) ||
@@ -734,6 +775,8 @@ private suspend fun find(
     folders: Map<String, List<SourceFolder>>,
     edits: Map<String, ChannelEdits>,
     libraries: Map<VodKind, List<List<List<PosterItem>>>>,
+    /** Categories to pass over: a kind, a source's ID and the category's. */
+    hidden: Set<Triple<VodKind, String, String>>,
 ): SearchResults {
     val query = SearchQuery(text)
     if (query.isEmpty) return SearchResults(text, emptyList(), 0, lists.keys)
@@ -765,15 +808,18 @@ private suspend fun find(
         sorted.asSequence().mapNotNull { it.make() }.take(LIMIT).toList(),
         hits.size,
         lists.keys,
-        libraries.mapValues { (_, sources) -> sources.flatMap { titlesWith(text, it) } },
+        libraries.mapValues { (kind, sources) ->
+            sources.flatMap { lists -> titlesWith(text, lists) { hidden.isEmpty() || Triple(kind, it.sourceId, it.categoryId.orEmpty()) !in hidden } }
+        },
     )
 }
 
-/** The first 15 titles in a source's [lists] with [text] in the name, or in a show's cast. */
-private fun titlesWith(text: String, lists: List<List<PosterItem>>): List<PosterItem> {
+/** The first 15 titles in a source's [lists] with [text] in the name, or in a show's cast, of those that may be shown. */
+private fun titlesWith(text: String, lists: List<List<PosterItem>>, shows: (PosterItem) -> Boolean): List<PosterItem> {
     if (text.length < 2) return emptyList()
     return lists.asSequence().flatten()
         .filter { it.name.contains(text, ignoreCase = true) || (it is PosterItem.Show && CastParser.matches(it.show.cast, text)) }
+        .filter(shows)
         .distinctBy { it.id }
         .take(15)
         .toList()

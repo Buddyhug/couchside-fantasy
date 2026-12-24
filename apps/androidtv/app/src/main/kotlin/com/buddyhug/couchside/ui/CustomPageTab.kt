@@ -32,6 +32,7 @@ import com.buddyhug.couchside.model.PageContent
 import com.buddyhug.couchside.model.PageFolder
 import com.buddyhug.couchside.model.PageRow
 import com.buddyhug.couchside.model.PosterItem
+import com.buddyhug.couchside.model.waitingBanners
 import kotlinx.coroutines.flow.first
 
 /**
@@ -64,10 +65,10 @@ internal fun CustomPageTab(
     val picks = remember(content.hero) { content.hero?.mapIndexed { i, item -> HeroPick(source, item, i + 1, page.title) } }
     val topics = rememberTopics(content, focus)
     FocusFallback(focus, tabKey, settled = content.settled) { key ->
-        key in tabKeys || key == VOD_HERO || content.banners?.any { it.key == key } == true || key in rowKeys(content.hot.orEmpty() + topics) || key in lowerKeys(content)
+        key in tabKeys || key == VOD_HERO || content.feeds.any { feed -> feed.items.any { feedKey(feed, it) == key } } || (content.banners ?: waitingBanners(page)).any { it.key == key } || key in rowKeys(content.hot.orEmpty() + topics) || key in lowerKeys(content)
     }
 
-    if (content.settled && picks.isNullOrEmpty() && content.hot.isNullOrEmpty() && topics.isEmpty() && lowerKeys(content).isEmpty()) {
+    if (content.settled && picks.isNullOrEmpty() && content.hot.isNullOrEmpty() && topics.isEmpty() && content.feeds.isEmpty() && lowerKeys(content).isEmpty()) {
         EmptyState(
             if (content.failed) {
                 "Couldn't load ${page.title} from ${source.label}."
@@ -79,7 +80,8 @@ internal fun CustomPageTab(
     }
 
     ShelfPage(spacing = 20.dp) {
-        content.banners?.takeIf { it.isNotEmpty() }?.let { banners ->
+        // There from the start: one that came in above the hero later would be off the top of the screen.
+        (content.banners ?: if (page.topics.isEmpty()) null else waitingBanners(page)).orEmpty().takeIf { it.isNotEmpty() }?.let { banners ->
             item("banners") { TeamBanners(banners, model, navigator, focus) }
         }
         if (picks == null || picks.isNotEmpty()) {
@@ -87,6 +89,7 @@ internal fun CustomPageTab(
         }
         // The rows under these wait for them: what comes in above them would push them off the screen.
         val hot = content.hot ?: return@ShelfPage
+        for (feed in content.feeds) item("feed:${feed.about}") { TeamFeedShelf(feed, navigator, focus) }
         for (row in hot + topics) {
             if (row.posters.isNotEmpty()) {
                 item(row.key) {

@@ -6,6 +6,7 @@ import com.buddyhug.couchside.core.FrameRateMatching
 import com.buddyhug.couchside.core.PictureSize
 import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.guide.ProgramReminder
+import com.buddyhug.couchside.core.xtream.RefreshEvery
 import kotlinx.serialization.json.Json
 
 /**
@@ -45,6 +46,27 @@ class ViewingPrefs(context: Context) {
         set(value) {
             prefs.edit().putString(KEY_FRAME_RATE, value.key).apply()
         }
+
+    /** How far behind the TV's speakers are, in ms, for karaoke's words, notes and score. */
+    var karaokeDelayMs: Int
+        get() = prefs.getInt(KEY_KARAOKE_DELAY, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_KARAOKE_DELAY, value).apply()
+        }
+
+    /** How long the mic's sound takes to arrive, in ms, such as through a wireless receiver or a mixer: for the score. */
+    var karaokeMicDelayMs: Int
+        get() = prefs.getInt(KEY_KARAOKE_MIC_DELAY, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_KARAOKE_MIC_DELAY, value).apply()
+        }
+
+    /** How much later than timed the words of the YouTube video [videoId] show, in ms: music videos often start before their song. */
+    fun karaokeWordShift(videoId: String): Int = prefs.getInt(KEY_KARAOKE_WORDS + videoId, 0)
+
+    fun setKaraokeWordShift(videoId: String, ms: Int) {
+        prefs.edit().apply { if (ms == 0) remove(KEY_KARAOKE_WORDS + videoId) else putInt(KEY_KARAOKE_WORDS + videoId, ms) }.apply()
+    }
 
     /** The parental PIN as [com.buddyhug.couchside.core.PinLock] sealed it, or null for no lock. */
     var pin: String?
@@ -101,7 +123,15 @@ class ViewingPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_UPDATE_STATUS, value).apply()
         }
 
+    /** How often the sources' lists are asked for again while the app is closed. */
+    var refreshEvery: RefreshEvery
+        get() = RefreshEvery.fromKey(prefs.getString(KEY_REFRESH, null))
+        set(value) {
+            prefs.edit().putString(KEY_REFRESH, value.key).apply()
+        }
+
     private companion object {
+        const val KEY_REFRESH = "refresh_while_closed"
         const val KEY_UPDATE_STATUS = "update_status"
         const val KEY_REPLAY_PIP = "replay_pip"
         const val KEY_HIDE_ADULT = "hide_adult_channels"
@@ -110,6 +140,9 @@ class ViewingPrefs(context: Context) {
         const val KEY_NAME = "viewer_name"
         const val KEY_PICTURE = "picture_size"
         const val KEY_FRAME_RATE = "frame_rate_matching"
+        const val KEY_KARAOKE_DELAY = "karaoke_delay_ms"
+        const val KEY_KARAOKE_MIC_DELAY = "karaoke_mic_delay_ms"
+        const val KEY_KARAOKE_WORDS = "karaoke_words_"
         const val KEY_PIN = "parental_pin"
         const val KEY_REMINDERS = "program_reminders"
         const val KEY_POSTER_TITLES = "poster_titles"

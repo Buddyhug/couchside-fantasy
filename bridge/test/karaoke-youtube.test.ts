@@ -1,7 +1,8 @@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { registerKaraokeRoutes } from '../src/karaoke/routes.js';
-import { isoDurationMs, YouTubeKaraoke } from '../src/karaoke/youtube.js';
+import { LrclibLyrics } from '../src/karaoke/lyrics.js';
+import { hasOwnWords, isoDurationMs, songOf, YouTubeKaraoke } from '../src/karaoke/youtube.js';
 
 const video = (id: string, title: string, extra: object = {}) => ({
   id,
@@ -57,6 +58,34 @@ describe('YouTube karaoke search', () => {
     expect(asked).toHaveLength(4);
   });
 
+  it('asks for official music videos apart from karaoke ones', async () => {
+    const { asked, fetchFn } = fakeYouTube();
+    const yt = new YouTubeKaraoke('k', fetchFn);
+    await yt.search('neon harbor');
+    // The only video here is a karaoke one, which isn't the official video.
+    expect(await yt.search('neon harbor karaoke', 'official')).toEqual([]);
+    const searches = asked.filter((u) => u.pathname.endsWith('/search')).map((u) => u.searchParams.get('q'));
+    expect(searches).toEqual(['neon harbor karaoke', 'neon harbor official music video']);
+  });
+
+  it('reads the song from a music video', () => {
+    const of = (title: string, channel = 'Some Label') => songOf({ title, channel });
+    const neon = { title: 'Neon Harbor', artist: 'The Midnight Fleet' };
+    expect(of('The Midnight Fleet - Neon Harbor (Official Video)')).toEqual(neon);
+    expect(of('The Midnight Fleet – Neon Harbor ft. Ana [Official Music Video] [4K]')).toEqual(neon);
+    expect(of('The Midnight Fleet - "Neon Harbor" | Official Video')).toEqual(neon);
+    expect(of('The Midnight Fleet - Neon Harbor (Video Oficial)')).toEqual(neon);
+    expect(of('Neon Harbor (Official Video)', 'TheMidnightFleetVEVO')).toEqual(neon);
+    expect(of('Neon Harbor', 'The Midnight Fleet - Topic')).toEqual(neon);
+    // Another version of the song keeps its name.
+    expect(of('The Midnight Fleet - Neon Harbor (Acoustic)').title).toBe('Neon Harbor (Acoustic)');
+  });
+
+  it('knows a video that has its own words', () => {
+    expect(['X (Karaoke Version)', 'X - Lyrics', 'X (Official Lyric Video)', 'X (Letra)', 'X Sing-Along'].every(hasOwnWords)).toBe(true);
+    expect(hasOwnWords('The Midnight Fleet - Neon Harbor (Official Video)')).toBe(false);
+  });
+
   it('asks once for the same search made twice at once', async () => {
     const { asked, fetchFn } = fakeYouTube();
     const yt = new YouTubeKaraoke('k', fetchFn);
@@ -89,6 +118,27 @@ describe('YouTube karaoke routes', () => {
     expect(room.queue[0].song).toEqual({ title: 'Neon Harbor (Karaoke) & more', artist: 'Sing House', source: 'youtube', ref: ID });
     expect((await queue(OTHER)).statusCode).toBe(404);
     expect((await queue('../evil')).statusCode).toBe(404);
+  });
+
+  it('finds timed words for a music video, and none for a karaoke one', async () => {
+    const MUSIC = 'abcdefghiM4';
+    const all = [video(ID, 'Neon Harbor (Karaoke)'), video(MUSIC, 'Neon Harbor - The Midnight Fleet (Official Video)')];
+    const fetchFn = (async (url: URL) => Response.json({ items: all.filter((v) => url.searchParams.get('id')!.split(',').includes(v.id)) })) as unknown as typeof fetch;
+    const asked: string[] = [];
+    const lrclib = (async (url: URL) => {
+      asked.push(`${url.searchParams.get('track_name')} by ${url.searchParams.get('artist_name')}`);
+      // 40 s shorter than the video, which has a scene before the song.
+      return Response.json(url.searchParams.get('track_name') === 'Neon Harbor' ? [{ duration: 213, syncedLyrics: '[00:10.00]We left the lights' }] : []);
+    }) as unknown as typeof fetch;
+    const app = Fastify();
+    registerKaraokeRoutes(app, { authenticate: (req) => (req.headers.authorization === 'Bearer tv' ? 'tv-1' : null), youtube: new YouTubeKaraoke('k', fetchFn), lyrics: new LrclibLyrics(lrclib) });
+    const words = (id: string, headers: Record<string, string> = tv) => app.inject({ url: `/karaoke/youtube/${id}/lyrics`, headers });
+    expect((await words(MUSIC, {})).statusCode).toBe(401);
+    expect((await words(ID)).json()).toEqual({ found: false, onVideo: true });
+    expect(asked).toEqual([]);
+    expect((await words(MUSIC)).json()).toMatchObject({ found: true, synced: true, lines: [{ startMs: 10_000, text: 'We left the lights' }] });
+    expect(asked).toEqual(['The Midnight Fleet by Neon Harbor', 'Neon Harbor by The Midnight Fleet']);
+    expect((await words(OTHER)).statusCode).toBe(404);
   });
 
   it('says YouTube is off without a key', async () => {

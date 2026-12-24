@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.setContent
 import com.buddyhug.couchside.overlay.FloatingIslandService
+import com.buddyhug.couchside.refresh.RefreshJob
 import com.buddyhug.couchside.ui.CouchsideApp
 import com.buddyhug.couchside.ui.CouchsideTheme
 import com.buddyhug.couchside.ui.LocalVoiceInput
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as CouchsideApplication
         takeSearch(intent)
+        RefreshJob.keepPlanned(this, app.refreshEvery)
         setContent {
             CouchsideTheme(teamCode = app.fantasy.settings.nflTeamTheme) {
                 CompositionLocalProvider(LocalVoiceInput provides voice, com.buddyhug.couchside.ui.LocalPlayKeyHook provides playKey) {
@@ -72,10 +74,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         FloatingIslandService.stop(this)
+        (application as CouchsideApplication).onScreen = true
         (application as CouchsideApplication).fantasy.start()
     }
 
     override fun onStop() {
+        (application as CouchsideApplication).onScreen = false
         val fantasy = (application as CouchsideApplication).fantasy
         if (fantasy.paired && fantasy.settings.floatingIslandOverApps && FloatingIslandService.canDrawOverlays(this)) {
             FloatingIslandService.start(this)

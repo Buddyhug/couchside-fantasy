@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.buddyhug.couchside.core.profile.TeamList
 import com.buddyhug.couchside.core.sports.Sports
+import com.buddyhug.couchside.core.sports.TeamFeed
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
@@ -12,8 +13,11 @@ import com.buddyhug.couchside.core.sports.SportsDrives
 import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.AskedTitles
+import com.buddyhug.couchside.core.vod.MovieCollections
 import com.buddyhug.couchside.core.vod.SpanishTitles
+import com.buddyhug.couchside.core.vod.VodThemes
 import com.buddyhug.couchside.core.vod.VodExtras
+import com.buddyhug.couchside.core.karaoke.KaraokeBackdrop
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.KaraokeNotes
 import com.buddyhug.couchside.core.karaoke.KaraokeRoom
@@ -540,6 +544,14 @@ class FantasyModel(
     suspend fun karaokeVideos(query: String): List<KaraokeVideo> =
         call("karaoke/youtube", query = "q" to query) { KaraokeVideoList.decode(it)?.videos ?: throw IllegalArgumentException("not a video list") }
 
+    /** Official music videos for [query]. Counts as a search, as [karaokeVideos] does. */
+    suspend fun officialVideos(query: String): List<KaraokeVideo> =
+        call("karaoke/youtube/official", query = "q" to query) { KaraokeVideoList.decode(it)?.videos ?: throw IllegalArgumentException("not a video list") }
+
+    /** Timed words to show beside the music video [videoId]; none for a karaoke video, which has its own. */
+    suspend fun karaokeVideoLyrics(videoId: String): KaraokeLyrics =
+        call("karaoke/youtube/$videoId/lyrics") { KaraokeLyrics.decode(it) ?: throw IllegalArgumentException("not lyrics") }
+
     /** Puts the songs-folder song [songId] in the queue for [singerName], from the TV; a YouTube video with [source] `youtube`. */
     suspend fun karaokeAdd(singerName: String, songId: String, source: String = "library"): KaraokeRoom {
         val body = buildJsonObject {
@@ -568,10 +580,23 @@ class FantasyModel(
     suspend fun karaokeSplitAll() = call("karaoke/songs/split", "POST") { }
 
     /** Where the player streams [songId] from ([split]: its music and singer apart), and the header it needs. Null while the TV isn't paired. */
-    fun karaokeMedia(songId: String, split: Boolean = false): Pair<String, Map<String, String>>? {
+    fun karaokeMedia(songId: String, split: Boolean = false): Pair<String, Map<String, String>>? =
+        karaokeStream("karaoke/songs/$songId/${if (split) "split" else "media"}")
+
+    /** What plays behind [songId]'s words. */
+    suspend fun karaokeBackdrop(songId: String): KaraokeBackdrop =
+        call("karaoke/songs/$songId/backdrop") { KaraokeBackdrop.decode(it) ?: throw IllegalArgumentException("not a backdrop") }
+
+    /** [songId]'s own video, as [karaokeMedia]. */
+    fun karaokeBackdropMedia(songId: String) = karaokeStream("karaoke/songs/$songId/backdrop/media")
+
+    /** The video [id] of the Backgrounds folder, as [karaokeMedia]. */
+    fun karaokeBackgroundMedia(id: String) = karaokeStream("karaoke/backgrounds/$id/media")
+
+    private fun karaokeStream(path: String): Pair<String, Map<String, String>>? {
         val base = bridge ?: return null
         val token = settings.deviceToken ?: return null
-        return BridgeHttp.endpoint(base, "karaoke/songs/$songId/${if (split) "split" else "media"}").toString() to mapOf("Authorization" to "Bearer $token")
+        return BridgeHttp.endpoint(base, path).toString() to mapOf("Authorization" to "Bearer $token")
     }
 
     /** A team's games on now and next from the bridge, with channels when this TV is paired. [TeamGamesAnswer.problem] says why there are none. */
@@ -592,6 +617,20 @@ class FantasyModel(
                 }
             } catch (_: Exception) {
                 TeamGamesAnswer(null, "Can't reach the bridge. Is it running on your PC?")
+            }
+        }
+    }
+
+    /** Headlines and clips about "colombia" or "rios". Null when the bridge can't say, or takes too long: the page waits for it. */
+    suspend fun teamFeed(about: String): TeamFeed? {
+        val base = bridge ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "sports/feed").newBuilder().addQueryParameter("about", about).build()
+                val quick = http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+                quick.newCall(Request.Builder().url(url).build()).execute().use { res -> if (res.isSuccessful) TeamFeed.decode(res.body.string()) else null }
+            } catch (_: Exception) {
+                null
             }
         }
     }
@@ -626,9 +665,42 @@ class FantasyModel(
         }
     }
 
+    /** TMDB's movie series, through the bridge. Null with no paired bridge, no TMDB token on it, an older bridge, or any failure. */
+    suspend fun movieCollections(): MovieCollections? {
+        val base = bridge ?: return null
+        val token = settings.deviceToken ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url(BridgeHttp.endpoint(base, "vod/collections")).header("Authorization", "Bearer $token").build()
+                http.newCall(req).execute().use { res -> if (res.isSuccessful) MovieCollections.decode(res.body.string()) else null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
     /** For an AI's answer, which takes longer than the bridge's own: up to a minute and a half, with its second try. */
     private val askClient: OkHttpClient by lazy {
         http.newBuilder().readTimeout(95, TimeUnit.SECONDS).callTimeout(100, TimeUnit.SECONDS).build()
+    }
+
+    /**
+     * The themed collections for Search, through the bridge, by their Spanish titles for [spanish]. The bridge can
+     * take a while over the first read after it starts. Null with no paired bridge, no TMDB token on it, or any failure.
+     */
+    suspend fun vodThemes(spanish: Boolean): VodThemes? {
+        val base = bridge ?: return null
+        val token = settings.deviceToken ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "vod/themes").newBuilder().addQueryParameter("language", if (spanish) "es" else "en").build()
+                askClient.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { res ->
+                    if (res.isSuccessful) VodThemes.decode(res.body.string()) else null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     /** The movies and shows an AI suggests for [text], a request in plain words, through the bridge. [AskAnswer.problem] says why there are none. */

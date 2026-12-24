@@ -20,6 +20,7 @@ import { registerKaraokeRoutes } from './karaoke/routes.js';
 import { SongLibrary } from './karaoke/library.js';
 import { LrclibLyrics } from './karaoke/lyrics.js';
 import { demucs, StemMaker } from './karaoke/stems.js';
+import { hasWhisper, whisper, WordMaker } from './karaoke/words.js';
 import { registerSpotifyRoutes, SpotifyPlaylists } from './karaoke/spotify.js';
 import { YouTubeKaraoke } from './karaoke/youtube.js';
 import type { GameFeed } from './feed/types.js';
@@ -56,10 +57,13 @@ import type { SportsBoard } from './sports/board.js';
 import { isSportsLeague, SPORTS_LEAGUES } from './sports/leagues.js';
 import { type SportsDays, sportsDayOf } from './sports/days.js';
 import { isTeamLeague, type TeamGamesBook, type TeamKind } from './sports/teamgames.js';
+import type { TeamFeeds } from './sports/teamfeed.js';
 import { isPickable, PICKABLE, type TeamLists } from './sports/teamlists.js';
 import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
 import { askProblem, type AskTitles } from './vod/ask.js';
+import type { VodThemes } from './vod/themes.js';
+import type { MovieCollections } from './vod/collections.js';
 import type { TmdbExtras } from './vod/extras.js';
 import type { MdbListScores } from './vod/scores.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
@@ -90,6 +94,8 @@ export type AppDeps = {
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
         | 'karaokeDemucsPython'
+        | 'karaokeWhisperModel'
+        | 'karaokeLrclibUrl'
         | 'youtubeApiKey'
         | 'spotifyClientId'
       >
@@ -136,6 +142,10 @@ export type AppDeps = {
   drives?: DriveBook;
   /** Trailers and ratings for movie and show pages (TMDB_READ_TOKEN). None: GET /vod/extras answers 404. */
   tmdb?: TmdbExtras;
+  /** The themed collections under the TV's search bar (TMDB_READ_TOKEN). None: GET /vod/themes answers 404. */
+  themes?: VodThemes;
+  /** The movie series on TMDB, for the Movies page (TMDB_READ_TOKEN). None: GET /vod/collections answers 404. */
+  collections?: MovieCollections;
   /** Search in plain words (ANTHROPIC_API_KEY). None: POST /vod/ask answers 404. */
   ask?: AskTitles;
   /** Rotten Tomatoes, IMDb and Metacritic scores for the same pages (MDBLIST_API_KEY). None: GET /vod/extras has no `scores`. */
@@ -146,6 +156,8 @@ export type AppDeps = {
   teamGames?: TeamGamesBook;
   /** The teams those banners can follow. None in a replay: GET /sports/teams answers 404. */
   teamLists?: TeamLists;
+  /** Headlines and clips for the Colombia page. None in a replay: GET /sports/feed answers 404. */
+  teamFeeds?: TeamFeeds;
   /** Where channel picks are kept. The bridge's database by default; a replay keeps its own in memory, since its games aren't this week's. */
   overrides?: OverrideStore;
 };
@@ -180,11 +192,14 @@ export async function buildBridge({
   standings,
   drives,
   tmdb,
+  themes,
+  collections,
   ask,
   scores,
   sportsDays,
   teamGames,
   teamLists,
+  teamFeeds,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: {
@@ -611,6 +626,19 @@ export async function buildBridge({
     }
   });
 
+  // Spanish headlines and clips about Richard Ríos or Selección Colombia, from public feeds.
+  app.get('/sports/feed', async (req, reply) => {
+    if (!teamFeeds) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no news feeds. A replay never does.' });
+    const about = (req.query as Record<string, unknown> | undefined)?.about;
+    if (about !== 'colombia' && about !== 'rios') return reply.code(400).send({ error: 'bad_request', message: 'about must be colombia or rios.' });
+    try {
+      return await reply.send(await teamFeeds.read(about));
+    } catch (err) {
+      req.log.warn({ about, err: String(err) }, "a team's news couldn't be read");
+      return reply.code(502).send({ error: 'news_unavailable', message: 'None of the news feeds are answering right now. Try again in a minute.' });
+    }
+  });
+
   // A movie's or show's score, age rating and trailer from TMDB, for a paired device. The TMDB token stays here.
   app.get('/vod/extras', async (req, reply) => {
     if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
@@ -645,6 +673,32 @@ export async function buildBridge({
     if (query.genre !== undefined && (query.genre !== 'reality' || kind !== 'tv')) return reply.code(400).send({ error: 'bad_request', message: 'genre can only be reality, with kind=tv.' });
     try {
       return await reply.send({ kind, titles: query.genre === 'reality' ? await tmdb.spanishReality() : await tmdb.spanishTitles(kind) });
+    } catch (err) {
+      req.log.warn({ err: String(err) }, "TMDB couldn't be read");
+      return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
+    }
+  });
+
+  // Themed collections of movies and shows (box office, spies, on Netflix…), for the TV to find in its own library by name.
+  app.get('/vod/themes', async (req, reply) => {
+    if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
+    if (!themes) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no TMDB_READ_TOKEN.' });
+    const { language = 'en' } = (req.query ?? {}) as Record<string, unknown>;
+    if (language !== 'en' && language !== 'es') return reply.code(400).send({ error: 'bad_request', message: 'language must be en or es.' });
+    try {
+      return await reply.send(await themes.read(language));
+    } catch (err) {
+      req.log.warn({ err: String(err) }, "TMDB couldn't be read");
+      return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
+    }
+  });
+
+  // Movie series (all the Avengers movies), best known first, to find in a provider's library by name.
+  app.get('/vod/collections', async (req, reply) => {
+    if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
+    if (!collections) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no TMDB_READ_TOKEN.' });
+    try {
+      return await reply.send(await collections.read());
     } catch (err) {
       req.log.warn({ err: String(err) }, "TMDB couldn't be read");
       return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
@@ -709,7 +763,12 @@ export async function buildBridge({
   registerMoneyRoutes(app, { db, demoLeague: Boolean(demoLeague), yahooApi, authenticate: authenticateDevice });
   const songs = new SongLibrary(config.karaokeSongsDir, now);
   const stems = new StemMaker(songs, config.karaokeDemucsPython ? demucs(config.karaokeDemucsPython) : null, (m) => app.log.warn(m));
-  app.addHook('onClose', () => stems.stop());
+  const lrclib = new LrclibLyrics(fetch, now, config.karaokeLrclibUrl);
+  const demucsPython = config.karaokeDemucsPython;
+  const words = new WordMaker(songs, stems, lrclib, demucsPython ? whisper(demucsPython, config.karaokeWhisperModel ?? 'large-v3-turbo') : null, () => (demucsPython ? hasWhisper(demucsPython) : Promise.resolve(false)), (m) => app.log.warn(m));
+  app.addHook('onClose', async () => {
+    await Promise.all([stems.stop(), words.stop()]);
+  });
   const spotify = new SpotifyPlaylists({ db, key: config.tokenEncryptionKey, clientId: config.spotifyClientId, publicUrl: config.publicUrl, now });
   registerKaraokeRoutes(app, {
     authenticate: authenticateDevice,
@@ -717,7 +776,8 @@ export async function buildBridge({
     now,
     library: songs,
     stems,
-    lyrics: new LrclibLyrics(fetch, now),
+    words,
+    lyrics: lrclib,
     youtube: new YouTubeKaraoke(config.youtubeApiKey, fetch, now),
     spotify: spotify.on,
   });

@@ -53,5 +53,6 @@ class KaraokeSongsTests {
     fun `unsynced or missing lyrics follow no line`() {
         assertEquals(-1, KaraokeLyrics.decode("""{"found":true,"source":"lrclib","synced":false,"lines":[{"startMs":0,"endMs":0,"text":"hi"}]}""")!!.lineAt(5000))
         assertFalse(KaraokeLyrics.decode("""{"found":false}""")!!.found)
+        assertTrue(KaraokeLyrics.decode("""{"found":false,"onVideo":true}""")!!.onVideo)
     }
 }

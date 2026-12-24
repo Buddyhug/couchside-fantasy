@@ -1,7 +1,10 @@
 package com.buddyhug.couchside.core.profile
 
+import com.buddyhug.couchside.core.karaoke.KaraokeScore
 import com.buddyhug.couchside.core.karaoke.KaraokeWords
 import com.buddyhug.couchside.core.karaoke.VocalMix
+import com.buddyhug.couchside.core.karaoke.VoiceMix
+import com.buddyhug.couchside.core.karaoke.VoiceTune
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -22,6 +25,16 @@ data class ViewerProfile(
     val karaokeWords: String = "BOTH",
     /** How loud the original singer is on a split karaoke song, in percent. */
     val karaokeVocals: Int = VocalMix.DEFAULT,
+    /** How loud their mic is in the TV's speakers when singing without a score, in percent. */
+    val karaokeMic: Int = 50,
+    /** The same while being scored, where the mics may have a speaker of their own: off until asked for. */
+    val karaokeSingMic: Int = 0,
+    /** How much echo their voice gets in the TV's speakers, in percent. */
+    val karaokeEcho: Int = 20,
+    /** How far their voice is pulled into tune there: [VoiceTune] by name. */
+    val karaokeTune: String = "OFF",
+    /** This person's karaoke scoreboard, best first: their own songs, and those guests sang while they were watching. */
+    val karaokeScores: List<KaraokeScore> = emptyList(),
     /** The source this person picked as the Spanish service. Null lets the app find it ([SpanishService]). */
     val spanishSourceId: String? = null,
     /** The sources this person turned off, by id. Off by choice only, so a source added later shows for everyone. */
@@ -31,6 +44,9 @@ data class ViewerProfile(
     /** Whether Search asks the bridge's AI for titles that fit a request in plain words. */
     val asksAi: Boolean = true,
 ) {
+    /** Their voice in the TV's speakers, for a song with a score ([scored]) or without. */
+    fun karaokeMix(scored: Boolean) = VoiceMix(if (scored) karaokeSingMic else karaokeMic, karaokeEcho, VoiceTune.of(karaokeTune))
+
     fun showsSource(id: String): Boolean = id !in hiddenSources
 }
 
@@ -100,8 +116,11 @@ data class PageTopic(
 object HomePages {
     const val MAX_PAGES = 3
 
-    /** Richard Ríos's club when this was written (Benfica, from Palmeiras in 2025): editable, since players move. */
-    const val DEFAULT_CLUB = "Benfica"
+    /**
+     * Richard Ríos's club when this was written (Al Ittihad, on loan from Benfica since September 2026): editable, since players move. A page that
+     * was never given another club isn't saved with one, so it moves with this.
+     */
+    const val DEFAULT_CLUB = "Al Ittihad"
 
     /** The tabs a person can hide. Settings stays, so there is always a way back. */
     val TABS = listOf("HOME", "LIVE_TV", "GUIDE", "MOVIES", "SHOWS", "SPORTS", "FANTASY")
@@ -262,6 +281,29 @@ data class ViewerProfiles(
 
     fun settingKaraokeVocals(id: String, percent: Int): ViewerProfiles =
         changing(id) { it.copy(karaokeVocals = percent.coerceIn(0, 100)) }
+
+    /** Keeps [mix] for this person. The mic's level is kept apart for songs with a score ([scored]) and without. */
+    fun settingKaraokeMix(id: String, mix: VoiceMix, scored: Boolean): ViewerProfiles = changing(id) {
+        val mic = mix.mic.coerceIn(0, 100)
+        it.copy(
+            karaokeMic = if (scored) it.karaokeMic else mic,
+            karaokeSingMic = if (scored) mic else it.karaokeSingMic,
+            karaokeEcho = mix.echo.coerceIn(0, 100),
+            karaokeTune = mix.tune.name,
+        )
+    }
+
+    /** Whose scoreboard [singer]'s songs go on: the profile with that name, else the one watching now. */
+    fun boardFor(singer: String): ViewerProfile = profiles.firstOrNull { it.name.equals(singer.trim(), ignoreCase = true) } ?: active
+
+    /** Puts a song on the singer's scoreboard. Returns this when they've already done better on it. */
+    fun addingKaraokeScore(score: KaraokeScore): ViewerProfiles {
+        val board = boardFor(score.singer)
+        val scores = KaraokeScore.adding(board.karaokeScores, score)
+        return if (scores == board.karaokeScores) this else changing(board.id) { it.copy(karaokeScores = scores) }
+    }
+
+    fun clearingKaraokeScores(id: String): ViewerProfiles = changing(id) { it.copy(karaokeScores = emptyList()) }
 
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {

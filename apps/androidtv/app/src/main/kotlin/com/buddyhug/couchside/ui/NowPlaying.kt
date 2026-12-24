@@ -271,7 +271,7 @@ fun PreviewHost(background: BackgroundPlayer?) {
 
 /** Screens where the small window stays out of the way: players, editors and anything typed into. */
 private fun pipAllowed(screen: Screen): Boolean = when (screen) {
-    Screen.Home, is Screen.Browse, is Screen.Posters, is Screen.MovieDetail, is Screen.SeriesDetail, is Screen.Actor,
+    Screen.Home, is Screen.Browse, is Screen.Posters, is Screen.Collections, is Screen.Collection, is Screen.MovieDetail, is Screen.SeriesDetail, is Screen.Actor,
     is Screen.Search, is Screen.Channels,
     -> true
     else -> false

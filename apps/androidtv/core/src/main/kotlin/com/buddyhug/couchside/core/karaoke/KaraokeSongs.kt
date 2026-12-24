@@ -15,6 +15,8 @@ data class KaraokeLibrarySong(
     val kind: String = "audio",
     /** A `.lrc` file sits beside it. */
     val lyrics: Boolean = false,
+    /** That file was written by the PC listening to the singer, so some words may be wrong. */
+    val auto: Boolean = false,
     /** An UltraStar `.txt` with notes sits beside it. */
     val notes: Boolean = false,
 ) {
@@ -78,10 +80,14 @@ data class KaraokeLyricLine(
 @Serializable
 data class KaraokeLyrics(
     val found: Boolean = false,
-    /** `file` or `lrclib`. */
+    /** `file`, `auto` (written by the PC listening to the singer) or `lrclib`. */
     val source: String? = null,
     val synced: Boolean = false,
     val lines: List<KaraokeLyricLine> = emptyList(),
+    /** A YouTube karaoke video: the words are in its picture. */
+    val onVideo: Boolean = false,
+    /** None yet, but the PC is writing them. */
+    val making: Boolean = false,
 ) {
     /** The line being sung at [ms]: the last one started, or -1 before the first. */
     fun lineAt(ms: Long): Int {
@@ -124,7 +130,7 @@ data class KaraokeLyrics(
     }
 }
 
-private fun <T> decodeOrNull(serializer: KSerializer<T>, body: String): T? = try {
+internal fun <T> decodeOrNull(serializer: KSerializer<T>, body: String): T? = try {
     BridgeProtocol.json.decodeFromString(serializer, body)
 } catch (_: SerializationException) {
     null

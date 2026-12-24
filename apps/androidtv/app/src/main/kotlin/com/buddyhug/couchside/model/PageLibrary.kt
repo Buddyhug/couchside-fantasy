@@ -8,10 +8,12 @@ import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.SourceFolder
+import com.buddyhug.couchside.core.profile.BannerTeam
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.NameWords
 import com.buddyhug.couchside.core.profile.SpanishService
 import com.buddyhug.couchside.core.profile.TopicRows
+import com.buddyhug.couchside.core.sports.TeamFeed
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.xtream.VodPicks
 import com.buddyhug.couchside.core.xtream.XtreamCategory
@@ -41,6 +43,14 @@ internal data class PageRow(
 /** A page's banner for a team's games: its title, and what the bridge says (null while loading or when it can't be reached). */
 internal data class PageBanner(val key: String, val title: String, val games: com.buddyhug.couchside.core.sports.TeamGames?, val problem: String? = null)
 
+private fun bannerKey(team: BannerTeam) = "banner:${team.key}"
+
+/** [page]'s banners until their games are read. */
+internal fun waitingBanners(page: CustomPage): List<PageBanner> = page.banners.map { PageBanner(bannerKey(it), it.title(page.club), null, "Looking up the schedule…") }
+
+/** The latest headlines and clips about one of a page's teams. [about] is the bridge's name for it. */
+internal data class PageFeed(val about: String, val title: String, val items: List<TeamFeed.Item>)
+
 /** A page's live folder: its first channels, and how many it has. */
 internal data class PageFolder(val source: SourceConfig, val folder: SourceFolder, val channels: List<LiveChannel> = emptyList(), val size: Int = 0)
 
@@ -57,6 +67,9 @@ internal data class PageShelf(val kind: VodKind, val category: XtreamCategory, v
 internal class PageContent {
     /** The banners for the teams the page follows. */
     var banners: List<PageBanner>? by mutableStateOf(null)
+
+    /** The headlines and clips about those teams. */
+    var feeds: List<PageFeed> by mutableStateOf(emptyList())
 
     /** The titles that turn in the hero. */
     var hero: List<PosterItem>? by mutableStateOf(null)
@@ -123,7 +136,10 @@ internal class PageLibrary(private val model: AppModel) {
         coroutineScope {
             val folders = async { loadFolders(live, page, content) }
             val shelves = async { loadShelves(source, page, content) }
-            if (page.topics.isNotEmpty()) launch { loadBanners(page, content) }
+            if (page.topics.isNotEmpty()) {
+                launch { loadBanners(page, content) }
+                launch { loadFeeds(page, content) }
+            }
             val foldersCame = folders.await()
             content.failed = !shelves.await() && !foldersCame
         }
@@ -241,8 +257,20 @@ internal class PageLibrary(private val model: AppModel) {
     /** The games of the page's teams. Read again on every visit: a game can go live. */
     private suspend fun loadBanners(page: CustomPage, content: PageContent) = coroutineScope {
         content.banners = page.banners
-            .map { team -> async { model.teamGames(team, page.club).let { PageBanner("banner:${team.key}", team.title(page.club), it.games, it.problem) } } }
+            .map { team -> async { model.teamGames(team, page.club).let { PageBanner(bannerKey(team), team.title(page.club), it.games, it.problem) } } }
             .awaitAll()
+    }
+
+    /** What's new about the page's teams. One that can't be read keeps what it had from the last visit. */
+    private suspend fun loadFeeds(page: CustomPage, content: PageContent) = coroutineScope {
+        val before = content.feeds
+        content.feeds = page.banners
+            .mapNotNull { team -> TeamFeed.aboutOf(team)?.let { about -> async { about to model.teamFeed(about) } } }
+            .awaitAll()
+            .mapNotNull { (about, feed) ->
+                if (feed == null) before.firstOrNull { it.about == about } else PageFeed(about, if (about == "rios") "Richard Ríos" else "Selección Colombia", feed.items)
+            }
+            .filter { it.items.isNotEmpty() }
     }
 
     /**

@@ -51,11 +51,15 @@ import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.profile.HomePages
+import com.buddyhug.couchside.core.xtream.RefreshEvery
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.overlay.FloatingIslandService
+import com.buddyhug.couchside.refresh.RefreshJob
 import kotlinx.coroutines.launch
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** A settings page. [icon] is stroke path data on a 24×24 grid. */
 enum class SettingsCategory(val label: String, val summary: String, val icon: String) {
@@ -363,7 +367,7 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
     // A source removed on its own screen leaves no row to come back to.
     FocusFallback(
         focus,
-        model.savedSources.map { "source:${it.id}" }.toSet() + setOf("shown", "add:xtream", "add:m3u", "adult", "english", "pin", "startup", "tv-backup"),
+        model.savedSources.map { "source:${it.id}" }.toSet() + setOf("shown", "add:xtream", "add:m3u", "adult", "english", "pin", "startup", "refresh", "tv-backup"),
         "add:xtream",
     )
     SettingsSection("Connected Sources") {
@@ -387,6 +391,11 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
         }
         row("add:xtream", "Add Xtream Login") { navigator.push(Screen.AddXtream()) }
         row("add:m3u", "Add M3U or Channels DVR") { navigator.push(Screen.AddM3U()) }
+        row("refresh", "Update While Closed", refreshSummary(context, model.refreshEvery), model.refreshEvery.label) {
+            val every = model.refreshEvery.next()
+            model.changeRefreshEvery(every)
+            RefreshJob.plan(context, every)
+        }
         row("tv-backup", "Backup & Restore", "Save sources, favorites and settings, or put them back") {
             // The file holds the logins and the PIN, so it's behind the PIN.
             val open = { navigator.push(Screen.Backup) }
@@ -423,6 +432,17 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
             StartupDestination.save(context, startup)
         }
     }
+}
+
+/** What the refresh while closed does, and when it last did. */
+@Composable
+private fun refreshSummary(context: Context, every: RefreshEvery): String {
+    if (every == RefreshEvery.OFF) return "Xtream channels, movies and shows update only while Couchside is open"
+    val last = remember { RefreshJob.lastFinished(context) }
+        ?.atZone(ZoneId.systemDefault())
+        ?.format(DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US))
+    val time = if (every == RefreshEvery.OVERNIGHT) " around 4 AM" else ""
+    return "Updates Xtream channels, movies and shows$time · ${last?.let { "last done $it" } ?: "not run yet"}"
 }
 
 @Composable

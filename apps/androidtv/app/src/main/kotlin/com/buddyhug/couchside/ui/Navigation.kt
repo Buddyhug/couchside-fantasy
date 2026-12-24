@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.buddyhug.couchside.core.channels.SourceChannel
+import com.buddyhug.couchside.core.vod.FoundCollection
 import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.fantasy.FantasyModel
@@ -143,6 +144,9 @@ sealed interface Screen {
     /** Which sources a profile shows. */
     data class ProfileSources(val profileId: String) : Screen
 
+    /** A headline from the Colombia page. */
+    data class Story(val item: com.buddyhug.couchside.core.sports.TeamFeed.Item) : Screen
+
     /** The teams on the banners of the page in [slot]. */
     data class BannerTeams(val slot: Int) : Screen
 
@@ -159,6 +163,9 @@ sealed interface Screen {
     class KaraokeSongs : Screen {
         /** The search. Kept here because the box it's typed in covers the screen, which forgets its own state. */
         val query: MutableState<String> = mutableStateOf("")
+
+        /** The search was typed for YouTube, which is asked once the screen is back. */
+        val forYouTube: MutableState<Boolean> = mutableStateOf(false)
     }
 
     /** The owner's Spotify playlists, to take a song's name from. [onPick] gets what to search for. */
@@ -168,10 +175,39 @@ sealed interface Screen {
     class KaraokeSpotifySongs(val id: String, val name: String, val onPick: (String) -> Unit) : Screen
 
     /** A songs-folder song playing full screen with its timed words. */
-    class KaraokeStage(val songId: String, val title: String, val artist: String, val singerName: String) : Screen
+    class KaraokeStage(
+        val songId: String,
+        val title: String,
+        val artist: String,
+        val singerName: String,
+        /** Who else sings, on the second mic. */
+        val partner: String? = null,
+        /** Just the lyrics: no notes and no score. */
+        val casual: Boolean = false,
+    ) : Screen
+
+    /** Who sings a duet with [singer]. [names] are the people it could be; [onPick] gets the one picked. */
+    class KaraokePartner(val singer: String, names: List<String>, val onPick: (String) -> Unit) : Screen {
+        /** Grows with a name typed in, which covers the screen. */
+        val names: MutableState<List<String>> = mutableStateOf(names)
+    }
+
+    /** The karaoke scoreboards: each profile's, and everyone's. */
+    data object KaraokeScores : Screen
+
+    /** Finds how far behind the TV's speakers are. */
+    data object KaraokeDelay : Screen
 
     /** A karaoke video in YouTube's own player, with the singer and a party score beside it. */
-    class KaraokeVideo(val videoId: String, val title: String, val channel: String, val singerName: String) : Screen
+    class KaraokeVideo(
+        val videoId: String,
+        val title: String,
+        val channel: String,
+        val singerName: String,
+        val partner: String? = null,
+        /** No score. */
+        val casual: Boolean = false,
+    ) : Screen
 
     /** Every movie or show in a category, as a grid of posters, with the other categories over it. */
     class Browse(val sourceId: String, val kind: VodKind, categoryId: String) : Screen {
@@ -179,7 +215,18 @@ sealed interface Screen {
     }
 
     /** All of a row's titles, as a grid of posters: what See all opens for a row that isn't one category. */
-    class Posters(val title: String, val posters: List<PosterItem>) : Screen
+    class Posters(
+        val title: String,
+        val posters: List<PosterItem>,
+        /** A line beside the title, such as whose list it is. */
+        val note: String? = null,
+    ) : Screen
+
+    /** Every movie series a source has, as a grid. */
+    class Collections(val sourceId: String, val found: List<FoundCollection<PosterItem>>) : Screen
+
+    /** A movie series: the source's movies of it in the order they came out, and what's missing. */
+    class Collection(val sourceId: String, val found: FoundCollection<PosterItem>) : Screen
 
     /** A movie: what it's about, its cast, and Play. */
     class MovieDetail(val sourceId: String, val movie: XtreamVodStream) : Screen
@@ -275,9 +322,12 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     // TMDB's Spanish-language titles come through the bridge.
     SideEffect {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
+        model.collectionsSource = { fantasy.movieCollections() }
         model.askSource = { text -> fantasy.askTitles(text) }
+        model.themes.source = { spanish -> fantasy.vodThemes(spanish) }
         model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
         model.teamGamesSource = { team, kind, id -> fantasy.teamGames(team, kind, id) }
+        model.teamFeedSource = { about -> fantasy.teamFeed(about) }
         model.teamListSource = { league -> fantasy.teamList(league) }
     }
     LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }
@@ -313,7 +363,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val entry = navigator.current
     // Play (or Play/Pause) goes back to what was being watched, from any screen but a player, a text box,
     // or "Who's watching?". The activity hands the key over before any screen sees it.
-    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.KaraokeVideo && entry.screen !is Screen.EnterText &&
+    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.KaraokeVideo && entry.screen != Screen.KaraokeDelay && entry.screen !is Screen.EnterText &&
         !(entry.screen == Screen.Home && !model.profileChosen) && !confirmExitApp
     val resume: (() -> Unit)? = if (resumable && watching.resume() != null) {
         { watching.resume()?.let { navigator.push(it.again()) } }
@@ -378,7 +428,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         }
         // Outside the player (it has its own toast) and not while typing or editing.
         val quiet = when (entry.screen) {
-            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.KaraokeVideo, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
+            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.KaraokeVideo, Screen.KaraokeDelay, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
             is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
             is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
             // "Who's watching?" at start-up.
@@ -477,6 +527,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             },
             onSearch = { openSearch(navigator, model) },
             onTab = navigator::openTab,
+            onProfile = { navigator.push(Screen.Profiles) },
             onCatchup = { source, channel -> navigator.push(Screen.Catchup(source, channel)) },
             onClose = { navigator.pop() },
         )
@@ -504,8 +555,17 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
         is Screen.Settings -> SettingsPageScreen(screen.category, model, fantasy, navigator)
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
-        Screen.Profiles -> ProfilesScreen(model, navigator, onDone = { navigator.pop() })
+        Screen.Profiles -> ProfilesScreen(
+            model,
+            navigator,
+            onDone = {
+                navigator.pop()
+                // A guide opened for whoever watched before may show a list this profile hasn't.
+                if (navigator.current.screen is Screen.Guide) navigator.popToRoot()
+            },
+        )
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
+        is Screen.Story -> StoryScreen(screen.item)
         is Screen.BannerTeams -> BannerTeamsScreen(screen.slot, model, navigator)
         is Screen.PickTeam -> PickTeamScreen(screen, model)
         is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })
@@ -513,11 +573,16 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.KaraokeSongs -> KaraokeSongsScreen(screen, fantasy, model.profiles.active.name, navigator)
         is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
+        is Screen.KaraokePartner -> KaraokePartnerScreen(screen, navigator)
+        Screen.KaraokeScores -> KaraokeScoresScreen(model)
+        Screen.KaraokeDelay -> KaraokeDelayScreen(model)
         is Screen.KaraokeSpotify -> SpotifyPlaylistsScreen(screen, fantasy, navigator)
         is Screen.KaraokeSpotifySongs -> SpotifySongsScreen(screen, fantasy, navigator)
-        is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, fantasy, onClose = { navigator.pop() })
+        is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, model, fantasy, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.Posters -> PostersScreen(screen, navigator)
+        is Screen.Collections -> CollectionsScreen(screen, navigator)
+        is Screen.Collection -> CollectionScreen(screen, model, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, fantasy, navigator)
         is Screen.Actor -> ActorScreen(screen, model, navigator)

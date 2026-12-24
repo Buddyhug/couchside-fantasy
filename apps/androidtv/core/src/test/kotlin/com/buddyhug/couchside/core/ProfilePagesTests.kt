@@ -116,9 +116,9 @@ class ProfilePagesTest {
     @Test
     fun `the club of the player a page follows can change, and is never blank`() {
         val b = book.addingColombia(wife)
-        assertEquals("Benfica", b.find(wife)!!.pages.single().club)
+        assertEquals("Al Ittihad", b.find(wife)!!.pages.single().club)
         assertEquals("Palmeiras", b.settingClub(wife, 1, " Palmeiras ").find(wife)!!.pages.single().club)
-        assertEquals("Benfica", b.settingClub(wife, 1, " ").find(wife)!!.pages.single().club)
+        assertEquals("Al Ittihad", b.settingClub(wife, 1, " ").find(wife)!!.pages.single().club)
     }
 
     @Test

@@ -35,6 +35,8 @@ data class KaraokeEntry(
 data class KaraokeRoom(
     val code: String,
     val joinUrl: String? = null,
+    /** The phone page that fixes lyrics on the PC. */
+    val wordsUrl: String? = null,
     val current: KaraokeEntry? = null,
     val queue: List<KaraokeEntry> = emptyList(),
     val singers: Int = 0,

@@ -1,9 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -154,6 +150,21 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         value = if (spanish) model.spanishPicks(source, kind, ALL_POPULAR) else emptyList()
     }
 
+    // The series the source has two or more movies of. It takes its whole library, so the page's own shelves go first.
+    var collections by remember(source.id, kind) { mutableStateOf(if (kind == VodKind.MOVIES) model.cachedCollections(source) else emptyList()) }
+    val shelvesIn = categories?.take(SHELVES)?.all { shelves.containsKey(it.id) } == true
+    if (kind == VodKind.MOVIES && shelvesIn) {
+        LaunchedEffect(source.id, model.vod.changes) {
+            // The bridge makes its list once, over a few minutes, and gives what it has so far.
+            for (go in 1..COLLECTION_LOOKS) {
+                val list = model.movieCollections() ?: break
+                collections = model.collectionsIn(source, list)
+                if (!list.building) break
+                delay(COLLECTION_WAIT_MS)
+            }
+        }
+    }
+
     val shown = categories
     when {
         failed -> {
@@ -192,6 +203,8 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
         popular?.take(SHELF_LENGTH)?.forEach { add(posterKey(POPULAR_SPANISH, it)) }
         add(seeAllKey(WATCHLIST))
         add(seeAllKey(POPULAR_SPANISH))
+        collections.take(SHELF_LENGTH).forEach { add(collectionKey(it)) }
+        add(seeAllKey(COLLECTIONS))
         shown.forEach { add(categoryKey(it.id)) }
         for (category in shelved) {
             shelves[category.id]?.take(SHELF_LENGTH)?.forEach { add(posterKey(category.id, it)) }
@@ -253,6 +266,17 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
                 }
             }
         }
+        if (collections.isNotEmpty()) {
+            item("collections") {
+                TileShelf(
+                    "Collections",
+                    collections.take(SHELF_LENGTH),
+                    ::collectionKey,
+                    focus,
+                    end = seeAll(collections.size, seeAllKey(COLLECTIONS), focus) { navigator.push(Screen.Collections(source.id, collections)) },
+                ) { found, modifier -> CollectionTile(found, modifier) { navigator.push(Screen.Collection(source.id, found)) } }
+            }
+        }
         // Right over the shelves they name, the first few of which follow.
         if (shown.size > 1) {
             item("categories") {
@@ -287,6 +311,12 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
 }
 
 internal const val WATCHLIST = "watchlist"
+
+private const val COLLECTIONS = "collections"
+
+/** How often the bridge is asked again while it's making its list of series, and how many times. */
+private const val COLLECTION_WAIT_MS = 20_000L
+private const val COLLECTION_LOOKS = 40
 
 private const val POPULAR_SPANISH = "popular-spanish"
 
@@ -708,7 +738,7 @@ private fun episodePlayer(
 
 /** A title's artwork over the whole screen, darker to the left and bottom, where the words are. */
 @Composable
-private fun Backdrop(imageUrl: String?) {
+internal fun Backdrop(imageUrl: String?) {
     Box(Modifier.fillMaxSize()) {
         Crossfade(imageUrl, Modifier.fillMaxSize(), tween(420), label = "backdrop") { url ->
             if (url != null) {
@@ -733,7 +763,7 @@ private fun Backdrop(imageUrl: String?) {
 
 /** A title, a line of facts, and what it's about, at the top of its screen. */
 @Composable
-private fun TitleBlock(title: String, facts: List<String>, plot: String?) {
+internal fun TitleBlock(title: String, facts: List<String>, plot: String?) {
     Text(
         title,
         color = Palette.text,
@@ -794,15 +824,7 @@ private fun TrailerButton(extras: VodExtras?, modifier: Modifier = Modifier) {
     val key = extras?.trailer?.youtubeKey ?: return
     val context = LocalContext.current
     PillButton("Watch trailer", PLAY_ICON, modifier) {
-        val opened = listOf(VodExtras.appUri(key), VodExtras.watchUrl(key)).any { uri ->
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                true
-            } catch (_: ActivityNotFoundException) {
-                false
-            }
-        }
-        if (!opened) Toast.makeText(context, "Install the YouTube app on this TV to watch trailers.", Toast.LENGTH_LONG).show()
+        openYouTube(context, key, "Install the YouTube app on this TV to watch trailers.")
     }
 }
 
@@ -866,7 +888,7 @@ internal fun ShelfLabel(text: String, modifier: Modifier = Modifier) {
 private val SHELVES_AROUND = LazyLayoutCacheWindow(ahead = 260.dp, behind = 260.dp)
 
 /** The same for the rows of a category's posters. */
-private val ROWS_AROUND = LazyLayoutCacheWindow(ahead = 220.dp, behind = 220.dp)
+internal val ROWS_AROUND = LazyLayoutCacheWindow(ahead = 220.dp, behind = 220.dp)
 
 /**
  * A page of shelves. It starts under the top bar, so Down from a tab goes into it.
@@ -1095,7 +1117,7 @@ internal fun CategoryTile(name: String, index: Int, imageUrl: String?, modifier:
 internal val TILE = Color(0xFF2C303B)
 
 /** How many posters fit across the screen. A shelf with more has a See all. */
-private const val ACROSS = 7
+internal const val ACROSS = 7
 
 /** The See all at the end of a shelf of [count] titles in all, or null when they're all on screen already. */
 internal fun seeAll(count: Int, key: String, focus: FocusMemory, onClick: () -> Unit): (@Composable () -> Unit)? =
@@ -1107,13 +1129,10 @@ internal fun PostersScreen(screen: Screen.Posters, navigator: Navigator) {
     fun keyOf(item: PosterItem) = "${item.sourceId}:${if (item is PosterItem.Movie) "movie" else "show"}:${item.id}"
     val focus = rememberFocusMemory(screen.posters.firstOrNull()?.let { keyOf(it) }.orEmpty())
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
-        Text(
-            screen.title,
-            color = Palette.text,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = SIDE, end = SIDE, bottom = 10.dp),
-        )
+        Row(Modifier.padding(start = SIDE, end = SIDE, bottom = 10.dp)) {
+            Text(screen.title, color = Palette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
+            screen.note?.let { Text(it, color = Palette.dim, fontSize = 13.sp, modifier = Modifier.alignByBaseline().padding(start = 14.dp)) }
+        }
         PosterGrid(screen.posters, ::keyOf, focus, navigator)
     }
 }
