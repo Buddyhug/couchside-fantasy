@@ -1,14 +1,7 @@
 package com.buddyhug.couchside.core
 
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.CompositeDecoder
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.floor
@@ -52,32 +45,3 @@ internal fun JsonObject.lenientBool(key: String): Boolean? {
 /** A Unix timestamp, given as a number or a string. Zero means none. */
 internal fun JsonObject.lenientDate(key: String): Instant? =
     lenientLong(key)?.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
-
-/**
- * Reads a JSON array one element at a time, keeping the elements [convert]
- * can read, so one malformed entry doesn't cost the whole list. Only one
- * element is held as a tree at a time, which matters for an Xtream server's
- * tens of thousands of channels.
- */
-internal class LossyListSerializer<T : Any>(private val convert: (JsonObject) -> T?) : KSerializer<List<T>> {
-    private val elements = ListSerializer(JsonElement.serializer())
-
-    override val descriptor: SerialDescriptor = elements.descriptor
-
-    override fun deserialize(decoder: Decoder): List<T> {
-        val list = decoder.beginStructure(descriptor)
-        val kept = ArrayList<T>()
-        while (true) {
-            val index = list.decodeElementIndex(descriptor)
-            if (index == CompositeDecoder.DECODE_DONE) break
-            val element = list.decodeSerializableElement(descriptor, index, JsonElement.serializer())
-            (element as? JsonObject)?.let(convert)?.let(kept::add)
-        }
-        list.endStructure(descriptor)
-        return kept
-    }
-
-    override fun serialize(encoder: Encoder, value: List<T>) {
-        throw UnsupportedOperationException("Only reads")
-    }
-}

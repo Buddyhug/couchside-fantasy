@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,10 +46,12 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.xtream.XtreamVodInfo
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.PosterItem
 import com.buddyhug.couchside.model.TopTen
 import com.buddyhug.couchside.model.VodKind
+import com.buddyhug.couchside.model.orNull
 import kotlinx.coroutines.delay
 
 /** The hero's place in a screen's [FocusMemory]. */
@@ -73,7 +74,7 @@ internal class HeroPick(val source: SourceConfig, val item: PosterItem, val rank
 }
 
 /** What a hero says about a title, over its picture. */
-private class HeroDetails(val wideUrl: String?, val facts: List<String>, val plot: String?)
+private data class HeroDetails(val wideUrl: String?, val facts: List<String>, val plot: String?)
 
 /**
  * The top ten of [kind] on [source]: null while it loads, and empty when there's
@@ -82,17 +83,14 @@ private class HeroDetails(val wideUrl: String?, val facts: List<String>, val plo
 @Composable
 internal fun rememberTopTen(kind: VodKind, model: AppModel, source: SourceConfig?): List<HeroPick>? {
     val filter = model.channelFilter
-
-    fun picks(top: TopTen): List<HeroPick> =
-        top.items.mapIndexed { i, item -> HeroPick(source!!, item, i + 1, "Top ${top.items.size} ${kind.label.lowercase()} · ${top.category}") }
-
-    var top by remember(source?.id, kind, filter) {
-        mutableStateOf(if (source == null) emptyList() else model.vod.cachedTopTen(kind, source, filter)?.let(::picks))
+    var top by remember(source?.id, kind, filter) { mutableStateOf(source?.let { model.vod.cachedTopTen(kind, it, filter) }) }
+    LaunchedEffect(source?.id, kind, filter, model.vod.changes) {
+        if (source != null) top = orNull { model.vod.topTen(kind, source, filter) } ?: top ?: TopTen.NONE
     }
-    LaunchedEffect(source?.id, kind, filter) {
-        if (top == null && source != null) top = orNull { picks(model.vod.topTen(kind, source, filter)) }.orEmpty()
+    return remember(top, source) {
+        if (source == null) return@remember emptyList()
+        top?.run { items.mapIndexed { i, item -> HeroPick(source, item, i + 1, "Top ${items.size} ${kind.label.lowercase()} · $category") } }
     }
-    return top
 }
 
 /**
@@ -112,7 +110,6 @@ internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory
     val index = at.coerceIn(picks.indices)
     val pick = picks[index]
     var focused by remember { mutableStateOf(false) }
-    val details = remember { mutableStateMapOf<String, HeroDetails>() }
     val context = LocalContext.current
 
     LaunchedEffect(index, focused, picks.size) {
@@ -120,13 +117,11 @@ internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory
         delay(TURN_AFTER_MS)
         at = (index + 1) % picks.size
     }
-    // This title's details, then the next one's with its picture, so turning to it shows it at once.
+    // The next title's details and picture, once this one's are here, so turning to it shows it at once.
     LaunchedEffect(pick.key) {
         delay(REST_MS)
-        for (one in listOf(pick, picks[(index + 1) % picks.size])) {
-            if (one.key !in details) details[one.key] = heroDetails(one, model)
-        }
-        details[picks[(index + 1) % picks.size].key]?.wideUrl?.let {
+        loadDetails(pick, model)
+        loadDetails(picks[(index + 1) % picks.size], model).wideUrl?.let {
             SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(it).build())
         }
     }
@@ -151,33 +146,48 @@ internal fun VodHero(picks: List<HeroPick>?, model: AppModel, focus: FocusMemory
     ) { hasFocus ->
         LaunchedEffect(hasFocus) { focused = hasFocus }
         Crossfade(pick, Modifier.fillMaxSize(), tween(420), label = "hero") { shown ->
-            HeroFace(shown, details[shown.key])
+            HeroFace(shown, rememberDetails(shown, model))
         }
         HeroDots(index, picks.size, hasFocus, Modifier.align(Alignment.BottomEnd))
     }
 }
 
-private suspend fun heroDetails(pick: HeroPick, model: AppModel): HeroDetails {
-    val rating = formatRating(pick.item.rating)?.let { "★ $it" }
-    return when (val item = pick.item) {
-        is PosterItem.Movie -> {
-            val info = orNull { model.vod.movie(pick.source, item.id) }
-            HeroDetails(
-                info?.wideUrl,
-                listOfNotNull(year(info?.releaseDate) ?: extractYearFromTitle(item.name), firstGenre(info?.genre), formatDuration(info?.duration), rating),
-                info?.plot,
-            )
-        }
-        is PosterItem.Show -> {
-            val show = item.show
-            HeroDetails(
-                show.backdropUrl,
-                listOfNotNull(year(show.releaseDate) ?: extractYearFromTitle(show.name), firstGenre(show.genre), rating),
-                show.plot,
-            )
-        }
+/** A title's details, at once when they're here. A list has all there is to say of a show. A movie's are asked for once the hero rests on it. */
+@Composable
+private fun rememberDetails(pick: HeroPick, model: AppModel): HeroDetails? {
+    var details by remember(pick) {
+        mutableStateOf(
+            when (val item = pick.item) {
+                is PosterItem.Movie -> model.vod.cachedMovie(pick.source, item.id)?.let { movieDetails(item, it) }
+                is PosterItem.Show -> showDetails(item)
+            },
+        )
     }
+    LaunchedEffect(pick, model.vod.changes) {
+        if (details == null) delay(REST_MS)
+        details = loadDetails(pick, model)
+    }
+    return details
 }
+
+private suspend fun loadDetails(pick: HeroPick, model: AppModel): HeroDetails = when (val item = pick.item) {
+    is PosterItem.Movie -> movieDetails(item, orNull { model.vod.movie(pick.source, item.id) })
+    is PosterItem.Show -> showDetails(item)
+}
+
+private fun movieDetails(item: PosterItem.Movie, info: XtreamVodInfo?) = HeroDetails(
+    info?.wideUrl,
+    listOfNotNull(year(info?.releaseDate) ?: extractYearFromTitle(item.name), firstGenre(info?.genre), formatDuration(info?.duration), stars(item)),
+    info?.plot,
+)
+
+private fun showDetails(item: PosterItem.Show) = HeroDetails(
+    item.show.backdropUrl,
+    listOfNotNull(year(item.show.releaseDate) ?: extractYearFromTitle(item.name), firstGenre(item.show.genre), stars(item)),
+    item.show.plot,
+)
+
+private fun stars(item: PosterItem) = formatRating(item.rating)?.let { "★ $it" }
 
 /** One title: its place and words at the left, over a wide picture, or beside its poster when it has none. */
 @Composable

@@ -88,13 +88,13 @@ internal fun readScoresUnpaired(fantasy: FantasyModel): Boolean? {
 
 /**
  * Looks for [games]' channels on this TV's own sources, [after] a while, and again when the
- * games, a network or the sources change. Gives whether it's looking now.
+ * games, a network, the sources or their channels change. Gives whether it's looking now.
  */
 @Composable
 internal fun findChannels(model: AppModel, games: List<SportsGame>, after: Long = 0): Boolean {
     var finding by remember { mutableStateOf(false) }
     val toFind = remember(games) { SportsChannels.signature(games) }
-    LaunchedEffect(toFind, model.sources, model.channelFilter) {
+    LaunchedEffect(toFind, model.sources, model.channelFilter, model.wholeListChanges) {
         if (toFind.isEmpty() || model.sources.none { it.kind != SourceKind.APP }) return@LaunchedEffect
         delay(after)
         while (true) {
@@ -117,7 +117,7 @@ internal fun findChannels(model: AppModel, games: List<SportsGame>, after: Long 
 internal suspend fun watchGame(row: SportsRow, model: AppModel, navigator: Navigator, first: ChannelMatch? = null): String? {
     val ordered = listOfNotNull(first) + row.channels.filter { it != first }
     if (ordered.isEmpty()) return "No channel on your sources shows ${SportsBoard.scoreLine(row.game)} yet."
-    val found = ordered.mapNotNull { model.resolveMatch(it) }
+    val found = model.resolveMatches(ordered)
     val (source, _) = found.firstOrNull()
         ?: return "Couldn't find ${row.bestChannel?.channelName ?: "its channel"} on your sources."
     val channels: List<LiveChannel> = found.filter { it.first.id == source.id }.map { it.second }.distinctBy { it.id }

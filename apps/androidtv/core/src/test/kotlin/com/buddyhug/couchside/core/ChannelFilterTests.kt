@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.random.Random
 
 class ChannelFilterTest {
     private val list = ChannelList(
@@ -47,6 +48,24 @@ class ChannelFilterTest {
         assertTrue(ChannelFilter.isAdult("18+ Movies"))
         assertTrue(ChannelFilter.isAdult("VOD - XXX"))
         assertFalse(ChannelFilter.isAdult("Sports 18"))
+    }
+
+    // The names are looked over before the patterns see them, which can't change what they say.
+    @Test
+    fun `a name is adult when the patterns say so`() {
+        val adult = Regex(
+            """(?i)(?<![a-z])(xxx|porn\w*|adults?|for adults|18\s*\+|\+\s*18|erotic\w*|hustler|brazzers|playboy|redlight|private spice)(?![a-z])""",
+        )
+        val adultSwim = Regex("""(?i)adult\s*swim""")
+        val words = listOf(
+            "XXX", "xxx", "Xx", "Porno", "PORN", "adult", "Adults", "ADULT  SWIM", "Adult Swim", "18", "+18", "18 +", "Erotica", "Hustler", "Brazzers",
+            "playboy", "Playboy TV", "RedLight", "Private Spice", "private", "US", "ESPN", "HD", "Sport 1", "x", "p", "18+", "é", "|", "1", "+", "",
+        )
+        val random = Random(18)
+        repeat(20_000) {
+            val name = List(random.nextInt(1, 5)) { words.random(random) }.joinToString(listOf(" ", "", "-", " | ").random(random))
+            assertEquals(adult.containsMatchIn(adultSwim.replace(name, " ")), ChannelFilter.isAdult(name), name)
+        }
     }
 
     @Test

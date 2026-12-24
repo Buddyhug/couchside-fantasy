@@ -30,8 +30,6 @@ import com.buddyhug.couchside.core.channels.MoveMode
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LoadedChannels
-import com.buddyhug.couchside.model.problemText
-import kotlinx.coroutines.CancellationException
 
 private const val SHOW_ALL = "show-all"
 private const val HIDE_ALL = "hide-all"
@@ -54,10 +52,10 @@ fun FolderEditorScreen(screen: Screen.FolderEditor, model: AppModel, navigator: 
     }
     val content = screen.content
     val folderId = (content as? ChannelListContent.Folder)?.folder?.id
-    val needsWhole = model.needsWholeList(source, content)
-    var loaded by remember { mutableStateOf(model.cachedChannels(source, content)) }
-    var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    val load = rememberChannels(model, source, content, attempt, follow = false)
+    val loaded = load.channels
+    val problem = load.problem
     var editProblem by remember { mutableStateOf<String?>(null) }
     var move by remember { mutableStateOf<MoveMode?>(null) }
     var menuFor by remember { mutableStateOf<EditedChannel?>(null) }
@@ -65,20 +63,6 @@ fun FolderEditorScreen(screen: Screen.FolderEditor, model: AppModel, navigator: 
     // Where the channel with focus was in the list, kept with the screen.
     var focusedIndex by rememberSaveable { mutableIntStateOf(-1) }
     val listState = rememberLazyListState()
-
-    // Again when a channel is moved into the folder: only the source's whole list has it.
-    LaunchedEffect(attempt, needsWhole) {
-        val current = loaded
-        if (current != null && (current.isWhole || !needsWhole)) return@LaunchedEffect
-        try {
-            loaded = model.channels(source, content)
-            problem = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = problemText(e)
-        }
-    }
 
     val edits = model.edits(source)
     val edited = remember(loaded, edits) { loaded?.let { EditedChannelList(it.list, edits) } }
@@ -183,7 +167,7 @@ fun FolderEditorScreen(screen: Screen.FolderEditor, model: AppModel, navigator: 
                             ActionButton(
                                 "Try again",
                                 onClick = {
-                                    problem = null
+                                    load.problem = null
                                     attempt += 1
                                 },
                                 modifier = Modifier.remembersFocus(focus, RETRY),

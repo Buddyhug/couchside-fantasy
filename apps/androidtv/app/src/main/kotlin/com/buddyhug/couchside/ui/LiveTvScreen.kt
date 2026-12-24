@@ -71,7 +71,6 @@ import com.buddyhug.couchside.model.LoadedChannels
 import com.buddyhug.couchside.model.problemText
 import com.buddyhug.couchside.playback.LivePlayback
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.time.Instant
@@ -146,16 +145,16 @@ internal fun LiveTvHub(
     val recent = rememberRecent(model)
     val clock = rememberMinuteClock()
 
-    LaunchedEffect(model.sources, attempt) {
+    LaunchedEffect(model.sources, attempt, model.channelChanges) {
         for (source in model.sources) {
-            if (folders.containsKey(source.id) || problems.containsKey(source.id)) continue
+            if (problems.containsKey(source.id)) continue
             launch {
                 try {
                     folders[source.id] = model.folders(source)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    problems[source.id] = problemText(e)
+                    if (!folders.containsKey(source.id)) problems[source.id] = problemText(e)
                 }
             }
         }
@@ -370,7 +369,7 @@ internal fun LiveTvHub(
                             onFocused = { preview = null },
                             onPlay = { card ->
                                 uiScope.launch {
-                                    val found = card.matches.firstNotNullOfOrNull { model.resolveMatch(it) }
+                                    val found = model.resolveFirst(card.matches)
                                     if (found == null) {
                                         editProblem = "Couldn't find ${card.game.away.abbr} @ ${card.game.home.abbr} on this TV's sources."
                                     } else {
@@ -525,22 +524,8 @@ private fun rememberCategoryChannels(
     content: ChannelListContent,
     attempt: Int,
 ): CategoryChannels {
-    val needsWhole = model.needsWholeList(source, content)
-    var loaded by remember(source.id, content) { mutableStateOf(model.cachedChannels(source, content)) }
-    var problem by remember(source.id, content) { mutableStateOf<String?>(null) }
-    LaunchedEffect(source.id, content, attempt, needsWhole) {
-        val current = loaded
-        if (current != null && (current.isWhole || !needsWhole)) return@LaunchedEffect
-        delay(LOAD_AFTER_MS)
-        try {
-            loaded = model.channels(source, content)
-            problem = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = problemText(e)
-        }
-    }
+    val load = rememberChannels(model, source, content, attempt, rest = LOAD_AFTER_MS)
+    val loaded = load.channels
     val edits = model.edits(source)
     val list = remember(loaded, edits, content) {
         loaded?.let { channels ->
@@ -553,7 +538,7 @@ private fun rememberCategoryChannels(
             )
         }
     }
-    return CategoryChannels(loaded, list, problem)
+    return CategoryChannels(loaded, list, load.problem)
 }
 
 /** A category, or an action, in the rail. */

@@ -6,6 +6,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.data.BridgeStore
 import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.ProfileLibrary
@@ -18,6 +19,7 @@ import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Holds what lives as long as the app: the HTTP client and the model. */
@@ -77,6 +79,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
             ProfileLibrary(this, scope),
             OkHttpGetting(http, cacheDir),
             scope,
+            XtreamFiles(File(cacheDir, "lists")),
             viewingPrefs = ViewingPrefs(this),
         )
     }
