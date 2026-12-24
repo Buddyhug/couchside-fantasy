@@ -109,6 +109,8 @@ internal val SUNG = Color(0xFF3CF0A0)
 /** A duet's two singers. */
 internal val SINGER_COLORS = listOf(SUNG, Color(0xFFFF8AC2))
 
+private const val NO_USB_MIC = "No USB mic found. Plug one in to be scored."
+
 /** One press of Rewind or Fast-forward on the sound delay. */
 private const val DELAY_STEP_MS = 20
 
@@ -344,6 +346,12 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
     var micNote by remember { mutableStateOf<String?>(null) }
+    // A mic plugged in during the song is used from then on.
+    val usbMics by rememberUsbMics(context)
+    LaunchedEffect(usbMics) {
+        voiceFailed = null
+        if (!usbMics.isNullOrEmpty() && micNote == NO_USB_MIC) micNote = null
+    }
     // The scores change with every sound the mics hear, so, like the position, only what shows them reads them.
     val scores = remember { List(2) { mutableIntStateOf(0) } }
     // Whether anything has been scored yet, which changes once.
@@ -459,9 +467,9 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         if (partner != null && notes?.found != true) micNote = "This song has no notes, so there's no score."
         if (notes?.found == true && !micAllowed) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
-    LaunchedEffect(judges, micAllowed, player, onScreen, voiced) {
+    LaunchedEffect(judges, micAllowed, player, onScreen, voiced, usbMics) {
         if (judges.isEmpty() || !micAllowed || !onScreen || player == null) return@LaunchedEffect
-        if (MicPitch.usbMic(context) == null) micNote = "No USB mic found. Plug one in to be scored."
+        if (MicPitch.usbMic(context) == null) micNote = NO_USB_MIC
         // Only a USB mic is played: any other is the TV's own, which would howl.
         val voice = { mixer.mix }.takeIf { voiced && MicPitch.usbMic(context) != null }
         val mics = if (partner != null) MicPitch.pair(context, voice, onProblem = { micNote = it }) else MicPitch.pitches(context, voice).map { MicHeard(0, it) }
@@ -487,7 +495,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             if (voice != null) voiceFailed = e.message else micNote = e.message
         }
     }
-    LaunchedEffect(voiced) {
+    LaunchedEffect(voiced, usbMics) {
         // Turning the mic up is asking to be heard. A score asks for the mic by itself.
         if (voiced && !micAllowed && (casual || mixer.open) && MicPitch.usbMic(context) != null) {
             mixer.keep()
@@ -497,7 +505,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     // Turned off and up again, a voice that failed gets another try.
     LaunchedEffect(mixer.mix.mic == 0) { if (mixer.mix.mic == 0) voiceFailed = null }
     // Without a score, only their voice in the speakers.
-    LaunchedEffect(casual, micAllowed, onScreen, voiced) {
+    LaunchedEffect(casual, micAllowed, onScreen, voiced, usbMics) {
         voiceOn = false
         if (!casual || !micAllowed || !onScreen || !voiced || MicPitch.usbMic(context) == null) return@LaunchedEffect
         voiceOn = true
