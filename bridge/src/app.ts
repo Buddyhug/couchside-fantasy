@@ -58,6 +58,7 @@ import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
 import { askProblem, type AskTitles } from './vod/ask.js';
 import type { TmdbExtras } from './vod/extras.js';
+import type { MdbListScores } from './vod/scores.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
 import type { Fetch } from './yahoo/oauth.js';
@@ -130,6 +131,8 @@ export type AppDeps = {
   tmdb?: TmdbExtras;
   /** Search in plain words (ANTHROPIC_API_KEY). None: POST /vod/ask answers 404. */
   ask?: AskTitles;
+  /** Rotten Tomatoes, IMDb and Metacritic scores for the same pages (MDBLIST_API_KEY). None: GET /vod/extras has no `scores`. */
+  scores?: MdbListScores;
   /** Other days' games, for the Sports tab. None, as in a replay: GET /sports/day answers 404. */
   sportsDays?: SportsDays;
   /** A team's next games, for the Colombia page's banners. None, as in a replay: GET /sports/team answers 404. */
@@ -169,6 +172,7 @@ export async function buildBridge({
   drives,
   tmdb,
   ask,
+  scores,
   sportsDays,
   teamGames,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
@@ -580,7 +584,14 @@ export async function buildBridge({
     const year = typeof query.year === 'string' && /^\d{4}$/.test(query.year) ? query.year : undefined;
     if (!kind || title.length < 2 || title.length > 200) return reply.code(400).send({ error: 'bad_request', message: 'kind must be movie or tv, and title 2 to 200 characters.' });
     try {
-      return await reply.send(await tmdb.read(kind, title, year));
+      const extras = await tmdb.read(kind, title, year);
+      if (!extras.found || !scores) return await reply.send(extras);
+      // The page still gets its trailer and TMDB score when MDBList is out.
+      const more = await scores.read(kind, extras.tmdbId).catch((err: unknown) => {
+        req.log.warn({ err: String(err) }, "MDBList's scores couldn't be read");
+        return [];
+      });
+      return await reply.send(more.length ? { ...extras, scores: more } : extras);
     } catch (err) {
       req.log.warn({ err: String(err) }, "TMDB couldn't be read");
       return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });

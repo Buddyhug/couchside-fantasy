@@ -91,6 +91,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.lang.ref.WeakReference
 import java.time.Duration
 import java.time.Instant
 import kotlin.time.Duration.Companion.hours
@@ -446,8 +447,18 @@ class AppModel(
     suspend fun spanishPicks(source: SourceConfig, kind: VodKind, limit: Int): List<PosterItem> {
         val titles = spanishTitles(kind == VodKind.SHOWS) ?: return emptyList()
         val library = orNull { vod.posters(kind, source, null) } ?: return emptyList()
-        return withContext(Dispatchers.Default) { titles.pick(library, limit) { it.title } }
+        // It's every title the source has to go through, for the same answer while the lists are the same.
+        val key = Triple(source.id, kind, limit)
+        picksKept[key]?.takeIf { it.titles === titles && it.library.get() === library }?.let { return it.picks }
+        val picks = withContext(Dispatchers.Default) { titles.pick(library, limit) { it.title } }
+        picksKept[key] = KeptPicks(titles, WeakReference(library), picks)
+        return picks
     }
+
+    /** What [spanishPicks] found, and the lists it found it in. */
+    private class KeptPicks(val titles: SpanishTitles, val library: WeakReference<List<PosterItem>>, val picks: List<PosterItem>)
+
+    private val picksKept = HashMap<Triple<String, VodKind, Int>, KeptPicks>()
 
     /** Turns AI search on or off for the profile [profileId]. */
     fun setAsksAi(profileId: String, on: Boolean) {

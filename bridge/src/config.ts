@@ -97,6 +97,8 @@ export const envSchema = z.object({
   // Karaoke: the python.exe that has Demucs installed, to split the singer from the music. Blank: no split.
   KARAOKE_DEMUCS_PYTHON: z.string().optional(),
   KARAOKE_GUEST_URL: sourceUrl.transform((value) => value.replace(/\/+$/, '')).optional(),
+  // MDBList's free API key, for Rotten Tomatoes, IMDb and Metacritic scores on the same pages
+  MDBLIST_API_KEY: z.string().optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -148,6 +150,8 @@ export type Config = {
   tmdbToken: string | undefined;
   /** ANTHROPIC_API_KEY: for POST /vod/ask. Secret. */
   anthropicKey: string | undefined;
+  /** MDBLIST_API_KEY: for the scores in GET /vod/extras. Secret. */
+  mdblistKey: string | undefined;
   /** KARAOKE_GUEST_URL: the bridge's address for guests' phones on the home network. */
   karaokeGuestUrl: string | undefined;
   /** KARAOKE_SONGS_DIR, or Music\Karaoke in the user's folder on Windows; none elsewhere. */
@@ -227,6 +231,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     })(),
     tmdbToken: e.TMDB_READ_TOKEN,
     anthropicKey: e.ANTHROPIC_API_KEY,
+    mdblistKey: e.MDBLIST_API_KEY,
     karaokeGuestUrl: e.KARAOKE_GUEST_URL,
     karaokeDemucsPython: e.KARAOKE_DEMUCS_PYTHON || undefined,
     karaokeSongsDir: e.KARAOKE_SONGS_DIR || (process.platform === 'win32' && process.env.USERPROFILE ? `${process.env.USERPROFILE}\\Music\\Karaoke` : undefined),

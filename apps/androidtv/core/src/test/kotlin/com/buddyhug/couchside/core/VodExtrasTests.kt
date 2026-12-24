@@ -45,4 +45,19 @@ class VodExtrasTests {
         assertNull(VodExtras.year(null))
         assertNull(VodExtras.year("n/a"))
     }
+
+    @Test
+    fun `lists every score there is, Rotten Tomatoes first and TMDB last`() {
+        val extras = VodExtras.decode(
+            """{"found":true,"rating":7.9,"votes":9000,"scores":[{"source":"rottenTomatoes","value":84,"votes":102},
+            {"source":"rottenTomatoesAudience","value":94},{"source":"imdb","value":8.3,"votes":673852},
+            {"source":"metacritic","value":76},{"source":"somethingNew","value":5}]}""",
+        )!!
+        assertEquals(
+            listOf("Rotten Tomatoes 84%", "RT audience 94%", "IMDb ★ 8.3 · 673k votes", "Metacritic 76 / 100", "TMDB ★ 7.9 · 9.0k votes"),
+            extras.scoreFacts.map { "${it.label} ${it.value}" },
+        )
+        assertEquals(listOf("TMDB"), VodExtras(found = true, rating = 7.0).scoreFacts.map { it.label })
+        assertEquals(emptyList<Any>(), VodExtras(found = true).scoreFacts)
+    }
 }
