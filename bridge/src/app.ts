@@ -19,6 +19,7 @@ import { registerMoneyRoutes } from './league/money.js';
 import { registerKaraokeRoutes } from './karaoke/routes.js';
 import { SongLibrary } from './karaoke/library.js';
 import { LrclibLyrics } from './karaoke/lyrics.js';
+import { demucs, StemMaker } from './karaoke/stems.js';
 import type { GameFeed } from './feed/types.js';
 import { LightsNotifier } from './lights/webhook.js';
 import { LiveHub, type Cadence } from './live/hub.js';
@@ -81,6 +82,7 @@ export type AppDeps = {
         | 'adminToken'
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
+        | 'karaokeDemucsPython'
       >
     >;
   db: Db;
@@ -636,11 +638,15 @@ export async function buildBridge({
   });
 
   registerMoneyRoutes(app, { db, demoLeague: Boolean(demoLeague), yahooApi, authenticate: authenticateDevice });
+  const songs = new SongLibrary(config.karaokeSongsDir, now);
+  const stems = new StemMaker(songs, config.karaokeDemucsPython ? demucs(config.karaokeDemucsPython) : null, (m) => app.log.warn(m));
+  app.addHook('onClose', () => stems.stop());
   registerKaraokeRoutes(app, {
     authenticate: authenticateDevice,
     guestBaseUrl: config.karaokeGuestUrl ?? config.publicUrl,
     now,
-    library: new SongLibrary(config.karaokeSongsDir, now),
+    library: songs,
+    stems,
     lyrics: new LrclibLyrics(fetch, now),
   });
 

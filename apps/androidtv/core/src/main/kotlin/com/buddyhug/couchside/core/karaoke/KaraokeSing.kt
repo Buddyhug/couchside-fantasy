@@ -46,6 +46,9 @@ data class NoteLine(val startMs: Long, val endMs: Long, val notes: List<SungNote
     /** The lowest and highest pitch on the line, for the lane's height. */
     val lowest: Int get() = notes.minOfOrNull { it.pitch } ?: 60
     val highest: Int get() = notes.maxOfOrNull { it.pitch } ?: 60
+
+    /** The line's words, from the pieces on its notes. */
+    val text: String get() = notes.joinToString("") { it.text }.replace("~", "").trim()
 }
 
 @Serializable
@@ -54,6 +57,8 @@ data class KaraokeNotes(
     val lines: List<NoteLine> = emptyList(),
     /** The file has a second singer; only the first is sung for now. */
     val duet: Boolean = false,
+    /** Made by the PC from the recorded singer, not written by a person: a close guide, not exact. */
+    val heard: Boolean = false,
 ) {
     /** The line on screen at [ms]: the one being sung, or the next one coming, or the last after the end. -1 with none. */
     fun lineAt(ms: Long): Int {

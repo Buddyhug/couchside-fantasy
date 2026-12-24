@@ -458,6 +458,11 @@ class AppModel(
         keepProfiles(profiles.settingKaraokeWords(profiles.activeId, words))
     }
 
+    /** How loud the original singer is on split karaoke songs, for the profile watching now. */
+    fun setKaraokeVocals(percent: Int) {
+        keepProfiles(profiles.settingKaraokeVocals(profiles.activeId, percent))
+    }
+
     /** Adds the ready-made Colombia page to the profile watching now. */
     fun addColombiaPage() {
         keepProfiles(profiles.addingColombia(profiles.activeId))
