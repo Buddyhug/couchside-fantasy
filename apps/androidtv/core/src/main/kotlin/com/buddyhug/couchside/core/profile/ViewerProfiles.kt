@@ -14,6 +14,8 @@ data class ViewerProfile(
     val hiddenTabs: List<String> = emptyList(),
     /** Pages this person added to the top bar, such as Colombia. */
     val pages: List<CustomPage> = emptyList(),
+    /** Movies and Shows show only categories with Spanish or Latin names ([HomePages.isSpanish]). */
+    val spanishOnly: Boolean = false,
 )
 
 /**
@@ -90,6 +92,11 @@ object HomePages {
         ),
     )
 
+    private val SPANISH_PAGE = CustomPage(1, "Spanish", COLOMBIA_WORDS)
+
+    /** True when a movie or show category name looks Spanish or Latin, by [COLOMBIA_WORDS]. */
+    fun isSpanish(category: String): Boolean = SPANISH_PAGE.matches(category)
+
     /** True for a word list that starts as the ready-made Colombia one does. */
     fun isColombiaList(words: List<String>): Boolean = words.take(3) == COLOMBIA_WORDS.take(3)
 
@@ -148,6 +155,9 @@ data class ViewerProfiles(
             it.copy(hiddenTabs = if (hidden) rest + tab else rest)
         }
     }
+
+    /** Turns "Spanish only" for Movies and Shows on or off for [id]. */
+    fun settingSpanish(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(spanishOnly = on) }
 
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {

@@ -398,6 +398,11 @@ class AppModel(
         keepProfiles(profiles.settingHidden(profiles.activeId, name, hidden))
     }
 
+    /** Keeps Movies and Shows to Spanish-language categories for the profile watching now, or lifts that. */
+    fun setSpanishOnly(on: Boolean) {
+        keepProfiles(profiles.settingSpanish(profiles.activeId, on))
+    }
+
     /** Adds the ready-made Colombia page to the profile watching now. */
     fun addColombiaPage() {
         keepProfiles(profiles.addingColombia(profiles.activeId))

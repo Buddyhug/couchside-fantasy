@@ -39,6 +39,11 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
                 }
             }
         }
+        SettingsSection("Content") {
+            row("spanish", "Spanish Movies & Shows", "Movies and Shows keep to Spanish and Latin categories for ${profile.name}", if (profile.spanishOnly) "On" else "Off") {
+                model.setSpanishOnly(!profile.spanishOnly)
+            }
+        }
         SettingsSection("Pages") {
             for (page in profile.pages) {
                 val shown = model.tabShown(page.tabName)
