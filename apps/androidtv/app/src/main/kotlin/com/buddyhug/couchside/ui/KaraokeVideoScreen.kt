@@ -64,9 +64,13 @@ import com.buddyhug.couchside.core.karaoke.YouTubePage
 import com.buddyhug.couchside.core.karaoke.YouTubeStatus
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.fantasy.FantasyModel.KaraokeAsk
+import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.playback.MicHeard
 import com.buddyhug.couchside.playback.MicPitch
 import com.buddyhug.couchside.playback.MicUnavailable
+import com.buddyhug.couchside.playback.MicVoice
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -75,7 +79,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * pauses it. Down hands the remote to the player's own buttons (to skip an ad); Back takes it back.
  */
 @Composable
-internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, fantasy: FantasyModel, onClose: () -> Unit) {
+internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fantasy: FantasyModel, onClose: () -> Unit) {
     val context = LocalContext.current
     val focus = remember { FocusRequester() }
     val playerFocus = remember { FocusRequester() }
@@ -88,10 +92,17 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, fantasy: FantasyMod
     var inPlayer by remember { mutableStateOf(false) }
     var ended by remember { mutableStateOf(false) }
     var showResults by remember { mutableStateOf(false) }
-    val score = remember { mutableIntStateOf(0) }
-    val scored by remember { derivedStateOf { score.intValue > 0 } }
+    // One of each, or two for a duet.
+    val partner = screen.partner.takeUnless { screen.casual }
+    val singers = listOfNotNull(screen.singerName.ifBlank { "You" }, partner)
+    val scores = remember { singers.map { mutableIntStateOf(0) } }
+    val scored by remember { derivedStateOf { scores.any { it.intValue > 0 } } }
     var micNote by remember { mutableStateOf<String?>(null) }
-    val scorer = remember { PartyScorer() }
+    val judges = remember { singers.map { PartyScorer() } }
+    // Their voice in the TV's speakers, beside the video's own sound.
+    val mixer = remember { VoiceMixer(model, scored = !screen.casual) }
+    var voiceFailed by remember { mutableStateOf<String?>(null) }
+    val voiced = mixer.mix.mic > 0 && voiceFailed == null
     // Null when the TV has no web view to play it in.
     val web = remember(screen.videoId) {
         if (YouTubePage.isVideoId(screen.videoId)) youTubeView(context, screen.videoId, onCrash = { crashed = true }) else null
@@ -129,37 +140,58 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, fantasy: FantasyMod
     }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         micAllowed = granted
-        if (!granted) micNote = "Without the mic there's no score. You can allow it in the TV's settings, under Apps."
+        if (!granted && !screen.casual) micNote = "Without the mic there's no score. You can allow it in the TV's settings, under Apps."
     }
     LaunchedEffect(Unit) {
         focus.requestFocus()
-        if (!micAllowed) askMic.launch(Manifest.permission.RECORD_AUDIO)
+        if (!micAllowed && !screen.casual) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
-    LaunchedEffect(micAllowed, onScreen, ended) {
+    LaunchedEffect(voiced) {
+        // Turning the mic up is asking to be heard. A score asks for the mic by itself.
+        if (voiced && !micAllowed && (screen.casual || mixer.open) && MicPitch.usbMic(context) != null) {
+            mixer.keep()
+            askMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    // Turned off and up again, a voice that failed gets another try.
+    LaunchedEffect(mixer.mix.mic == 0) { if (mixer.mix.mic == 0) voiceFailed = null }
+    LaunchedEffect(micAllowed, onScreen, ended, voiced) {
         if (!micAllowed || !onScreen || ended) return@LaunchedEffect
+        if (screen.casual) {
+            if (!voiced || MicPitch.usbMic(context) == null) return@LaunchedEffect
+            try {
+                MicVoice.play(context) { mixer.mix }
+            } catch (e: MicUnavailable) {
+                voiceFailed = e.message
+            }
+            return@LaunchedEffect
+        }
         // Without a USB mic there's nothing worth scoring: the remote's mic only does voice search.
         if (MicPitch.usbMic(context) == null) {
             micNote = "No USB mic found. Plug one in for a party score."
             return@LaunchedEffect
         }
+        val voice = { mixer.mix }.takeIf { voiced }
         try {
-            var heardAt = -1L
-            MicPitch.pitches(context).collect { midi ->
+            val heardAt = LongArray(2) { -1L }
+            val mics = if (partner != null) MicPitch.pair(context, voice, onProblem = { micNote = it }) else MicPitch.pitches(context, voice).map { MicHeard(0, it) }
+            mics.collect { (mic, midi) ->
                 val now = status.value
                 // The player's clock moves ten times a second, and stands still during ads.
-                if (!now.playing || now.positionMs == heardAt) return@collect
-                heardAt = now.positionMs
-                scorer.hear(now.positionMs, midi)
-                score.intValue = scorer.score(now.durationMs)
+                if (!now.playing || now.positionMs == heardAt[mic]) return@collect
+                heardAt[mic] = now.positionMs
+                judges[mic].hear(now.positionMs, midi)
+                scores[mic].intValue = judges[mic].score(now.durationMs)
             }
         } catch (e: MicUnavailable) {
-            micNote = e.message
+            // Tried again without their voice, which isn't worth losing the score for.
+            if (voice != null) voiceFailed = e.message else micNote = e.message
         }
     }
     LaunchedEffect(ended) {
         if (!ended) return@LaunchedEffect
         inPlayer = false
-        if (score.intValue > 0) {
+        if (scored) {
             showResults = true
             withTimeoutOrNull(20_000) { while (showResults) delay(100) }
         }
@@ -190,78 +222,102 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, fantasy: FantasyMod
         else -> refused
     }
 
-    Row(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF261B3A), Color(0xFF12141C))))
-            .focusRequester(focus)
-            .onKeyEvent { event ->
-                if (inPlayer) return@onKeyEvent false
-                val run = { js: String -> web?.evaluateJavascript(js, null) }
-                val up = event.type == KeyEventType.KeyUp
-                when (event.key) {
-                    Key.DirectionCenter, Key.Enter, Key.MediaPlayPause, Key.Spacebar -> {
-                        if (up) {
-                            if (showResults) showResults = false else run(if (status.value.playing) "pause()" else "play()")
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF261B3A), Color(0xFF12141C))))
+                .focusRequester(focus)
+                .onKeyEvent { event ->
+                    if (inPlayer) return@onKeyEvent false
+                    if (!showResults && mixer.takes(event)) return@onKeyEvent true
+                    val run = { js: String -> web?.evaluateJavascript(js, null) }
+                    val up = event.type == KeyEventType.KeyUp
+                    when (event.key) {
+                        Key.DirectionCenter, Key.Enter, Key.MediaPlayPause, Key.Spacebar -> {
+                            if (up) {
+                                if (showResults) showResults = false else run(if (status.value.playing) "pause()" else "play()")
+                            }
+                            true
                         }
-                        true
+                        Key.DirectionDown -> {
+                            if (up && problem == null && !ended) inPlayer = true
+                            true
+                        }
+                        Key.MediaPlay -> {
+                            if (up) run("play()")
+                            true
+                        }
+                        Key.MediaPause -> {
+                            if (up) run("pause()")
+                            true
+                        }
+                        else -> false
                     }
-                    Key.DirectionDown -> {
-                        if (up && problem == null && !ended) inPlayer = true
-                        true
-                    }
-                    Key.MediaPlay -> {
-                        if (up) run("play()")
-                        true
-                    }
-                    Key.MediaPause -> {
-                        if (up) run("pause()")
-                        true
-                    }
-                    else -> false
                 }
+                .focusable()
+                .padding(horizontal = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(640.dp, 360.dp).background(Color.Black), contentAlignment = Alignment.Center) {
+                if (web != null && problem == null) AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().focusRequester(playerFocus))
+                problem?.let { Text(it, fontSize = 17.sp, color = Palette.mute, modifier = Modifier.padding(40.dp)) }
             }
-            .focusable()
-            .padding(horizontal = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(640.dp, 360.dp).background(Color.Black), contentAlignment = Alignment.Center) {
-            if (web != null && problem == null) AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().focusRequester(playerFocus))
-            problem?.let { Text(it, fontSize = 17.sp, color = Palette.mute, modifier = Modifier.padding(40.dp)) }
-        }
-        Column(Modifier.weight(1f).height(360.dp)) {
-            Text(screen.singerName.ifBlank { "You" }, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(screen.title, fontSize = 14.sp, lineHeight = 18.sp, color = Palette.mute, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text(listOf("YouTube", screen.channel).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
-            Column(Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp)) {
-                Text("Party score", fontSize = 13.sp, color = Palette.mute)
-                PartyScore(score, final = showResults)
+            Column(Modifier.weight(1f).height(360.dp)) {
+                Text(singers.joinToString(" and "), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(screen.title, fontSize = 14.sp, lineHeight = 18.sp, color = Palette.mute, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(listOf("YouTube", screen.channel).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                if (!screen.casual) Column(Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                    Text("Party score", fontSize = 13.sp, color = Palette.mute)
+                    if (partner == null) {
+                        PartyScore(scores[0], final = showResults)
+                    } else {
+                        singers.forEachIndexed { i, name ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(name, fontSize = 14.sp, color = SINGER_COLORS[i], maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                PartyScore(scores[i], final = false)
+                            }
+                        }
+                    }
+                    Text(
+                        if (showResults) resultLine(singers, scores.map { it.intValue }) else "Just for fun: sing out and hold your notes.",
+                        fontSize = if (showResults) 18.sp else 12.sp,
+                        lineHeight = if (showResults) 24.sp else 16.sp,
+                        fontWeight = if (showResults) FontWeight.Bold else FontWeight.Medium,
+                        color = if (showResults) Palette.text else Palette.dim,
+                    )
+                    micNote?.takeIf { !scored || partner != null }?.let { Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.gold) }
+                }
+                Spacer(Modifier.weight(1f))
+                if (problem == null) VideoClock(status)
                 Text(
-                    if (showResults) SingScorer.rating(score.intValue) else "Just for fun: sing out and hold your notes.",
-                    fontSize = if (showResults) 18.sp else 12.sp,
-                    lineHeight = if (showResults) 24.sp else 16.sp,
-                    fontWeight = if (showResults) FontWeight.Bold else FontWeight.Medium,
-                    color = if (showResults) Palette.text else Palette.dim,
+                    when {
+                        showResults -> "OK for the next singer"
+                        problem != null -> "Back to the queue, then Next singer or Stop."
+                        mixer.open -> ""
+                        inPlayer -> "The remote moves YouTube's own buttons. Back when you're done."
+                        else -> "OK to pause or go on. Hold OK for the mic mixer. Down for YouTube's own buttons, such as Skip ad."
+                    },
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = Palette.dim,
                 )
-                micNote?.takeIf { !scored }?.let { Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.gold) }
             }
-            Spacer(Modifier.weight(1f))
-            if (problem == null) VideoClock(status)
-            Text(
-                when {
-                    showResults -> "OK for the next singer"
-                    problem != null -> "Back to the queue, then Next singer or Stop."
-                    inPlayer -> "The remote moves YouTube's own buttons. Back when you're done."
-                    else -> "OK to pause or go on. Down for YouTube's own buttons, such as Skip ad."
-                },
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = Palette.dim,
-            )
+        }
+        // Under the video, never over it, which YouTube doesn't allow.
+        if (mixer.open && !showResults) {
+            MixerStrip(mixer, model.karaokeDelayMs, voiceTrouble(mixer.mix, context, micAllowed, voiceFailed), Modifier.align(Alignment.BottomCenter).padding(start = 96.dp, end = 96.dp, bottom = 10.dp).fillMaxWidth())
         }
     }
+}
+
+/** How it went: the singer's rating, or who won a duet. */
+private fun resultLine(singers: List<String>, scores: List<Int>): String = when {
+    scores.size == 1 -> SingScorer.rating(scores[0])
+    scores[0] == scores[1] -> "A tie!"
+    else -> "${singers[if (scores[0] > scores[1]) 0 else 1]} wins"
 }
 
 @Composable

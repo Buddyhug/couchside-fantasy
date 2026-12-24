@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -160,6 +161,10 @@ private val MARK_ROOM = 56.dp
 /** The least room the clock is worth showing in. */
 private val CLOCK_ROOM = 56.dp
 
+/** What the greeting and the day with the time each need to be read whole. */
+private val GREETING_ROOM = 90.dp
+private val DAY_ROOM = 160.dp
+
 /**
  * Who's watching, the tabs and the clock, with the tabs in the middle. Many pages, or Now playing beside
  * them, take room from both sides, but never the mark's: it's a button, so then the tabs move over and
@@ -216,34 +221,36 @@ private fun WhoIsWatching(profile: ViewerProfile, name: String, onClick: () -> U
                     }
                 }
             }
-            Spacer(Modifier.width(11.dp))
-            Column {
-                Text(
-                    if (focused) {
-                        "Switch profile"
-                    } else {
-                        when (hour) {
-                            in 5..11 -> "Good morning"
-                            in 12..16 -> "Good afternoon"
-                            else -> "Good evening"
-                        } + if (name.isEmpty()) "" else ","
-                    },
-                    color = RowInk.mute,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    name.ifEmpty { "Couchside" },
-                    color = RowInk.text,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            // Many pages leave no room for words here: then only the mark, not a cut-off "Go…".
+            BoxWithConstraints {
+                if (maxWidth >= GREETING_ROOM) Column(Modifier.padding(start = 11.dp)) {
+                    Text(
+                        if (focused) {
+                            "Switch profile"
+                        } else {
+                            when (hour) {
+                                in 5..11 -> "Good morning"
+                                in 12..16 -> "Good afternoon"
+                                else -> "Good evening"
+                            } + if (name.isEmpty()) "" else ","
+                        },
+                        color = RowInk.mute,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        name.ifEmpty { "Couchside" },
+                        color = RowInk.text,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -255,14 +262,17 @@ private fun TimeAndScore(matchup: Matchup?, modifier: Modifier = Modifier) {
     val now = rememberMinuteClock().value
     val times = rememberTimeFormatter()
     Column(modifier, horizontalAlignment = Alignment.End) {
-        Text(
-            "${dayFormat.format(now.atZone(ZoneId.systemDefault()))} · ${times.format(now)}",
-            color = Palette.text,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
+        // The time alone where the day doesn't fit beside it.
+        BoxWithConstraints {
+            Text(
+                if (maxWidth >= DAY_ROOM) "${dayFormat.format(now.atZone(ZoneId.systemDefault()))} · ${times.format(now)}" else times.format(now),
+                color = Palette.text,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
         if (matchup != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(Palette.accent, CircleShape))

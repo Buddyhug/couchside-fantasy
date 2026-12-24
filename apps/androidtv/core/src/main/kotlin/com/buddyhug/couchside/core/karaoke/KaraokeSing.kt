@@ -55,8 +55,9 @@ data class NoteLine(val startMs: Long, val endMs: Long, val notes: List<SungNote
 data class KaraokeNotes(
     val found: Boolean = false,
     val lines: List<NoteLine> = emptyList(),
-    /** The file has a second singer; only the first is sung for now. */
+    /** The song is written for two: [lines] is the first singer's part and [second] the other's. */
     val duet: Boolean = false,
+    val second: List<NoteLine> = emptyList(),
     /** Made by the PC from the recorded singer, not written by a person: a close guide, not exact. */
     val heard: Boolean = false,
 ) {
@@ -66,6 +67,9 @@ data class KaraokeNotes(
         val coming = lines.indexOfFirst { ms < it.endMs }
         return if (coming == -1) lines.lastIndex else coming
     }
+
+    /** What singer [index] (0 or 1) of two sings: their own part, or the same notes when the song has only one. */
+    fun part(index: Int): KaraokeNotes = if (index == 1 && second.isNotEmpty()) copy(lines = second, second = emptyList()) else this
 
     /** Every scored millisecond, weighted: what a perfect singer collects. */
     val totalWeight: Long get() = lines.sumOf { l -> l.notes.sumOf { it.durMs * it.weight } }

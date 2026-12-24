@@ -169,13 +169,24 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                                 HomeTab.KEYS,
                                 tab.key,
                                 onAddSong = { navigator.push(Screen.KaraokeSongs()) },
-                                onSing = { entry ->
+                                onSing = { entry, how, others ->
                                     val song = entry.song
-                                    navigator.push(
-                                        if (song.source == "youtube") Screen.KaraokeVideo(song.ref ?: "", song.title, song.artist, entry.singerName)
-                                        else Screen.KaraokeStage(song.ref ?: "", song.title, song.artist, entry.singerName),
-                                    )
+                                    val sing = { partner: String? ->
+                                        val casual = how == KaraokeHow.LYRICS
+                                        navigator.push(
+                                            if (song.source == "youtube") Screen.KaraokeVideo(song.ref ?: "", song.title, song.artist, entry.singerName, partner, casual)
+                                            else Screen.KaraokeStage(song.ref ?: "", song.title, song.artist, entry.singerName, partner, casual),
+                                        )
+                                    }
+                                    if (how == KaraokeHow.DUET) {
+                                        val names = (model.profiles.profiles.map { it.name } + others).distinctBy { it.lowercase() }
+                                        navigator.push(Screen.KaraokePartner(entry.singerName, names.filterNot { it.equals(entry.singerName, ignoreCase = true) }) { sing(it) })
+                                    } else {
+                                        sing(null)
+                                    }
                                 },
+                                onScores = { navigator.push(Screen.KaraokeScores) },
+                                onDelay = { navigator.push(Screen.KaraokeDelay) },
                             )
                         } else {
                             CustomPageTab(it, model, navigator, focus, HomeTab.KEYS, tab.key)
