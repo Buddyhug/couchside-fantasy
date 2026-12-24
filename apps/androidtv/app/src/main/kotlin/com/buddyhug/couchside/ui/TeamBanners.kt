@@ -17,7 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.sports.SportsGame
 import com.buddyhug.couchside.core.sports.SportsTeam

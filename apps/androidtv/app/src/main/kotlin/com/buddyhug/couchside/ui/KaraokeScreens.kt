@@ -48,6 +48,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.IntState
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.text.TextLayoutResult
+import com.buddyhug.couchside.core.karaoke.KaraokeLyricLine
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -67,12 +75,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -265,7 +270,10 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             KaraokeVocals()
         }
     }
-    var positionMs by remember { mutableLongStateOf(0L) }
+    // Where the song is. It changes 25 times a second, so only what shows it reads it: the bar as it's drawn,
+    // the clock, the words, the notes. Read here, it would build the whole stage again each time.
+    val position = remember { mutableLongStateOf(0L) }
+    var positionMs by position
     var durationMs by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
     var hasVideo by remember { mutableStateOf(false) }
@@ -281,11 +289,22 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
     var micNote by remember { mutableStateOf<String?>(null) }
-    var score by remember { mutableIntStateOf(0) }
+    // The score changes with every sound the mic hears, so, like the position, only what shows it reads it.
+    val scoreNow = remember { mutableIntStateOf(0) }
+    var score by scoreNow
+    // Whether anything has been scored yet, which changes once.
+    val unscored by remember { derivedStateOf { scoreNow.intValue == 0 } }
     var showResults by remember { mutableStateOf(false) }
     val trail = remember { mutableStateListOf<Pair<Long, Float>>() }
     val words = KaraokeWords.of(model.profiles.active.karaokeWords)
     var wordsShownAt by remember { mutableLongStateOf(0L) }
+    var wordsJustChanged by remember { mutableStateOf(false) }
+    LaunchedEffect(wordsShownAt) {
+        if (wordsShownAt == 0L) return@LaunchedEffect
+        wordsJustChanged = true
+        delay(2_500)
+        wordsJustChanged = false
+    }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         micAllowed = granted
         if (!granted) micNote = "Without the mic there's no score. You can allow it in the TV's settings, under Apps."
@@ -462,12 +481,15 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 fontSize = 15.sp,
             )
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(4.dp).background(Palette.line, RoundedCornerShape(2.dp))) {
-                val share = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-                Box(Modifier.fillMaxWidth(share).height(4.dp).background(SUNG, RoundedCornerShape(2.dp)))
-            }
+            // How far along, drawn without building anything again: the position changes 25 times a second.
+            Box(
+                Modifier.fillMaxWidth().height(4.dp).background(Palette.line, RoundedCornerShape(2.dp)).drawBehind {
+                    val share = if (durationMs > 0) (position.longValue.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+                    if (share > 0f) drawRoundRect(SUNG, size = Size(size.width * share, size.height), cornerRadius = CornerRadius(2.dp.toPx()))
+                },
+            )
             Row {
-                Text(karaokeClock(positionMs), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                SongClock(position, Modifier.weight(1f))
                 if (!playing && !ended && player != null && failed == null && durationMs > 0) Text("Paused · OK to go on", color = Palette.mute, fontSize = 12.sp)
                 Spacer(Modifier.width(12.dp))
                 Text(if (durationMs > 0) karaokeClock(durationMs) else "", color = Palette.dim, fontSize = 12.sp)
@@ -479,13 +501,13 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 singing,
                 scorer,
                 trail,
-                positionMs,
+                position,
                 words.onNotes,
                 Modifier.align(Alignment.TopCenter).padding(start = 96.dp, end = 96.dp, top = 132.dp).fillMaxWidth().height(if (words.asLine) 196.dp else 300.dp),
             )
             Column(Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 96.dp), horizontalAlignment = Alignment.End) {
-                Text("%,d".format(score), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Palette.cream)
-                val label = if (System.currentTimeMillis() - wordsShownAt < 2_500) "Words: ${words.label}" else "Up or Down: words ${words.label.lowercase()}"
+                ScoreNow(scoreNow)
+                val label = if (wordsJustChanged) "Words: ${words.label}" else "Up or Down: words ${words.label.lowercase()}"
                 val about = if (singing.heard) "Notes made from the recording" else if (singing.duet) "Duet: the first singer's part" else null
                 Text(listOfNotNull(about, label).joinToString(" · "), fontSize = 12.sp, color = Palette.dim)
             }
@@ -518,11 +540,11 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 failed != null -> Message(failed.orEmpty())
                 showResults -> Unit
                 singing != null && !words.asLine -> Unit
-                timed != null && timed.synced -> TimedLines(timed, positionMs, before = singing == null)
+                timed != null && timed.synced -> TimedLines(timed, position, before = singing == null)
                 timed != null && timed.found -> timed.lines.take(4).forEach { Text(it.text, fontSize = 26.sp, color = Palette.mute, textAlign = TextAlign.Center) }
                 durationMs <= 0 -> Loading("Starting the song…")
             }
-            micNote?.takeIf { score == 0 }?.let {
+            micNote?.takeIf { unscored }?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
@@ -547,10 +569,24 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     }
 }
 
-/** The line being sung, filling in as it goes, with the one before faded above and the next one under it. */
+/** The score so far, written again when it changes. */
 @Composable
-private fun TimedLines(lyrics: KaraokeLyrics, positionMs: Long, before: Boolean) {
-    val at = lyrics.lineAt(positionMs)
+private fun ScoreNow(score: IntState) {
+    Text("%,d".format(score.intValue), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Palette.cream)
+}
+
+/** The time sung so far, written again once a second. */
+@Composable
+private fun SongClock(position: LongState, modifier: Modifier) {
+    val seconds by remember { derivedStateOf { position.longValue / 1000 } }
+    Text(karaokeClock(seconds * 1000), color = Palette.dim, fontSize = 12.sp, modifier = modifier)
+}
+
+/** The line being sung, filling in as it goes, with the next one under it and ([before]) the one before faded above. */
+@Composable
+private fun TimedLines(lyrics: KaraokeLyrics, position: LongState, before: Boolean) {
+    // Built again when the line changes, not for every step of the song.
+    val at by remember(lyrics) { derivedStateOf { lyrics.lineAt(position.longValue) } }
     val previous = lyrics.lines.getOrNull(at - 1)
     val current = lyrics.lines.getOrNull(at)
     val next = lyrics.lines.getOrNull(at + 1)
@@ -559,24 +595,47 @@ private fun TimedLines(lyrics: KaraokeLyrics, positionMs: Long, before: Boolean)
         Spacer(Modifier.height(8.dp))
     }
     if (current == null) {
-        // Before the first line: count in.
-        val first = lyrics.lines.firstOrNull()
-        val wait = first?.let { ((it.startMs - positionMs) / 1000).toInt() } ?: 0
-        Text(if (wait in 1..5) "$wait…" else "♪", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Palette.cream)
+        CountIn(lyrics.lines.firstOrNull(), position)
     } else {
-        val sung = (current.text.length * current.sungShare(positionMs)).toInt().coerceIn(0, current.text.length)
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = SUNG)) { append(current.text.substring(0, sung)) }
-                withStyle(SpanStyle(color = Palette.cream)) { append(current.text.substring(sung)) }
-            },
-            fontSize = 40.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-        )
+        SungLine(current, position)
     }
     Spacer(Modifier.height(10.dp))
     Text((next ?: if (current == null) lyrics.lines.firstOrNull() else null)?.text.orEmpty(), fontSize = 26.sp, color = Palette.mute, textAlign = TextAlign.Center, maxLines = 2)
+}
+
+/** Before the first line: counts in its last five seconds. */
+@Composable
+private fun CountIn(first: KaraokeLyricLine?, position: LongState) {
+    val wait by remember(first) { derivedStateOf { first?.let { ((it.startMs - position.longValue) / 1000).toInt() } ?: 0 } }
+    Text(if (wait in 1..5) "$wait…" else "♪", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Palette.cream)
+}
+
+/**
+ * The line being sung: its letters turn green up to where the song is. The line is laid out once, and the
+ * green is the same letters drawn over it, cut off after the last one sung, so each step only draws.
+ */
+@Composable
+private fun SungLine(line: KaraokeLyricLine, position: LongState) {
+    val sung = remember(line) {
+        derivedStateOf { (line.text.length * line.sungShare(position.longValue)).toInt().coerceIn(0, line.text.length) }
+    }
+    var laidOut by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        line.text,
+        color = Palette.cream,
+        fontSize = 40.sp,
+        fontWeight = FontWeight.Bold,
+        // Room for the whole letters of each line: the green is cut to the lines' boxes, and a long line's two rows ran into each other.
+        lineHeight = 50.sp,
+        maxLines = 2,
+        onTextLayout = { laidOut = it },
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            val layout = laidOut ?: return@drawWithContent
+            val letters = sung.value.coerceAtMost(layout.layoutInput.text.length)
+            if (letters > 0) clipPath(layout.getPathForRange(0, letters)) { drawText(layout, color = SUNG) }
+        },
+    )
 }
 
 internal fun karaokeClock(ms: Long): String {
@@ -593,18 +652,21 @@ private fun NoteLane(
     notes: KaraokeNotes,
     scorer: SingScorer?,
     trail: List<Pair<Long, Float>>,
-    positionMs: Long,
+    position: LongState,
     syllables: Boolean,
     modifier: Modifier,
 ) {
-    val lineIndex = notes.lineAt(positionMs)
+    // Built again when the line changes; where the song is within it is read as the lane is drawn.
+    val lineIndex by remember(notes) { derivedStateOf { notes.lineAt(position.longValue) } }
     val line = notes.lines.getOrNull(lineIndex) ?: return
-    val measurer = rememberTextMeasurer()
+    // Room for a line's every word in each of its three styles, so drawing one again lays none out.
+    val measurer = rememberTextMeasurer(cacheSize = 96)
     val base = LocalTextStyle.current
     val sungStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = SUNG))
     val nowStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.cream))
     val laterStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Medium, color = Palette.mute))
     Canvas(modifier) {
+        val positionMs = position.longValue
         val from = line.startMs - 300
         val to = line.endMs + 300
         val span = (to - from).coerceAtLeast(1).toFloat()
