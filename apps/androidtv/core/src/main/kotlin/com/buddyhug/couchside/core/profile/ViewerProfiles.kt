@@ -3,6 +3,8 @@ package com.buddyhug.couchside.core.profile
 import com.buddyhug.couchside.core.karaoke.KaraokeScore
 import com.buddyhug.couchside.core.karaoke.KaraokeWords
 import com.buddyhug.couchside.core.karaoke.VocalMix
+import com.buddyhug.couchside.core.karaoke.VoiceMix
+import com.buddyhug.couchside.core.karaoke.VoiceTune
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -25,6 +27,12 @@ data class ViewerProfile(
     val karaokeVocals: Int = VocalMix.DEFAULT,
     /** How loud their mic is in the TV's speakers when singing without a score, in percent. */
     val karaokeMic: Int = 50,
+    /** The same while being scored, where the mics may have a speaker of their own: off until asked for. */
+    val karaokeSingMic: Int = 0,
+    /** How much echo their voice gets in the TV's speakers, in percent. */
+    val karaokeEcho: Int = 20,
+    /** How far their voice is pulled into tune there: [VoiceTune] by name. */
+    val karaokeTune: String = "OFF",
     /** This person's karaoke scoreboard, best first: their own songs, and those guests sang while they were watching. */
     val karaokeScores: List<KaraokeScore> = emptyList(),
     /** The source this person picked as the Spanish service. Null lets the app find it ([SpanishService]). */
@@ -36,6 +44,9 @@ data class ViewerProfile(
     /** Whether Search asks the bridge's AI for titles that fit a request in plain words. */
     val asksAi: Boolean = true,
 ) {
+    /** Their voice in the TV's speakers, for a song with a score ([scored]) or without. */
+    fun karaokeMix(scored: Boolean) = VoiceMix(if (scored) karaokeSingMic else karaokeMic, karaokeEcho, VoiceTune.of(karaokeTune))
+
     fun showsSource(id: String): Boolean = id !in hiddenSources
 }
 
@@ -268,8 +279,16 @@ data class ViewerProfiles(
     fun settingKaraokeVocals(id: String, percent: Int): ViewerProfiles =
         changing(id) { it.copy(karaokeVocals = percent.coerceIn(0, 100)) }
 
-    fun settingKaraokeMic(id: String, percent: Int): ViewerProfiles =
-        changing(id) { it.copy(karaokeMic = percent.coerceIn(0, 100)) }
+    /** Keeps [mix] for this person. The mic's level is kept apart for songs with a score ([scored]) and without. */
+    fun settingKaraokeMix(id: String, mix: VoiceMix, scored: Boolean): ViewerProfiles = changing(id) {
+        val mic = mix.mic.coerceIn(0, 100)
+        it.copy(
+            karaokeMic = if (scored) it.karaokeMic else mic,
+            karaokeSingMic = if (scored) mic else it.karaokeSingMic,
+            karaokeEcho = mix.echo.coerceIn(0, 100),
+            karaokeTune = mix.tune.name,
+        )
+    }
 
     /** Whose scoreboard [singer]'s songs go on: the profile with that name, else the one watching now. */
     fun boardFor(singer: String): ViewerProfile = profiles.firstOrNull { it.name.equals(singer.trim(), ignoreCase = true) } ?: active

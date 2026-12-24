@@ -617,9 +617,9 @@ class AppModel(
         viewingPrefs?.karaokeMicDelayMs = karaokeMicDelayMs
     }
 
-    /** How loud the mic is in the TV's speakers when singing without a score, for the profile watching now. */
-    fun setKaraokeMic(percent: Int) {
-        keepProfiles(profiles.settingKaraokeMic(profiles.activeId, percent))
+    /** How the mic sounds in the TV's speakers, for the profile watching now. */
+    fun setKaraokeMix(mix: com.buddyhug.couchside.core.karaoke.VoiceMix, scored: Boolean) {
+        keepProfiles(profiles.settingKaraokeMix(profiles.activeId, mix, scored))
     }
 
     /** Puts a song on the singer's scoreboard. True when it's their best at that song. */

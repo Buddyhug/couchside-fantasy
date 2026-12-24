@@ -559,7 +559,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.KaraokeDelay -> KaraokeDelayScreen(model)
         is Screen.KaraokeSpotify -> SpotifyPlaylistsScreen(screen, fantasy, navigator)
         is Screen.KaraokeSpotifySongs -> SpotifySongsScreen(screen, fantasy, navigator)
-        is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, fantasy, onClose = { navigator.pop() })
+        is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, model, fantasy, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.Posters -> PostersScreen(screen, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)

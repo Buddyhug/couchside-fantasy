@@ -112,9 +112,6 @@ internal val SINGER_COLORS = listOf(SUNG, Color(0xFFFF8AC2))
 /** One press of Rewind or Fast-forward on the sound delay. */
 private const val DELAY_STEP_MS = 20
 
-/** Speakers further behind than this give the singer an echo of themselves. */
-private const val ECHO_MS = 60
-
 /**
  * The songs in the bridge's songs folder, to search and put in the queue under [singerName]
  * (the profile watching). Typed requests from phones go through the guest page instead.
@@ -300,9 +297,12 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     var vocals by remember { mutableStateOf<KaraokeVocals?>(null) }
     val mix = remember { VocalMixProcessor() }
     var singerLevel by remember { mutableIntStateOf(model.profiles.active.karaokeVocals) }
-    // Just the lyrics: no notes and no score. The mic only goes to the speakers, as loud as they like.
+    // Just the lyrics: no notes and no score. The mic only goes to the speakers.
     val casual = screen.casual
-    var micLevel by remember { mutableIntStateOf(model.profiles.active.karaokeMic) }
+    val mixer = remember { VoiceMixer(model, scored = !casual) }
+    // Their voice comes from the TV too, unless it's turned down to nothing or the TV couldn't play it.
+    var voiceFailed by remember { mutableStateOf<String?>(null) }
+    val voiced = mixer.mix.mic > 0 && voiceFailed == null
     var voiceOn by remember { mutableStateOf(false) }
     // How far behind the speakers are: everything on screen and the score go by what's heard.
     val soundDelay = model.karaokeDelayMs
@@ -442,10 +442,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         }
     }
     LaunchedEffect(screen.songId) {
-        if (casual) {
-            if (!micAllowed && micLevel > 0 && MicPitch.usbMic(context) != null) askMic.launch(Manifest.permission.RECORD_AUDIO)
-            return@LaunchedEffect
-        }
+        if (casual) return@LaunchedEffect
         notes = try {
             fantasy.karaokeNotes(screen.songId)
         } catch (_: BridgeHttpException) {
@@ -454,10 +451,12 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         if (partner != null && notes?.found != true) micNote = "This song has no notes, so there's no score."
         if (notes?.found == true && !micAllowed) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
-    LaunchedEffect(judges, micAllowed, player, onScreen) {
+    LaunchedEffect(judges, micAllowed, player, onScreen, voiced) {
         if (judges.isEmpty() || !micAllowed || !onScreen || player == null) return@LaunchedEffect
         if (MicPitch.usbMic(context) == null) micNote = "No USB mic found. Plug one in to be scored."
-        val mics = if (partner != null) MicPitch.pair(context, onProblem = { micNote = it }) else MicPitch.pitches(context).map { MicHeard(0, it) }
+        // Only a USB mic is played: any other is the TV's own, which would howl.
+        val voice = { mixer.mix }.takeIf { voiced && MicPitch.usbMic(context) != null }
+        val mics = if (partner != null) MicPitch.pair(context, voice, onProblem = { micNote = it }) else MicPitch.pitches(context, voice).map { MicHeard(0, it) }
         try {
             mics.collect { (mic, midi) ->
                 if (!player.isPlaying) return@collect
@@ -476,18 +475,29 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 if (shown != null) trail += at to shown.toFloat()
             }
         } catch (e: MicUnavailable) {
-            micNote = e.message
+            // Their voice isn't worth losing the score for: this starts again without it, and says so if the mic itself is the trouble.
+            if (voice != null) voiceFailed = e.message else micNote = e.message
         }
     }
-    // Without a score, their voice in the speakers instead, unless it's turned down to nothing.
-    LaunchedEffect(casual, micAllowed, onScreen, micLevel > 0) {
+    LaunchedEffect(voiced) {
+        // Turning the mic up is asking to be heard. A score asks for the mic by itself.
+        if (voiced && !micAllowed && (casual || mixer.open) && MicPitch.usbMic(context) != null) {
+            mixer.keep()
+            askMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    // Turned off and up again, a voice that failed gets another try.
+    LaunchedEffect(mixer.mix.mic == 0) { if (mixer.mix.mic == 0) voiceFailed = null }
+    // Without a score, only their voice in the speakers.
+    LaunchedEffect(casual, micAllowed, onScreen, voiced) {
         voiceOn = false
-        if (!casual || !micAllowed || !onScreen || micLevel == 0 || MicPitch.usbMic(context) == null) return@LaunchedEffect
+        if (!casual || !micAllowed || !onScreen || !voiced || MicPitch.usbMic(context) == null) return@LaunchedEffect
         voiceOn = true
         try {
-            MicVoice.play(context) { micLevel }
+            MicVoice.play(context) { mixer.mix }
         } catch (e: MicUnavailable) {
             voiceOn = false
+            voiceFailed = e.message
             micNote = e.message
         }
     }
@@ -519,6 +529,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             .background(Brush.verticalGradient(listOf(Color(0xFF261B3A), Color(0xFF12141C))))
             .focusRequester(focus)
             .onKeyEvent { event ->
+                if (!showResults && mixer.takes(event)) return@onKeyEvent true
                 // Left and Right turn the original singer down and up, and keep going while held.
                 if (vocals?.ready == true && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight)) {
                     if (event.type == KeyEventType.KeyDown) {
@@ -538,10 +549,9 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 }
                 if (casual && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
                     if (event.type == KeyEventType.KeyDown) {
-                        micLevel = VocalMix.level(micLevel, if (event.key == Key.DirectionUp) 1 else -1)
+                        mixer.turnMic(if (event.key == Key.DirectionUp) 1 else -1)
                     } else {
-                        model.setKaraokeMic(micLevel)
-                        if (!micAllowed && micLevel > 0 && MicPitch.usbMic(context) != null) askMic.launch(Manifest.permission.RECORD_AUDIO)
+                        mixer.keep()
                     }
                     return@onKeyEvent true
                 }
@@ -624,8 +634,8 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                         DuetLane(singers[i], part, judges.getOrNull(i), trails[i], position, scores[i], SINGER_COLORS[i])
                     }
                 }
-                Text(
-                    "Up or Down swaps the mics" + if (swapped) " · Swapped" else "",
+                if (!mixer.open) Text(
+                    "Up or Down swaps the mics" + (if (swapped) " · Swapped" else "") + " · hold OK for the mic mixer",
                     fontSize = 12.sp,
                     color = Palette.dim,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 96.dp, bottom = 28.dp),
@@ -638,7 +648,10 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 Text(listOfNotNull(about, label).joinToString(" · "), fontSize = 12.sp, color = Palette.dim)
             }
         }
-        if (delayShown) {
+        if (!casual && partner == null && singing != null && !showResults && !mixer.open) {
+            Text("Hold OK for the mic mixer", fontSize = 12.sp, color = Palette.dim, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 96.dp, bottom = 28.dp))
+        }
+        if (delayShown && !mixer.open) {
             Text(
                 "Sound delay $soundDelay ms",
                 fontSize = 15.sp,
@@ -646,22 +659,22 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Palette.panel, CircleShape).padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
-        if (casual) {
+        if (casual && !mixer.open) {
             Row(
                 Modifier.align(Alignment.BottomEnd).padding(end = 96.dp, bottom = 28.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (micNote != null || (!voiceOn && micLevel > 0)) {
+                if (micNote != null || (!voiceOn && mixer.mix.mic > 0)) {
                     Text(micNote ?: "No USB mic, so sing out", fontSize = 12.sp, color = Palette.dim)
                 } else {
                     Text("Your mic", fontSize = 13.sp, color = Palette.mute)
-                    LevelBar(micLevel)
-                    Text(if (micLevel > 0 && soundDelay > ECHO_MS) "Up or Down · off if it echoes" else "Up or Down", fontSize = 12.sp, color = Palette.dim)
+                    LevelBar(mixer.mix.mic)
+                    Text(if (mixer.mix.mic > 0 && soundDelay > ECHO_MS) "Up or Down · off if it echoes · hold OK for more" else "Up or Down · hold OK for echo and tune", fontSize = 12.sp, color = Palette.dim)
                 }
             }
         }
-        vocals?.let { split ->
+        vocals?.takeIf { !mixer.open }?.let { split ->
             Row(
                 Modifier.align(Alignment.BottomStart).padding(start = 96.dp, bottom = 28.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -701,6 +714,9 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             }
         }
 
+        if (mixer.open && !showResults) {
+            MixerStrip(mixer, soundDelay, voiceTrouble(mixer.mix, context, micAllowed, voiceFailed), Modifier.align(Alignment.BottomCenter).padding(start = 96.dp, end = 96.dp, bottom = 10.dp).fillMaxWidth())
+        }
         if (showResults) {
             Column(
                 Modifier.align(Alignment.Center).background(Palette.panel, RoundedCornerShape(24.dp)).padding(horizontal = 56.dp, vertical = 32.dp),
@@ -741,13 +757,13 @@ private fun DuetLane(name: String, notes: KaraokeNotes, judge: SingScorer?, trai
     }
 }
 
-/** A level from nothing to full, with its percent. */
+/** A level from nothing to full, with its percent. [chosen] is on the cream of the row the remote is on. */
 @Composable
-private fun LevelBar(percent: Int) {
-    Box(Modifier.width(120.dp).height(5.dp).background(Palette.line, RoundedCornerShape(3.dp))) {
-        Box(Modifier.fillMaxWidth(percent / 100f).height(5.dp).background(Palette.cream, RoundedCornerShape(3.dp)))
+internal fun LevelBar(percent: Int, chosen: Boolean = false) {
+    Box(Modifier.width(120.dp).height(5.dp).background(if (chosen) Palette.ink.copy(alpha = 0.25f) else Palette.line, RoundedCornerShape(3.dp))) {
+        Box(Modifier.fillMaxWidth(percent / 100f).height(5.dp).background(if (chosen) Palette.ink else Palette.cream, RoundedCornerShape(3.dp)))
     }
-    Text(if (percent == 0) "Off" else "$percent%", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Text(if (percent == 0) "Off" else "$percent%", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (chosen) Palette.ink else Palette.text)
 }
 
 /** The score so far, written again when it changes. */
