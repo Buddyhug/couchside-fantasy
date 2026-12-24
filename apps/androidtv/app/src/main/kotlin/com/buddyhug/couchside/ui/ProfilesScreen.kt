@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +38,8 @@ private val AvatarColors = listOf(
     Color(0xFF3CF0A0), Color(0xFFF0A63C), Color(0xFF7C8CFF), Color(0xFFFF6B8B), Color(0xFF4FC3F7), Color(0xFFC792EA),
 )
 
+internal fun avatarColor(profile: ViewerProfile): Color = AvatarColors[profile.color.mod(AvatarColors.size)]
+
 /**
  * "Who's watching?": one tile for each person, and Add profile. OK picks a profile and shows its favorites,
  * watchlist and Continue watching; holding OK renames it, picks its sources or deletes it. [onDone] runs after one is picked.
@@ -64,7 +67,7 @@ fun ProfilesScreen(model: AppModel, navigator: Navigator, onDone: () -> Unit) {
                     ProfileTile(
                         name = profile.name,
                         initial = profile.name.firstOrNull()?.uppercase() ?: "?",
-                        color = AvatarColors[profile.color.mod(AvatarColors.size)],
+                        color = avatarColor(profile),
                         current = profile.id == profiles.activeId,
                         modifier = if (profile.id == profiles.activeId) Modifier.focusRequester(activeFocus) else Modifier,
                         onLongClick = { menuFor = profile },
@@ -141,7 +144,7 @@ private fun ProfileTile(
         color = if (current) Palette.selected else Color.Transparent,
         grow = 1.06f,
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(112.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
                 Text(initial, color = Color(0xFF211D18), fontSize = 52.sp, fontWeight = FontWeight.Bold)
             }

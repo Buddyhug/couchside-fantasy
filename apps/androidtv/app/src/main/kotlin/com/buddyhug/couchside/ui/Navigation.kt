@@ -477,6 +477,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             },
             onSearch = { openSearch(navigator, model) },
             onTab = navigator::openTab,
+            onProfile = { navigator.push(Screen.Profiles) },
             onCatchup = { source, channel -> navigator.push(Screen.Catchup(source, channel)) },
             onClose = { navigator.pop() },
         )
@@ -504,7 +505,15 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
         is Screen.Settings -> SettingsPageScreen(screen.category, model, fantasy, navigator)
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
-        Screen.Profiles -> ProfilesScreen(model, navigator, onDone = { navigator.pop() })
+        Screen.Profiles -> ProfilesScreen(
+            model,
+            navigator,
+            onDone = {
+                navigator.pop()
+                // A guide opened for whoever watched before may show a list this profile hasn't.
+                if (navigator.current.screen is Screen.Guide) navigator.popToRoot()
+            },
+        )
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
         is Screen.BannerTeams -> BannerTeamsScreen(screen.slot, model, navigator)
         is Screen.PickTeam -> PickTeamScreen(screen, model)

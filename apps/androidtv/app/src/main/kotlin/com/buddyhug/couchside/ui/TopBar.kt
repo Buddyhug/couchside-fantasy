@@ -21,20 +21,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalContentColor
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.Matchup
+import com.buddyhug.couchside.core.profile.ViewerProfile
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import java.time.ZoneId
@@ -65,12 +68,14 @@ enum class HomeTab(val label: String) {
 
     companion object {
         const val SEARCH_KEY = "tab:search"
-        val KEYS: Set<String> = entries.mapTo(mutableSetOf(SEARCH_KEY)) { it.key }
+
+        /** Who's watching, at the left end of the bar. */
+        const val PROFILE_KEY = "tab:profile"
+        val KEYS: Set<String> = entries.mapTo(mutableSetOf(SEARCH_KEY, PROFILE_KEY)) { it.key }
     }
 }
 
-/** Who's watching, the tabs with [selected] lit, and the time with the matchup's score. */
-@OptIn(ExperimentalComposeUiApi::class)
+/** Who's watching, which [onProfile] changes, the tabs with [selected] lit, and the time with the matchup's score. */
 @Composable
 internal fun TopBar(
     selected: HomeTab,
@@ -79,23 +84,43 @@ internal fun TopBar(
     focus: FocusMemory,
     onSearch: () -> Unit,
     onTab: (HomeTab) -> Unit,
+    onProfile: () -> Unit,
     modifier: Modifier = Modifier,
     /** Each pill's focus handle, for a screen that puts focus on the bar itself (Back). */
     requesters: Map<HomeTab, FocusRequester> = remember { HomeTab.entries.associateWith { FocusRequester() } },
 ) {
     val fantasyState by fantasy.store.state.collectAsState()
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val tabs = HomeTab.entries.filter { model.tabShown(it.name) || it == selected }
+    BarLayout(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 48.dp, vertical = 20.dp)
+            // Coming up from a page lands on the tab that's showing, also from under who's watching.
+            // Sideways never leaves a page for the bar.
+            .focusProperties {
+                onEnter = {
+                    when (requestedFocusDirection) {
+                        FocusDirection.Left, FocusDirection.Right -> cancelFocusChange()
+                        else ->
+                            // Back from "Who's watching?", which was opened from here.
+                            if (!(focus.pending && focus.key == HomeTab.PROFILE_KEY)) requesters.getValue(selected).requestFocus()
+                    }
+                }
+            }
+            .focusGroup(),
     ) {
-        Greeting(model.viewerName, Modifier.weight(1f))
+        Box {
+            WhoIsWatching(model.profiles.active, model.viewerName, onProfile, Modifier.remembersFocus(focus, HomeTab.PROFILE_KEY))
+        }
         Row(
             Modifier
                 .background(Color(0x73121419), CircleShape)
                 .padding(4.dp)
-                // Coming up from a page lands on the tab that's showing. With pages switching on
-                // focus, landing on whichever tab is above would change the page.
-                .focusProperties { enter = { requesters.getValue(selected) } }
+                // With pages switching on focus, landing on whichever tab is above would change the
+                // page. Right from who's watching goes to the first one, which isn't a page.
+                .focusProperties {
+                    onEnter = { if (requestedFocusDirection != FocusDirection.Right) requesters.getValue(selected).requestFocus() }
+                }
                 .focusGroup(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -106,12 +131,13 @@ internal fun TopBar(
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(7.dp).background(Palette.hot, CircleShape))
                         Spacer(Modifier.width(6.dp))
-                        Text("Now playing", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        // A profile's own pages take the room for the rest of it.
+                        Text(if (tabs.any { it.isPage }) "Now" else "Now playing", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
             }
             TabIcon(SEARCH_ICON, selected = false, onSearch, Modifier.remembersFocus(focus, HomeTab.SEARCH_KEY))
-            HomeTab.entries.filter { model.tabShown(it.name) || it == selected }.forEach { tab ->
+            tabs.forEach { tab ->
                 val place = Modifier
                     .focusRequester(requesters.getValue(tab))
                     .remembersFocus(focus, tab.key)
@@ -124,7 +150,36 @@ internal fun TopBar(
                 }
             }
         }
-        TimeAndScore(if (fantasy.paired) fantasyState.matchup else null, Modifier.weight(1f))
+        TimeAndScore(if (fantasy.paired) fantasyState.matchup else null)
+    }
+}
+
+/** The least room for who's watching: Couchside's mark, with its padding. */
+private val MARK_ROOM = 56.dp
+
+/** The least room the clock is worth showing in. */
+private val CLOCK_ROOM = 56.dp
+
+/**
+ * Who's watching, the tabs and the clock, with the tabs in the middle. Many pages, or Now playing beside
+ * them, take room from both sides, but never the mark's: it's a button, so then the tabs move over and
+ * the clock gives way.
+ */
+@Composable
+private fun BarLayout(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (who, tabs, clock), constraints ->
+        val width = constraints.maxWidth
+        val bar = tabs.measure(Constraints())
+        val side = ((width - bar.width) / 2).coerceAtLeast(MARK_ROOM.roundToPx())
+        val start = who.measure(Constraints(maxWidth = side))
+        val left = (width - side - bar.width).coerceAtLeast(0)
+        val end = clock.measure(Constraints(maxWidth = left))
+        val height = maxOf(start.height, bar.height, end.height)
+        layout(width, height) {
+            start.place(0, (height - start.height) / 2)
+            bar.place(side, (height - bar.height) / 2)
+            if (left >= CLOCK_ROOM.roundToPx()) end.place(width - end.width, (height - end.height) / 2)
+        }
     }
 }
 
@@ -133,41 +188,63 @@ private const val NOW_PLAYING_KEY = "tab:now-playing"
 internal const val SEARCH_ICON = "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"
 private const val TV_ICON = "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 20.5h8"
 
-/** Couchside's mark, a TV with the live dot, and a greeting to [name], or the app's name until there's one. */
+/**
+ * Couchside's mark, a TV with the live dot, with [profile]'s initial on its corner, and a greeting to
+ * [name], or the app's name until there's one. OK opens "Who's watching?", as it says with the remote on it.
+ */
 @Composable
-private fun Greeting(name: String, modifier: Modifier = Modifier) {
+private fun WhoIsWatching(profile: ViewerProfile, name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val hour = rememberMinuteClock().value.atZone(ZoneId.systemDefault()).hour
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(36.dp).background(Color(0xFF11211C), RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            LineIcon(TV_ICON, 24.dp, Palette.text)
-            // On the middle of the TV's screen, which sits above the icon's middle.
-            Box(Modifier.offset(y = (-1).dp).size(6.dp).background(Palette.accent, CircleShape))
-        }
-        Spacer(Modifier.width(9.dp))
-        Column {
-            Text(
-                when (hour) {
-                    in 5..11 -> "Good morning"
-                    in 12..16 -> "Good afternoon"
-                    else -> "Good evening"
-                } + if (name.isEmpty()) "" else ",",
-                color = Palette.mute,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                maxLines = 1,
-            )
-            Text(
-                name.ifEmpty { "Couchside" },
-                color = Palette.text,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    // Out by its own padding, so the mark stays in line with the page.
+    FocusSurface(onClick, modifier.offset(x = (-6).dp), RoundedCornerShape(14.dp), Color.Transparent, grow = 1.04f, pressed = 0.98f) { focused ->
+        Row(Modifier.padding(start = 6.dp, top = 4.dp, end = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                Box(
+                    Modifier.size(36.dp).background(Color(0xFF11211C), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(TV_ICON, 24.dp, Palette.text)
+                    // On the middle of the TV's screen, which sits above the icon's middle.
+                    Box(Modifier.offset(y = (-1).dp).size(6.dp).background(Palette.accent, CircleShape))
+                }
+                name.firstOrNull()?.let { initial ->
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 4.dp).size(17.dp).background(avatarColor(profile), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(initial.uppercase(), color = Palette.ink, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.width(11.dp))
+            Column {
+                Text(
+                    if (focused) {
+                        "Switch profile"
+                    } else {
+                        when (hour) {
+                            in 5..11 -> "Good morning"
+                            in 12..16 -> "Good afternoon"
+                            else -> "Good evening"
+                        } + if (name.isEmpty()) "" else ","
+                    },
+                    color = RowInk.mute,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    name.ifEmpty { "Couchside" },
+                    color = RowInk.text,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
