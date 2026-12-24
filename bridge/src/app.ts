@@ -47,7 +47,7 @@ import type { Following } from './ws/messages.js';
 import { page as htmlNoticePage } from './pairing/pages.js';
 import { Pairings, type OpenPairing } from './pairing/pairings.js';
 import { registerPairingRoutes } from './pairing/routes.js';
-import { errorMessage, pairedMessage, PairingSockets } from './pairing/sockets.js';
+import { Approvers, errorMessage, pairedMessage, pairRequestsMessage, PairingSockets } from './pairing/sockets.js';
 import { SleeperProjectionSource } from './projections/sleeper.js';
 import type { ProjectionSource } from './projections/types.js';
 import { ApnsPusher, ApnsTokenStore, apnsReady } from './push/apns.js';
@@ -86,6 +86,7 @@ export type AppDeps = {
         | 'commissionerPin'
         | 'adminToken'
         | 'pairingLocked'
+        | 'pairingApproval'
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
         | 'karaokeDemucsPython'
@@ -271,6 +272,7 @@ export async function buildBridge({
       devices,
       now,
       ttlMs: pairingTtlMs,
+      approval: config.pairingApproval ?? true,
     });
   } else {
     if (config.sleeperUsername) {
@@ -279,11 +281,14 @@ export async function buildBridge({
     app.log.info({ missing: yahoo.missing }, 'pairing is off until .env has these');
   }
   const pairingSockets = new PairingSockets();
+  const approvers = new Approvers();
   registerPairingRoutes(app, {
     pairings,
     missing: yahoo.missing,
     locked: config.pairingLocked ?? false,
     sockets: pairingSockets,
+    approvers,
+    device: (req) => authenticateDevice(req),
     // The optional Sleeper step after a sign-in. Read at request time: Sleeper is set up below.
     sleeper: {
       enabled: () => sleeper !== null,
@@ -828,7 +833,15 @@ export async function buildBridge({
       socket.on('error', (err) => app.log.warn({ err, deviceId: client.deviceId }, 'websocket error'));
       claim(client.deviceId);
       socket.on('message', (data, isBinary) => {
-        if (!isBinary) live.receive(socket, client.deviceId, data.toString());
+        if (isBinary) return;
+        const text = data.toString();
+        // A TV that can show "Let this device pair?" says so in hello: it's asked from now on.
+        if (pairings && saysItApproves(text) && approvers.add(socket)) {
+          devices.canApprove(client.deviceId);
+          const waiting = pairings.requests();
+          if (waiting.length) socket.send(pairRequestsMessage(waiting));
+        }
+        live.receive(socket, client.deviceId, text);
       });
       live.connect(socket, client.deviceId).catch((err: unknown) => app.log.warn({ err }, 'could not send the snapshot'));
     },
@@ -850,4 +863,15 @@ function replayFollowing(saved: Following | null, recorded: readonly Following[]
 /** The matched route's pattern, such as /pair/:code, or else the path without its query string. */
 function routeOf(req: { url?: string; routeOptions?: { url?: string } }): string {
   return req.routeOptions?.url ?? (req.url ?? '').split('?')[0] ?? '';
+}
+
+/** Whether a device's message is a `hello` with `approvals: true`. */
+function saysItApproves(text: string): boolean {
+  if (!text.includes('"approvals"')) return false;
+  try {
+    const message = JSON.parse(text) as { t?: unknown; approvals?: unknown } | null;
+    return message?.t === 'hello' && message.approvals === true;
+  } catch {
+    return false;
+  }
 }

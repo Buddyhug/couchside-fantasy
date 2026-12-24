@@ -130,6 +130,8 @@ export const envSchema = z.object({
   ADMIN_TOKEN: z.string().optional(),
   // true once your own TVs and phones are paired: no new device can pair until it's false again
   PAIRING_LOCKED: z.enum(['true', 'false'], { message: 'must be true or false' }).optional(),
+  // false: a paired TV is no longer asked "Let this device pair?" about new devices
+  PAIRING_APPROVAL: z.enum(['true', 'false'], { message: 'must be true or false' }).optional(),
 });
 
 export type Config = {
@@ -194,6 +196,8 @@ export type Config = {
   adminToken: string | undefined;
   /** PAIRING_LOCKED: no new device can pair. */
   pairingLocked: boolean;
+  /** PAIRING_APPROVAL: a paired TV that can ask is asked before a new device pairs. On unless it says false. */
+  pairingApproval: boolean;
 };
 
 export class ConfigError extends Error {
@@ -273,5 +277,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     commissionerPin: e.COMMISSIONER_PIN,
     adminToken: e.ADMIN_TOKEN,
     pairingLocked: e.PAIRING_LOCKED === 'true',
+    pairingApproval: e.PAIRING_APPROVAL !== 'false',
   };
 }

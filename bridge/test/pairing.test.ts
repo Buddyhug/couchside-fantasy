@@ -2,13 +2,13 @@ import type { AddressInfo } from 'node:net';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import WebSocket from 'ws';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app.js';
 import type { Db } from '../src/db/index.js';
 import { CODE_ALPHABET, CODE_LENGTH, MAX_OPEN_PAIRINGS, PAIRING_TTL_MS } from '../src/pairing/pairings.js';
 import { YAHOO_TOKEN_URL } from '../src/yahoo/oauth.js';
 import { YahooTokenStore } from '../src/yahoo/tokens.js';
-import { fakeYahoo, fakeYahooApi, leagueRoutes, memoryDb, PAIRING_CONFIG, TEST_KEY, testClock, YAHOO_APP, yahooFixture, type YahooAnswer } from './helpers/bridge.js';
+import { fakeYahoo, fakeYahooApi, leagueRoutes, memoryDb, pairedDevice, PAIRING_CONFIG, TEST_KEY, testClock, YAHOO_APP, yahooFixture, type YahooAnswer } from './helpers/bridge.js';
 
 type Started = { code: string; url: string; expiresAt: string; pairingToken: string };
 type Message = Record<string, unknown>;
@@ -352,5 +352,138 @@ describe('pairing', () => {
     expect(logged).toContain('pairing finished');
     const secrets = [started.code, state, started.pairingToken, String(paired.deviceToken), 'made-up-auth-code', 'made-up-client-secret', 'made-up-access-token-1', 'made-up-refresh-token-1'];
     for (const secret of secrets) expect(logged).not.toContain(secret);
+  });
+});
+
+describe('a paired TV allowing new devices', () => {
+  const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  /** A bridge whose Yahoo always signs in, with one TV paired, connected, and able to ask "Let this device pair?". */
+  async function withApprover(config: Partial<AppDeps['config']> = {}) {
+    const yahoo = fakeYahooApi({ [YAHOO_TOKEN_URL]: { body: yahooFixture('oauth-token') }, ...leagueRoutes() });
+    const made = await bridge([], { fetch: yahoo.fetch, config: { ...PAIRING_CONFIG, ...config } });
+    const first = await startPairing();
+    const state = await openOnPhone(first.code);
+    const done = await callback(`code=made-up-auth-code&state=${state}`);
+    expect(done.body).toContain('Your TV is signed in to Yahoo.');
+    const waiting = await tv(made.ws, first.pairingToken);
+    const token = String((await waiting.next()).deviceToken);
+    const approver = await tv(made.ws, token);
+    approver.socket.send(JSON.stringify({ t: 'hello', v: 1, device: 'tv', appVersion: 'test', approvals: true }));
+    // The bridge has read the hello once it answers a later message.
+    await until(approver, 'snapshot');
+    await vi.waitFor(() => expect(made.db.prepare('SELECT approves FROM devices').pluck().get()).toBe(1));
+    return { ...made, approver, token };
+  }
+
+  /** The next message of a kind, skipping the rest. */
+  async function until(from: Tv, t: string): Promise<Message> {
+    for (;;) {
+      const message = await from.next();
+      if (message.t === t) return message;
+    }
+  }
+
+  /** A second device, as far as the phone's sign-in. */
+  async function secondDevice(ws: string, headers: Record<string, string> = {}) {
+    const res = await app!.inject({ method: 'POST', url: '/pair', headers });
+    expect(res.statusCode).toBe(200);
+    const started = res.json<Started>();
+    const waiting = await tv(ws, started.pairingToken);
+    const state = await openOnPhone(started.code);
+    const page = await callback(`code=made-up-auth-code&state=${state}`);
+    expect(page.statusCode).toBe(200);
+    return { started, waiting, page };
+  }
+
+  it('holds a new device until the paired TV says yes', async () => {
+    const { db, ws, approver, token } = await withApprover();
+    const { started, waiting, page } = await secondDevice(ws);
+    expect(page.body).toContain('One more step');
+    expect(page.body).toContain(`${started.code.slice(0, 4)} ${started.code.slice(4)}`);
+    expect(await waiting.next()).toEqual({ t: 'pair.waiting', v: 1 });
+
+    const asked = await until(approver, 'pair.requests');
+    const requests = asked.requests as Array<{ id: string; code: string; expiresAt: string }>;
+    expect(requests).toEqual([{ id: expect.any(String), code: started.code, expiresAt: started.expiresAt }]);
+
+    // Until the yes, even a TV that connects again with the pairing token gets nothing.
+    const again = await tv(ws, started.pairingToken);
+    let heard = false;
+    again.socket.once('message', () => (heard = true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(heard).toBe(false);
+
+    const url = `/pair/requests/${requests[0]!.id}`;
+    expect((await app!.inject({ method: 'POST', url, payload: { allow: true } })).statusCode).toBe(401);
+    expect((await app!.inject({ method: 'POST', url, headers: auth(token), payload: {} })).statusCode).toBe(400);
+    const yes = await app!.inject({ method: 'POST', url, headers: auth(token), payload: { allow: true } });
+    expect(yes.statusCode).toBe(200);
+
+    const paired = await waiting.next();
+    expect(paired).toMatchObject({ t: 'paired', v: 1 });
+    expect(await again.next()).toMatchObject({ t: 'paired' });
+    expect((await until(approver, 'pair.requests')).requests).toEqual([]);
+    (await tv(ws, String(paired.deviceToken))).socket.close();
+    expect(count(db, 'devices')).toBe(2);
+    // Answered already: a second answer finds nothing.
+    expect((await app!.inject({ method: 'POST', url, headers: auth(token), payload: { allow: false } })).statusCode).toBe(404);
+    approver.socket.close();
+  });
+
+  it('forgets a device the paired TV says no to, with its Yahoo sign-in', async () => {
+    const { db, ws, approver, token } = await withApprover();
+    const { waiting } = await secondDevice(ws);
+    await waiting.next();
+    const asked = await until(approver, 'pair.requests');
+    const id = (asked.requests as Array<{ id: string }>)[0]!.id;
+    expect(count(db, 'yahoo_tokens')).toBe(2);
+
+    const no = await app!.inject({ method: 'POST', url: `/pair/requests/${id}`, headers: auth(token), payload: { allow: false } });
+    expect(no.statusCode).toBe(200);
+    expect(await waiting.next()).toMatchObject({ t: 'error', code: 'pairing_denied' });
+    await waiting.closed;
+    expect(count(db, 'devices')).toBe(1);
+    expect(count(db, 'yahoo_tokens')).toBe(1);
+    expect(count(db, 'pairings')).toBe(0);
+    approver.socket.close();
+  });
+
+  it('shows a TV that connects later what is still waiting', async () => {
+    const { ws, approver, token } = await withApprover();
+    const { started } = await secondDevice(ws);
+    const other = await tv(ws, token);
+    other.socket.send(JSON.stringify({ t: 'hello', v: 1, device: 'tv', appVersion: 'test', approvals: true }));
+    expect((await until(other, 'pair.requests')).requests).toMatchObject([{ code: started.code }]);
+    other.socket.close();
+    approver.socket.close();
+  });
+
+  it('asks nobody when a paired TV pairs again, even on a locked bridge', async () => {
+    const { ws, approver, token } = await withApprover();
+    const { waiting, page } = await secondDevice(ws, auth(token));
+    expect(page.body).toContain('Your TV is signed in to Yahoo.');
+    expect(await waiting.next()).toMatchObject({ t: 'paired' });
+    approver.socket.close();
+    await app!.close();
+
+    const yahoo = fakeYahooApi({ [YAHOO_TOKEN_URL]: { body: yahooFixture('oauth-token') }, ...leagueRoutes() });
+    const locked = await bridge([], { fetch: yahoo.fetch, config: { ...PAIRING_CONFIG, pairingLocked: true } });
+    const mine = pairedDevice(locked.db, Date.now, yahoo.fetch);
+    expect((await app!.inject({ method: 'POST', url: '/pair' })).statusCode).toBe(403);
+    expect((await app!.inject({ method: 'POST', url: '/pair', headers: auth('not-a-device-token') })).statusCode).toBe(403);
+    expect(await (await secondDevice(locked.ws, auth(mine.deviceToken))).waiting.next()).toMatchObject({ t: 'paired' });
+  });
+
+  it('asks nobody with PAIRING_APPROVAL=false, or once the asking TV has been gone a month', async () => {
+    const off = await withApprover({ pairingApproval: false });
+    expect(await (await secondDevice(off.ws)).waiting.next()).toMatchObject({ t: 'paired' });
+    off.approver.socket.close();
+    await app!.close();
+
+    const gone = await withApprover();
+    gone.approver.socket.close();
+    gone.db.prepare('UPDATE devices SET last_seen_at = ?').run(new Date(Date.now() - 31 * 24 * 60 * 60_000).toISOString());
+    expect(await (await secondDevice(gone.ws)).waiting.next()).toMatchObject({ t: 'paired' });
   });
 });
