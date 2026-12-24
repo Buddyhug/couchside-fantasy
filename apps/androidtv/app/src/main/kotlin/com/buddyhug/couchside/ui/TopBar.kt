@@ -77,9 +77,10 @@ internal fun TopBar(
     onSearch: () -> Unit,
     onTab: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
+    /** Each pill's focus handle, for a screen that puts focus on the bar itself (Back). */
+    requesters: Map<HomeTab, FocusRequester> = remember { HomeTab.entries.associateWith { FocusRequester() } },
 ) {
     val fantasyState by fantasy.store.state.collectAsState()
-    val requesters = remember { HomeTab.entries.associateWith { FocusRequester() } }
     Row(
         modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -125,7 +126,7 @@ internal fun TopBar(
     }
 }
 
-internal const val NOW_PLAYING_KEY = "tab:now-playing"
+private const val NOW_PLAYING_KEY = "tab:now-playing"
 
 internal const val SEARCH_ICON = "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"
 private const val TV_ICON = "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 20.5h8"
