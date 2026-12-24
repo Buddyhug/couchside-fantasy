@@ -8,6 +8,13 @@ import kotlinx.serialization.SerializationException
 @Serializable
 data class VodTrailer(val youtubeKey: String, val name: String = "")
 
+/** A score from Rotten Tomatoes, IMDb or Metacritic, as its own site gives it: a percentage, out of 10, or out of 100. */
+@Serializable
+data class VodScore(val source: String, val value: Double, val votes: Int? = null)
+
+/** A score as a page prints it: "Rotten Tomatoes" over "97%". */
+data class ScoreFact(val label: String, val value: String)
+
 /**
  * What the bridge adds from TMDB to a movie or show page, as `GET /vod/extras` gives it (docs/bridge-api.md).
  * `found: false` (no match) decodes to nothing at all, so a page has nothing to hide or show.
@@ -23,6 +30,8 @@ data class VodExtras(
     val certification: String? = null,
     val tagline: String? = null,
     val trailer: VodTrailer? = null,
+    /** Best known first. Empty when the bridge has no MDBList key. */
+    val scores: List<VodScore> = emptyList(),
 ) {
     /** "7.9", or null before TMDB has a score. */
     val ratingText: String? get() = rating?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.1f", it) }
@@ -31,7 +40,20 @@ data class VodExtras(
     val ratingLine: String?
         get() = ratingText?.let { score -> "★ $score" + (votes?.let { " · ${votesText(it)} votes" } ?: "") }
 
-    val hasAnything: Boolean get() = ratingText != null || certification != null || trailer != null
+    /** Every score there is for the page's ratings row, TMDB's last. A source this app doesn't know is left out. */
+    val scoreFacts: List<ScoreFact>
+        get() = scores.mapNotNull { s ->
+            val whole = Math.round(s.value)
+            when (s.source) {
+                "rottenTomatoes" -> ScoreFact("Rotten Tomatoes", "$whole%")
+                "rottenTomatoesAudience" -> ScoreFact("RT audience", "$whole%")
+                "imdb" -> ScoreFact("IMDb", String.format(java.util.Locale.US, "★ %.1f", s.value) + (s.votes?.let { " · ${votesText(it)} votes" } ?: ""))
+                "metacritic" -> ScoreFact("Metacritic", "$whole / 100")
+                else -> null
+            }
+        } + listOfNotNull(ratingLine?.let { ScoreFact("TMDB", it) })
+
+    val hasAnything: Boolean get() = scoreFacts.isNotEmpty() || certification != null || trailer != null
 
     companion object {
         /** Null when the answer isn't one, or TMDB had no such title. */

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { VodScore } from './scores.js';
 
 /** What a movie or show page adds from TMDB: its score, age rating and a YouTube trailer (docs/bridge-api.md, GET /vod/extras). */
 export type VodExtras = {
@@ -15,6 +16,8 @@ export type VodExtras = {
   tagline?: string;
   /** A YouTube video id. */
   trailer?: { youtubeKey: string; name: string };
+  /** Rotten Tomatoes, IMDb and Metacritic (MDBLIST_API_KEY). Left out without the key, or when there are none. */
+  scores?: VodScore[];
 };
 export type VodExtrasAnswer = VodExtras | { found: false };
 
