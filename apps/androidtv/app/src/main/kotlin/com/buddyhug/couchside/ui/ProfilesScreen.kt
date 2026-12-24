@@ -39,7 +39,7 @@ private val AvatarColors = listOf(
 
 /**
  * "Who's watching?": one tile for each person, and Add profile. OK picks a profile and shows its favorites,
- * watchlist and Continue watching; holding OK renames or deletes it. [onDone] runs after one is picked.
+ * watchlist and Continue watching; holding OK renames it, picks its sources or deletes it. [onDone] runs after one is picked.
  */
 @Composable
 fun ProfilesScreen(model: AppModel, navigator: Navigator, onDone: () -> Unit) {
@@ -80,7 +80,7 @@ fun ProfilesScreen(model: AppModel, navigator: Navigator, onDone: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(36.dp))
-            Text("Hold OK on a profile to rename or delete it.", color = Palette.dim, fontSize = 14.sp)
+            Text(if (model.savedSources.size > 1) "Hold OK on a profile to rename it, choose its sources or delete it." else "Hold OK on a profile to rename or delete it.", color = Palette.dim, fontSize = 14.sp)
         }
     }
 
@@ -92,6 +92,12 @@ fun ProfilesScreen(model: AppModel, navigator: Navigator, onDone: () -> Unit) {
                     menuFor = null
                     navigator.push(Screen.EnterText(TextEntry("Profile name", profile.name) { model.renameProfile(profile.id, it) }))
                 })
+                if (model.savedSources.size > 1) {
+                    add(MenuAction("Choose sources") {
+                        menuFor = null
+                        navigator.push(Screen.ProfileSources(profile.id))
+                    })
+                }
                 if (profiles.profiles.size > 1) {
                     add(MenuAction("Delete profile", Palette.hot) {
                         menuFor = null

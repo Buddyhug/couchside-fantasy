@@ -57,7 +57,7 @@ private class GuideOptions(
  */
 @Composable
 fun GuidePickerScreen(screen: Screen.GuidePicker, model: AppModel, navigator: Navigator) {
-    val source = model.source(screen.sourceId)
+    val source = model.savedSource(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { navigator.pop() }
         return

@@ -116,7 +116,7 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     val spanish = model.profiles.active.spanishOnly
     val source = model.xtreamFor(spanish)
     if (source == null) {
-        EmptyState("Add an Xtream source in Settings to browse ${kind.label}.")
+        EmptyState(noSourceText(model, "browse ${kind.label}") { it.kind == SourceKind.XTREAM })
         return
     }
     val isSpanishService = source.id == model.spanishHome?.id
@@ -334,7 +334,7 @@ private fun spanishOr(all: List<XtreamCategory>?, wholeService: Boolean): List<X
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun BrowseScreen(screen: Screen.Browse, model: AppModel, navigator: Navigator) {
-    val source = model.source(screen.sourceId) ?: return
+    val source = model.savedSource(screen.sourceId) ?: return
     val kind = screen.kind
     val categoryId by screen.categoryId
     val spanish = model.profiles.active.spanishOnly
@@ -415,7 +415,7 @@ private const val TRAILER = "trailer"
 /** A movie: what it's about, Play, and its cast. */
 @Composable
 fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
-    val source = model.source(screen.sourceId) ?: return
+    val source = model.savedSource(screen.sourceId) ?: return
     val movie = screen.movie
     var info by remember(movie.id) { mutableStateOf(model.vod.cachedMovie(source, movie.id)) }
     LaunchedEffect(movie.id, model.vod.changes) {
@@ -518,7 +518,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
-    val source = model.source(screen.sourceId) ?: return
+    val source = model.savedSource(screen.sourceId) ?: return
     val series = screen.series
     var info by remember(series.id) { mutableStateOf(model.vod.cachedShow(source, series.id)) }
     LaunchedEffect(series.id, model.vod.changes) {
