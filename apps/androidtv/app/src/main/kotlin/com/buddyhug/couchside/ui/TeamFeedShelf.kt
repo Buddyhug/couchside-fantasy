@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.buddyhug.couchside.core.fantasy.VodExtras
+import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.sports.TeamFeed
 import com.buddyhug.couchside.model.PageFeed
 import java.time.Instant
