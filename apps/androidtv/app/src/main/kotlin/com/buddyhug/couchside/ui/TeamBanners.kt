@@ -28,28 +28,30 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
-/** Two wide banners side by side: the national team's next game, and its player's club's. */
+/** Wide banners, two side by side: the next game of each of the page's teams. */
 @Composable
 internal fun TeamBanners(banners: List<PageBanner>, model: AppModel, navigator: Navigator, focus: FocusMemory) {
     val scope = rememberCoroutineScope()
-    Row(Modifier.padding(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        for (banner in banners) {
-            val games = banner.games
-            FocusSurface(
-                onClick = {
-                    // Live or coming up with a channel the bridge found: tune it. Otherwise there's nothing to open.
-                    val match = games?.channels?.firstOrNull() ?: return@FocusSurface
-                    scope.launch {
-                        val source = model.source(match.sourceId) ?: return@launch
-                        val channel = orNull { model.wholeList(source) }?.findMatch(match) ?: return@launch
-                        navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
-                    }
-                },
-                modifier = Modifier.weight(1f).height(150.dp).remembersFocus(focus, banner.key),
-                shape = RoundedCornerShape(18.dp),
-                grow = 1.01f,
-            ) {
-                BannerFace(banner.title, games, banner.problem)
+    Column(Modifier.padding(horizontal = SIDE), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        for (pair in banners.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            for (banner in pair) {
+                val games = banner.games
+                FocusSurface(
+                    onClick = {
+                        // Live or coming up with a channel the bridge found: tune it. Otherwise there's nothing to open.
+                        val match = games?.channels?.firstOrNull() ?: return@FocusSurface
+                        scope.launch {
+                            val source = model.source(match.sourceId) ?: return@launch
+                            val channel = orNull { model.wholeList(source) }?.findMatch(match) ?: return@launch
+                            navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(150.dp).remembersFocus(focus, banner.key),
+                    shape = RoundedCornerShape(18.dp),
+                    grow = 1.01f,
+                ) {
+                    BannerFace(banner.title, games, banner.problem)
+                }
             }
         }
     }

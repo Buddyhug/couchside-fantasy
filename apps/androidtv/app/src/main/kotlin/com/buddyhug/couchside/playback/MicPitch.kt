@@ -10,6 +10,7 @@ import android.media.MediaRecorder
 import com.buddyhug.couchside.core.karaoke.PitchDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -21,7 +22,8 @@ class MicUnavailable(message: String) : Exception(message)
 /**
  * Karaoke Sing mode's ears: the pitch heard on a USB mic, about 43 times a second, as a MIDI number
  * (null for silence). The Shield remote's mic is for voice search only, so a USB mic is preferred.
- * Needs RECORD_AUDIO, asked for before this starts. Throws [MicUnavailable] when there's no mic to open.
+ * Needs RECORD_AUDIO, asked for before this starts. Throws [MicUnavailable], and nothing else, when the mic
+ * can't be opened or started: an exception of any other kind would close the whole app.
  */
 object MicPitch {
     private const val RATE = 44_100
@@ -43,6 +45,11 @@ object MicPitch {
             AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, WINDOW * 4))
         } catch (e: IllegalArgumentException) {
             throw MicUnavailable("The mic won't open: ${e.message}")
+        } catch (e: SecurityException) {
+            // The permission was taken back in the TV's settings while the app was open.
+            throw MicUnavailable("Couchside isn't allowed to use the mic. Allow it in the TV's settings, under Apps.")
+        } catch (e: UnsupportedOperationException) {
+            throw MicUnavailable("This TV can't record sound.")
         }
         if (record.state != AudioRecord.STATE_INITIALIZED) {
             record.release()
@@ -53,11 +60,24 @@ object MicPitch {
         val block = ShortArray(HOP)
         val frame = FloatArray(WINDOW)
         try {
-            record.startRecording()
+            try {
+                record.startRecording()
+            } catch (e: IllegalStateException) {
+                // Another app holds the mic, or it was unplugged between the two lines above.
+                throw MicUnavailable("The mic won't start. Check that it's plugged in and no other app is using it.")
+            }
+            // Android can refuse without throwing: a mic that never started would read nothing for ever.
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                throw MicUnavailable("The mic won't start. Check that it's plugged in and no other app is using it.")
+            }
             while (currentCoroutineContext().isActive) {
                 val n = record.read(block, 0, HOP)
                 if (n < 0) throw MicUnavailable("The mic stopped. Check that it's still plugged in.")
-                if (n == 0) continue
+                if (n == 0) {
+                    // Nothing to read yet: don't spin, and let a cancel through.
+                    delay(10)
+                    continue
+                }
                 // Slide the window along: the newest n samples go on the end.
                 System.arraycopy(frame, n, frame, 0, WINDOW - n)
                 for (i in 0 until n) frame[WINDOW - n + i] = block[i] / 32768f

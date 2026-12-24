@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.profile.BannerTeam
 import com.buddyhug.couchside.core.profile.HomePages
 import com.buddyhug.couchside.model.AppModel
 
@@ -75,7 +76,12 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
                     )
                 }
                 if (page.topics.isNotEmpty()) {
-                    row("club:${page.slot}", "Richard Ríos's Club", "The second banner shows this club's games. Change it when he moves", page.club) {
+                    row("teams:${page.slot}", "Teams on ${page.title}", "Whose games the banners at the top show", page.banners.joinToString(", ") { it.title(page.club) }.ifEmpty { "None" }) {
+                        navigator.push(Screen.BannerTeams(page.slot))
+                    }
+                }
+                if (page.topics.isNotEmpty() && page.banners.any { it.kind == BannerTeam.RIOS }) {
+                    row("club:${page.slot}", "Richard Ríos's Club", "His banner shows this club's games. Change it when he moves", page.club) {
                         navigator.push(Screen.EnterText(TextEntry("His club", page.club) { model.setPageClub(page.slot, it) }))
                     }
                 }

@@ -3,6 +3,7 @@ package com.buddyhug.couchside.fantasy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.profile.TeamList
 import com.buddyhug.couchside.core.sports.Sports
 import com.buddyhug.couchside.core.sports.SportsBoard
 import com.buddyhug.couchside.core.sports.SportsFollows
@@ -558,11 +559,12 @@ class FantasyModel(
     }
 
     /** A team's games on now and next from the bridge, with channels when this TV is paired. [TeamGamesAnswer.problem] says why there are none. */
-    suspend fun teamGames(team: String, kind: String): TeamGamesAnswer {
+    suspend fun teamGames(team: String, kind: String, id: String? = null): TeamGamesAnswer {
         val base = bridge ?: return TeamGamesAnswer(null, "No bridge is set up on this TV. Add it in Settings.")
         return withContext(Dispatchers.IO) {
             try {
-                val url = BridgeHttp.endpoint(base, "sports/team").newBuilder().addQueryParameter("team", team).addQueryParameter("kind", kind).build()
+                val url = BridgeHttp.endpoint(base, "sports/team").newBuilder().addQueryParameter("team", team).addQueryParameter("kind", kind)
+                    .apply { id?.let { addQueryParameter("id", it) } }.build()
                 val req = Request.Builder().url(url).apply { settings.deviceToken?.let { header("Authorization", "Bearer $it") } }.build()
                 http.newCall(req).execute().use { res ->
                     when {
@@ -574,6 +576,19 @@ class FantasyModel(
                 }
             } catch (_: Exception) {
                 TeamGamesAnswer(null, "Can't reach the bridge. Is it running on your PC?")
+            }
+        }
+    }
+
+    /** The leagues to pick banner teams from, or [league]'s teams. Null when the bridge can't say. */
+    suspend fun teamList(league: String?): TeamList? {
+        val base = bridge ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "sports/teams").newBuilder().apply { league?.let { addQueryParameter("league", it) } }.build()
+                http.newCall(Request.Builder().url(url).build()).execute().use { res -> if (res.isSuccessful) TeamList.decode(res.body.string()) else null }
+            } catch (_: Exception) {
+                null
             }
         }
     }

@@ -46,6 +46,8 @@ data class CustomPage(
     val words: List<String>,
     /** The club of the player the Colombia page follows (Richard Ríos), for its second banner. */
     val club: String = HomePages.DEFAULT_CLUB,
+    /** Whose games the banners at the top show, on a page that has them ([topics]). */
+    val banners: List<BannerTeam> = BannerTeam.STARTING,
     /** [KIND_WORDS] (shelves found by words) or [KIND_KARAOKE] (the karaoke room). */
     val kind: String = KIND_WORDS,
 ) {
@@ -287,6 +289,21 @@ data class ViewerProfiles(
         val kept = words.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (kept.isEmpty()) return this
         return changing(id) { me -> me.copy(pages = me.pages.map { if (it.slot == slot) it.copy(words = kept) else it }) }
+    }
+
+    /** Puts [team] on the banners of [id]'s page in [slot], or takes it off. Nothing changes when there's no room. */
+    fun togglingBanner(id: String, slot: Int, team: BannerTeam): ViewerProfiles = changing(id) { me ->
+        me.copy(
+            pages = me.pages.map { page ->
+                val left = page.banners.filterNot { it.isSameAs(team) }
+                when {
+                    page.slot != slot -> page
+                    left.size < page.banners.size -> page.copy(banners = left)
+                    left.size < BannerTeam.MOST -> page.copy(banners = left + team)
+                    else -> page
+                }
+            },
+        )
     }
 
     fun settingClub(id: String, slot: Int, club: String): ViewerProfiles {

@@ -12,11 +12,15 @@ const NATIONAL: Record<string, string> = {
   'concacaf.gold': 'Gold Cup',
 };
 const CLUB: Record<string, string> = {
+  'col.1': 'Liga BetPlay',
+  'col.copa': 'Copa Colombia',
   'por.1': 'Primeira Liga',
+  'por.taca.portugal': 'Taça de Portugal',
   'uefa.champions': 'Champions League',
   'uefa.europa': 'Europa League',
   'bra.1': 'Brasileirão',
   'conmebol.libertadores': 'Libertadores',
+  'conmebol.sudamericana': 'Copa Sudamericana',
   'usa.1': 'MLS',
   'eng.1': 'Premier League',
   'esp.1': 'La Liga',
@@ -26,7 +30,11 @@ const CLUB: Record<string, string> = {
   'mex.1': 'Liga MX',
 };
 
-export type TeamKind = 'national' | 'club';
+/** `league` is every game of one of [CLUB]'s competitions, named by its path. */
+export type TeamKind = 'national' | 'club' | 'league';
+
+/** Whether [slug] is a competition `kind=league` can ask for. */
+export const isTeamLeague = (slug: string): boolean => Object.hasOwn(CLUB, slug);
 
 /** `GET /sports/team`'s answer (docs/bridge-api.md): what's on and next for one team, and where. */
 export type TeamGames = {
@@ -58,8 +66,13 @@ export function monthsBetween(from: number, to: number): string[] {
   return months;
 }
 
-/** True when [game] has the team: a national team by its exact name ("Colombia", not "Colombia U20"), a club by part of it. */
-export function hasTeam(game: SportsGame, team: string, kind: TeamKind): boolean {
+/**
+ * True when [game] has the team: by ESPN's [id] when it's known, since "Nacional" is a club in Medellín, Madeira
+ * and Montevideo. Otherwise a national team by its exact name ("Colombia", not "Colombia U20"), a club by part of it.
+ */
+export function hasTeam(game: SportsGame, team: string, kind: TeamKind, id?: string): boolean {
+  if (kind === 'league') return true;
+  if (id) return game.home.id === id || game.away.id === id;
   const want = norm(team);
   if (want.length < 3) return false;
   return [game.home, game.away].some((t) => {
@@ -91,22 +104,22 @@ export class TeamGamesBook {
       now: this.#now,
       freshMs: ({ games }) => (games.some((g) => g.status === 'live' || g.status === 'half') ? 60_000 : 15 * 60_000),
       read: async (key) => {
-        const [kind, ...rest] = key.split('|') as [TeamKind, ...string[]];
-        const team = rest.join('|');
-        const found = await this.#read(team, kind);
+        const [kind, id, ...rest] = key.split('|') as [TeamKind, string, ...string[]];
+        const found = await this.#read(rest.join('|'), kind, id || undefined);
         const matches = found.games.some((g) => g.status !== 'final' && g.status !== 'postponed') ? (options.matcher?.(found.games) ?? []) : [];
         return { ...found, matches };
       },
     });
   }
 
-  async read(team: string, kind: TeamKind): Promise<TeamGames> {
-    const { value, at } = await this.#book.get(`${kind}|${norm(team)}`);
+  /** [id] is ESPN's for the team, when the TV has it. For a league, [team] is its path. */
+  async read(team: string, kind: TeamKind, id?: string): Promise<TeamGames> {
+    const { value, at } = await this.#book.get(`${kind}|${id ?? ''}|${kind === 'league' ? team : norm(team)}`);
     return { team, kind, ...value, updatedAt: new Date(at).toISOString() };
   }
 
-  async #read(team: string, kind: TeamKind): Promise<{ games: SportsGame[]; recent?: SportsGame }> {
-    const places = kind === 'national' ? NATIONAL : CLUB;
+  async #read(team: string, kind: TeamKind, id?: string): Promise<{ games: SportsGame[]; recent?: SportsGame }> {
+    const places = kind === 'national' ? NATIONAL : kind === 'league' ? { [team]: CLUB[team] ?? team } : CLUB;
     const now = this.#now();
     const from = now - RECENT_DAYS * DAY_MS;
     const to = now + WINDOW_AHEAD_DAYS * DAY_MS;
@@ -123,7 +136,7 @@ export class TeamGamesBook {
           for (const g of games) {
             const start = Date.parse(g.start);
             // Ids are unique within a competition only, and the matcher takes the sport from the league, so these ride as 'epl'.
-            if (start >= from && start <= to && hasTeam(g, team, kind)) found.set(`${slug}:${g.id}`, { ...g, id: `${slug}:${g.id}`, note: g.note ?? label });
+            if (start >= from && start <= to && hasTeam(g, team, kind, id)) found.set(`${slug}:${g.id}`, { ...g, id: `${slug}:${g.id}`, note: g.note ?? label });
           }
         }
       }),
