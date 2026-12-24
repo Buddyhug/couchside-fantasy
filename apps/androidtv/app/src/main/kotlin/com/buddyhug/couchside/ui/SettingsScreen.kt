@@ -44,6 +44,7 @@ import com.buddyhug.couchside.core.fantasy.OverlayLayout
 import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
+import com.buddyhug.couchside.core.profile.HomePages
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.overlay.FloatingIslandService
@@ -483,6 +484,9 @@ private fun AppearanceSettings(
         row("name", "Profile Name", "For the greeting at the top of the screen", model.viewerName.ifEmpty { "Not set" }) {
             navigator.push(Screen.EnterText(TextEntry("Your name", model.viewerName) { model.changeViewerName(it) }))
         }
+        row("tabs", "Tabs & Pages", "Hide tabs and add pages like Colombia, for ${model.viewerName.ifEmpty { "this profile" }} only", tabSummary(model)) {
+            navigator.push(Screen.TabsEditor)
+        }
         row("poster-titles", "Titles Under Posters", "Off shows movies and shows as artwork alone", onOff(model.posterTitles)) {
             model.changePosterTitles(!model.posterTitles)
         }
@@ -549,7 +553,7 @@ private fun countOrNone(count: Int) = if (count == 0) "None" else "$count"
 
 /** The icon and [title] on the left, and a scrolling column of rows on the right, over a soft color wash. */
 @Composable
-private fun SettingsLayout(
+internal fun SettingsLayout(
     icon: String,
     title: String,
     note: String?,
@@ -585,7 +589,7 @@ private fun BoxWithRows(topSpace: Dp, rows: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingsSection(label: String, rows: @Composable () -> Unit) {
+internal fun SettingsSection(label: String, rows: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             label.uppercase(),
@@ -601,7 +605,7 @@ private fun SettingsSection(label: String, rows: @Composable () -> Unit) {
 
 /** A rounded row, cream when the remote is on it, with what it's set to at the right edge. */
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     title: String,
     subtitle: String? = null,
     value: String? = null,
@@ -643,4 +647,13 @@ private fun SettingsRow(
             Text("›", color = color.copy(alpha = 0.7f), fontSize = 18.sp)
         }
     }
+}
+
+private fun tabSummary(model: AppModel): String {
+    val hidden = HomePages.TABS.count { !model.tabShown(it) }
+    val pages = model.profiles.active.pages.size
+    return listOfNotNull(
+        if (hidden > 0) "$hidden hidden" else null,
+        if (pages > 0) "$pages page${if (pages == 1) "" else "s"}" else null,
+    ).joinToString(" · ").ifEmpty { "All tabs" }
 }

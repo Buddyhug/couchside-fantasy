@@ -52,8 +52,15 @@ enum class HomeTab(val label: String) {
     SHOWS("Shows"),
     SPORTS("Sports"),
     FANTASY("Fantasy"),
+
+    /** Places for pages a profile adds (Colombia and the like); the label is the page's own. */
+    CUSTOM_1("Page 1"),
+    CUSTOM_2("Page 2"),
+    CUSTOM_3("Page 3"),
     SETTINGS("Settings"),
     ;
+
+    val isPage: Boolean get() = name.startsWith("CUSTOM_")
 
     /** What [FocusMemory] calls it. */
     val key: String get() = "tab:$name"
@@ -107,7 +114,7 @@ internal fun TopBar(
                 }
             }
             TabIcon(SEARCH_ICON, selected = false, onSearch, Modifier.remembersFocus(focus, HomeTab.SEARCH_KEY))
-            HomeTab.entries.forEach { tab ->
+            HomeTab.entries.filter { model.tabShown(it.name) || it == selected }.forEach { tab ->
                 val place = Modifier
                     .focusRequester(requesters.getValue(tab))
                     .remembersFocus(focus, tab.key)
@@ -116,7 +123,7 @@ internal fun TopBar(
                 if (tab == HomeTab.SETTINGS) {
                     TabIcon(SETTINGS_ICON, tab == selected, { onTab(tab) }, place)
                 } else {
-                    TabChip(tab.label, tab == selected, { onTab(tab) }, place)
+                    TabChip(model.pageFor(tab.name)?.title ?: tab.label, tab == selected, { onTab(tab) }, place)
                 }
             }
         }

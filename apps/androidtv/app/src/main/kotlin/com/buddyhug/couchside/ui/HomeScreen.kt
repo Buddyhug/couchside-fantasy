@@ -55,6 +55,13 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     /** A game picked on Home, for the Sports tab to open. */
     var openGame by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = rememberFocusMemory(tab.key)
+    // The profile may hide the tab this opened on, or one that was showing when the profile changed.
+    LaunchedEffect(model.profiles) {
+        if (!model.tabShown(tab.name) && tab != HomeTab.SETTINGS) {
+            tab = HomeTab.entries.firstOrNull { model.tabShown(it.name) && it != HomeTab.GUIDE } ?: HomeTab.SETTINGS
+            focus.moveTo(tab.key)
+        }
+    }
     // A tab picked from the guide's top bar.
     remember {
         navigator.takeTab()?.let {
@@ -112,7 +119,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     SideEffect { pipBackground?.pipHidden = tab == HomeTab.SETTINGS }
     androidx.compose.runtime.DisposableEffect(pipBackground) { onDispose { pipBackground?.pipHidden = false } }
 
-    val isFullBleed = tab == HomeTab.HOME || tab == HomeTab.MOVIES || tab == HomeTab.SHOWS || tab == HomeTab.FANTASY || tab == HomeTab.SPORTS || tab == HomeTab.SETTINGS
+    val isFullBleed = tab == HomeTab.HOME || tab == HomeTab.MOVIES || tab == HomeTab.SHOWS || tab == HomeTab.FANTASY || tab == HomeTab.SPORTS || tab == HomeTab.SETTINGS || tab.isPage
 
     Box(
         Modifier
@@ -150,6 +157,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     onGameOpened = { openGame = null },
                 )
                 HomeTab.SETTINGS -> SettingsScreen(fantasy, navigator, focus)
+                HomeTab.CUSTOM_1, HomeTab.CUSTOM_2, HomeTab.CUSTOM_3 ->
+                    model.pageFor(tab.name)?.let { CustomPageTab(it, model, navigator, focus, HomeTab.KEYS, tab.key) }
                 else -> FantasyHubScreen(
                     model,
                     fantasy,

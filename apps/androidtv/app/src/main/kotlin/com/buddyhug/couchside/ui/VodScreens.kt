@@ -257,7 +257,7 @@ internal fun posterKey(shelf: String, item: PosterItem) = "poster:$shelf:${item.
 
 private fun categoryKey(id: String) = "category:$id"
 
-private fun seeAllKey(id: String) = "all:$id"
+internal fun seeAllKey(id: String) = "all:$id"
 
 internal fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem =
     if (item.kind == "movie") {
@@ -974,7 +974,7 @@ private val CATEGORY_COLORS = listOf(
 
 /** A category: its name on a color, with a poster from it at the side once its titles are loaded. */
 @Composable
-private fun CategoryTile(name: String, index: Int, imageUrl: String?, modifier: Modifier, onClick: () -> Unit) {
+internal fun CategoryTile(name: String, index: Int, imageUrl: String?, modifier: Modifier, onClick: () -> Unit) {
     val color = CATEGORY_COLORS[index % CATEGORY_COLORS.size]
     FocusSurface(
         onClick = onClick,
@@ -1011,7 +1011,7 @@ internal val TILE = Color(0xFF2C303B)
 
 /** At the end of a shelf, the way to the rest of its category. */
 @Composable
-private fun SeeAllTile(count: Int, modifier: Modifier, onClick: () -> Unit) {
+internal fun SeeAllTile(count: Int, modifier: Modifier, onClick: () -> Unit) {
     FocusSurface(onClick, modifier.width(108.dp).aspectRatio(2f / 3f), RoundedCornerShape(10.dp)) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("See all", color = RowInk.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1105,7 +1105,7 @@ private fun EpisodeTile(episode: XtreamEpisode, fallbackImage: String?, progress
 }
 
 @Composable
-private fun EmptyState(message: String) {
+internal fun EmptyState(message: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(message, color = Palette.mute, fontSize = 16.sp)
     }
