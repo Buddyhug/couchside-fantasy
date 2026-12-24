@@ -62,7 +62,7 @@ import { isPickable, PICKABLE, type TeamLists } from './sports/teamlists.js';
 import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
 import { askProblem, type AskTitles } from './vod/ask.js';
-import type { VodCollections } from './vod/collections.js';
+import type { VodThemes } from './vod/themes.js';
 import type { TmdbExtras } from './vod/extras.js';
 import type { MdbListScores } from './vod/scores.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
@@ -141,8 +141,8 @@ export type AppDeps = {
   drives?: DriveBook;
   /** Trailers and ratings for movie and show pages (TMDB_READ_TOKEN). None: GET /vod/extras answers 404. */
   tmdb?: TmdbExtras;
-  /** The themed collections under the TV's search bar (TMDB_READ_TOKEN). None: GET /vod/collections answers 404. */
-  collections?: VodCollections;
+  /** The themed collections under the TV's search bar (TMDB_READ_TOKEN). None: GET /vod/themes answers 404. */
+  themes?: VodThemes;
   /** Search in plain words (ANTHROPIC_API_KEY). None: POST /vod/ask answers 404. */
   ask?: AskTitles;
   /** Rotten Tomatoes, IMDb and Metacritic scores for the same pages (MDBLIST_API_KEY). None: GET /vod/extras has no `scores`. */
@@ -189,7 +189,7 @@ export async function buildBridge({
   standings,
   drives,
   tmdb,
-  collections,
+  themes,
   ask,
   scores,
   sportsDays,
@@ -676,13 +676,13 @@ export async function buildBridge({
   });
 
   // Themed collections of movies and shows (box office, spies, on Netflix…), for the TV to find in its own library by name.
-  app.get('/vod/collections', async (req, reply) => {
+  app.get('/vod/themes', async (req, reply) => {
     if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
-    if (!collections) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no TMDB_READ_TOKEN.' });
+    if (!themes) return reply.code(404).send({ error: 'not_found', message: 'This bridge has no TMDB_READ_TOKEN.' });
     const { language = 'en' } = (req.query ?? {}) as Record<string, unknown>;
     if (language !== 'en' && language !== 'es') return reply.code(400).send({ error: 'bad_request', message: 'language must be en or es.' });
     try {
-      return await reply.send(await collections.read(language));
+      return await reply.send(await themes.read(language));
     } catch (err) {
       req.log.warn({ err: String(err) }, "TMDB couldn't be read");
       return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });

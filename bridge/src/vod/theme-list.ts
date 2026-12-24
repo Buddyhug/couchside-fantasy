@@ -1,5 +1,5 @@
 /**
- * The collections under the TV's search bar, in the order they show (docs/bridge-api.md, GET /vod/collections):
+ * The collections under the TV's search bar, in the order they show (docs/bridge-api.md, GET /vod/themes):
  * what each one asks TMDB for. TMDB's numbers are used for its genres, studios, networks and streaming
  * services. Its keywords are written by name, and looked up once.
  */

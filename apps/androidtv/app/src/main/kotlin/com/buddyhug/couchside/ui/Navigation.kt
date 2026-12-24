@@ -316,7 +316,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     SideEffect {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
         model.askSource = { text -> fantasy.askTitles(text) }
-        model.collections.source = { spanish -> fantasy.vodCollections(spanish) }
+        model.themes.source = { spanish -> fantasy.vodThemes(spanish) }
         model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
         model.teamGamesSource = { team, kind, id -> fantasy.teamGames(team, kind, id) }
         model.teamFeedSource = { about -> fantasy.teamFeed(about) }

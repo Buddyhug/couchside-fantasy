@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.buddyhug.couchside.core.vod.FilledCollection
-import com.buddyhug.couchside.core.vod.VodCollections
+import com.buddyhug.couchside.core.vod.VodThemes
 import com.buddyhug.couchside.model.PosterItem
 
 /** TMDB's lists of what a streaming service has are JustWatch's, and it asks to be named with them. */
@@ -59,7 +59,7 @@ internal fun CollectionGrid(collections: List<FilledCollection<PosterItem>>, foc
 /** A collection's name over a picture from one of its titles, washed in the collection's color. */
 @Composable
 private fun CollectionTile(item: FilledCollection<PosterItem>, modifier: Modifier, onClick: () -> Unit) {
-    val color = remember(item) { VodCollections.argb(item.collection.tint)?.let { Color(it) } ?: TILE }
+    val color = remember(item) { VodThemes.argb(item.collection.tint)?.let { Color(it) } ?: TILE }
     val wash = remember(color) { Brush.verticalGradient(0f to color.copy(alpha = 0.22f), 0.35f to color.copy(alpha = 0.42f), 0.7f to color.copy(alpha = 0.8f), 1f to color.copy(alpha = 0.95f)) }
     FocusSurface(
         onClick = onClick,

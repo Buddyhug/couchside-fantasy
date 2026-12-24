@@ -24,7 +24,7 @@ import type { SportsLeagueId } from './sports/leagues.js';
 import { StandingsBook } from './sports/standings.js';
 import { DriveBook } from './sports/drives.js';
 import { AskTitles } from './vod/ask.js';
-import { VodCollections } from './vod/collections.js';
+import { VodThemes } from './vod/themes.js';
 import { TmdbExtras } from './vod/extras.js';
 import { MdbListScores } from './vod/scores.js';
 import type { SportsGame } from './sports/types.js';
@@ -133,7 +133,7 @@ const sports = replay
   : new SportsBoard({ leagues: config.sportsLeagues, feed: sportsFeed, ...(matcher ? { matcher } : {}) });
 
 const tmdb = config.tmdbToken ? new TmdbExtras({ token: config.tmdbToken }) : null;
-const collections = tmdb ? new VodCollections({ tmdb }) : null;
+const themes = tmdb ? new VodThemes({ tmdb }) : null;
 const bridge = await buildBridge({
   config,
   db,
@@ -148,7 +148,7 @@ const bridge = await buildBridge({
   sports,
   ...(config.mdblistKey ? { scores: new MdbListScores({ key: config.mdblistKey }) } : {}),
   ...(tmdb ? { tmdb } : {}),
-  ...(collections ? { collections } : {}),
+  ...(themes ? { themes } : {}),
   ...(config.anthropicKey ? { ask: new AskTitles({ apiKey: config.anthropicKey }) } : {}),
   ...(replay ? {} : { standings: new StandingsBook(), teamLists: new TeamLists(), teamFeeds: new TeamFeeds(), drives: new DriveBook(), teamGames: new TeamGamesBook(matcher ? { matcher: (games) => matcher('epl', games) } : {}), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
 });
@@ -193,7 +193,7 @@ if (!stopping) {
   try {
     await app.listen({ host: config.host, port: config.port });
     // The first read takes TMDB a while, so it's done before a TV opens Search.
-    if (!replay) collections?.read().catch((err: unknown) => app.log.warn({ err: String(err) }, "the search collections couldn't be read; they're tried again when a TV asks"));
+    if (!replay) themes?.read().catch((err: unknown) => app.log.warn({ err: String(err) }, "the search collections couldn't be read; they're tried again when a TV asks"));
   } catch (err) {
     app.log.error(err, 'could not start the bridge');
     db.close();

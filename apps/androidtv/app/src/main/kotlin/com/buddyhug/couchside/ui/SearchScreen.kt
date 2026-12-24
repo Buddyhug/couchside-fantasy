@@ -234,11 +234,11 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     LaunchedEffect(sources, query.isEmpty(), model.profiles.active.spanishOnly, model.spanishHome?.id, model.channelFilter, model.vod.changes) {
         if (query.isNotEmpty()) return@LaunchedEffect
         findingCollections = true
-        model.collections.load()
+        model.themes.load()
         findingCollections = false
         vodVersion += 1
     }
-    val foundCollections = model.collections.found
+    val foundCollections = model.themes.found
     val collections = remember(foundCollections, scopeFilter) {
         when (scopeFilter) {
             SearchScope.ALL -> foundCollections?.shown(null)

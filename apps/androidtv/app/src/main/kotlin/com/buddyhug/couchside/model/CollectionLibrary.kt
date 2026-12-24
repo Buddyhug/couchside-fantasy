@@ -9,7 +9,7 @@ import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.profile.HomePages
 import com.buddyhug.couchside.core.vod.FilledCollection
-import com.buddyhug.couchside.core.vod.VodCollections
+import com.buddyhug.couchside.core.vod.VodThemes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -18,8 +18,8 @@ import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import java.time.Duration
 
-/** The bridge's collections, and which of their titles the sources have ([VodCollections.find]). */
-internal class FoundCollections(private val answer: VodCollections, private val found: List<PosterItem?>) {
+/** The bridge's collections, and which of their titles the sources have ([VodThemes.find]). */
+internal class FoundCollections(private val answer: VodThemes, private val found: List<PosterItem?>) {
     /** The collections to show: of [kind] alone, or of movies and shows together for null. */
     fun shown(kind: VodKind?): List<FilledCollection<PosterItem>> = answer.fill(found) { item ->
         when (kind) {
@@ -38,13 +38,13 @@ internal class FoundCollections(private val answer: VodCollections, private val 
 @Stable
 internal class CollectionLibrary(private val model: AppModel) {
     /** Where they come from (the bridge); set by the app once it has one. Null when it can't be asked. */
-    var source: (suspend (spanish: Boolean) -> VodCollections?)? = null
+    var source: (suspend (spanish: Boolean) -> VodThemes?)? = null
 
     private data class Key(val spanish: Boolean, val sourceIds: List<String>, val homeId: String?, val filter: ChannelFilter)
 
-    private class Kept(val key: Key, val answer: VodCollections, val lists: List<WeakReference<List<PosterItem>>>, val found: FoundCollections)
+    private class Kept(val key: Key, val answer: VodThemes, val lists: List<WeakReference<List<PosterItem>>>, val found: FoundCollections)
 
-    private class Answer(val value: VodCollections, val at: Long)
+    private class Answer(val value: VodThemes, val at: Long)
 
     private var kept: Kept? by mutableStateOf(null)
     private val answers = HashMap<Boolean, Answer>()
@@ -87,7 +87,7 @@ internal class CollectionLibrary(private val model: AppModel) {
         kept = Kept(key, answer, whole.map { WeakReference(it) }, FoundCollections(answer, found))
     }
 
-    private suspend fun answer(spanish: Boolean): VodCollections? {
+    private suspend fun answer(spanish: Boolean): VodThemes? {
         val now = System.nanoTime()
         val old = answers[spanish]
         if (old != null && now - old.at < KEEP.toNanos()) return old.value

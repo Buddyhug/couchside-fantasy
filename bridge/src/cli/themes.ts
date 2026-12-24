@@ -1,15 +1,15 @@
 /**
- * npm run collections [-- --es]: reads the search collections from TMDB the way the bridge does, and says
- * how many titles each has, with the first few. It lists the keywords in src/vod/collection-list.ts that
+ * npm run themes [-- --es]: reads the search collections from TMDB the way the bridge does, and says
+ * how many titles each has, with the first few. It lists the keywords in src/vod/theme-list.ts that
  * TMDB doesn't have, for whoever changes that list. Needs TMDB_READ_TOKEN in .env, which it never prints.
  */
-import { VodCollections } from '../vod/collections.js';
+import { VodThemes } from '../vod/themes.js';
 import { TmdbExtras } from '../vod/extras.js';
 import { fail, readConfig } from './common.js';
 
 const { tmdbToken } = readConfig();
 if (!tmdbToken) fail('TMDB_READ_TOKEN is empty in .env.');
-const book = new VodCollections({ tmdb: new TmdbExtras({ token: tmdbToken }) });
+const book = new VodThemes({ tmdb: new TmdbExtras({ token: tmdbToken }) });
 const started = Date.now();
 const answer = await book.read(process.argv.includes('--es') ? 'es' : 'en').catch((err: unknown) => fail(`TMDB can't be read: ${String(err)}`));
 for (const c of answer.collections) {

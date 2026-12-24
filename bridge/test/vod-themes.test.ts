@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { Devices } from '../src/devices.js';
-import { COLLECTIONS, type CollectionSpec } from '../src/vod/collection-list.js';
-import { VodCollections } from '../src/vod/collections.js';
+import { COLLECTIONS, type CollectionSpec } from '../src/vod/theme-list.js';
+import { VodThemes } from '../src/vod/themes.js';
 import { TmdbError } from '../src/vod/extras.js';
 import { memoryDb, PAIRING_CONFIG, testClock } from './helpers/bridge.js';
 
@@ -42,10 +42,10 @@ function tmdb(calls: Call[], fail: (call: Call) => number | undefined = () => un
 }
 
 const book = (calls: Call[], opts: { now?: () => number; fail?: (call: Call) => number | undefined } = {}) =>
-  new VodCollections({ tmdb: tmdb(calls, opts.fail), specs: SPECS, now: opts.now ?? (() => DECEMBER), wait: async () => undefined });
+  new VodThemes({ tmdb: tmdb(calls, opts.fail), specs: SPECS, now: opts.now ?? (() => DECEMBER), wait: async () => undefined });
 
 /** Each collection with its titles' names. */
-const names = (answer: Awaited<ReturnType<VodCollections['read']>>) => Object.fromEntries(answer.collections.map((c) => [c.id, c.titles.map((i) => answer.titles[i]!.title)]));
+const names = (answer: Awaited<ReturnType<VodThemes['read']>>) => Object.fromEntries(answer.collections.map((c) => [c.id, c.titles.map((i) => answer.titles[i]!.title)]));
 
 describe('search collections', () => {
   it('has each title once, the best known first, and collections as places among them', async () => {
@@ -117,7 +117,7 @@ describe('search collections', () => {
   it("fails when TMDB can't be read at all, and doesn't ask again for a minute", async () => {
     const calls: Call[] = [];
     let now = DECEMBER;
-    const collections = new VodCollections({ tmdb: tmdb(calls, () => 401), specs: SPECS.slice(1, 4), now: () => now });
+    const collections = new VodThemes({ tmdb: tmdb(calls, () => 401), specs: SPECS.slice(1, 4), now: () => now });
     await expect(collections.read()).rejects.toThrow('401');
     const n = calls.length;
     await expect(collections.read()).rejects.toThrow('a moment ago');
@@ -131,18 +131,18 @@ describe('search collections', () => {
     const db = memoryDb();
     const { deviceToken } = new Devices(db, clock.now).add();
     const headers = { authorization: `Bearer ${deviceToken}` };
-    const get = async (url: string, collections?: VodCollections, paired = true) => {
-      const app = await buildApp({ config: PAIRING_CONFIG, db, now: clock.now, ...(collections ? { collections } : {}) });
+    const get = async (url: string, themes?: VodThemes, paired = true) => {
+      const app = await buildApp({ config: PAIRING_CONFIG, db, now: clock.now, ...(themes ? { themes } : {}) });
       const res = await app.inject({ method: 'GET', url, ...(paired ? { headers } : {}) });
       await app.close();
       return res;
     };
-    expect((await get('/vod/collections', book([]), false)).statusCode).toBe(401);
-    expect((await get('/vod/collections')).statusCode).toBe(404);
-    expect((await get('/vod/collections?language=fr', book([]))).statusCode).toBe(400);
-    expect((await get('/vod/collections', book([]))).json().collections).toHaveLength(4);
-    const out = new VodCollections({ tmdb: tmdb([], () => 500), specs: SPECS.slice(1, 4) });
-    expect((await get('/vod/collections', out)).json()).toMatchObject({ error: 'tmdb_unavailable' });
+    expect((await get('/vod/themes', book([]), false)).statusCode).toBe(401);
+    expect((await get('/vod/themes')).statusCode).toBe(404);
+    expect((await get('/vod/themes?language=fr', book([]))).statusCode).toBe(400);
+    expect((await get('/vod/themes', book([]))).json().collections).toHaveLength(4);
+    const out = new VodThemes({ tmdb: tmdb([], () => 500), specs: SPECS.slice(1, 4) });
+    expect((await get('/vod/themes', out)).json()).toMatchObject({ error: 'tmdb_unavailable' });
   });
 
   it('lists what it asks for soundly', () => {

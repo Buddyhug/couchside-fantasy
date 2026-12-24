@@ -465,7 +465,7 @@ class AppModel(
     private val picksKept = HashMap<Triple<String, VodKind, Int>, KeptPicks>()
 
     /** The themed collections under the search bar. */
-    internal val collections = CollectionLibrary(this)
+    internal val themes = CollectionLibrary(this)
 
     /** Turns AI search on or off for the profile [profileId]. */
     fun setAsksAi(profileId: String, on: Boolean) {

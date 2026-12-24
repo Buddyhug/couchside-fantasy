@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COLLECTIONS, type CollectionSpec, type Discover, type Order } from './collection-list.js';
+import { COLLECTIONS, type CollectionSpec, type Discover, type Order } from './theme-list.js';
 import { maybeText, norm, TmdbError } from './extras.js';
 
 /** A movie or show of a collection, for the TV to look up in its own library by name. */
@@ -19,7 +19,7 @@ export type CollectionsAnswer = {
   collections: { id: string; title: string; tint: string; justWatch?: true; titles: number[] }[];
 };
 
-/** How the last read of TMDB went, for `npm run collections`. */
+/** How the last read of TMDB went, for `npm run themes`. */
 export type CollectionsReport = { requests: number; failures: string[]; unknownKeywords: string[] };
 
 const KEEP_MS = 12 * 60 * 60_000;
@@ -63,7 +63,7 @@ type Hit = { key: string; title: CollectionTitle; votes: number; place: number }
  * knows nothing of the TV's library: it sends each collection's titles, and the TV shows those it has.
  * Kept 12 hours, and what's kept is still sent while it's read again, since that takes a few hundred requests.
  */
-export class VodCollections {
+export class VodThemes {
   private readonly get: (path: string, params: Record<string, string>) => Promise<unknown>;
   private readonly now: () => number;
   private readonly wait: (ms: number) => Promise<void>;

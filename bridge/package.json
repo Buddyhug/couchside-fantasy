@@ -18,7 +18,7 @@
     "check": "tsx src/cli/check.ts",
     "matches": "tsx src/cli/matches.ts",
     "espn-sample": "tsx src/cli/espn-sample.ts",
-    "collections": "tsx src/cli/collections.ts",
+    "themes": "tsx src/cli/themes.ts",
     "record-sports": "tsx src/cli/record-sports.ts",
     "test": "vitest run",
     "test:watch": "vitest",

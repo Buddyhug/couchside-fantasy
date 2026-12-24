@@ -3,7 +3,7 @@ package com.buddyhug.couchside.core.vod
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A movie or show in the bridge's collections (docs/bridge-api.md, GET /vod/collections). */
+/** A movie or show in the bridge's collections (docs/bridge-api.md, GET /vod/themes). */
 @Serializable
 data class CollectionTitle(
     val kind: String,
@@ -14,7 +14,7 @@ data class CollectionTitle(
     val backdrop: String? = null,
 )
 
-/** A themed collection: [titles] are places in [VodCollections.titles], in the order to show them. */
+/** A themed collection: [titles] are places in [VodThemes.titles], in the order to show them. */
 @Serializable
 data class VodCollection(
     val id: String,
@@ -34,7 +34,7 @@ class FilledCollection<T>(val collection: VodCollection, val items: List<T>, val
  * what the sources have, so each title is found in their libraries by name, as [SpanishTitles] does.
  */
 @Serializable
-class VodCollections(val titles: List<CollectionTitle> = emptyList(), val collections: List<VodCollection> = emptyList()) {
+class VodThemes(val titles: List<CollectionTitle> = emptyList(), val collections: List<VodCollection> = emptyList()) {
     /** The places on [titles] that have a name, movies and shows apart, the best known first. */
     private fun places(tv: Boolean): Map<String, List<Int>> = buildMap<String, MutableList<Int>> {
         titles.forEachIndexed { i, t ->
@@ -105,8 +105,8 @@ class VodCollections(val titles: List<CollectionTitle> = emptyList(), val collec
 
         private val json = Json { ignoreUnknownKeys = true }
 
-        fun decode(body: String): VodCollections? = try {
-            json.decodeFromString<VodCollections>(body)
+        fun decode(body: String): VodThemes? = try {
+            json.decodeFromString<VodThemes>(body)
         } catch (_: Exception) {
             null
         }

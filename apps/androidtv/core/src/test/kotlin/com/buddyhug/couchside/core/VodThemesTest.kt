@@ -1,12 +1,12 @@
 package com.buddyhug.couchside.core
 
-import com.buddyhug.couchside.core.vod.VodCollections
+import com.buddyhug.couchside.core.vod.VodThemes
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-class VodCollectionsTest {
-    private val all = VodCollections.decode(
+class VodThemesTest {
+    private val all = VodThemes.decode(
         """{"titles":[
           {"kind":"movie","title":"The Lion King","year":"1994","backdrop":"/lion94.jpg"},
           {"kind":"movie","title":"Skyfall","year":"2012","backdrop":"/sky.jpg"},
@@ -60,8 +60,8 @@ class VodCollectionsTest {
 
     @Test
     fun `a broken answer is none, and a tint is a color or nothing`() {
-        assertNull(VodCollections.decode("<html>"))
-        assertEquals(0xFF1B2A5E, VodCollections.argb("#1b2a5e"))
-        assertNull(VodCollections.argb("red"))
+        assertNull(VodThemes.decode("<html>"))
+        assertEquals(0xFF1B2A5E, VodThemes.argb("#1b2a5e"))
+        assertNull(VodThemes.argb("red"))
     }
 }
