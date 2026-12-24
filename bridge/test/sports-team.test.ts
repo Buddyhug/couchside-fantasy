@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasTeam, TeamGamesBook } from '../src/sports/teamgames.js';
+import { hasTeam, monthsBetween, TeamGamesBook } from '../src/sports/teamgames.js';
 import type { SportsGame } from '../src/sports/types.js';
 
 const NOW = Date.parse('2026-03-20T12:00:00Z');
@@ -25,7 +25,14 @@ function event(id: string, home: string, away: string, date: string, state: 'pre
 function fake(calls: string[]) {
   return (async (url: string) => {
     calls.push(url);
-    if (url.includes('/fifa.friendly/')) {
+    // As ESPN does: a range of dates is refused, a month isn't.
+    const month = /[?&]dates=(\d{6})(?:&|$)/.exec(url)?.[1];
+    if (!month) return Response.json({ code: 400, message: 'Failed to get events endpoint.' }, { status: 400 });
+    if (url.includes('/fifa.friendly/') && month === '202604') return new Response('no', { status: 500 });
+    if (url.includes('/fifa.friendly/') && month === '202605') {
+      return Response.json({ events: [event('6', 'Colombia', 'Ecuador', '2026-05-30T01:30:00Z', 'pre'), event('7', 'Colombia', 'Japan', '2026-06-20T01:30:00Z', 'pre')] });
+    }
+    if (url.includes('/fifa.friendly/') && month === '202603') {
       return Response.json({
         events: [
           event('1', 'Colombia', 'Chile', '2026-03-24T01:30:00Z', 'pre'),
@@ -54,15 +61,19 @@ describe('team games', () => {
     const calls: string[] = [];
     const book = new TeamGamesBook({ fetch: fake(calls), now: () => NOW, matcher: (games) => games.map((g) => ({ gameId: g.id, sourceId: 's', channelId: 'c', channelName: 'Win Sports', confidence: 0.9, isManual: false })) });
     const answer = await book.read('Colombia', 'national');
-    expect(answer.games.map((g) => g.id)).toEqual(['fifa.friendly:3', 'fifa.friendly:1']);
+    expect(answer.games.map((g) => g.id)).toEqual(['fifa.friendly:3', 'fifa.friendly:1', 'fifa.friendly:6']);
     expect(answer.games[0]?.status).toBe('live');
     expect(answer.games[0]?.note).toBe('Friendly');
     expect(answer.recent?.id).toBe('fifa.friendly:5');
-    expect(answer.matches).toHaveLength(2);
-    expect(calls.some((c) => c.includes('dates=20260319-'))).toBe(true);
+    expect(answer.matches).toHaveLength(3);
     const n = calls.length;
     await book.read('colombia', 'national');
     expect(calls).toHaveLength(n);
+  });
+
+  it('asks for whole months, over the end of a year', () => {
+    expect(monthsBetween(Date.parse('2026-12-24T18:00:00Z'), Date.parse('2027-03-09T18:00:00Z'))).toEqual(['202612', '202701', '202702', '202703']);
+    expect(monthsBetween(Date.parse('2026-01-31T12:00:00Z'), Date.parse('2026-02-01T00:00:00Z'))).toEqual(['202601', '202602']);
   });
 
   it('throws when ESPN answers for none of the competitions', async () => {
