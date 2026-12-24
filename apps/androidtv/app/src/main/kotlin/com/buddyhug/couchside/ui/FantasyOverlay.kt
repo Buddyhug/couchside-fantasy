@@ -2,11 +2,6 @@ package com.buddyhug.couchside.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -195,21 +190,10 @@ private fun StatusDot(standing: Standing, size: Float = 7f) {
         Standing.Yet -> c.dim
         Standing.Done -> c.mute
     }
-    val blinking = standing == Standing.Playing || standing == Standing.RedZone
-    val dot = Modifier.size(u.dp(size))
-    if (blinking) {
-        val pulse = rememberInfiniteTransition(label = "dot")
-        val alpha = pulse.animateFloat(
-            1f,
-            0.35f,
-            infiniteRepeatable(tween(if (standing == Standing.RedZone) 400 else 700, easing = LinearEasing), RepeatMode.Reverse),
-            label = "pulse",
-        )
-        // Read only while drawing: every live player's dot blinks, and reading the alpha here
-        // would recompose each row on every frame over the video. This way only the dot redraws.
-        Box(dot.graphicsLayer { this.alpha = alpha.value }.background(color, CircleShape))
-    } else {
-        Box(dot.background(color, CircleShape))
+    when (standing) {
+        Standing.Playing -> BlinkingDot(color, u.dp(size), fadeMs = 700)
+        Standing.RedZone -> BlinkingDot(color, u.dp(size), fadeMs = 400)
+        Standing.Yet, Standing.Done -> Box(Modifier.size(u.dp(size)).background(color, CircleShape))
     }
 }
 
