@@ -854,7 +854,7 @@ internal fun ShelfLabel(text: String, modifier: Modifier = Modifier) {
 private val SHELVES_AROUND = LazyLayoutCacheWindow(ahead = 260.dp, behind = 260.dp)
 
 /** The same for the rows of a category's posters. */
-private val ROWS_AROUND = LazyLayoutCacheWindow(ahead = 220.dp, behind = 220.dp)
+internal val ROWS_AROUND = LazyLayoutCacheWindow(ahead = 220.dp, behind = 220.dp)
 
 /**
  * A page of shelves. It starts under the top bar, so Down from a tab goes into it.
@@ -1095,13 +1095,10 @@ internal fun PostersScreen(screen: Screen.Posters, navigator: Navigator) {
     fun keyOf(item: PosterItem) = "${item.sourceId}:${if (item is PosterItem.Movie) "movie" else "show"}:${item.id}"
     val focus = rememberFocusMemory(screen.posters.firstOrNull()?.let { keyOf(it) }.orEmpty())
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
-        Text(
-            screen.title,
-            color = Palette.text,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = SIDE, end = SIDE, bottom = 10.dp),
-        )
+        Row(Modifier.padding(start = SIDE, end = SIDE, bottom = 10.dp)) {
+            Text(screen.title, color = Palette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
+            screen.note?.let { Text(it, color = Palette.dim, fontSize = 13.sp, modifier = Modifier.alignByBaseline().padding(start = 14.dp)) }
+        }
         PosterGrid(screen.posters, ::keyOf, focus, navigator)
     }
 }

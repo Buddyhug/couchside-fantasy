@@ -14,6 +14,7 @@ import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.AskedTitles
 import com.buddyhug.couchside.core.vod.SpanishTitles
+import com.buddyhug.couchside.core.vod.VodCollections
 import com.buddyhug.couchside.core.vod.VodExtras
 import com.buddyhug.couchside.core.karaoke.KaraokeBackdrop
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
@@ -668,6 +669,25 @@ class FantasyModel(
     /** For an AI's answer, which takes longer than the bridge's own: up to a minute and a half, with its second try. */
     private val askClient: OkHttpClient by lazy {
         http.newBuilder().readTimeout(95, TimeUnit.SECONDS).callTimeout(100, TimeUnit.SECONDS).build()
+    }
+
+    /**
+     * The themed collections for Search, through the bridge, by their Spanish titles for [spanish]. The bridge can
+     * take a while over the first read after it starts. Null with no paired bridge, no TMDB token on it, or any failure.
+     */
+    suspend fun vodCollections(spanish: Boolean): VodCollections? {
+        val base = bridge ?: return null
+        val token = settings.deviceToken ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = BridgeHttp.endpoint(base, "vod/collections").newBuilder().addQueryParameter("language", if (spanish) "es" else "en").build()
+                askClient.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { res ->
+                    if (res.isSuccessful) VodCollections.decode(res.body.string()) else null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     /** The movies and shows an AI suggests for [text], a request in plain words, through the bridge. [AskAnswer.problem] says why there are none. */
