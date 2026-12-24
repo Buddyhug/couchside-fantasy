@@ -94,6 +94,8 @@ export const envSchema = z.object({
   KARAOKE_SONGS_DIR: z.string().optional(),
   // Karaoke: the python.exe that has Demucs installed, to split the singer from the music. Blank: no split.
   KARAOKE_DEMUCS_PYTHON: z.string().optional(),
+  // Karaoke: a YouTube Data API v3 key, to search karaoke videos. Blank: no YouTube search.
+  YOUTUBE_API_KEY: z.string().optional(),
   KARAOKE_GUEST_URL: sourceUrl.transform((value) => value.replace(/\/+$/, '')).optional(),
   // MDBList's free API key, for Rotten Tomatoes, IMDb and Metacritic scores on the same pages
   MDBLIST_API_KEY: z.string().optional(),
@@ -154,6 +156,8 @@ export type Config = {
   karaokeSongsDir: string | undefined;
   /** KARAOKE_DEMUCS_PYTHON: the Python that runs Demucs. */
   karaokeDemucsPython: string | undefined;
+  /** YOUTUBE_API_KEY: for karaoke video searches. Secret. */
+  youtubeApiKey: string | undefined;
   sessionSecret: string | undefined;
   apns: {
     teamId: string | undefined;
@@ -229,6 +233,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     mdblistKey: e.MDBLIST_API_KEY,
     karaokeGuestUrl: e.KARAOKE_GUEST_URL,
     karaokeDemucsPython: e.KARAOKE_DEMUCS_PYTHON || undefined,
+    youtubeApiKey: e.YOUTUBE_API_KEY || undefined,
     karaokeSongsDir: e.KARAOKE_SONGS_DIR || (process.platform === 'win32' && process.env.USERPROFILE ? `${process.env.USERPROFILE}\\Music\\Karaoke` : undefined),
     sessionSecret: e.SESSION_SECRET,
     apns: {

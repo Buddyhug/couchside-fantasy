@@ -143,7 +143,7 @@ internal fun KaraokeTab(
             Spacer(Modifier.weight(1f))
             problem?.let { Text(it, color = Palette.hot, fontSize = 13.sp) }
             Text(
-                "Songs from your songs folder play here with their words. A song typed on a phone that isn't in the folder only keeps its place in the queue.",
+                "Songs from your songs folder and karaoke videos from YouTube play here. A song only typed on a phone just keeps its place in the queue.",
                 color = Palette.dim,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -203,7 +203,7 @@ private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, 
             singing != null -> "Done singing"
             else -> "Start ${shown.singerName}'s turn"
         }
-        val playable = singing?.takeIf { it.song.source == "library" && it.song.ref != null }
+        val playable = singing?.takeIf { it.song.source != "request" && it.song.ref != null }
         if (playable != null) ActionButton("Sing", onClick = { onSing(playable) }, primary = true, modifier = Modifier.remembersFocus(focus, KEY_SING))
         ActionButton(mainLabel, onClick = onMain, primary = playable == null, modifier = Modifier.remembersFocus(focus, KEY_MAIN))
         if (singing != null) ActionButton("Stop", onClick = onStop, modifier = Modifier.remembersFocus(focus, KEY_STOP))

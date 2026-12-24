@@ -28,6 +28,8 @@ data class KaraokeSongList(
     val songs: List<KaraokeLibrarySong> = emptyList(),
     val folder: String? = null,
     val problem: String? = null,
+    /** The bridge has a YouTube key, so karaoke videos can be searched. */
+    val youtube: Boolean = false,
 ) {
     companion object {
         fun decode(body: String): KaraokeSongList? = decodeOrNull(serializer(), body)

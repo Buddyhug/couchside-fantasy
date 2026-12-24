@@ -59,6 +59,8 @@ li:last-child{border-bottom:0}
 <label for="title">Song</label>
 <input id="title" maxlength="120" autocomplete="off" required>
 <ol id="results" aria-label="Songs on the list"></ol>
+<button id="yt" class="small" type="button" style="width:100%;margin-top:8px" hidden>Find karaoke videos on YouTube</button>
+<ol id="videos" aria-label="YouTube videos"></ol>
 <label for="artist">Artist (if you know it)</label>
 <input id="artist" maxlength="120" autocomplete="off">
 <button class="primary" type="submit">Add as typed</button>
@@ -115,7 +117,30 @@ function fail(err){
   if(err.status===401||err.status===404){localStorage.removeItem(key(code));token=null;startJoin(err.status===404?err.message:'');return;}
   $('addErr').textContent=err.message;
 }
-var searchTimer=null;
+var searchTimer=null,hasYoutube=false;
+function added(d){$('title').value='';$('artist').value='';results([]);videos(null);showYoutube();render(d);}
+function showYoutube(){$('yt').hidden=!hasYoutube||$('title').value.trim().length<2;}
+function length(ms){var s=Math.round(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2);}
+function videos(list){
+  var ol=$('videos');ol.textContent='';if(!list)return;
+  if(!list.length){var no=document.createElement('li');no.className='sub';no.textContent='No karaoke video found. Try the singer too.';ol.appendChild(no);}
+  list.forEach(function(v){
+    var li=document.createElement('li');
+    var g=document.createElement('span');g.className='grow';
+    var t=document.createElement('span');t.className='t';t.style.whiteSpace='normal';t.textContent=v.title;
+    var s=document.createElement('span');s.className='sub';s.textContent='YouTube · '+v.channel+' · '+length(v.durationMs);
+    g.appendChild(t);g.appendChild(s);li.appendChild(g);
+    var b=document.createElement('button');b.className='small';b.type='button';b.textContent='Add';b.setAttribute('aria-label','Add '+v.title);
+    b.addEventListener('click',function(){$('addErr').textContent='';
+      api('POST','/sing/queue',{code:code,title:v.title,source:'youtube',ref:v.id}).then(added).catch(fail)});
+    li.appendChild(b);ol.appendChild(li);
+  });
+}
+$('yt').addEventListener('click',function(){
+  var q=($('title').value.trim()+' '+$('artist').value.trim()).trim();if(q.length<2)return;
+  $('addErr').textContent='';$('yt').disabled=true;
+  api('GET','/sing/youtube?code='+code+'&q='+encodeURIComponent(q)).then(function(j){videos(j.videos)}).catch(fail).then(function(){$('yt').disabled=false});
+});
 function results(list){
   var ol=$('results');ol.textContent='';
   list.forEach(function(song){
@@ -126,13 +151,13 @@ function results(list){
     g.appendChild(t);g.appendChild(s);li.appendChild(g);
     var b=document.createElement('button');b.className='small';b.type='button';b.textContent='Add';
     b.addEventListener('click',function(){$('addErr').textContent='';
-      api('POST','/sing/queue',{code:code,title:song.title,artist:song.artist,source:'library',ref:song.id}).then(function(d){$('title').value='';$('artist').value='';results([]);render(d);}).catch(fail)});
+      api('POST','/sing/queue',{code:code,title:song.title,artist:song.artist,source:'library',ref:song.id}).then(added).catch(fail)});
     li.appendChild(b);ol.appendChild(li);
   });
 }
-$('title').addEventListener('input',function(){clearTimeout(searchTimer);var q=$('title').value.trim();
+$('title').addEventListener('input',function(){clearTimeout(searchTimer);videos(null);showYoutube();var q=$('title').value.trim();
   if(q.length<2){results([]);return;}
-  searchTimer=setTimeout(function(){api('GET','/sing/songs?code='+code+'&q='+encodeURIComponent(q)).then(function(j){results(j.songs.slice(0,8))}).catch(function(){})},250);
+  searchTimer=setTimeout(function(){api('GET','/sing/songs?code='+code+'&q='+encodeURIComponent(q)).then(function(j){hasYoutube=!!j.youtube;showYoutube();if($('title').value.trim()===q)results(j.songs.slice(0,8))}).catch(function(){})},250);
 });
 function poll(){api('GET','/sing/room?code='+code).then(render).catch(fail);}
 function startRoom(){show('room');poll();clearInterval(timer);timer=setInterval(poll,4000);}
@@ -144,7 +169,7 @@ $('joinForm').addEventListener('submit',function(ev){ev.preventDefault();
   }).catch(function(e){$('joinErr').textContent=e.message});
 });
 $('addForm').addEventListener('submit',function(ev){ev.preventDefault();$('addErr').textContent='';
-  api('POST','/sing/queue',{code:code,title:$('title').value,artist:$('artist').value}).then(function(d){$('title').value='';$('artist').value='';results([]);render(d);}).catch(fail);
+  api('POST','/sing/queue',{code:code,title:$('title').value,artist:$('artist').value}).then(added).catch(fail);
 });
 if(code&&token)startRoom();else startJoin('');
 })();
