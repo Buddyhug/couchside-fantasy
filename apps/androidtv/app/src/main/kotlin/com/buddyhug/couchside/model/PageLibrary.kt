@@ -238,14 +238,11 @@ internal class PageLibrary(private val model: AppModel) {
         all.any { it != null }
     }
 
-    /** The national team's games, and its player's club's. Read again on every visit: a game can go live. */
+    /** The games of the page's teams. Read again on every visit: a game can go live. */
     private suspend fun loadBanners(page: CustomPage, content: PageContent) = coroutineScope {
-        val national = async { model.teamGames("Colombia", "national") }
-        val club = async { model.teamGames(page.club, "club") }
-        content.banners = listOf(
-            national.await().let { PageBanner("banner:national", "Selección Colombia", it.games, it.problem) },
-            club.await().let { PageBanner("banner:club", "Richard Ríos · ${page.club}", it.games, it.problem) },
-        )
+        content.banners = page.banners
+            .map { team -> async { model.teamGames(team, page.club).let { PageBanner("banner:${team.key}", team.title(page.club), it.games, it.problem) } } }
+            .awaitAll()
     }
 
     /**

@@ -79,7 +79,7 @@ internal fun CustomPageTab(
     }
 
     ShelfPage(spacing = 20.dp) {
-        content.banners?.let { banners ->
+        content.banners?.takeIf { it.isNotEmpty() }?.let { banners ->
             item("banners") { TeamBanners(banners, model, navigator, focus) }
         }
         if (picks == null || picks.isNotEmpty()) {
