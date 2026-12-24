@@ -312,6 +312,27 @@ class TimedLoadsTest {
     }
 
     @Test
+    fun `reloads wait while something else has the TV, and first loads don't`() = runTest {
+        val gate = ReloadGate(backgroundScope, Duration.ZERO, atOnce = 1)
+        val source = Source(listOf("b"))
+        val files = Files()
+        files.kept["1"] = Kept(listOf("a"), start.minus(Duration.ofDays(1)))
+        val loads = loads(files, gate = gate)
+        gate.hold()
+        gate.hold()
+        assertEquals(listOf("a"), loads.get("1", source.load))
+        assertEquals(listOf("b"), loads.get("2", source.load))
+        advanceTimeBy(60_000)
+        gate.release()
+        advanceTimeBy(60_000)
+        assertEquals(listOf("a"), loads.cached("1"))
+        gate.release()
+        advanceTimeBy(1_001)
+        assertEquals(listOf("b"), loads.cached("1"))
+        assertFalse(gate.held)
+    }
+
+    @Test
     fun `a source that hangs on a reload holds no one up`() = runTest {
         val source = Source(listOf("a"))
         val loads = loads()

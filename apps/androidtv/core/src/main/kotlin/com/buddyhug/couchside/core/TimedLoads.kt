@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -30,14 +33,29 @@ interface Shelf<K : Any, V : Any> {
     suspend fun renew(key: K)
 }
 
-/** Lets [TimedLoads]' reloads through [atOnce] at a time, and none in the first [quiet] while, when the app has enough to do with opening. */
+/**
+ * Lets [TimedLoads]' reloads through [atOnce] at a time, and none in the first [quiet] while, when
+ * the app has enough to do with opening, nor while it's [held].
+ */
 class ReloadGate(scope: CoroutineScope, quiet: Duration, atOnce: Int) {
     private val opens = scope.launch { delay(quiet.toMillis()) }
     private val turns = Semaphore(atOnce)
+    private val holds = MutableStateFlow(0)
+
+    /** Whether reloads wait, as for a song: what's here is shown, and nothing big is read behind it. */
+    val held: Boolean get() = holds.value > 0
+
+    /** Has reloads wait from now on, until [release] was called as often. One that's on its way goes on. */
+    fun hold() = holds.update { it + 1 }
+
+    fun release() = holds.update { maxOf(0, it - 1) }
 
     suspend fun <V> pass(reload: suspend () -> V): V {
         opens.join()
-        return turns.withPermit { reload() }
+        return turns.withPermit {
+            holds.first { it == 0 }
+            reload()
+        }
     }
 }
 

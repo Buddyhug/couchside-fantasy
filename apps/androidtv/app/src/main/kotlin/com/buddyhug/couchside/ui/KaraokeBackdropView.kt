@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.karaoke.KaraokeBackdrop
 import com.buddyhug.couchside.fantasy.FantasyModel
+import com.buddyhug.couchside.playback.smallBuffer
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
@@ -57,7 +58,7 @@ internal fun KaraokeBackdropView(songId: String, fantasy: FantasyModel, http: Ok
         val videos = if (show.own) listOf(fantasy.karaokeBackdropMedia(songId)) else show.loops.map { fantasy.karaokeBackgroundMedia(it) }
         val headers = videos.firstOrNull()?.second ?: return@remember null
         val sources = DefaultMediaSourceFactory(OkHttpDataSource.Factory(http).setDefaultRequestProperties(headers))
-        ExoPlayer.Builder(context).setMediaSourceFactory(sources).build().apply {
+        ExoPlayer.Builder(context).setMediaSourceFactory(sources).setLoadControl(smallBuffer(12)).build().apply {
             // Only the picture: the song is the sound.
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = if (show.own) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL

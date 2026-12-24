@@ -263,6 +263,9 @@ internal class VodLibrary(
         shows.forget { it.first == sourceId }
     }
 
+    /** Lets go of each source's whole library, tens of thousands of titles. It's read back off the Shield when it's asked for. */
+    fun forgetWholes() = lists.forget { it.categoryId == null }
+
     fun clear() {
         categories.forget { true }
         lists.forget { true }

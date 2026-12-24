@@ -62,6 +62,24 @@ object YouTubePage {
     /** YouTube wants an app to say who it is by its application id, as the page's address (error 153 without it). */
     const val ORIGIN = "https://com.buddyhug.couchside"
 
+    /**
+     * Run in every frame before its page is, on a TV with no hardware for AV1. A web view says it plays AV1 and
+     * VP9 either way, and YouTube then sends those: the processor has to work out every picture, and the whole TV
+     * stalls. Told the truth, YouTube sends H.264, which every TV has hardware for. The sound may stay as it was.
+     */
+    const val ONLY_H264 = """(function(){
+var heavy=/av01|av1|vp0?9|vp0?8/i;
+var types=window.MediaSource&&MediaSource.isTypeSupported;
+if(types)MediaSource.isTypeSupported=function(t){return !heavy.test(t)&&types.call(MediaSource,t)};
+var managed=window.ManagedMediaSource&&ManagedMediaSource.isTypeSupported;
+if(managed)ManagedMediaSource.isTypeSupported=function(t){return !heavy.test(t)&&managed.call(ManagedMediaSource,t)};
+var can=HTMLMediaElement.prototype.canPlayType;
+HTMLMediaElement.prototype.canPlayType=function(t){return heavy.test(t)?'':can.call(this,t)};
+var caps=window.MediaCapabilities&&MediaCapabilities.prototype;
+if(caps){var info=caps.decodingInfo;
+caps.decodingInfo=function(c){return c&&c.video&&heavy.test(c.video.contentType)?Promise.resolve({supported:false,smooth:false,powerEfficient:false,configuration:c}):info.call(this,c)}}
+})()"""
+
     private val ID = Regex("[A-Za-z0-9_-]{11}")
 
     fun isVideoId(id: String): Boolean = ID.matches(id)

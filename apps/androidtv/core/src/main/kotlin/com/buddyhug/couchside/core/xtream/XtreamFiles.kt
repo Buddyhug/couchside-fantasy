@@ -3,6 +3,8 @@ package com.buddyhug.couchside.core.xtream
 import com.buddyhug.couchside.core.Kept
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
@@ -213,7 +215,7 @@ class XtreamFiles(private val folder: File, private val now: () -> Instant = Ins
         val at = Instant.ofEpochMilli(file.lastModified())
         if (Duration.between(at, now()) > LONGEST) return null
         return try {
-            Kept(RowReader(file.readBytes()).rows(kind.read), at)
+            Kept(file.inputStream().use { RowReader(it, file.length()).rows(kind.read) }, at)
         } catch (e: IOException) {
             null
         } catch (e: RuntimeException) {
@@ -232,7 +234,7 @@ class XtreamFiles(private val folder: File, private val now: () -> Instant = Ins
             folder.mkdirs()
             val new = File.createTempFile("new", null, folder)
             try {
-                new.outputStream().use { RowWriter(password).apply { rows(rows, kind.write) }.writeTo(it) }
+                new.outputStream().use { RowWriter(it, password).rows(rows, kind.write) }
                 new.setLastModified(now().toEpochMilli())
                 // In one step, so a file is never read half written.
                 Files.move(new.toPath(), file(kind, sourceId, part).toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
@@ -242,6 +244,8 @@ class XtreamFiles(private val folder: File, private val now: () -> Instant = Ins
             makeRoom()
         } catch (e: IOException) {
             // The Shield is full, perhaps. It only has to be asked for the next time.
+        } catch (e: OutOfMemoryError) {
+            // Nor is a list that couldn't be kept worth closing the app for.
         }
     }
 
@@ -305,9 +309,12 @@ class XtreamFiles(private val folder: File, private val now: () -> Instant = Ins
 /**
  * Writes rows as bytes: numbers in as few as they need, and text as its length and its UTF-8. Text
  * that's the same as in the row before, as a category's id is all the way down a list, takes one.
+ *
+ * It goes to [out] a piece at a time. All of a provider's shows come to over 16 MB, and a TV box
+ * gives an app 192 MB for everything, so a list is never held as bytes in one piece.
  */
-internal class RowWriter(private val password: String?) {
-    private var bytes = ByteArray(64 * 1024)
+internal class RowWriter(private val out: OutputStream, private val password: String?) {
+    private val bytes = ByteArray(ROW_BUFFER)
     private var size = 0
     private val before = ArrayList<String?>()
     private var place = 0
@@ -320,6 +327,7 @@ internal class RowWriter(private val password: String?) {
             write(row)
         }
         byte(FORMAT)
+        flush()
     }
 
     fun whole(value: Int) = count(zigzag(value.toLong()))
@@ -343,17 +351,20 @@ internal class RowWriter(private val password: String?) {
                 before[at] = value
                 val utf8 = value.toByteArray()
                 count(utf8.size + 2L)
-                room(utf8.size)
-                utf8.copyInto(bytes, size)
-                size += utf8.size
+                if (utf8.size > bytes.size) {
+                    flush()
+                    out.write(utf8)
+                } else {
+                    room(utf8.size)
+                    utf8.copyInto(bytes, size)
+                    size += utf8.size
+                }
             }
         }
     }
 
     /** A picture's address, unless it has the source's password in it. */
     fun address(value: String?) = text(value?.takeIf { password.isNullOrEmpty() || password !in it })
-
-    fun writeTo(out: java.io.OutputStream) = out.write(bytes, 0, size)
 
     private fun byte(value: Int) {
         room(1)
@@ -374,7 +385,12 @@ internal class RowWriter(private val password: String?) {
     private fun zigzag(value: Long): Long = value shl 1 xor (value shr 63)
 
     private fun room(more: Int) {
-        if (size + more > bytes.size) bytes = bytes.copyOf(maxOf(bytes.size * 2, size + more))
+        if (size + more > bytes.size) flush()
+    }
+
+    private fun flush() {
+        out.write(bytes, 0, size)
+        size = 0
     }
 
     internal companion object {
@@ -383,9 +399,20 @@ internal class RowWriter(private val password: String?) {
     }
 }
 
-/** Reads back what [RowWriter] wrote. It throws a RuntimeException when it can't have written this. */
-internal class RowReader(private val bytes: ByteArray) {
+/** How much of a file [RowWriter] and [RowReader] hold at once. */
+private const val ROW_BUFFER = 64 * 1024
+
+/**
+ * Reads back what [RowWriter] wrote, [length] bytes off [input], a piece at a time. It throws a
+ * RuntimeException when it can't have written this.
+ */
+internal class RowReader(private val input: InputStream, length: Long) {
+    private var bytes = ByteArray(ROW_BUFFER)
     private var at = 0
+    private var end = 0
+
+    /** What's left of the file after what's in [bytes]. */
+    private var rest = length
     private val before = ArrayList<String?>()
     private var place = 0
 
@@ -395,14 +422,14 @@ internal class RowReader(private val bytes: ByteArray) {
             place = 0
             read()
         }
-        require(byte() == RowWriter.FORMAT && at == bytes.size) { "Damaged" }
+        require(byte() == RowWriter.FORMAT && left == 0L) { "Damaged" }
         return rows
     }
 
     fun whole(): Int = Math.toIntExact(unzigzag(count()))
 
     /** How many of something follow, each at least a byte. */
-    fun some(): Int = whole().also { require(it in 0..bytes.size - at) { "Damaged" } }
+    fun some(): Int = whole().also { require(it in 0..left) { "Damaged" } }
 
     fun number(): Long? = if (byte() == 0) null else unzigzag(count())
 
@@ -414,7 +441,8 @@ internal class RowReader(private val bytes: ByteArray) {
             1L -> before[place]
             else -> {
                 val length = Math.toIntExact(count - 2)
-                require(length >= 0 && length <= bytes.size - at) { "Damaged" }
+                require(length in 0..left) { "Damaged" }
+                need(length)
                 String(bytes, at, length, Charsets.UTF_8).also {
                     at += length
                     before[place] = it
@@ -423,13 +451,35 @@ internal class RowReader(private val bytes: ByteArray) {
         }
     }
 
-    private fun byte(): Int = bytes[at++].toInt()
+    private val left: Long get() = rest + (end - at)
+
+    /** Has the next [count] bytes in [bytes], from [at] on. */
+    private fun need(count: Int) {
+        if (end - at >= count) return
+        require(count <= left) { "Damaged" }
+        val into = if (count > bytes.size) ByteArray(count) else bytes
+        bytes.copyInto(into, 0, at, end)
+        end -= at
+        at = 0
+        bytes = into
+        while (end < count) {
+            val got = input.read(bytes, end, minOf((bytes.size - end).toLong(), rest).toInt())
+            require(got > 0) { "Damaged" }
+            end += got
+            rest -= got
+        }
+    }
+
+    private fun byte(): Int {
+        need(1)
+        return bytes[at++].toInt()
+    }
 
     private fun count(): Long {
         var value = 0L
         var shift = 0
         while (true) {
-            val byte = bytes[at++].toLong()
+            val byte = byte().toLong()
             value = value or (byte and 0x7F shl shift)
             if (byte >= 0) return value
             shift += 7

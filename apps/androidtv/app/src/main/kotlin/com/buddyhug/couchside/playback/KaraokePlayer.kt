@@ -8,6 +8,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -42,6 +43,19 @@ class VocalMixProcessor : BaseAudioProcessor() {
 }
 
 /**
+ * How far ahead a song's or a background video's player loads: up to 20 seconds and [megabytes]. Left alone, a
+ * player loads 50 seconds and well over 100 MB, more than the Shield gives the whole app to spare, and a
+ * song can have two of them. The files come from the PC on the same network, so they need little.
+ */
+@OptIn(UnstableApi::class)
+internal fun smallBuffer(megabytes: Int): DefaultLoadControl =
+    DefaultLoadControl.Builder()
+        .setBufferDurationsMs(10_000, 20_000, 1_500, 3_000)
+        .setTargetBufferBytes(megabytes * 1024 * 1024)
+        .setPrioritizeTimeOverSizeThresholds(false)
+        .build()
+
+/**
  * A player for one karaoke song: [songUrl] as it is, or, with [splitUrl], its music and singer from the
  * PC's split file, mixed by [mix] (with the picture still from the song when it's a video).
  */
@@ -60,7 +74,7 @@ fun karaokePlayer(
     }
     val sources = DefaultMediaSourceFactory(OkHttpDataSource.Factory(http).setDefaultRequestProperties(headers))
     val song = sources.createMediaSource(MediaItem.fromUri(songUrl))
-    return ExoPlayer.Builder(context, renderers).setMediaSourceFactory(sources).build().apply {
+    return ExoPlayer.Builder(context, renderers).setMediaSourceFactory(sources).setLoadControl(smallBuffer(24)).build().apply {
         if (splitUrl == null) {
             setMediaSource(song)
         } else {

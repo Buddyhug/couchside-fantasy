@@ -1485,6 +1485,18 @@ class AppModel(
         return ChannelGuide(guide?.let(programs) ?: emptyList(), again)
     }
 
+    /**
+     * A song is on: the sources' lists aren't asked for again until [stopSinging], and the biggest go from
+     * memory. With a video and a mic the Shield has little to spare, and the pages read them back in a moment.
+     */
+    fun startSinging() {
+        reloads.hold()
+        vod.forgetWholes()
+        pages.clear()
+    }
+
+    fun stopSinging() = reloads.release()
+
     /** Clears cached EPG, channel lists, and VOD/series metadata, here and on the Shield, so fresh data is loaded. */
     fun clearCaches() {
         vod.clear()
