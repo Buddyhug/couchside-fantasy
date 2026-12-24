@@ -8,10 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,7 +58,7 @@ internal fun UpdateStatusPill(model: AppModel, hidden: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (state is UpdateState.Updating) {
-                    CircularProgressIndicator(Modifier.size(16.dp), color = Palette.mute, strokeWidth = 2.dp)
+                    BlinkingDot(Palette.mute, 10.dp, fadeMs = 700)
                 } else {
                     Text("✓", color = DoneGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
