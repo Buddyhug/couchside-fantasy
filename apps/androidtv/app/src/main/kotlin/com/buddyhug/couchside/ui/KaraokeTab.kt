@@ -76,7 +76,6 @@ internal fun KaraokeTab(
     onAddSong: () -> Unit,
     /** Sings [KaraokeEntry] the way picked; the names are everyone else in the queue. */
     onSing: (KaraokeEntry, KaraokeHow, List<String>) -> Unit,
-    soundDelay: Int,
     onScores: () -> Unit,
     onDelay: () -> Unit,
 ) {
@@ -145,21 +144,18 @@ internal fun KaraokeTab(
     }
 
     Row(
-        Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 16.dp, bottom = 24.dp),
+        // Under the floating top bar, as Live TV is.
+        Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Hero(current, vocals, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) }, onSing = { entry, how ->
                 onSing(entry, how, current.queue.map { it.singerName })
             })
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             JoinCard(current)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton("Scoreboard", onClick = onScores, modifier = Modifier.remembersFocus(focus, KEY_SCORES))
-                ActionButton(if (soundDelay > 0) "Sound delay: $soundDelay ms" else "Sound delay", onClick = onDelay, modifier = Modifier.remembersFocus(focus, KEY_DELAY))
-            }
-            Spacer(Modifier.weight(1f))
+            // Right under the card: the bottom corner is the status pill's.
+            Spacer(Modifier.height(10.dp))
             problem?.let { Text(it, color = Palette.hot, fontSize = 13.sp) }
             // Room for it only without a song's own buttons.
             if (current.current == null) Text(
@@ -184,7 +180,9 @@ internal fun KaraokeTab(
             },
             onReset = { ask(KaraokeAsk.RESET) },
             onAddSong = onAddSong,
-            modifier = Modifier.width(300.dp).fillMaxHeight(),
+            onScores = onScores,
+            onDelay = onDelay,
+            modifier = Modifier.width(320.dp).fillMaxHeight(),
         )
     }
 }
@@ -207,7 +205,7 @@ private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, 
         Text("Guests add songs from their phones. Singers take turns.", color = Palette.mute, fontSize = 15.sp)
         return
     }
-    Text(shown.song.title, fontSize = 38.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(shown.song.title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(
         listOf(shown.singerName + if (singing != null) " is singing" else " sings next", shown.song.artist).filter { it.isNotBlank() }.joinToString(" · "),
         color = Palette.mute,
@@ -273,6 +271,8 @@ private fun QueuePanel(
     onRemove: (String) -> Unit,
     onReset: () -> Unit,
     onAddSong: () -> Unit,
+    onScores: () -> Unit,
+    onDelay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp)) {
@@ -302,12 +302,18 @@ private fun QueuePanel(
             ActionButton("Add a song", onClick = onAddSong, modifier = Modifier.remembersFocus(focus, KEY_ADD))
             ActionButton("New room", onClick = onReset, modifier = Modifier.remembersFocus(focus, KEY_RESET))
         }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButton("Scoreboard", onClick = onScores, modifier = Modifier.remembersFocus(focus, KEY_SCORES))
+            ActionButton("Sound delay", onClick = onDelay, modifier = Modifier.remembersFocus(focus, KEY_DELAY))
+        }
     }
 }
 
 @Composable
 private fun QueueRow(entry: KaraokeEntry, modifier: Modifier, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, modifier = modifier, color = Color.Transparent) {
+    // As wide as its list, which would cut its corners off if it grew.
+    FocusSurface(onClick = onClick, modifier = modifier, color = Color.Transparent, grow = 1f) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(28.dp).background(Color(0xFF000000 or KaraokeRoom.color(entry.singerColor)), CircleShape),

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,6 +29,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -137,7 +140,10 @@ private const val TV_ICON = "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2
 @Composable
 private fun Greeting(name: String, modifier: Modifier = Modifier) {
     val hour = rememberMinuteClock().value.atZone(ZoneId.systemDefault()).hour
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    // Many pages in the bar leave no room for words here: then only the mark, not a cut-off "Go…".
+    var roomy by remember { mutableStateOf(true) }
+    val needed = with(LocalDensity.current) { GREETING_WIDTH.roundToPx() }
+    Row(modifier.onSizeChanged { roomy = it.width >= needed }, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(36.dp).background(Color(0xFF11211C), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
@@ -147,7 +153,7 @@ private fun Greeting(name: String, modifier: Modifier = Modifier) {
             Box(Modifier.offset(y = (-1).dp).size(6.dp).background(Palette.accent, CircleShape))
         }
         Spacer(Modifier.width(9.dp))
-        Column {
+        if (roomy) Column {
             Text(
                 when (hour) {
                     in 5..11 -> "Good morning"
@@ -177,9 +183,12 @@ private fun Greeting(name: String, modifier: Modifier = Modifier) {
 private fun TimeAndScore(matchup: Matchup?, modifier: Modifier = Modifier) {
     val now = rememberMinuteClock().value
     val times = rememberTimeFormatter()
-    Column(modifier, horizontalAlignment = Alignment.End) {
+    // The time alone where the day doesn't fit beside it.
+    var roomy by remember { mutableStateOf(true) }
+    val needed = with(LocalDensity.current) { DAY_WIDTH.roundToPx() }
+    Column(modifier.onSizeChanged { roomy = it.width >= needed }, horizontalAlignment = Alignment.End) {
         Text(
-            "${dayFormat.format(now.atZone(ZoneId.systemDefault()))} · ${times.format(now)}",
+            if (roomy) "${dayFormat.format(now.atZone(ZoneId.systemDefault()))} · ${times.format(now)}" else times.format(now),
             color = Palette.text,
             fontSize = 13.sp,
             lineHeight = 17.sp,
@@ -202,6 +211,10 @@ private fun TimeAndScore(matchup: Matchup?, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The least room the mark and the longest greeting need, and the day with the time. */
+private val GREETING_WIDTH = 130.dp
+private val DAY_WIDTH = 160.dp
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
 

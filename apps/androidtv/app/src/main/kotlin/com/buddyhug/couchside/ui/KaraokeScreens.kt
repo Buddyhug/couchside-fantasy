@@ -155,6 +155,11 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
             searching = false
         }
     }
+    LaunchedEffect(screen.forYouTube.value) {
+        if (!screen.forYouTube.value) return@LaunchedEffect
+        screen.forYouTube.value = false
+        if (query.isNotBlank()) findVideos()
+    }
 
     fun add(id: String, source: String = "library") {
         scope.launch {
@@ -181,9 +186,24 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
             )
             if (query.isNotBlank() && list?.youtube == true) ActionButton(if (searching) "Searching YouTube…" else "Find on YouTube", onClick = { findVideos() })
             if (query.isNotBlank()) ActionButton("Show all", onClick = { query = "" })
-            // The folder's own buttons wait while a search is on: they don't all fit the row.
             if (query.isBlank()) {
+                if (list != null) ActionButton("Search YouTube", onClick = {
+                    if (list?.youtube == true) {
+                        navigator.push(Screen.EnterText(TextEntry("Find a karaoke video on YouTube", "", hint = "Song or singer") {
+                            query = it.trim()
+                            screen.forYouTube.value = true
+                        }))
+                    } else {
+                        note = "YouTube search isn't on. Put YOUTUBE_API_KEY in the bridge's .env, then stop the bridge and start it again."
+                    }
+                })
                 if (list?.spotify == true) ActionButton("From Spotify", onClick = { navigator.push(Screen.KaraokeSpotify { query = it }) })
+            }
+        }
+        // The folder's own buttons wait while a search is on.
+        if (query.isBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionButton("Read the folder again", onClick = {
                     query = ""
                     attempt++
@@ -227,7 +247,7 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
                     )
                 }
                 items(found, key = { "youtube:${it.id}" }) { video ->
-                    FocusSurface(onClick = { add(video.id, "youtube") }, modifier = Modifier.fillMaxWidth(), color = Palette.card) {
+                    FocusSurface(onClick = { add(video.id, "youtube") }, modifier = Modifier.fillMaxWidth(), color = Palette.card, grow = 1f) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(video.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -240,7 +260,7 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
                 if (songs.isNotEmpty()) item(key = "folder") { Text("In your songs folder", color = Palette.mute, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
             }
             items(songs, key = { it.id }) { song ->
-                FocusSurface(onClick = { add(song.id) }, modifier = Modifier.fillMaxWidth(), color = Palette.card) {
+                FocusSurface(onClick = { add(song.id) }, modifier = Modifier.fillMaxWidth(), color = Palette.card, grow = 1f) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(song.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

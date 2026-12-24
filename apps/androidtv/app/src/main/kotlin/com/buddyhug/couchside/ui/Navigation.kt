@@ -159,6 +159,9 @@ sealed interface Screen {
     class KaraokeSongs : Screen {
         /** The search. Kept here because the box it's typed in covers the screen, which forgets its own state. */
         val query: MutableState<String> = mutableStateOf("")
+
+        /** The search was typed for YouTube, which is asked once the screen is back. */
+        val forYouTube: MutableState<Boolean> = mutableStateOf(false)
     }
 
     /** The owner's Spotify playlists, to take a song's name from. [onPick] gets what to search for. */

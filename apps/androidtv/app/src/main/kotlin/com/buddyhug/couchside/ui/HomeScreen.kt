@@ -185,7 +185,6 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                                         sing(null)
                                     }
                                 },
-                                soundDelay = model.karaokeDelayMs,
                                 onScores = { navigator.push(Screen.KaraokeScores) },
                                 onDelay = { navigator.push(Screen.KaraokeDelay) },
                             )
