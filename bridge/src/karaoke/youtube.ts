@@ -7,6 +7,37 @@ import { z } from 'zod';
 
 export type YouTubeVideo = { id: string; title: string; channel: string; durationMs: number };
 
+/** What to look for: karaoke versions, with the words in the picture, or the song's official music video. */
+export type VideoKind = 'karaoke' | 'official';
+
+const OWN_WORDS = /\b(?:karaoke|sing[ -]?along|lyrics?|letra)\b/i;
+
+/** Whether a video says it has the words in its picture, so none need showing beside it. */
+export const hasOwnWords = (title: string): boolean => OWN_WORDS.test(title);
+
+/** "(Official Video)", "[4K]", "(feat. Someone)": parts of a video's title that aren't the song's name. */
+const EXTRAS = /\s*[([][^)\]]*\b(?:official|oficial|video|vídeo|audio|visuali[sz]er|hd|hq|uhd|4k|remaster(?:ed)?|feat|ft|featuring|explicit|clip)\b[^)\]]*[)\]]/gi;
+const TAIL = /\s*(?:\||\/\/).*$|\s+(?:official|oficial)\b.*$|\s+(?:feat|ft|featuring)\b\.?.*$/i;
+
+/**
+ * The song a music video is of, from its title ("Artist - Song (Official Video)"). A title with no dash is
+ * the song's name alone, and the channel is the artist's ("NeonHarborVEVO", "Neon Harbor - Topic").
+ */
+export function songOf(video: Pick<YouTubeVideo, 'title' | 'channel'>): { title: string; artist: string } {
+  const clean = (text: string) => text.replace(EXTRAS, '').replace(TAIL, '').replace(/^["“'‘]+|["”'’]+$/g, '').trim();
+  const dash = /\s+[-–—]\s+/.exec(video.title);
+  if (dash) {
+    const artist = clean(video.title.slice(0, dash.index));
+    const title = clean(video.title.slice(dash.index + dash[0].length));
+    if (artist && title) return { title, artist };
+  }
+  const channel = video.channel.replace(/\s+-\s+Topic$/i, '');
+  const vevo = channel.replace(/VEVO$/i, '');
+  // VEVO channels run the name together.
+  const artist = vevo === channel ? channel.replace(/\s+(?:official|oficial|music)$/i, '') : vevo.replace(/([a-z])([A-Z])/g, '$1 $2');
+  return { title: clean(video.title) || video.title.trim(), artist: artist.trim() };
+}
+
 /** Why a search has no answer, in words the TV and phones show. */
 export class YouTubeError extends Error {
   constructor(
@@ -66,11 +97,16 @@ export class YouTubeKaraoke {
     return Boolean(this.key);
   }
 
-  /** Karaoke videos for a song name that may play outside YouTube, best match first. Throws [YouTubeError]. */
-  async search(text: string): Promise<YouTubeVideo[]> {
+  /** Videos of a song that may play outside YouTube, best match first. Throws [YouTubeError]. */
+  async search(text: string, kind: VideoKind = 'karaoke'): Promise<YouTubeVideo[]> {
+    const found = await this.found(text, kind);
+    return kind === 'official' ? found.filter((v) => !/\bkaraoke\b/i.test(v.title)) : found;
+  }
+
+  private async found(text: string, kind: VideoKind): Promise<YouTubeVideo[]> {
     const wanted = norm(text).slice(0, 100);
     if (!wanted) return [];
-    const q = /\bkaraoke\b/.test(wanted) ? wanted : `${wanted} karaoke`;
+    const q = kind === 'official' ? `${wanted.replace(/\bkaraoke\b/g, '').trim()} official music video` : /\bkaraoke\b/.test(wanted) ? wanted : `${wanted} karaoke`;
     const kept = this.searches.get(q);
     if (kept && this.now() - kept.at < KEEP_MS) return this.known(kept.ids);
     const running = this.inflight.get(q);

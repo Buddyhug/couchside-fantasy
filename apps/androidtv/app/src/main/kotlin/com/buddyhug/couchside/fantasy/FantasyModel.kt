@@ -543,6 +543,14 @@ class FantasyModel(
     suspend fun karaokeVideos(query: String): List<KaraokeVideo> =
         call("karaoke/youtube", query = "q" to query) { KaraokeVideoList.decode(it)?.videos ?: throw IllegalArgumentException("not a video list") }
 
+    /** Official music videos for [query]. Counts as a search, as [karaokeVideos] does. */
+    suspend fun officialVideos(query: String): List<KaraokeVideo> =
+        call("karaoke/youtube/official", query = "q" to query) { KaraokeVideoList.decode(it)?.videos ?: throw IllegalArgumentException("not a video list") }
+
+    /** Timed words to show beside the music video [videoId]; none for a karaoke video, which has its own. */
+    suspend fun karaokeVideoLyrics(videoId: String): KaraokeLyrics =
+        call("karaoke/youtube/$videoId/lyrics") { KaraokeLyrics.decode(it) ?: throw IllegalArgumentException("not lyrics") }
+
     /** Puts the songs-folder song [songId] in the queue for [singerName], from the TV; a YouTube video with [source] `youtube`. */
     suspend fun karaokeAdd(singerName: String, songId: String, source: String = "library"): KaraokeRoom {
         val body = buildJsonObject {

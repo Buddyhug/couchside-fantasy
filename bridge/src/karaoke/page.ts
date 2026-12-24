@@ -60,6 +60,7 @@ li:last-child{border-bottom:0}
 <input id="title" maxlength="120" autocomplete="off" required>
 <ol id="results" aria-label="Songs on the list"></ol>
 <button id="yt" class="small" type="button" style="width:100%;margin-top:8px" hidden>Find karaoke videos on YouTube</button>
+<button id="official" class="small" type="button" style="width:100%;margin-top:8px" hidden>Official music video + lyrics</button>
 <ol id="videos" aria-label="YouTube videos"></ol>
 <label for="artist">Artist (if you know it)</label>
 <input id="artist" maxlength="120" autocomplete="off">
@@ -119,11 +120,11 @@ function fail(err){
 }
 var searchTimer=null,hasYoutube=false;
 function added(d){$('title').value='';$('artist').value='';results([]);videos(null);showYoutube();render(d);}
-function showYoutube(){$('yt').hidden=!hasYoutube||$('title').value.trim().length<2;}
+function showYoutube(){$('yt').hidden=$('official').hidden=!hasYoutube||$('title').value.trim().length<2;}
 function length(ms){var s=Math.round(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2);}
 function videos(list){
   var ol=$('videos');ol.textContent='';if(!list)return;
-  if(!list.length){var no=document.createElement('li');no.className='sub';no.textContent='No karaoke video found. Try the singer too.';ol.appendChild(no);}
+  if(!list.length){var no=document.createElement('li');no.className='sub';no.textContent='No video found. Try the singer too.';ol.appendChild(no);}
   list.forEach(function(v){
     var li=document.createElement('li');
     var g=document.createElement('span');g.className='grow';
@@ -136,11 +137,13 @@ function videos(list){
     li.appendChild(b);ol.appendChild(li);
   });
 }
-$('yt').addEventListener('click',function(){
+function findVideos(kind){
   var q=($('title').value.trim()+' '+$('artist').value.trim()).trim();if(q.length<2)return;
-  $('addErr').textContent='';$('yt').disabled=true;
-  api('GET','/sing/youtube?code='+code+'&q='+encodeURIComponent(q)).then(function(j){videos(j.videos)}).catch(fail).then(function(){$('yt').disabled=false});
-});
+  $('addErr').textContent='';$('yt').disabled=$('official').disabled=true;
+  api('GET','/sing/youtube?code='+code+'&kind='+kind+'&q='+encodeURIComponent(q)).then(function(j){videos(j.videos)}).catch(fail).then(function(){$('yt').disabled=$('official').disabled=false});
+}
+$('yt').addEventListener('click',function(){findVideos('karaoke')});
+$('official').addEventListener('click',function(){findVideos('official')});
 function results(list){
   var ol=$('results');ol.textContent='';
   list.forEach(function(song){

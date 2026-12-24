@@ -9,7 +9,7 @@ import { notesFromVoice } from './melody.js';
 import { lyricsFromNotes, parseUltraStar, type SongNotes } from './notes.js';
 import { guestPage } from './page.js';
 import type { StemMaker } from './stems.js';
-import { YouTubeError, type YouTubeKaraoke } from './youtube.js';
+import { hasOwnWords, songOf, YouTubeError, type VideoKind, type YouTubeKaraoke } from './youtube.js';
 import { KaraokeRooms, RoomError, songSchema, type KaraokeRoom, type QueueEntry, type RoomView } from './room.js';
 
 /**
@@ -26,6 +26,8 @@ const MISS_WINDOW_MS = 10 * 60_000;
 
 /** YouTube searches one guest may make in an hour: the whole house shares 100 a day. */
 const MAX_GUEST_SEARCHES = 10;
+/** A music video can run longer than its song: a scene before it, credits after. */
+const VIDEO_EXTRA_MS = 90_000;
 const SEARCH_WINDOW_MS = 60 * 60_000;
 
 export function registerKaraokeRoutes(
@@ -322,9 +324,9 @@ const MEDIA_TYPES: Record<string, string> = {
 
   // ---- Karaoke videos on YouTube ----
 
-  const sendVideos = async (reply: FastifyReply, q: unknown) => {
+  const sendVideos = async (reply: FastifyReply, q: unknown, kind: VideoKind = 'karaoke') => {
     try {
-      const videos = (await opts.youtube?.search(typeof q === 'string' ? q : '')) ?? [];
+      const videos = (await opts.youtube?.search(typeof q === 'string' ? q : '', kind)) ?? [];
       return await reply.send({ videos });
     } catch (err) {
       return youtubeFailed(reply, err);
@@ -340,6 +342,35 @@ const MEDIA_TYPES: Record<string, string> = {
   app.get('/karaoke/youtube', async (req, reply) => {
     if (!tv(req, reply)) return reply;
     return sendVideos(reply, (req.query as Record<string, unknown> | undefined)?.q);
+  });
+
+  app.get('/karaoke/youtube/official', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    return sendVideos(reply, (req.query as Record<string, unknown> | undefined)?.q, 'official');
+  });
+
+  /** Timed words to show beside a music video, never over it. A karaoke video has its own. */
+  app.get('/karaoke/youtube/:id/lyrics', async (req, reply) => {
+    if (!tv(req, reply)) return reply;
+    let video: Awaited<ReturnType<YouTubeKaraoke['find']>> | undefined;
+    try {
+      video = await opts.youtube?.find((req.params as { id: string }).id);
+    } catch (err) {
+      return youtubeFailed(reply, err);
+    }
+    if (!video) return reply.code(404).send({ error: 'not_found', message: NO_VIDEO });
+    if (hasOwnWords(video.title)) return reply.send({ found: false, onVideo: true });
+    const { title, artist } = songOf(video);
+    const { durationMs } = video;
+    return sendLyrics(reply, async () => {
+      // Without times there's nothing to follow beside a video.
+      const timed = async (song: string, by: string) => {
+        const found = await opts.lyrics?.find(song, by, durationMs, VIDEO_EXTRA_MS);
+        return found?.synced ? found : null;
+      };
+      // Some titles put the song before the artist.
+      return (await timed(title, artist)) ?? (artist ? await timed(artist, title) : null);
+    });
   });
 
   /** A queued song as the room keeps it: a library song or a video takes its own names, and must exist. */
@@ -462,7 +493,7 @@ const MEDIA_TYPES: Record<string, string> = {
     const recent = (searches.get(me.id) ?? []).filter((at) => at > t - SEARCH_WINDOW_MS);
     if (recent.length >= MAX_GUEST_SEARCHES) return reply.code(429).send({ error: 'slow_down', message: "That's a lot of YouTube searches. Try again in a while, or type the song's name." });
     searches.set(me.id, [...recent, t]);
-    return sendVideos(reply, q.q);
+    return sendVideos(reply, q.q, q.kind === 'official' ? 'official' : 'karaoke');
   });
 
   app.post('/sing/queue', async (req, reply) => {
