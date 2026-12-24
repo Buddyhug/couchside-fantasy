@@ -52,6 +52,7 @@ import com.buddyhug.couchside.core.xtream.XtreamClient
 import com.buddyhug.couchside.core.xtream.XtreamCredentials
 import com.buddyhug.couchside.core.xtream.XtreamException
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
+import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.ViewerProfiles
 import com.buddyhug.couchside.data.ChannelEditStore
 import com.buddyhug.couchside.data.ProfileLibrary
@@ -361,6 +362,45 @@ class AppModel(
         channelEdits = kept.edits
         editsProblem = if (kept.unreadable > 0) "Couldn't read some of your channel changes. Make them again." else null
         recent = recentStore.load().onlySources(sources.mapTo(HashSet()) { it.id })
+    }
+
+    /** True unless the profile watching now hid the top-bar tab [name] ([com.buddyhug.couchside.ui.HomeTab] names). */
+    fun tabShown(name: String): Boolean {
+        if (name.startsWith("CUSTOM_")) {
+            val page = profiles.active.pages.firstOrNull { it.tabName == name } ?: return false
+            return page.tabName !in profiles.active.hiddenTabs
+        }
+        return name !in profiles.active.hiddenTabs
+    }
+
+    /** The page the watching profile has in the bar place [tabName], or null. */
+    fun pageFor(tabName: String): CustomPage? = profiles.active.pages.firstOrNull { it.tabName == tabName }
+
+    /** Shows or hides a tab for the profile watching now. */
+    fun setTabHidden(name: String, hidden: Boolean) {
+        keepProfiles(profiles.settingHidden(profiles.activeId, name, hidden))
+    }
+
+    /** Adds the ready-made Colombia page to the profile watching now. */
+    fun addColombiaPage() {
+        keepProfiles(profiles.addingColombia(profiles.activeId))
+    }
+
+    /** Adds a page of the watching profile's own: [title], and the category words found by [words]. */
+    fun addPage(title: String, words: List<String>) {
+        keepProfiles(profiles.addingPage(profiles.activeId, title, words))
+    }
+
+    fun setPageWords(slot: Int, words: List<String>) {
+        keepProfiles(profiles.settingWords(profiles.activeId, slot, words))
+    }
+
+    fun renamePage(slot: Int, title: String) {
+        keepProfiles(profiles.renamingPage(profiles.activeId, slot, title))
+    }
+
+    fun removePage(slot: Int) {
+        keepProfiles(profiles.removingPage(profiles.activeId, slot))
     }
 
     /** Removes a profile with everything it kept. The last one can't go. */

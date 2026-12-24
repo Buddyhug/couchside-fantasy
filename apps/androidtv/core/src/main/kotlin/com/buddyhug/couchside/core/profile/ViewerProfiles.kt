@@ -10,7 +10,56 @@ data class ViewerProfile(
     val name: String,
     /** Which of the avatar colors, counted from 0 (see [ViewerProfiles.COLORS]). */
     val color: Int = 0,
+    /** The top-bar tabs this person hid, by [HomePages.TABS] name. */
+    val hiddenTabs: List<String> = emptyList(),
+    /** Pages this person added to the top bar, such as Colombia. */
+    val pages: List<CustomPage> = emptyList(),
 )
+
+/**
+ * A page of this person's own in the top bar. It shows the movies, shows and live folders whose category
+ * names hold any of [words], in whichever source has them. [slot] says which of the bar's spare places
+ * it takes (1 to [HomePages.MAX_PAGES]).
+ */
+@Serializable
+data class CustomPage(
+    val slot: Int,
+    val title: String,
+    val words: List<String>,
+) {
+    /** The tab name the app gives this page's place in the bar. */
+    val tabName: String get() = HomePages.pageTab(slot)
+
+    /** True when [category] (a category or folder name) belongs on this page. */
+    fun matches(category: String): Boolean {
+        val name = HomePages.normalize(category)
+        return words.any { it.isNotBlank() && name.contains(HomePages.normalize(it)) }
+    }
+}
+
+/** What the top bar can hold, and the words that find a page's categories. */
+object HomePages {
+    const val MAX_PAGES = 3
+
+    /** The tabs a person can hide. Settings stays, so there is always a way back. */
+    val TABS = listOf("HOME", "LIVE_TV", "GUIDE", "MOVIES", "SHOWS", "SPORTS", "FANTASY")
+
+    fun pageTab(slot: Int) = "CUSTOM_$slot"
+
+    /** Words that mark Colombian and wider Latin content in provider category names. */
+    val COLOMBIA_WORDS = listOf(
+        "colombia", "colombiano", "colombiana", "latino", "latina", "latin", "latam", "hispan", "spanish",
+        "espanol", "telenovela", "novela", "vallenato", "salsa", "reggaeton", "caracol", "rcn",
+    )
+
+    /** Lower case, no accents, so "Español" finds "espanol". */
+    fun normalize(text: String): String =
+        java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+    /** Words typed with commas, as a list. */
+    fun parseWords(text: String): List<String> =
+        text.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(30)
+}
 
 /**
  * The people who watch on this Shield, and which of them is watching now. There is always at least one.
@@ -53,6 +102,48 @@ data class ViewerProfiles(
         val left = profiles.filterNot { it.id == id }
         return ViewerProfiles(left, if (activeId == id) left.first().id else activeId)
     }
+
+    /** Shows or hides a top-bar tab (or a page's place) for [id]. Settings can't be hidden. */
+    fun settingHidden(id: String, tab: String, hidden: Boolean): ViewerProfiles {
+        if (tab == "SETTINGS" || find(id) == null) return this
+        return changing(id) {
+            val rest = it.hiddenTabs.filterNot { name -> name == tab }
+            it.copy(hiddenTabs = if (hidden) rest + tab else rest)
+        }
+    }
+
+    /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
+    fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {
+        val me = find(id) ?: return this
+        val slot = (1..HomePages.MAX_PAGES).firstOrNull { s -> me.pages.none { it.slot == s } } ?: return this
+        val kept = words.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (kept.isEmpty()) return this
+        val label = clean(title).ifEmpty { "My page" }
+        return changing(id) { it.copy(pages = it.pages + CustomPage(slot, label, kept)) }
+    }
+
+    /** [id]'s Colombia page, ready made. */
+    fun addingColombia(id: String): ViewerProfiles = addingPage(id, "Colombia", HomePages.COLOMBIA_WORDS)
+
+    /** Replaces the words that find a page's categories. Empty words change nothing. */
+    fun settingWords(id: String, slot: Int, words: List<String>): ViewerProfiles {
+        val kept = words.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (kept.isEmpty()) return this
+        return changing(id) { me -> me.copy(pages = me.pages.map { if (it.slot == slot) it.copy(words = kept) else it }) }
+    }
+
+    fun renamingPage(id: String, slot: Int, title: String): ViewerProfiles {
+        val label = clean(title)
+        if (label.isEmpty()) return this
+        return changing(id) { me -> me.copy(pages = me.pages.map { if (it.slot == slot) it.copy(title = label) else it }) }
+    }
+
+    fun removingPage(id: String, slot: Int): ViewerProfiles = changing(id) {
+        it.copy(pages = it.pages.filterNot { p -> p.slot == slot }, hiddenTabs = it.hiddenTabs - HomePages.pageTab(slot))
+    }
+
+    private fun changing(id: String, change: (ViewerProfile) -> ViewerProfile): ViewerProfiles =
+        copy(profiles = profiles.map { if (it.id == id) change(it) else it })
 
     fun toJson(): String = Json.encodeToString(this)
 

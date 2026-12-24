@@ -131,6 +131,9 @@ sealed interface Screen {
     /** Who's watching: the profiles to pick from, add, rename and delete. */
     data object Profiles : Screen
 
+    /** Which tabs the profile watching now shows, and the pages it added. */
+    data object TabsEditor : Screen
+
     /** The page for saving and restoring a backup. */
     data object Backup : Screen
 
@@ -441,6 +444,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.Settings -> SettingsPageScreen(screen.category, model, fantasy, navigator)
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
         Screen.Profiles -> ProfilesScreen(model, navigator, onDone = { navigator.pop() })
+        Screen.TabsEditor -> TabsEditorScreen(model, navigator)
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)

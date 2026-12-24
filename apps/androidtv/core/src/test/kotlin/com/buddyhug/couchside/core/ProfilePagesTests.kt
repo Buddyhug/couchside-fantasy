@@ -1,0 +1,59 @@
+package com.buddyhug.couchside.core
+
+import com.buddyhug.couchside.core.profile.HomePages
+import com.buddyhug.couchside.core.profile.ViewerProfiles
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ProfilePagesTest {
+    private val book = ViewerProfiles.starting("David").adding("Wife")
+    private val wife = book.profiles.last().id
+
+    @Test
+    fun `hiding a tab is for one profile and Settings can't be hidden`() {
+        val hidden = book.settingHidden(wife, "SPORTS", true).settingHidden(wife, "SETTINGS", true)
+        assertEquals(listOf("SPORTS"), hidden.find(wife)!!.hiddenTabs)
+        assertTrue(hidden.find(ViewerProfiles.FIRST_ID)!!.hiddenTabs.isEmpty())
+        assertTrue(hidden.settingHidden(wife, "SPORTS", false).find(wife)!!.hiddenTabs.isEmpty())
+    }
+
+    @Test
+    fun `the Colombia page takes the first free place and stops at the limit`() {
+        var b = book.addingColombia(wife)
+        assertEquals(1, b.find(wife)!!.pages.single().slot)
+        assertEquals("CUSTOM_1", b.find(wife)!!.pages.single().tabName)
+        b = b.addingPage(wife, "Anime", listOf("anime")).addingPage(wife, "Kids", listOf("kids")).addingPage(wife, "More", listOf("x"))
+        assertEquals(3, b.find(wife)!!.pages.size)
+        b = b.removingPage(wife, 1).addingPage(wife, "Back", listOf("y"))
+        assertEquals(1, b.find(wife)!!.pages.first { it.title == "Back" }.slot)
+        assertTrue(book.find(ViewerProfiles.FIRST_ID)!!.pages.isEmpty())
+    }
+
+    @Test
+    fun `a page with no words is not added and removing one forgets its hidden mark`() {
+        assertEquals(book, book.addingPage(wife, "Empty", listOf(" ", "")))
+        val b = book.addingColombia(wife).settingHidden(wife, "CUSTOM_1", true).removingPage(wife, 1)
+        assertTrue(b.find(wife)!!.hiddenTabs.isEmpty())
+    }
+
+    @Test
+    fun `words find categories whatever the accents, case or provider marks`() {
+        val page = book.addingColombia(wife).find(wife)!!.pages.single()
+        assertTrue(page.matches("| COLOMBIA Novelas"))
+        assertTrue(page.matches("★ Películas en Español"))
+        assertTrue(page.matches("LATINO | Series"))
+        assertFalse(page.matches("NFL Sunday Ticket"))
+        assertEquals(listOf("a", "b c"), HomePages.parseWords(" a, b c ;a\n"))
+    }
+
+    @Test
+    fun `profiles saved before pages still read`() {
+        val old = """{"profiles":[{"id":"main","name":"Me","color":0}],"activeId":"main"}"""
+        val read = ViewerProfiles.fromJson(old)!!
+        assertTrue(read.active.pages.isEmpty())
+        val round = ViewerProfiles.fromJson(book.addingColombia(wife).toJson())!!
+        assertEquals("Colombia", round.find(wife)!!.pages.single().title)
+    }
+}
