@@ -43,7 +43,7 @@ private const val RETRY = "retry"
  */
 @Composable
 fun ChannelEditorScreen(screen: Screen.ChannelEditor, model: AppModel, navigator: Navigator) {
-    val source = model.source(screen.sourceId)
+    val source = model.savedSource(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { navigator.pop() }
         return
@@ -168,7 +168,7 @@ private fun rememberFolders(model: AppModel, source: SourceConfig, attempt: Int 
 /** Picks the folder a channel shows in. Picking the source's own undoes a move. */
 @Composable
 fun FolderPickerScreen(screen: Screen.FolderPicker, model: AppModel, onClose: () -> Unit) {
-    val source = model.source(screen.sourceId)
+    val source = model.savedSource(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { onClose() }
         return

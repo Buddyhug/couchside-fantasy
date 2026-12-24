@@ -16,7 +16,17 @@ data class ViewerProfile(
     val pages: List<CustomPage> = emptyList(),
     /** Movies and Shows show only categories with Spanish or Latin names ([HomePages.isSpanish]). */
     val spanishOnly: Boolean = false,
-)
+    /** Where Sing mode shows the words: [KaraokeWords] by name. */
+    val karaokeWords: String = "BOTH",
+    /** The source this person picked as the Spanish service. Null lets the app find it ([SpanishService]). */
+    val spanishSourceId: String? = null,
+    /** The sources this person turned off, by id. Off by choice only, so a source added later shows for everyone. */
+    val hiddenSources: List<String> = emptyList(),
+    /** Whether this person's searches look in [hiddenSources] too. */
+    val searchesHidden: Boolean = false,
+) {
+    fun showsSource(id: String): Boolean = id !in hiddenSources
+}
 
 /**
  * A page of this person's own in the top bar. It shows the movies, shows and live folders whose category
@@ -166,8 +176,33 @@ data class ViewerProfiles(
         }
     }
 
+    /**
+     * Shows or hides a source for [id]. [saved] is every source on the TV: the last one that shows can't
+     * be hidden, since the profile would have nothing to watch.
+     */
+    fun settingSourceHidden(id: String, sourceId: String, hidden: Boolean, saved: List<String>): ViewerProfiles {
+        val me = find(id) ?: return this
+        if (hidden && saved.none { it != sourceId && me.showsSource(it) }) return this
+        return changing(id) {
+            val rest = it.hiddenSources - sourceId
+            it.copy(hiddenSources = if (hidden) rest + sourceId else rest)
+        }
+    }
+
+    /** Has [id]'s searches look in the sources it turned off too, or not. */
+    fun settingSearchHidden(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(searchesHidden = on) }
+
+    /** Forgets a source that was removed from the TV, in every profile. */
+    fun withoutSource(sourceId: String): ViewerProfiles =
+        copy(profiles = profiles.map { it.copy(hiddenSources = it.hiddenSources - sourceId) })
+
     /** Turns "Spanish only" for Movies and Shows on or off for [id]. */
     fun settingSpanish(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(spanishOnly = on) }
+
+    fun settingKaraokeWords(id: String, words: com.buddyhug.couchside.core.karaoke.KaraokeWords): ViewerProfiles =
+        changing(id) { it.copy(karaokeWords = words.name) }
+    /** Picks the source [id]'s Spanish pages and tabs read, or null for the app to find it. */
+    fun settingSpanishSource(id: String, sourceId: String?): ViewerProfiles = changing(id) { it.copy(spanishSourceId = sourceId) }
 
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {

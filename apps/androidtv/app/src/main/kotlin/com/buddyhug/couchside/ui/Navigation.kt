@@ -135,6 +135,9 @@ sealed interface Screen {
     /** Which tabs the profile watching now shows, and the pages it added. */
     data object TabsEditor : Screen
 
+    /** Which sources a profile shows. */
+    data class ProfileSources(val profileId: String) : Screen
+
     /** The page for saving and restoring a backup. */
     data object Backup : Screen
 
@@ -246,10 +249,15 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
         model.teamGamesSource = { team, kind -> fantasy.teamGames(team, kind) }
     }
-    LaunchedEffect(model.sources) { model.findSpanishHome() }
+    LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }
     val background = rememberBackgroundPlayer(model, http)
     val watching = remember { WatchingNow() }
     // Play goes back to what this viewer watched, not the one before: their movie would land in this one's Continue watching.
+    // A source turned off or removed stops playing, in the small window too, and Play doesn't go back to it.
+    LaunchedEffect(model.sources) {
+        if (background.tuned?.let { model.source(it.source.id) == null } == true) background.stop()
+        if (listOfNotNull(watching.live?.sourceId, watching.vod?.sourceId).any { model.source(it) == null }) watching.forget()
+    }
     val profileId = model.profiles.activeId
     val lastProfile = remember { arrayOf(profileId) }
     LaunchedEffect(profileId) {
@@ -274,7 +282,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val entry = navigator.current
     // Play (or Play/Pause) goes back to what was being watched, from any screen but a player, a text box,
     // or "Who's watching?". The activity hands the key over before any screen sees it.
-    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.EnterText &&
+    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.EnterText &&
         !(entry.screen == Screen.Home && !model.profileChosen) && !confirmExitApp
     val resume: (() -> Unit)? = if (resumable && watching.resume() != null) {
         { watching.resume()?.let { navigator.push(it.again()) } }
@@ -332,14 +340,14 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             }
         }
         BackgroundHost(model, background, watching, entry.screen)
-        UpdateStatusPill(model, hidden = playing)
+        UpdateStatusPill(model, hidden = playing || entry.screen is Screen.KaraokeStage)
         ReminderWatch(model) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
         // Outside the player (it has its own toast) and not while typing or editing.
         val quiet = when (entry.screen) {
-            is Screen.Player, is Screen.VodPlayer, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
+            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
             is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
             is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
             // "Who's watching?" at start-up.
@@ -382,7 +390,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.Home ->
             if (!model.profileChosen) {
                 ProfilesScreen(model, navigator, onDone = {})
-            } else if (model.sources.isEmpty()) {
+            } else if (model.savedSources.isEmpty()) {
                 WelcomeScreen(
                     model,
                     onAddXtream = { navigator.push(Screen.AddXtream()) },
@@ -462,10 +470,11 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
         Screen.Profiles -> ProfilesScreen(model, navigator, onDone = { navigator.pop() })
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
+        is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
         Screen.KaraokeSongs -> KaraokeSongsScreen(fantasy, model.profiles.active.name, navigator)
-        is Screen.KaraokeStage -> KaraokeStageScreen(screen, fantasy, http, onClose = { navigator.pop() })
+        is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, fantasy, navigator)

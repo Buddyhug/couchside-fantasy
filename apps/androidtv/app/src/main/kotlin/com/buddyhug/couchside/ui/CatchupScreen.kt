@@ -32,7 +32,7 @@ private const val RETRY = "retry"
 /** A channel's past shows, newest first, under the day each aired. OK plays one from its start. */
 @Composable
 fun CatchupScreen(screen: Screen.Catchup, model: AppModel, navigator: Navigator) {
-    val source = model.source(screen.sourceId)
+    val source = model.savedSource(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { navigator.pop() }
         return

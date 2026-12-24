@@ -49,20 +49,20 @@ internal fun TeamBanners(banners: List<PageBanner>, model: AppModel, navigator: 
                 shape = RoundedCornerShape(18.dp),
                 grow = 1.01f,
             ) {
-                BannerFace(banner.title, games)
+                BannerFace(banner.title, games, banner.problem)
             }
         }
     }
 }
 
 @Composable
-private fun BannerFace(title: String, games: TeamGames?) {
+private fun BannerFace(title: String, games: TeamGames?, problem: String?) {
     val game = games?.featured
     Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Text(title.uppercase(), color = RowInk.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
         if (game == null) {
             Text(
-                if (games == null) "Couldn't reach the schedule. Pair this TV and keep the bridge running." else "No games in the next few weeks.",
+                if (games == null) problem ?: "Couldn't load the schedule." else "No games in the next few weeks.",
                 color = RowInk.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,

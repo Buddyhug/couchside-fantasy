@@ -160,7 +160,7 @@ fun GuideScreen(
     val background = LocalBackground.current
     PreviewHost(background)
     val watching = LocalWatching.current
-    val source = model.source(screen.sourceId)
+    val source = model.savedSource(screen.sourceId)
     if (source == null) {
         LaunchedEffect(Unit) { onClose() }
         return

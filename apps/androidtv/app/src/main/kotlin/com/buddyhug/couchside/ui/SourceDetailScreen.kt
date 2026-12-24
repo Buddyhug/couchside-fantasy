@@ -43,7 +43,7 @@ private const val CANCEL = "cancel"
  */
 @Composable
 fun SourceDetailScreen(sourceId: String, model: AppModel, onEdit: () -> Unit, onClose: () -> Unit) {
-    val source = model.source(sourceId)
+    val source = model.savedSource(sourceId)
     if (source == null) {
         // Removed: back to the list.
         LaunchedEffect(Unit) { onClose() }

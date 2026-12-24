@@ -58,9 +58,46 @@ class ViewerProfilesTest {
     }
 
     @Test
+    fun `a source can be off for one profile and on for the others`() {
+        val saved = listOf("us", "es")
+        val book = ViewerProfiles.starting("A").adding("B").settingSourceHidden("p2", "us", true, saved)
+        assertEquals(listOf("us", "es"), saved.filter { book.find("main")!!.showsSource(it) })
+        assertEquals(listOf("es"), saved.filter { book.find("p2")!!.showsSource(it) })
+        // A source added later shows.
+        assertTrue(book.find("p2")!!.showsSource("new"))
+        assertTrue(book.settingSourceHidden("p2", "us", false, saved).find("p2")!!.showsSource("us"))
+    }
+
+    @Test
+    fun `the last source that shows stays on`() {
+        val saved = listOf("us", "es")
+        val book = ViewerProfiles.starting("A").settingSourceHidden("main", "us", true, saved)
+        assertEquals(book, book.settingSourceHidden("main", "es", true, saved))
+        // A source that's gone from the TV doesn't count as one that shows.
+        assertEquals(ViewerProfiles.starting("A"), ViewerProfiles.starting("A").settingSourceHidden("main", "us", true, listOf("us")))
+    }
+
+    @Test
+    fun `searching sources that are off is each profile's own choice, and off at first`() {
+        val book = ViewerProfiles.starting("A").adding("B").settingSearchHidden("p2", true)
+        assertFalse(book.find("main")!!.searchesHidden)
+        assertTrue(ViewerProfiles.fromJson(book.toJson())!!.find("p2")!!.searchesHidden)
+    }
+
+    @Test
+    fun `a removed source is forgotten in every profile`() {
+        val saved = listOf("us", "es")
+        val book = ViewerProfiles.starting("A").adding("B")
+            .settingSourceHidden("main", "es", true, saved).settingSourceHidden("p2", "es", true, saved)
+        assertTrue(book.withoutSource("es").profiles.all { it.hiddenSources.isEmpty() })
+    }
+
+    @Test
     fun `it survives being written and read`() {
-        val book = ViewerProfiles.starting("A").adding("B").switchedTo("p2")
+        val book = ViewerProfiles.starting("A").adding("B").switchedTo("p2").settingSourceHidden("p2", "us", true, listOf("us", "es"))
         assertEquals(book, ViewerProfiles.fromJson(book.toJson()))
+        // Saved before sources could be turned off.
+        assertTrue(ViewerProfiles.fromJson("""{"profiles":[{"id":"main","name":"A"}],"activeId":"main"}""")!!.active.showsSource("us"))
         assertNull(ViewerProfiles.fromJson("nonsense"))
         assertNull(ViewerProfiles.fromJson("""{"profiles":[],"activeId":"x"}"""))
         assertTrue(ViewerProfiles.fromJson(null) == null)

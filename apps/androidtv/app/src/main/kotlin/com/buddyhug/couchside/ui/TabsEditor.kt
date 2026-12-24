@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.profile.HomePages
 import com.buddyhug.couchside.model.AppModel
 
@@ -42,6 +43,19 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
         SettingsSection("Content") {
             row("spanish", "Spanish Movies & Shows", "Movies and Shows keep to Spanish and Latin categories for ${profile.name}", if (profile.spanishOnly) "On" else "Off") {
                 model.setSpanishOnly(!profile.spanishOnly)
+            }
+            val services = model.sources.filter { it.kind != SourceKind.APP }
+            if (services.size > 1 && model.wantsSpanish) {
+                val picked = services.firstOrNull { it.id == profile.spanishSourceId }
+                row(
+                    "spanish-source",
+                    "Spanish Service",
+                    "Where the Colombia page and Spanish Movies & Shows look first. Press to change",
+                    picked?.label ?: "Automatic: ${model.spanishHome?.label ?: "none found"}",
+                ) {
+                    // Automatic, then each source in turn.
+                    model.setSpanishSource(services.getOrNull(services.indexOf(picked) + 1)?.id)
+                }
             }
         }
         SettingsSection("Pages") {
