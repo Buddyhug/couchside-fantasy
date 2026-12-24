@@ -16,6 +16,8 @@ data class ViewerProfile(
     val pages: List<CustomPage> = emptyList(),
     /** Movies and Shows show only categories with Spanish or Latin names ([HomePages.isSpanish]). */
     val spanishOnly: Boolean = false,
+    /** Where Sing mode shows the words: [KaraokeWords] by name. */
+    val karaokeWords: String = "BOTH",
 )
 
 /**
@@ -168,6 +170,9 @@ data class ViewerProfiles(
 
     /** Turns "Spanish only" for Movies and Shows on or off for [id]. */
     fun settingSpanish(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(spanishOnly = on) }
+
+    fun settingKaraokeWords(id: String, words: com.buddyhug.couchside.core.karaoke.KaraokeWords): ViewerProfiles =
+        changing(id) { it.copy(karaokeWords = words.name) }
 
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {
