@@ -341,6 +341,9 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
         SleepTimerWatch(model) {
             confirmExitApp = false
             navigator.popToRoot()
+            // Nothing goes on in the small window or a preview either.
+            watching.forget()
+            background.dismissPip()
         }
         if (confirmExitApp) {
             ActionMenu(

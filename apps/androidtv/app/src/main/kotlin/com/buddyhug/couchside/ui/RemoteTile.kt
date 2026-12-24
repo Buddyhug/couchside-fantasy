@@ -59,6 +59,8 @@ internal data class RemoteTile(
     val onClick: () -> Unit,
     val onLongClick: (() -> Unit)?,
     val onDoubleClick: (() -> Unit)?,
+    /** [onClick] runs on the first press at once, even when a second one may follow. */
+    val eager: Boolean,
 ) : ModifierNodeElement<RemoteTileNode>() {
     override fun create() = RemoteTileNode(this)
 
@@ -138,9 +140,11 @@ internal class RemoteTileNode(var tile: RemoteTile) :
             first?.cancel()
             double()
         } else {
+            val eager = tile.eager
+            if (eager) tile.onClick()
             first = coroutineScope.launch {
                 delay(RemoteGestures.DOUBLE_WINDOW_MS)
-                tile.onClick()
+                if (!eager) tile.onClick()
             }
         }
     }

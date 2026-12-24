@@ -1,7 +1,5 @@
 package com.buddyhug.couchside.ui
 
-import android.view.SurfaceView
-import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,11 +39,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.buddyhug.couchside.core.SourceConfig
-import com.buddyhug.couchside.core.SourceKind
-import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
 import com.buddyhug.couchside.core.fantasy.FantasyGuide
 import com.buddyhug.couchside.core.fantasy.FantasyText
 import com.buddyhug.couchside.core.fantasy.LiveMultiview
@@ -312,7 +307,7 @@ private fun TileVideo(
             maxVideoHeight = 1080,
             preferSoftwareDecoders = preferSoftwareDecoders,
             disableTextTracks = true,
-        )
+        ).also { it.onFirstPlayed = { inFallback -> model.formatPlayed(source, inFallback) } }
     }
     DisposableEffect(playback) {
         onDispose { playback.release() }
@@ -322,20 +317,7 @@ private fun TileVideo(
         onStopOrDispose { playback.stop() }
     }
     LaunchedEffect(playback, source.id, channel.id, preferHls) {
-        val primaryUrl: String?
-        val fallbackUrl: String?
-        if (source.kind == SourceKind.XTREAM && channel.origin is LiveChannel.Origin.Xtream) {
-            val primaryFmt = if (preferHls) XtreamStreamFormat.HLS else XtreamStreamFormat.MPEG_TS
-            val fallbackFmt = if (preferHls) XtreamStreamFormat.MPEG_TS else XtreamStreamFormat.HLS
-            primaryUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, primaryFmt)
-            fallbackUrl = source.xtream?.liveStreamUrl(channel.origin.stream.id, fallbackFmt)
-        } else {
-            primaryUrl = model.streamUrl(channel, source)
-            fallbackUrl = null
-        }
-        if (primaryUrl != null) {
-            playback.play(primaryUrl, userAgent = source.player?.userAgent, fallbackUrl = fallbackUrl)
-        }
+        model.liveAddress(channel, source)?.let { playback.play(it.url, userAgent = source.player?.userAgent, fallbackUrl = it.fallback) }
     }
     LaunchedEffect(hasAudio, playback) {
         playback.setMuted(!hasAudio)
@@ -344,18 +326,7 @@ private fun TileVideo(
     // small window, or stops being it, gets a new view. The player, and its stream, carry on.
     key(onTop) {
         AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    isFocusable = false
-                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    if (onTop) (videoSurfaceView as? SurfaceView)?.setZOrderMediaOverlay(true)
-                    player = playback.player
-                }
-            },
+            factory = { videoView(it, playback.player, onTop = onTop) },
             update = { if (it.player !== playback.player) it.player = playback.player },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),

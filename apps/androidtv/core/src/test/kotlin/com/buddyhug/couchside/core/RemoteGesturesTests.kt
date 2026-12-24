@@ -51,4 +51,25 @@ class RemoteGesturesTest {
         r.visit("a")
         assertEquals("b", r.recall())
     }
+
+    @Test
+    fun `one channel up or down opens at once`() {
+        val hops = ChannelHops()
+        assertEquals(0L, hops.waitMs(10_000))
+        assertEquals(0L, hops.waitMs(12_000))
+        assertEquals(0L, hops.waitMs(12_000 + ChannelHops.RUN_MS + 1))
+    }
+
+    @Test
+    fun `a run through the channels opens the one it stops on`() {
+        val hops = ChannelHops()
+        assertEquals(0L, hops.waitMs(10_000))
+        // Held: the first jump comes about half a second in, then one every 300 ms.
+        assertEquals(ChannelHops.REST_MS, hops.waitMs(10_500))
+        assertEquals(ChannelHops.REST_MS, hops.waitMs(10_800))
+        assertEquals(ChannelHops.REST_MS, hops.waitMs(11_100))
+        assertTrue(ChannelHops.REST_MS > 300, "a held key's next jump comes before the last one opens")
+        // Rested: the next press opens at once again.
+        assertEquals(0L, hops.waitMs(13_000))
+    }
 }

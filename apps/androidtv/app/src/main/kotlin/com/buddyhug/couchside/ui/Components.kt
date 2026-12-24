@@ -95,6 +95,8 @@ fun FocusSurface(
      * [RemoteGestures.DOUBLE_WINDOW_MS] before [onClick] runs, in case a second one follows.
      */
     onDoubleClick: (() -> Unit)? = null,
+    /** With [onDoubleClick], the first press needn't wait: a second one only goes further, as from a preview to the whole screen. */
+    eager: Boolean = false,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val tile = remember { TileState() }
@@ -103,7 +105,7 @@ fun FocusSurface(
     val ringed = ring && !cream
     Box(
         modifier
-            .then(RemoteTile(tile, grow, pressed, onFocused, onClick, onLongClick, onDoubleClick))
+            .then(RemoteTile(tile, grow, pressed, onFocused, onClick, onLongClick, onDoubleClick, eager))
             // Not clickable(), which can't take focus while the Shield thinks a touch came last, as
             // after a mouse or a phone woke it.
             .focusable()
