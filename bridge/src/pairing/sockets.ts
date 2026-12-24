@@ -10,6 +10,27 @@ export function errorMessage(code: string, message: string): string {
   return JSON.stringify({ t: 'error', v: 1, code, message });
 }
 
+/** `pair.requests`: every pairing waiting for a yes, whole, to the devices that can give it (docs/bridge-api.md). */
+export function pairRequestsMessage(requests: readonly { id: string; code: string; expiresAt: string }[]): string {
+  return JSON.stringify({ t: 'pair.requests', v: 1, requests });
+}
+
+/** The sockets of paired devices that said they can show "Let this device pair?". */
+export class Approvers {
+  private readonly sockets = new Set<WebSocket>();
+
+  add(socket: WebSocket): boolean {
+    if (this.sockets.has(socket)) return false;
+    this.sockets.add(socket);
+    socket.once('close', () => this.sockets.delete(socket));
+    return true;
+  }
+
+  send(message: string): void {
+    for (const socket of this.sockets) socket.send(message);
+  }
+}
+
 /** The WebSockets of TVs waiting on each pairing, to tell them how it went. */
 export class PairingSockets {
   private readonly byPairing = new Map<string, Set<WebSocket>>();

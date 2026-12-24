@@ -183,7 +183,7 @@ object Fantasy {
             ),
         )
         // The Sports tab's leagues go to SportsStore.
-        is ServerMessage.Paired, is ServerMessage.RemoteCommand, is ServerMessage.SportsChanged, is ServerMessage.Ignored -> state
+        is ServerMessage.Paired, is ServerMessage.PairRequests, ServerMessage.PairWaiting, is ServerMessage.RemoteCommand, is ServerMessage.SportsChanged, is ServerMessage.Ignored -> state
     }
 
     /**

@@ -23,6 +23,12 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ PAIRING_LOCKED: 'yes' })).toThrow('PAIRING_LOCKED: must be true or false');
   });
 
+  it('asks a paired TV about new devices unless PAIRING_APPROVAL says false', () => {
+    expect(loadConfig({}).pairingApproval).toBe(true);
+    expect(loadConfig({ PAIRING_APPROVAL: 'false' }).pairingApproval).toBe(false);
+    expect(() => loadConfig({ PAIRING_APPROVAL: 'no' })).toThrow('PAIRING_APPROVAL: must be true or false');
+  });
+
   it('treats empty values as unset', () => {
     const config = loadConfig({ PORT: '', YAHOO_CLIENT_ID: '', PUBLIC_URL: '   ' });
     expect(config.port).toBe(8787);

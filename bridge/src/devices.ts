@@ -5,6 +5,9 @@ import { hashToken, newToken } from './secrets.js';
 /** A TV or phone paired with the bridge. */
 export type Device = { deviceId: string };
 
+/** How long after an approving device was last seen it still has to say yes to new pairings. */
+export const APPROVER_AWAY_MS = 30 * 24 * 60 * 60_000;
+
 /** Paired devices. Their tokens are kept only as hashes. */
 export class Devices {
   constructor(
@@ -26,6 +29,25 @@ export class Devices {
   verify(token: string): Device | null {
     const deviceId = this.db.prepare('SELECT id FROM devices WHERE token_hash = ?').pluck().get(hashToken(token)) as string | undefined;
     return deviceId ? { deviceId } : null;
+  }
+
+  /** A device said it can show "Let this device pair?": from now on new pairings wait for a yes from one like it. */
+  canApprove(deviceId: string): void {
+    this.db.prepare('UPDATE devices SET approves = 1 WHERE id = ? AND approves = 0').run(deviceId);
+  }
+
+  /**
+   * Whether a device that can approve pairings has been here lately. One that's been gone
+   * longer than APPROVER_AWAY_MS (given away, reset) stops holding new pairings up.
+   */
+  hasApprover(): boolean {
+    const since = new Date(this.now() - APPROVER_AWAY_MS).toISOString();
+    return this.db.prepare('SELECT 1 FROM devices WHERE approves = 1 AND last_seen_at > ? LIMIT 1').pluck().get(since) === 1;
+  }
+
+  /** Forgets a device, with everything kept for it. */
+  remove(deviceId: string): void {
+    this.db.prepare('DELETE FROM devices WHERE id = ?').run(deviceId);
   }
 
   /** Notes that a device connected. A device that never has is dropped when its pairing expires. */
