@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<!-- Made up for the bridge's tests. -->
+<tv generator-info-name="Made up for the bridge's tests: everything XML allows and few guides write, around Sunday 20 December 2026">
+  <channel id="a.example"><display-name><![CDATA[Channel A & Friends]]></display-name></channel>
+  <channel id='b.example'>
+    <display-name>Channel B</display-name>
+  </channel>
+
+  <!-- Attributes in any order, in single quotes, with spaces and line ends. -->
+  <programme channel="a.example" stop="20261219200000 +0000" start="20261219180000 +0000"><title>Saturday Football</title></programme>
+  <programme start = '20261220180000 +0000'
+      stop	=	"20261220210000 +0000"
+      channel='a.example' ><title lang='en'>Sunday Football</title></programme>
+  <programme start="20261220120000 -0600" stop="20261220150000 -0600" start_timestamp="1797789600" stop_timestamp="1797800400" catchup-id="7" channel="b.example"><title>Sunday Football in Central time</title></programme>
+  <programme start="20261224180000 +0000" stop="20261224210000 +0000" start_timestamp="1798135200" stop_timestamp="1798146000" channel="b.example"><title>Christmas Eve Football</title></programme>
+
+  <!-- Times that end where another starts, and stops that can't be right. -->
+  <programme start="20261220060000 +0000" stop="20261220110000 +0000" channel="a.example"><title>Over as the day starts</title></programme>
+  <programme start="20261220060000 +0000" stop="20261220110001 +0000" channel="a.example"><title>Over a second later</title></programme>
+  <programme start="20261221040000 +0000" stop="20261221050000 +0000" channel="a.example"><title>On as the day ends</title></programme>
+  <programme start="20261221035959 +0000" stop="20261221050000 +0000" channel="a.example"><title>On a second earlier</title></programme>
+  <programme start="20261220063000 +0000" channel="b.example"><title>No stop time, four hours before</title></programme>
+  <programme start="20261220073000 +0000" channel="b.example"><title>No stop time, less than four hours before</title></programme>
+  <programme start="20261220073000 +0000" stop="20261219073000 +0000" channel="b.example"><title>Stops before it starts</title></programme>
+  <programme start="20261229073000 +0000" stop="later" channel="b.example"><title>A stop time no one can read, on the guide's last day</title></programme>
+
+  <!-- What makes a program unreadable, on the day and on others. -->
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000"><title>No channel</title></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel=" "><title>An empty channel</title></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"/>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><title> </title></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><title><![CDATA[]]></title></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><title/><desc>Only described</desc></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><credits><title>A title in the credits</title></credits></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><title>&#32;</title></programme>
+  <programme start="20261218180000" stop="20261218190000" channel="a.example"><desc>Described first</desc><title>And then titled</title></programme>
+  <programme start="soon" stop="20261218190000 +0000" channel="a.example"><title>No start time</title></programme>
+  <programme stop="20261218190000 +0000" channel="a.example"><title>No start time at all</title></programme>
+
+  <!-- End tags and whole programs that are only text. -->
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><title>Written in XML</title><desc><![CDATA[It ends with </programme>, it says.]]></desc></programme>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="a.example"><title>Noted</title><!-- </programme> --><desc>After a note.</desc></programme>
+  <programme start="20261220180000 +0000" stop="20261220190000 +0000" channel="a.example"><title>Quoted</title><desc><![CDATA[<programme start="20261218180000 +0000" channel="a.example"><title>Inside another</title></programme>]]></desc></programme>
+  <!-- <programme start="20261218180000 +0000" channel="a.example"><title>Left out</title></programme>
+  <programme start="20270118180000 +0000" channel="a.example"><title>Left out too</title></programme> -->
+  <![CDATA[ <programme start="20261218180000 +0000" channel="a.example"><title>Text</title></programme>
+  <programme start="20270118180000 +0000" channel="a.example"><title>Text too</title></programme> ]]>
+  <?cache <programme start="20261218180000 +0000" channel="a.example"><title>For a program</title></programme>
+  <programme start="20270118180000 +0000" channel="a.example"><title>For a program too</title></programme> ?>
+  <extra><programme start="20270118180000 +0000" channel="a.example"><title>In something else</title></programme></extra>
+  <programmes/>
+
+  <!-- A channel among the programs, and the programs after all that. -->
+  <channel id="c.example"><display-name>Channel C</display-name></channel>
+  <programme start="20261218180000 +0000" stop="20261218190000 +0000" channel="c.example"><title><![CDATA[ Friday & Football ]]></title></programme>
+  <programme start="20261220180000 +0000" stop="20261220190000 +0000" channel="c.example"><title><![CDATA[ Sunday & Football ]]></title></programme>
+  <programme start="20261228180000 +0000" stop="20261228190000 +0000" channel="c.example"><title>&quot;Monday&quot; Football</title></programme>
+</tv>

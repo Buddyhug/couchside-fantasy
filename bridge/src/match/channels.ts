@@ -15,10 +15,10 @@
  * A team named only by its place or abbreviation ("Los Angeles at Dallas") could be
  * another sport's, so then the program also has to say football or NFL somewhere.
  */
-import { airtime } from '../epg/nfl.js';
 import type { GuideChannel, GuideProgram } from '../epg/types.js';
 import type { Game, TeamRef } from '../feed/types.js';
-import { EVENT_SHAPE, eventTiming } from './events.js';
+import { eventTiming } from './events.js';
+import { indexOf, type GuideIndex, type Listed } from './guide-index.js';
 import type { HomeMarket } from './market.js';
 import { NFL_TEAMS } from './teams.js';
 
@@ -157,31 +157,21 @@ export function qualityOf(name: string): ChannelMatch['quality'] {
   return undefined;
 }
 
-/** A source's guide made ready once for all the week's games, so each game doesn't go through every channel again. */
-type Prepared = {
-  guide: SourceGuide;
-  /** Programs on a channel the source has, with their times read. */
-  programs: { program: GuideProgram; channels: GuideChannel[]; start: number; stop: number }[];
-  /** Channels whose names could be a game's (EVENT_SHAPE). */
-  events: GuideChannel[];
-};
+/** Any of the 32 teams' names, places and aliases; and their abbreviations, in capitals only. */
+const ANY_TEAM = new RegExp(`\\b(?:${NFL_TEAMS.flatMap((t) => [t.nickname, t.place, ...t.aliases]).map(escape).join('|')})\\b`, 'i');
+const ANY_ABBR = new RegExp(`\\b(?:${NFL_TEAMS.map((t) => escape(t.abbr)).join('|')})\\b`);
+const namesATeam = (text: string) => ANY_TEAM.test(text) || ANY_ABBR.test(text);
+const isNflTeam = (ref: TeamRef) => NFL_TEAMS.some((t) => t.abbr === ref.abbr);
 
-function prepare(guides: readonly SourceGuide[]): Prepared[] {
-  return guides.map((guide) => {
-    const carriers = new Map<string, GuideChannel[]>();
-    for (const channel of guide.channels) {
-      if (!channel.guideId) continue;
-      const list = carriers.get(channel.guideId);
-      if (list) list.push(channel);
-      else carriers.set(channel.guideId, [channel]);
-    }
-    const programs: Prepared['programs'] = [];
-    for (const program of guide.programs) {
-      const channels = carriers.get(program.channel);
-      if (channels) programs.push({ program, channels, ...airtime(program) });
-    }
-    return { guide, programs, events: guide.channels.filter((c) => EVENT_SHAPE.test(c.name)) };
-  });
+/** The part of a guide that could show any of the 32 teams: a few hundred of a day's thousands of listings, so each game reads those alone. */
+type NflPart = { listed: readonly Listed[]; events: readonly GuideChannel[] };
+
+const NFL_PART = Symbol('the listings and event channels that name an NFL team');
+function nflPart(index: GuideIndex): NflPart {
+  return {
+    listed: index.listed.filter(({ program: p }) => namesATeam(`${p.title} ${p.subTitle ?? ''} ${p.desc ?? ''}`)),
+    events: index.events.filter((c) => namesATeam(c.name)),
+  };
 }
 
 /**
@@ -190,18 +180,18 @@ function prepare(guides: readonly SourceGuide[]): Prepared[] {
  * candidate per channel, its best. Accepted ones first.
  */
 export function candidatesFor(game: Game, guides: readonly SourceGuide[], market?: HomeMarket): Candidate[] {
-  return candidatesIn(game, prepare(guides), market);
-}
-
-function candidatesIn(game: Game, prepared: readonly Prepared[], market?: HomeMarket): Candidate[] {
   const kickoff = Date.parse(game.kickoff);
   const home = teamWords(game.home);
   const away = teamWords(game.away);
+  // The Pro Bowl's teams aren't among the 32: every listing is read for them.
+  const usual = isNflTeam(game.home) && isNflTeam(game.away);
   const found: Candidate[] = [];
 
-  for (const { guide, programs, events } of prepared) {
+  for (const guide of guides) {
+    const index = indexOf(guide);
+    const { listed, events } = usual ? index.once(NFL_PART, nflPart) : index;
     const best = new Map<string, Candidate>();
-    for (const { program, channels, start, stop } of programs) {
+    for (const { program, channels, start, stop } of listed) {
       const on = start < kickoff + AFTER_KICKOFF_MS && stop > kickoff - BEFORE_KICKOFF_MS;
       if (!on) continue;
       const scored = programScore(program, home, away);
@@ -232,10 +222,7 @@ function candidatesIn(game: Game, prepared: readonly Prepared[], market?: HomeMa
     }
     found.push(...best.values());
   }
-  if (market) {
-    for (const c of found) if (fromHome(c.channel, market)) c.reasons.push(`your home market (${market.label})`);
-  }
-  return found.sort((a, b) => Number(b.accepted) - Number(a.accepted) || order(a, b, market));
+  return bestFirst(found, market);
 }
 
 /**
@@ -287,13 +274,12 @@ function eventCandidate(channel: GuideChannel, game: Game, kickoff: number, home
  */
 export function matchChannels(games: readonly Game[], guides: readonly SourceGuide[], overrides: readonly ChannelOverride[] = [], home?: HomeMarket): ChannelMatch[] {
   const matches: ChannelMatch[] = [];
-  const prepared = prepare(guides);
   for (const game of games) {
     const picked = overrides.find((o) => o.gameId === game.id);
     const pickedChannel = picked ? guides.find((g) => g.sourceId === picked.sourceId)?.channels.find((c) => c.id === picked.channelId) : undefined;
     const forGame: ChannelMatch[] = [];
     if (picked && pickedChannel) forGame.push(toMatch(game.id, picked.sourceId, pickedChannel, 1, true));
-    for (const candidate of candidatesIn(game, prepared, home)) {
+    for (const candidate of candidatesFor(game, guides, home)) {
       if (!candidate.accepted || forGame.length >= MAX_PER_GAME) continue;
       if (picked && candidate.sourceId === picked.sourceId && candidate.channel.id === picked.channelId) continue;
       forGame.push(toMatch(game.id, candidate.sourceId, candidate.channel, Math.min(1, candidate.score / TOP_SCORE), false));
@@ -389,14 +375,30 @@ export function fromHome(channel: GuideChannel, home: HomeMarket): boolean {
 }
 
 /**
- * Source priority, then the home market's channels (match/market.ts), then quality, then
- * score, then channel number and name, so the order never wobbles.
+ * Sorts a game's candidates, best first: the accepted ones, `first`'s order when it's given,
+ * then source priority, the home market's channels (match/market.ts), quality, score, and
+ * channel number and name, so the order never wobbles. Channels from the home market have it
+ * said in their reasons.
  */
-export function order(a: Candidate, b: Candidate, home?: HomeMarket): number {
-  const away = (c: Candidate) => (home && fromHome(c.channel, home) ? 0 : 1);
-  const number = (c: Candidate) => {
-    const n = c.channel.number === undefined ? NaN : Number(c.channel.number);
-    return Number.isFinite(n) ? n : Infinity;
-  };
-  return a.priority - b.priority || away(a) - away(b) || streamRank(a.channel.name) - streamRank(b.channel.name) || b.score - a.score || number(a) - number(b) || a.channel.name.localeCompare(b.channel.name);
+export function bestFirst<C extends Candidate>(found: readonly C[], home?: HomeMarket, first?: (a: C, b: C) => number): C[] {
+  // What the order asks of a channel's name takes several patterns: each name is read once, not at every comparison.
+  const read = found.map((candidate) => {
+    const { channel } = candidate;
+    const local = home !== undefined && fromHome(channel, home);
+    if (local) candidate.reasons.push(`your home market (${home.label})`);
+    const number = channel.number === undefined ? NaN : Number(channel.number);
+    return { candidate, away: local ? 0 : 1, stream: streamRank(channel.name), number: Number.isFinite(number) ? number : Infinity };
+  });
+  read.sort(
+    (a, b) =>
+      Number(b.candidate.accepted) - Number(a.candidate.accepted) ||
+      (first?.(a.candidate, b.candidate) ?? 0) ||
+      a.candidate.priority - b.candidate.priority ||
+      a.away - b.away ||
+      a.stream - b.stream ||
+      b.candidate.score - a.candidate.score ||
+      a.number - b.number ||
+      a.candidate.channel.name.localeCompare(b.candidate.channel.name),
+  );
+  return read.map((r) => r.candidate);
 }

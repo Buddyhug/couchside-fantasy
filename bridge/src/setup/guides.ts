@@ -7,7 +7,7 @@
 import { count, dateAndTime, dayAndTime, printable } from '../cli/common.js';
 import type { Config } from '../config.js';
 import { automapGuideIds } from '../epg/automap.js';
-import { aboutTheNfl, onBetween } from '../epg/nfl.js';
+import { aboutTheNfl } from '../epg/nfl.js';
 import { guideSources, type GuideSource, type ReadOptions } from '../epg/sources.js';
 import { whyItFailed as why, type GuideChannel, type GuideProgram } from '../epg/types.js';
 import type { XmltvRead } from '../epg/xmltv.js';
@@ -69,7 +69,7 @@ async function sourceFindings(source: GuideSource, options: ReadOptions, now: nu
 
   let guide: XmltvRead;
   try {
-    guide = await source.guide((p) => aboutTheNfl(p) && onBetween(p, now, now + WEEK_MS), options, playlistGuide);
+    guide = await source.guide(aboutTheNfl, { ...options, during: { from: now, to: now + WEEK_MS } }, playlistGuide);
   } catch (err) {
     findings.push(problem(`${name}: its guide couldn't be read: ${why(err)}.`));
     return findings;

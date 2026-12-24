@@ -283,6 +283,27 @@ describe('LiveGuides', () => {
     expect(calls).toHaveLength(4);
   });
 
+  it('says a read changed something only when it did', async () => {
+    let guide = fixture('sunday.xml');
+    let playlist = fixture('playlist.m3u');
+    const { book, clock, changes } = liveGuides(async (input) => new Response(new URL(String(input)).pathname.endsWith('.m3u') ? playlist : guide));
+    const readAgain = async () => {
+      clock.at += GUIDE_READ_MS;
+      await book.wake();
+      return changes();
+    };
+    await book.wake();
+    expect(changes()).toBe(1);
+    const { programs } = book.guides()[0]!;
+    expect(await readAgain()).toBe(1);
+    expect(book.guides()[0]!.programs).toBe(programs);
+    guide = guide.replace('Bills Postgame Show', 'Jets Postgame Show');
+    expect(await readAgain()).toBe(2);
+    playlist = playlist.replace('Big Game Network HD', 'Big Game Network FHD');
+    expect(await readAgain()).toBe(3);
+    book.idle();
+  });
+
   it("keeps the programs it had when a guide can't be read, says why without the address, and tries again sooner", async () => {
     let guideDown = false;
     const { book, warnings, clock } = liveGuides(async (input, init) => {
@@ -364,6 +385,8 @@ describe('a replay with guides', () => {
     const [guide] = replay.guides();
     expect(guide).toMatchObject({ sourceId: 'm3u', priority: 1 });
     expect(guide!.channels.length).toBe(dvr.channels.length);
+    // Kept until the next recorded read, so it's made ready for matching once.
+    expect(replay.guides()[0]).toBe(guide);
 
     // The hub matches the replayed games with the replayed guides.
     const db = memoryDb();

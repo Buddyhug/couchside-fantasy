@@ -25,10 +25,13 @@ export function aboutTheNfl(program: GuideProgram): boolean {
   );
 }
 
+/** A program without a stop time counts as on for this long. */
+export const UNSTATED_LENGTH_MS = 4 * 3_600_000;
+
 /** When a program is on, in ms. Without a stop time, it counts as on for 4 hours. */
 export function airtime(program: GuideProgram): { start: number; stop: number } {
   const start = Date.parse(program.start);
-  return { start, stop: program.stop ? Date.parse(program.stop) : start + 4 * 3_600_000 };
+  return { start, stop: program.stop ? Date.parse(program.stop) : start + UNSTATED_LENGTH_MS };
 }
 
 /** Whether a program is on at any time between `from` and `to` (ms). */
