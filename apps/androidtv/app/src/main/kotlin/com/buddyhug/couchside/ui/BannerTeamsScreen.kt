@@ -68,6 +68,10 @@ internal fun PickTeamScreen(screen: Screen.PickTeam, model: AppModel) {
             }
         }
         SettingsSection("Teams") {
+            // Nothing else here to put the remote on, when the row it was to start on isn't in the list.
+            if (national && teams.isNotEmpty()) {
+                LaunchedEffect(Unit) { if (teams.none { it.key == focus.key }) focus.moveTo(teams.first().key) }
+            }
             for (team in teams) TeamRow(team, team.name, page, model, focus) { note = it }
         }
     }
