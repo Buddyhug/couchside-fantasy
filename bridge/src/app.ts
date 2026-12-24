@@ -55,6 +55,7 @@ import { type SportsDays, sportsDayOf } from './sports/days.js';
 import type { TeamGamesBook, TeamKind } from './sports/teamgames.js';
 import type { StandingsBook } from './sports/standings.js';
 import { isGameId, type DriveBook } from './sports/drives.js';
+import { askProblem, type AskTitles } from './vod/ask.js';
 import type { TmdbExtras } from './vod/extras.js';
 import { attachWebSocket, bearerToken, closeWebSocket, type Client } from './ws/server.js';
 import { YahooApi } from './yahoo/api.js';
@@ -125,6 +126,8 @@ export type AppDeps = {
   drives?: DriveBook;
   /** Trailers and ratings for movie and show pages (TMDB_READ_TOKEN). None: GET /vod/extras answers 404. */
   tmdb?: TmdbExtras;
+  /** Search in plain words (ANTHROPIC_API_KEY). None: POST /vod/ask answers 404. */
+  ask?: AskTitles;
   /** Other days' games, for the Sports tab. None, as in a replay: GET /sports/day answers 404. */
   sportsDays?: SportsDays;
   /** A team's next games, for the Colombia page's banners. None, as in a replay: GET /sports/team answers 404. */
@@ -163,6 +166,7 @@ export async function buildBridge({
   standings,
   drives,
   tmdb,
+  ask,
   sportsDays,
   teamGames,
 }: AppDeps): Promise<{ app: FastifyInstance; live: LiveHub }> {
@@ -593,6 +597,22 @@ export async function buildBridge({
     } catch (err) {
       req.log.warn({ err: String(err) }, "TMDB couldn't be read");
       return reply.code(502).send({ error: 'tmdb_unavailable', message: "TMDB isn't answering right now." });
+    }
+  });
+
+  // Movies and shows that fit a request in plain words, from Claude. The key stays here. A POST, so the words aren't in the request log.
+  app.post('/vod/ask', async (req, reply) => {
+    if (authenticateDevice(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Pair this device first.' });
+    if (!ask) return reply.code(404).send({ error: 'no_ai_key', message: 'This bridge has no ANTHROPIC_API_KEY, so no AI search.' });
+    const text = (req.body as { text?: unknown } | null)?.text;
+    const words = typeof text === 'string' ? text.trim() : '';
+    if (words.length < 3 || words.length > 300) return reply.code(400).send({ error: 'bad_request', message: 'text must be 3 to 300 characters.' });
+    try {
+      return await reply.send({ titles: await ask.read(words) });
+    } catch (err) {
+      const { status, error, message } = askProblem(err);
+      req.log.warn({ error, status: err instanceof Error && 'status' in err ? err.status : undefined }, "Claude couldn't be asked");
+      return reply.code(status).send({ error, message });
     }
   });
 

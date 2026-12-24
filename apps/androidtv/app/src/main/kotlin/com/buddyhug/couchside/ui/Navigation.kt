@@ -28,6 +28,7 @@ import com.buddyhug.couchside.core.xtream.XtreamSeries
 import com.buddyhug.couchside.core.xtream.XtreamVodStream
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.AskFound
 import com.buddyhug.couchside.model.VodKind
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
@@ -97,6 +98,9 @@ sealed interface Screen {
 
         /** The last results, to show at once when the screen shows again. */
         internal val results: MutableState<SearchResults?> = mutableStateOf(null)
+
+        /** What AI search found last, so coming back to the screen doesn't ask again. */
+        internal val asked: MutableState<AskFound?> = mutableStateOf(null)
     }
 
     /**
@@ -247,6 +251,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     // TMDB's Spanish-language titles come through the bridge.
     SideEffect {
         model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
+        model.askSource = { text -> fantasy.askTitles(text) }
         model.teamGamesSource = { team, kind -> fantasy.teamGames(team, kind) }
     }
     LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }

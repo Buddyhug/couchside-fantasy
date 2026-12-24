@@ -89,6 +89,8 @@ export const envSchema = z.object({
     .optional(),
   // TMDB's API Read Access Token (the long one), for trailers and ratings on movie and show pages
   TMDB_READ_TOKEN: z.string().min(20, 'must be the long API Read Access Token, not the short API key').optional(),
+  // Search in plain words on the Shield: the owner's own Claude API key, billed to them
+  ANTHROPIC_API_KEY: z.string().min(20, 'must be a whole Claude API key, starting sk-ant-').optional(),
   // Karaoke: where guests' phones open the song queue page, as your home network sees the bridge (http://192.168.x.x:8787). Defaults to PUBLIC_URL.
   // Karaoke: the folder of your own songs (audio or video, .lrc lyrics, UltraStar .txt notes). Default on Windows: Music\Karaoke in your user folder.
   KARAOKE_SONGS_DIR: z.string().optional(),
@@ -142,6 +144,8 @@ export type Config = {
   sportsLeagues: SportsLeagueId[];
   /** TMDB_READ_TOKEN: for GET /vod/extras. Secret. */
   tmdbToken: string | undefined;
+  /** ANTHROPIC_API_KEY: for POST /vod/ask. Secret. */
+  anthropicKey: string | undefined;
   /** KARAOKE_GUEST_URL: the bridge's address for guests' phones on the home network. */
   karaokeGuestUrl: string | undefined;
   /** KARAOKE_SONGS_DIR, or Music\Karaoke in the user's folder on Windows; none elsewhere. */
@@ -218,6 +222,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       return 'leagues' in parsed ? parsed.leagues : [];
     })(),
     tmdbToken: e.TMDB_READ_TOKEN,
+    anthropicKey: e.ANTHROPIC_API_KEY,
     karaokeGuestUrl: e.KARAOKE_GUEST_URL,
     karaokeSongsDir: e.KARAOKE_SONGS_DIR || (process.platform === 'win32' && process.env.USERPROFILE ? `${process.env.USERPROFILE}\\Music\\Karaoke` : undefined),
     sessionSecret: e.SESSION_SECRET,

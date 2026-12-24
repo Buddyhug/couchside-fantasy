@@ -24,6 +24,8 @@ data class ViewerProfile(
     val hiddenSources: List<String> = emptyList(),
     /** Whether this person's searches look in [hiddenSources] too. */
     val searchesHidden: Boolean = false,
+    /** Whether Search asks the bridge's AI for titles that fit a request in plain words. */
+    val asksAi: Boolean = true,
 ) {
     fun showsSource(id: String): Boolean = id !in hiddenSources
 }
@@ -191,6 +193,9 @@ data class ViewerProfiles(
 
     /** Has [id]'s searches look in the sources it turned off too, or not. */
     fun settingSearchHidden(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(searchesHidden = on) }
+
+    /** Turns AI search on or off for [id]. */
+    fun settingAsksAi(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(asksAi = on) }
 
     /** Forgets a source that was removed from the TV, in every profile. */
     fun withoutSource(sourceId: String): ViewerProfiles =

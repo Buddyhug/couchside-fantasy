@@ -21,6 +21,7 @@ import { EspnSportsFeed } from './sports/espn.js';
 import type { SportsLeagueId } from './sports/leagues.js';
 import { StandingsBook } from './sports/standings.js';
 import { DriveBook } from './sports/drives.js';
+import { AskTitles } from './vod/ask.js';
 import { TmdbExtras } from './vod/extras.js';
 import type { SportsGame } from './sports/types.js';
 import { matchSportsGames } from './match/sports.js';
@@ -140,6 +141,7 @@ const bridge = await buildBridge({
   overrides: replay ? new MemoryOverrides() : undefined,
   sports,
   ...(config.tmdbToken ? { tmdb: new TmdbExtras({ token: config.tmdbToken }) } : {}),
+  ...(config.anthropicKey ? { ask: new AskTitles({ apiKey: config.anthropicKey }) } : {}),
   ...(replay ? {} : { standings: new StandingsBook(), drives: new DriveBook(), teamGames: new TeamGamesBook(matcher ? { matcher: (games) => matcher('epl', games) } : {}), sportsDays: new SportsDays({ games: (league, date) => sportsFeed.games(league, date), ...(matcher ? { matcher } : {}) }) }),
 });
 const { app } = bridge;

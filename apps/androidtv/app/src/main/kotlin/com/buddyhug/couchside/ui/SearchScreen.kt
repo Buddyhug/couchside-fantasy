@@ -45,11 +45,13 @@ import com.buddyhug.couchside.core.channels.search
 import com.buddyhug.couchside.core.channels.searchFolders
 import com.buddyhug.couchside.core.fantasy.FantasyPlayer
 import com.buddyhug.couchside.core.fantasy.FantasyText
+import com.buddyhug.couchside.core.vod.AskedTitles
 import com.buddyhug.couchside.core.xtream.CastParser
 import com.buddyhug.couchside.data.ActorSummary
 import com.buddyhug.couchside.data.MediaInsights
 import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
+import com.buddyhug.couchside.model.AskFound
 import com.buddyhug.couchside.model.ChannelListContent
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.model.LoadedChannels
@@ -76,6 +78,9 @@ internal const val SEARCH_FIELD = "field"
 private const val FIRST_RESULT = "first"
 
 private const val RETRY = "retry"
+
+/** Asks AI for titles that fit what was typed. */
+private const val ASK = "ask"
 
 /** The Speak button, beside the search field. */
 private const val MIC = "mic"
@@ -122,7 +127,7 @@ private enum class SearchScope(val label: String) {
 private fun searchEntry(screen: Screen.Search) = TextEntry(
     "Search Live TV, Movies, Shows, Actors & Fantasy",
     screen.query.value,
-    hint = "Channel, movie, show, actor, or fantasy player (e.g. espn, batman, tom hanks)",
+    hint = "Channel, movie, show, actor, or fantasy player (e.g. espn, batman, tom hanks), or what you feel like watching",
 ) {
     screen.query.value = it.trim()
     screen.focusKey.value = FIRST_RESULT
@@ -251,12 +256,15 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     var programHits by remember { mutableStateOf<List<ProgramHit>>(emptyList()) }
     var searchingGuide by remember { mutableStateOf(false) }
     var guideProblem by remember { mutableStateOf<String?>(null) }
+    // The query whose shows on TV were all looked for.
+    var guideSearched by remember { mutableStateOf<String?>(null) }
     var programMenu by remember { mutableStateOf<ProgramHit?>(null) }
     val wantsPrograms = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.ON_TV
     LaunchedEffect(query, sources, wantsPrograms) {
         programHits = emptyList()
         searchingGuide = false
         guideProblem = null
+        guideSearched = null
         if (query.length < 3 || !wantsPrograms) return@LaunchedEffect
         delay(400)
         searchingGuide = true
@@ -273,9 +281,38 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             programHits = (programHits + found).sortedBy { it.program.start }
         }
         searchingGuide = false
+        guideSearched = query
     }
 
-    val keys = remember(rows, titleKeys, programHits, problems.isEmpty(), voice.available) {
+    // AI search: titles that fit a request in plain words. It's billed, so it asks by itself only for a few words
+    // that nothing has in its name, once they've been looked for everywhere. Otherwise there's a button for it.
+    val asksAi = model.profiles.active.asksAi
+    var askFor by remember { mutableStateOf<String?>(null) }
+    var justAsked by remember { mutableStateOf(false) }
+    val found = screen.asked.value?.takeIf { asksAi && it.text == query }
+    val asking = asksAi && query.isNotEmpty() && askFor == query && found == null
+    val nameless = scopeFilter == SearchScope.ALL && upToDate && loading.isEmpty() && guideSearched == query &&
+        rows.isEmpty() && titleKeys.isEmpty() && programHits.isEmpty()
+    LaunchedEffect(query, asksAi, nameless) {
+        if (asksAi && nameless && found == null && AskedTitles.isRequest(query)) askFor = query
+    }
+    LaunchedEffect(askFor, query, asksAi) {
+        if (!asking) return@LaunchedEffect
+        screen.asked.value = model.ask(query)
+        askFor = null
+        justAsked = true
+    }
+    val canAsk = asksAi && query.length >= 3 && !asking && (found == null || (found.problem != null && found.items.isEmpty()))
+    val askedItems = found?.items.orEmpty().filter {
+        when (scopeFilter) {
+            SearchScope.ALL -> true
+            SearchScope.MOVIES -> it is PosterItem.Movie
+            SearchScope.SHOWS -> it is PosterItem.Show
+            else -> false
+        }
+    }
+
+    val keys = remember(rows, titleKeys, programHits, problems.isEmpty(), voice.available, askedItems, canAsk) {
         buildSet {
             add(SEARCH_FIELD)
             if (voice.available) add(MIC)
@@ -283,14 +320,24 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
             rows.forEach { add(it.key) }
             addAll(titleKeys)
             programHits.forEach { add(programKey(it)) }
+            askedItems.forEach { add(askedKey(it)) }
+            if (canAsk) add(ASK)
         }
     }
     FocusFallback(
         focus,
         keys,
-        fallback = rows.firstOrNull()?.key ?: titleKeys.firstOrNull() ?: if (problems.isEmpty()) SEARCH_FIELD else RETRY,
+        fallback = askedItems.firstOrNull()?.let(::askedKey) ?: rows.firstOrNull()?.key ?: titleKeys.firstOrNull() ?: if (problems.isEmpty()) SEARCH_FIELD else RETRY,
         settled = query.isEmpty() || (upToDate && loading.isEmpty()),
     )
+
+    // Onto the first title AI search found once it's there, unless the viewer went somewhere else meanwhile.
+    LaunchedEffect(justAsked, askedItems) {
+        if (!justAsked) return@LaunchedEffect
+        justAsked = false
+        val first = askedItems.firstOrNull() ?: return@LaunchedEffect
+        if (focus.key == SEARCH_FIELD || focus.key == ASK || focus.key == FIRST_RESULT) focus.moveTo(askedKey(first))
+    }
 
     // Back from a channel played from here: bring it into view, so it can take focus.
     LaunchedEffect(rows) {
@@ -326,6 +373,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     val showFantasy = scopeFilter == SearchScope.ALL || scopeFilter == SearchScope.FANTASY
     val hasAnyResults = (wantsPrograms && (programHits.isNotEmpty() || searchingGuide)) ||
         (showLive && rows.isNotEmpty()) ||
+        askedItems.isNotEmpty() ||
         (showMovies && movieMatches.isNotEmpty()) ||
         (showShows && showMatches.isNotEmpty()) ||
         (showActors && actorMatches.isNotEmpty()) ||
@@ -372,6 +420,27 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                         )
                     }
                 }
+                item(key = "ai") {
+                    Pill(
+                        if (asksAi) "AI search: on" else "AI search: off",
+                        onClick = { model.setAsksAi(model.profiles.activeId, !asksAi) },
+                        selected = asksAi,
+                    )
+                }
+            }
+            if (canAsk) {
+                Pill("Ask AI for “$query”", onClick = {
+                    screen.asked.value = null
+                    askFor = query
+                }, modifier = Modifier.remembersFocus(focus, ASK))
+            }
+            if (asking) Loading("Asking AI for movies and shows like that. It can take half a minute…")
+            found?.problem?.let { Message(it) }
+            if (found != null && found.problem == null && found.items.isEmpty()) {
+                Message(
+                    if (found.suggested.isEmpty()) "AI had no movies or shows for that."
+                    else "AI suggested ${found.suggested.take(3).joinToString()}, but your sources have none of its ${found.suggested.size} titles.",
+                )
             }
             playProblem?.let { ProblemText(it) }
             if (sources.isEmpty()) Message("Add a source to search its channels.")
@@ -394,14 +463,14 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 query.isEmpty() -> Message("Type a channel, movie, show, or fantasy player to search everywhere at once.")
                 loading.isNotEmpty() && !hasAnyResults -> Loading("Loading channels from ${loading.joinToString { it.label }}…")
                 !upToDate && !hasAnyResults -> Loading("Searching…")
-                !hasAnyResults -> when {
+                !hasAnyResults && !asking && found == null -> when {
                     problems.isEmpty() -> Message("Nothing matches “$query”.")
                     problems.size < sources.size -> Message("Nothing matches “$query” in your other sources.")
                 }
             }
         }
         // Titles, people and players on the left and channels on the right, or one of them over the whole width.
-        val showsTitles = (showMovies && movieMatches.isNotEmpty()) || (showShows && showMatches.isNotEmpty()) ||
+        val showsTitles = askedItems.isNotEmpty() || (showMovies && movieMatches.isNotEmpty()) || (showShows && showMatches.isNotEmpty()) ||
             (showActors && actorMatches.isNotEmpty()) || (showFantasy && fantasyMatches.isNotEmpty()) ||
             (wantsPrograms && (programHits.isNotEmpty() || searchingGuide))
         val showsChannels = showLive && rows.isNotEmpty()
@@ -412,6 +481,21 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                     contentPadding = PaddingValues(top = 14.dp, bottom = 27.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (askedItems.isNotEmpty()) {
+                        item(key = "hdr:asked") { ShelfLabel("AI picks in your library (${askedItems.size})") }
+                        item(key = "row:asked") {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                items(askedItems, key = ::askedKey) { item ->
+                                    PosterTile(item.title, item.imageUrl, Modifier.remembersFocus(focus, askedKey(item))) {
+                                        navigator.push(item.screen)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     val titles = (if (showMovies) movieMatches else emptyList()) + (if (showShows) showMatches else emptyList())
                     if (titles.isNotEmpty()) {
                         item(key = "hdr:titles") {
@@ -598,6 +682,9 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
 }
 
 private fun titleKey(item: PosterItem) = "${if (item is PosterItem.Movie) "mv" else "sh"}:${item.sourceId}:${item.id}"
+
+/** A title AI search found, which can be among the ones found by name too. */
+private fun askedKey(item: PosterItem) = "ai:${titleKey(item)}"
 
 /** What's being searched for, in a wide pill. Clicking it opens the keyboard. */
 @Composable
