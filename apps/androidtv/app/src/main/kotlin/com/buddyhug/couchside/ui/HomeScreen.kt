@@ -158,7 +158,13 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 )
                 HomeTab.SETTINGS -> SettingsScreen(fantasy, navigator, focus)
                 HomeTab.CUSTOM_1, HomeTab.CUSTOM_2, HomeTab.CUSTOM_3 ->
-                    model.pageFor(tab.name)?.let { CustomPageTab(it, model, navigator, focus, HomeTab.KEYS, tab.key) }
+                    model.pageFor(tab.name)?.let {
+                        if (it.isKaraoke) {
+                            KaraokeTab(it, fantasy, focus, HomeTab.KEYS, tab.key)
+                        } else {
+                            CustomPageTab(it, model, navigator, focus, HomeTab.KEYS, tab.key)
+                        }
+                    }
                 else -> FantasyHubScreen(
                     model,
                     fantasy,

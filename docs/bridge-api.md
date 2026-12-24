@@ -258,6 +258,16 @@ A client that reads `teamKey` says so with `hello` `{teams:true}`. From then on 
 
 To switch, the TV shows the new team's matchup from what it already has, and sends `team.select`. The bridge answers a client that reads `teamKey` with `team`; any other socket of the device gets a new `snapshot`.
 
+## Karaoke
+
+One room per paired TV, kept in memory only (a bridge restart empties it). Guests open `GET /sing` on their phones (the TV shows it as a QR code), join with the room's 4-digit code, and add songs. Singers take turns: a singer's k-th waiting song goes in round (songs they've sung + k), so whoever just sang waits for everyone else.
+
+TV routes (device token): `GET /karaoke/room` opens or returns the room `{ code, joinUrl, current, queue, singers }`; `POST /karaoke/room/next` ends the current song and starts the next in turn; `POST /karaoke/room/stop`; `POST /karaoke/room/reset` (new code, empty queue); `DELETE /karaoke/room/queue/:id`; `POST /karaoke/room/queue/:id/next` (to the front). Each answers the room. A queue entry is `{ id, singerId, singerName, singerColor, song: { title, artist, source, ref? }, addedAt }`; `source` is `request` (a typed song name) until the song library and YouTube land.
+
+Guest routes: `POST /sing/join { code, name }` → `{ code, token, singer }`; then with header `X-Guest-Token`: `GET /sing/room?code=`, `POST /sing/queue { code, title, artist }`, `DELETE /sing/queue/:id?code=` (own songs only). A guest has at most 3 songs waiting. 15 wrong room codes from one address in 10 minutes answer 429.
+
+`joinUrl` uses `KARAOKE_GUEST_URL` (the bridge as the home Wi-Fi sees it, e.g. `http://192.168.1.234:8787`), else `PUBLIC_URL`, else null.
+
 ## WebSocket messages
 
 Every message is `{ "t": <type>, "v": 1, ...payload }`.

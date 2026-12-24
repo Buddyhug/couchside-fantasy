@@ -89,6 +89,8 @@ export const envSchema = z.object({
     .optional(),
   // TMDB's API Read Access Token (the long one), for trailers and ratings on movie and show pages
   TMDB_READ_TOKEN: z.string().min(20, 'must be the long API Read Access Token, not the short API key').optional(),
+  // Karaoke: where guests' phones open the song queue page, as your home network sees the bridge (http://192.168.x.x:8787). Defaults to PUBLIC_URL.
+  KARAOKE_GUEST_URL: sourceUrl.transform((value) => value.replace(/\/+$/, '')).optional(),
   // Chat web page (Phase 4)
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // APNs for the iPhone Live Activity (Phase 5)
@@ -138,6 +140,8 @@ export type Config = {
   sportsLeagues: SportsLeagueId[];
   /** TMDB_READ_TOKEN: for GET /vod/extras. Secret. */
   tmdbToken: string | undefined;
+  /** KARAOKE_GUEST_URL: the bridge's address for guests' phones on the home network. */
+  karaokeGuestUrl: string | undefined;
   sessionSecret: string | undefined;
   apns: {
     teamId: string | undefined;
@@ -210,6 +214,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       return 'leagues' in parsed ? parsed.leagues : [];
     })(),
     tmdbToken: e.TMDB_READ_TOKEN,
+    karaokeGuestUrl: e.KARAOKE_GUEST_URL,
     sessionSecret: e.SESSION_SECRET,
     apns: {
       teamId: e.APNS_TEAM_ID,

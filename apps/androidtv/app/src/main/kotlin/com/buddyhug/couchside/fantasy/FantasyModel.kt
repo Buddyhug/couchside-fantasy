@@ -12,6 +12,7 @@ import com.buddyhug.couchside.core.sports.SportsStandings
 import com.buddyhug.couchside.core.sports.TeamGames
 import com.buddyhug.couchside.core.vod.SpanishTitles
 import com.buddyhug.couchside.core.vod.VodExtras
+import com.buddyhug.couchside.core.karaoke.KaraokeRoom
 import com.buddyhug.couchside.core.sports.SportsState
 import com.buddyhug.couchside.core.sports.SportsStore
 import com.buddyhug.couchside.core.fantasy.GameReminders
@@ -452,6 +453,29 @@ class FantasyModel(
                 null
             }
         }
+    }
+
+    /** What the karaoke page asks of the bridge's room (docs/bridge-api.md, Karaoke). */
+    enum class KaraokeAsk(val method: String, val path: String) {
+        LOAD("GET", "karaoke/room"),
+        NEXT("POST", "karaoke/room/next"),
+        STOP("POST", "karaoke/room/stop"),
+        RESET("POST", "karaoke/room/reset"),
+        REMOVE("DELETE", "karaoke/room/queue"),
+        TO_FRONT("POST", "karaoke/room/queue"),
+    }
+
+    /**
+     * This TV's karaoke room after [ask]; [entryId] names the song for REMOVE and TO_FRONT.
+     * Throws [BridgeHttpException] with words to show when the bridge can't be reached or the TV isn't paired.
+     */
+    suspend fun karaoke(ask: KaraokeAsk, entryId: String? = null): KaraokeRoom {
+        val path = when (ask) {
+            KaraokeAsk.REMOVE -> "${ask.path}/${entryId ?: error("which song")}"
+            KaraokeAsk.TO_FRONT -> "${ask.path}/${entryId ?: error("which song")}/next"
+            else -> ask.path
+        }
+        return call(path, ask.method) { KaraokeRoom.decode(it) ?: throw IllegalArgumentException("not a karaoke room") }
     }
 
     /** A team's games on now and next from the bridge, with channels when this TV is paired. Null when it gave none (an older bridge, no ESPN). */

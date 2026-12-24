@@ -47,10 +47,10 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
         SettingsSection("Pages") {
             for (page in profile.pages) {
                 val shown = model.tabShown(page.tabName)
-                row("page:${page.slot}", page.title, "Finds: " + page.words.take(5).joinToString(", "), if (shown) "Shown" else "Hidden") {
+                row("page:${page.slot}", page.title, if (page.isKaraoke) "Song queue, guests add songs from their phones" else "Finds: " + page.words.take(5).joinToString(", "), if (shown) "Shown" else "Hidden") {
                     model.setTabHidden(page.tabName, shown)
                 }
-                row("words:${page.slot}", "Words for ${page.title}", "Categories whose names hold any of these, separated by commas") {
+                if (!page.isKaraoke) row("words:${page.slot}", "Words for ${page.title}", "Categories whose names hold any of these, separated by commas") {
                     navigator.push(
                         Screen.EnterText(
                             TextEntry("Words for ${page.title}", page.words.joinToString(", ")) {
@@ -78,6 +78,12 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
                     row("add:colombia", "Add Colombia Page", "Colombian and Latin movies, shows and live TV from your source") {
                         model.addColombiaPage()
                         note = "Colombia added. It shows next to Fantasy in the top bar."
+                    }
+                }
+                if (profile.pages.none { it.isKaraoke }) {
+                    row("add:karaoke", "Add Karaoke Page", "A song queue guests fill from their phones, with turns for each singer") {
+                        model.addKaraokePage()
+                        note = "Karaoke added. It shows next to Fantasy in the top bar."
                     }
                 }
                 row("add:own", "Add a Page of Your Own", "A name, then words to find in category names") {

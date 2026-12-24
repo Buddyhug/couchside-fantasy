@@ -30,7 +30,12 @@ data class CustomPage(
     val words: List<String>,
     /** The club of the player the Colombia page follows (Richard Ríos), for its second banner. */
     val club: String = HomePages.DEFAULT_CLUB,
+    /** [KIND_WORDS] (shelves found by words) or [KIND_KARAOKE] (the karaoke room). */
+    val kind: String = KIND_WORDS,
 ) {
+    /** The karaoke page: its room and queue, not category shelves. */
+    val isKaraoke: Boolean get() = kind == KIND_KARAOKE
+
     /** The tab name the app gives this page's place in the bar. */
     val tabName: String get() = HomePages.pageTab(slot)
 
@@ -41,7 +46,12 @@ data class CustomPage(
     fun matches(category: String): Boolean = finder.areIn(NameWords.plain(category))
 
     /** Rows of titles and channels picked by name, for the ready-made Colombia page. Other pages have none. */
-    val topics: List<PageTopic> get() = if (HomePages.isColombiaList(words)) HomePages.COLOMBIA_TOPICS else emptyList()
+    val topics: List<PageTopic> get() = if (!isKaraoke && HomePages.isColombiaList(words)) HomePages.COLOMBIA_TOPICS else emptyList()
+
+    companion object {
+        const val KIND_WORDS = "words"
+        const val KIND_KARAOKE = "karaoke"
+    }
 }
 
 /**
@@ -167,6 +177,14 @@ data class ViewerProfiles(
         if (kept.isEmpty()) return this
         val label = clean(title).ifEmpty { "My page" }
         return changing(id) { it.copy(pages = it.pages + CustomPage(slot, label, kept)) }
+    }
+
+    /** [id]'s karaoke page, unless it has one or every place is used. */
+    fun addingKaraoke(id: String): ViewerProfiles {
+        val me = find(id) ?: return this
+        if (me.pages.any { it.isKaraoke }) return this
+        val slot = (1..HomePages.MAX_PAGES).firstOrNull { s -> me.pages.none { it.slot == s } } ?: return this
+        return changing(id) { it.copy(pages = it.pages + CustomPage(slot, "Karaoke", listOf("karaoke"), kind = CustomPage.KIND_KARAOKE)) }
     }
 
     /** [id]'s Colombia page, ready made. */
