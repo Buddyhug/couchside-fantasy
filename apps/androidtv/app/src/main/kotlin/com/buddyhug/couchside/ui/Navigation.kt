@@ -141,6 +141,12 @@ sealed interface Screen {
     /** Commissioner's Room league updates. */
     data object CommissionerRoom : Screen
 
+    /** The songs folder on the bridge's PC, to put a song in the karaoke queue. */
+    data object KaraokeSongs : Screen
+
+    /** A songs-folder song playing full screen with its timed words. */
+    class KaraokeStage(val songId: String, val title: String, val artist: String, val singerName: String) : Screen
+
     /** Every movie or show in a category, as a grid of posters, with the other categories over it. */
     class Browse(val sourceId: String, val kind: VodKind, categoryId: String) : Screen {
         val categoryId: MutableState<String> = mutableStateOf(categoryId)
@@ -458,6 +464,8 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
+        Screen.KaraokeSongs -> KaraokeSongsScreen(fantasy, model.profiles.active.name, navigator)
+        is Screen.KaraokeStage -> KaraokeStageScreen(screen, fantasy, http, onClose = { navigator.pop() })
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.MovieDetail -> MovieDetailScreen(screen, model, fantasy, navigator)
         is Screen.SeriesDetail -> SeriesDetailScreen(screen, model, fantasy, navigator)

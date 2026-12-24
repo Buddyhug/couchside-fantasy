@@ -160,7 +160,17 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 HomeTab.CUSTOM_1, HomeTab.CUSTOM_2, HomeTab.CUSTOM_3 ->
                     model.pageFor(tab.name)?.let {
                         if (it.isKaraoke) {
-                            KaraokeTab(it, fantasy, focus, HomeTab.KEYS, tab.key)
+                            KaraokeTab(
+                                it,
+                                fantasy,
+                                focus,
+                                HomeTab.KEYS,
+                                tab.key,
+                                onAddSong = { navigator.push(Screen.KaraokeSongs) },
+                                onSing = { entry ->
+                                    navigator.push(Screen.KaraokeStage(entry.song.ref ?: "", entry.song.title, entry.song.artist, entry.singerName))
+                                },
+                            )
                         } else {
                             CustomPageTab(it, model, navigator, focus, HomeTab.KEYS, tab.key)
                         }
