@@ -51,6 +51,14 @@ private const val KEY_STOP = "karaoke:stop"
 private const val KEY_RESET = "karaoke:reset"
 private const val KEY_SING = "karaoke:sing"
 private const val KEY_ADD = "karaoke:add"
+private const val KEY_DUET = "karaoke:duet"
+private const val KEY_LYRICS = "karaoke:lyrics"
+private const val KEY_SCORES = "karaoke:scores"
+private const val KEY_DELAY = "karaoke:delay"
+private val KEYS = setOf(KEY_MAIN, KEY_STOP, KEY_RESET, KEY_SING, KEY_ADD, KEY_DUET, KEY_LYRICS, KEY_SCORES, KEY_DELAY)
+/** Ways to sing a song: for a score, with somebody else, or just along to the words. */
+internal enum class KaraokeHow { SCORED, DUET, LYRICS }
+
 private fun entryKey(id: String) = "karaoke:entry:$id"
 private fun entryActionKey(id: String, action: String) = "karaoke:entry:$id:$action"
 
@@ -66,7 +74,11 @@ internal fun KaraokeTab(
     tabKeys: Set<String>,
     tabKey: String,
     onAddSong: () -> Unit,
-    onSing: (KaraokeEntry) -> Unit,
+    /** Sings [KaraokeEntry] the way picked; the names are everyone else in the queue. */
+    onSing: (KaraokeEntry, KaraokeHow, List<String>) -> Unit,
+    soundDelay: Int,
+    onScores: () -> Unit,
+    onDelay: () -> Unit,
 ) {
     var room by remember { mutableStateOf<KaraokeRoom?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -116,7 +128,7 @@ internal fun KaraokeTab(
     val current = room
     val entryKeys = current?.queue?.flatMap { listOf(entryKey(it.id), entryActionKey(it.id, "next"), entryActionKey(it.id, "remove")) }.orEmpty()
     FocusFallback(focus, tabKey, settled = current != null || problem != null) { key ->
-        key in tabKeys || key == KEY_MAIN || key == KEY_STOP || key == KEY_RESET || key == KEY_SING || key == KEY_ADD || key in entryKeys
+        key in tabKeys || key in KEYS || key in entryKeys
     }
 
     if (current == null) {
@@ -137,12 +149,20 @@ internal fun KaraokeTab(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Hero(current, vocals, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) }, onSing = onSing)
-            Spacer(Modifier.height(22.dp))
+            Hero(current, vocals, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) }, onSing = { entry, how ->
+                onSing(entry, how, current.queue.map { it.singerName })
+            })
+            Spacer(Modifier.height(18.dp))
             JoinCard(current)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionButton("Scoreboard", onClick = onScores, modifier = Modifier.remembersFocus(focus, KEY_SCORES))
+                ActionButton(if (soundDelay > 0) "Sound delay: $soundDelay ms" else "Sound delay", onClick = onDelay, modifier = Modifier.remembersFocus(focus, KEY_DELAY))
+            }
             Spacer(Modifier.weight(1f))
             problem?.let { Text(it, color = Palette.hot, fontSize = 13.sp) }
-            Text(
+            // Room for it only without a song's own buttons.
+            if (current.current == null) Text(
                 "Songs from your songs folder and karaoke videos from YouTube play here. A song only typed on a phone just keeps its place in the queue.",
                 color = Palette.dim,
                 fontSize = 12.sp,
@@ -170,7 +190,7 @@ internal fun KaraokeTab(
 }
 
 @Composable
-private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, onMain: () -> Unit, onStop: () -> Unit, onSing: (KaraokeEntry) -> Unit) {
+private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, onMain: () -> Unit, onStop: () -> Unit, onSing: (KaraokeEntry, KaraokeHow) -> Unit) {
     val singing = room.current
     val next = room.upNext
     val label = when {
@@ -197,14 +217,25 @@ private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, 
     )
     vocals?.line?.let { Text(it, color = if (vocals.state == "failed") Palette.gold else Palette.mute, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     Spacer(Modifier.height(16.dp))
+    val playable = singing?.takeIf { it.song.source != "request" && it.song.ref != null }
+    if (playable != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionButton("Sing", onClick = { onSing(playable, KaraokeHow.SCORED) }, primary = true, modifier = Modifier.remembersFocus(focus, KEY_SING))
+            ActionButton("Duet", onClick = { onSing(playable, KaraokeHow.DUET) }, modifier = Modifier.remembersFocus(focus, KEY_DUET))
+            ActionButton(
+                if (playable.song.source == "youtube") "No score" else "Just lyrics",
+                onClick = { onSing(playable, KaraokeHow.LYRICS) },
+                modifier = Modifier.remembersFocus(focus, KEY_LYRICS),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val mainLabel = when {
             singing != null && next != null -> "Next singer: ${next.singerName}"
             singing != null -> "Done singing"
             else -> "Start ${shown.singerName}'s turn"
         }
-        val playable = singing?.takeIf { it.song.source != "request" && it.song.ref != null }
-        if (playable != null) ActionButton("Sing", onClick = { onSing(playable) }, primary = true, modifier = Modifier.remembersFocus(focus, KEY_SING))
         ActionButton(mainLabel, onClick = onMain, primary = playable == null, modifier = Modifier.remembersFocus(focus, KEY_MAIN))
         if (singing != null) ActionButton("Stop", onClick = onStop, modifier = Modifier.remembersFocus(focus, KEY_STOP))
     }

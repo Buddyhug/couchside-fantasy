@@ -29,6 +29,14 @@ import com.buddyhug.couchside.playback.VocalMixProcessor
 import com.buddyhug.couchside.playback.karaokePlayer
 import com.buddyhug.couchside.playback.MicPitch
 import com.buddyhug.couchside.playback.MicUnavailable
+import kotlinx.coroutines.flow.map
+import com.buddyhug.couchside.playback.MicVoice
+import com.buddyhug.couchside.playback.MicHeard
+import com.buddyhug.couchside.core.karaoke.KaraokeScore
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,6 +105,15 @@ import okhttp3.OkHttpClient
 
 /** Couchside green: the sung part of a lyric line. */
 internal val SUNG = Color(0xFF3CF0A0)
+
+/** A duet's two singers. */
+internal val SINGER_COLORS = listOf(SUNG, Color(0xFFFF8AC2))
+
+/** One press of Rewind or Fast-forward on the sound delay. */
+private const val DELAY_STEP_MS = 20
+
+/** Speakers further behind than this give the singer an echo of themselves. */
+private const val ECHO_MS = 60
 
 /**
  * The songs in the bridge's songs folder, to search and put in the queue under [singerName]
@@ -263,6 +280,15 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     var vocals by remember { mutableStateOf<KaraokeVocals?>(null) }
     val mix = remember { VocalMixProcessor() }
     var singerLevel by remember { mutableIntStateOf(model.profiles.active.karaokeVocals) }
+    // Just the lyrics: no notes and no score. The mic only goes to the speakers, as loud as they like.
+    val casual = screen.casual
+    var micLevel by remember { mutableIntStateOf(model.profiles.active.karaokeMic) }
+    var voiceOn by remember { mutableStateOf(false) }
+    // How far behind the speakers are: everything on screen and the score go by what's heard.
+    val soundDelay = model.karaokeDelayMs
+    val heardDelay by rememberUpdatedState(soundDelay)
+    val partner = screen.partner.takeUnless { casual }
+    val singers = listOfNotNull(screen.singerName.ifBlank { "You" }, partner)
     mix.percent = singerLevel
     LaunchedEffect(screen.songId) {
         vocals = try {
@@ -290,13 +316,16 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
     var micNote by remember { mutableStateOf<String?>(null) }
-    // The score changes with every sound the mic hears, so, like the position, only what shows it reads it.
-    val scoreNow = remember { mutableIntStateOf(0) }
-    var score by scoreNow
+    // The scores change with every sound the mics hear, so, like the position, only what shows them reads them.
+    val scores = remember { List(2) { mutableIntStateOf(0) } }
     // Whether anything has been scored yet, which changes once.
-    val unscored by remember { derivedStateOf { scoreNow.intValue == 0 } }
+    val unscored by remember { derivedStateOf { scores.all { it.intValue == 0 } } }
     var showResults by remember { mutableStateOf(false) }
-    val trail = remember { mutableStateListOf<Pair<Long, Float>>() }
+    // Which singers just did their best at this song.
+    var bests by remember { mutableStateOf(emptySet<Int>()) }
+    val trails = remember { List(2) { mutableStateListOf<Pair<Long, Float>>() } }
+    // In a duet, which mic is whose.
+    var swapped by remember { mutableStateOf(false) }
     val words = KaraokeWords.of(model.profiles.active.karaokeWords)
     var wordsShownAt by remember { mutableLongStateOf(0L) }
     var wordsJustChanged by remember { mutableStateOf(false) }
@@ -306,14 +335,24 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         delay(2_500)
         wordsJustChanged = false
     }
+    var delayShownAt by remember { mutableLongStateOf(0L) }
+    var delayShown by remember { mutableStateOf(false) }
+    LaunchedEffect(delayShownAt) {
+        if (delayShownAt == 0L) return@LaunchedEffect
+        delayShown = true
+        delay(2_500)
+        delayShown = false
+    }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         micAllowed = granted
-        if (!granted) micNote = "Without the mic there's no score. You can allow it in the TV's settings, under Apps."
+        if (!granted && !casual) micNote = "Without the mic there's no score. You can allow it in the TV's settings, under Apps."
     }
     val singing = notes?.takeIf { it.found && it.lines.isNotEmpty() }
     // In Sing mode the line under the notes fills in with them.
     val shownLyrics = remember(lyrics, singing) { singing?.let { lyrics?.following(it) } ?: lyrics }
-    val scorer = remember(singing) { singing?.let { SingScorer(it) } }
+    // What each singer sings, and their score: one of each, or two for a duet.
+    val parts = remember(singing, partner) { singing?.let { notes -> singers.indices.map { notes.part(it) } }.orEmpty() }
+    val judges = remember(parts) { parts.map { SingScorer(it) } }
 
     val player = remember(media, vocals) {
         val split = vocals ?: return@remember null
@@ -378,31 +417,41 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     }
     LaunchedEffect(player) {
         while (player != null) {
-            positionMs = player.currentPosition
+            positionMs = (player.currentPosition - heardDelay).coerceAtLeast(0)
             delay(if (player.isPlaying) 40L else 250L)
         }
     }
     LaunchedEffect(screen.songId) {
+        if (casual) {
+            if (!micAllowed && micLevel > 0 && MicPitch.usbMic(context) != null) askMic.launch(Manifest.permission.RECORD_AUDIO)
+            return@LaunchedEffect
+        }
         notes = try {
             fantasy.karaokeNotes(screen.songId)
         } catch (_: BridgeHttpException) {
             null
         }
+        if (partner != null && notes?.found != true) micNote = "This song has no notes, so there's no score."
         if (notes?.found == true && !micAllowed) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
-    LaunchedEffect(scorer, micAllowed, player, onScreen) {
-        val judge = scorer ?: return@LaunchedEffect
-        if (!micAllowed || !onScreen || player == null) return@LaunchedEffect
+    LaunchedEffect(judges, micAllowed, player, onScreen) {
+        if (judges.isEmpty() || !micAllowed || !onScreen || player == null) return@LaunchedEffect
         if (MicPitch.usbMic(context) == null) micNote = "No USB mic found. Plug one in to be scored."
+        val mics = if (partner != null) MicPitch.pair(context, onProblem = { micNote = it }) else MicPitch.pitches(context).map { MicHeard(0, it) }
         try {
-            MicPitch.pitches(context).collect { midi ->
+            mics.collect { (mic, midi) ->
                 if (!player.isPlaying) return@collect
-                val at = player.currentPosition
+                // What the mic hears now was sung to what the speakers played a moment ago, and took its own time to get here.
+                val at = player.currentPosition - heardDelay - model.karaokeMicDelayMs
+                if (at < 0) return@collect
+                val who = if (partner != null && swapped) 1 - mic else mic
+                val judge = judges[who]
                 judge.hear(at, midi)
-                score = judge.score
+                scores[who].intValue = judge.score
                 val shown = judge.shownPitch
+                val trail = trails[who]
                 // Keep the trail to the line on screen.
-                val line = singing?.lines?.getOrNull(singing.lineAt(at))
+                val line = parts[who].lines.getOrNull(parts[who].lineAt(at))
                 if (line != null) trail.removeAll { it.first < line.startMs - 400 || it.first > at }
                 if (shown != null) trail += at to shown.toFloat()
             }
@@ -410,11 +459,29 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             micNote = e.message
         }
     }
+    // Without a score, their voice in the speakers instead, unless it's turned down to nothing.
+    LaunchedEffect(casual, micAllowed, onScreen, micLevel > 0) {
+        voiceOn = false
+        if (!casual || !micAllowed || !onScreen || micLevel == 0 || MicPitch.usbMic(context) == null) return@LaunchedEffect
+        voiceOn = true
+        try {
+            MicVoice.play(context) { micLevel }
+        } catch (e: MicUnavailable) {
+            voiceOn = false
+            micNote = e.message
+        }
+    }
     // The song's done: the score, then the next singer's turn.
     LaunchedEffect(ended) {
         if (!ended) return@LaunchedEffect
+        // The speakers may still have the last of it to play.
+        delay(heardDelay.toLong())
         // No card for a song nobody was heard on: no mic, or it wasn't allowed.
-        if (score > 0) {
+        if (scores.any { it.intValue > 0 }) {
+            bests = singers.indices.filter { i ->
+                val got = scores[i].intValue
+                got > 0 && model.addKaraokeScore(KaraokeScore(singers[i], screen.title, screen.artist, got, System.currentTimeMillis(), duet = partner != null))
+            }.toSet()
             showResults = true
             withTimeoutOrNull(20_000) { while (showResults) delay(100) }
         }
@@ -441,6 +508,23 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                     }
                     return@onKeyEvent true
                 }
+                // Rewind and Fast-forward nudge the sound delay, to match by ear.
+                if (event.key == Key.MediaRewind || event.key == Key.MediaFastForward) {
+                    if (event.type == KeyEventType.KeyDown) {
+                        model.setKaraokeDelay(soundDelay + if (event.key == Key.MediaFastForward) DELAY_STEP_MS else -DELAY_STEP_MS)
+                        delayShownAt = System.currentTimeMillis()
+                    }
+                    return@onKeyEvent true
+                }
+                if (casual && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
+                    if (event.type == KeyEventType.KeyDown) {
+                        micLevel = VocalMix.level(micLevel, if (event.key == Key.DirectionUp) 1 else -1)
+                    } else {
+                        model.setKaraokeMic(micLevel)
+                        if (!micAllowed && micLevel > 0 && MicPitch.usbMic(context) != null) askMic.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                    return@onKeyEvent true
+                }
                 if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.MediaPlayPause, Key.Spacebar -> {
@@ -450,6 +534,10 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                     // Where the words show, changed mid-song and kept for this profile.
                     Key.DirectionUp, Key.DirectionDown, Key.Menu -> {
                         if (singing == null) return@onKeyEvent false
+                        if (partner != null) {
+                            swapped = !swapped
+                            return@onKeyEvent true
+                        }
                         model.setKaraokeWords(words.next())
                         wordsShownAt = System.currentTimeMillis()
                         true
@@ -474,9 +562,9 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         // Title, singer and how far along.
         Column(Modifier.align(Alignment.TopStart).padding(start = 96.dp, end = 96.dp, top = 40.dp).fillMaxWidth()) {
             // Clear of the score on the right.
-            Text(screen.title, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = if (singing != null) 300.dp else 0.dp))
+            Text(screen.title, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = if (singing != null && partner == null) 300.dp else 0.dp))
             Text(
-                listOf(screen.singerName.takeIf { it.isNotBlank() }?.let { "$it is singing" }, screen.artist.takeIf { it.isNotBlank() })
+                listOf(if (partner != null) "${singers[0]} and $partner are singing" else screen.singerName.takeIf { it.isNotBlank() }?.let { "$it is singing" }, screen.artist.takeIf { it.isNotBlank() })
                     .filterNotNull().joinToString(" · "),
                 color = Palette.mute,
                 fontSize = 15.sp,
@@ -498,19 +586,59 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         }
 
         if (singing != null && failed == null) {
-            NoteLane(
+            if (partner == null) NoteLane(
                 singing,
-                scorer,
-                trail,
+                judges.firstOrNull(),
+                trails[0],
                 position,
                 words.onNotes,
+                SUNG,
                 Modifier.align(Alignment.TopCenter).padding(start = 96.dp, end = 96.dp, top = 132.dp).fillMaxWidth().height(if (words.asLine) 196.dp else 300.dp),
             )
-            Column(Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 96.dp), horizontalAlignment = Alignment.End) {
-                ScoreNow(scoreNow)
+            if (partner != null) {
+                Column(
+                    Modifier.align(Alignment.TopCenter).padding(start = 96.dp, end = 96.dp, top = 126.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    parts.forEachIndexed { i, part ->
+                        DuetLane(singers[i], part, judges.getOrNull(i), trails[i], position, scores[i], SINGER_COLORS[i])
+                    }
+                }
+                Text(
+                    "Up or Down swaps the mics" + if (swapped) " · Swapped" else "",
+                    fontSize = 12.sp,
+                    color = Palette.dim,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 96.dp, bottom = 28.dp),
+                )
+            }
+            if (partner == null) Column(Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 96.dp), horizontalAlignment = Alignment.End) {
+                ScoreNow(scores[0])
                 val label = if (wordsJustChanged) "Words: ${words.label}" else "Up or Down: words ${words.label.lowercase()}"
                 val about = if (singing.heard) "Notes made from the recording" else if (singing.duet) "Duet: the first singer's part" else null
                 Text(listOfNotNull(about, label).joinToString(" · "), fontSize = 12.sp, color = Palette.dim)
+            }
+        }
+        if (delayShown) {
+            Text(
+                "Sound delay $soundDelay ms",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Palette.panel, CircleShape).padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+        if (casual) {
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(end = 96.dp, bottom = 28.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (micNote != null || (!voiceOn && micLevel > 0)) {
+                    Text(micNote ?: "No USB mic, so sing out", fontSize = 12.sp, color = Palette.dim)
+                } else {
+                    Text("Your mic", fontSize = 13.sp, color = Palette.mute)
+                    LevelBar(micLevel)
+                    Text(if (micLevel > 0 && soundDelay > ECHO_MS) "Up or Down · off if it echoes" else "Up or Down", fontSize = 12.sp, color = Palette.dim)
+                }
             }
         }
         vocals?.let { split ->
@@ -521,10 +649,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             ) {
                 if (split.ready) {
                     Text("Singer", fontSize = 13.sp, color = Palette.mute)
-                    Box(Modifier.width(120.dp).height(5.dp).background(Palette.line, RoundedCornerShape(3.dp))) {
-                        Box(Modifier.fillMaxWidth(singerLevel / 100f).height(5.dp).background(Palette.cream, RoundedCornerShape(3.dp)))
-                    }
-                    Text(if (singerLevel == 0) "Off" else "$singerLevel%", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    LevelBar(singerLevel)
                     Text("Left or Right", fontSize = 12.sp, color = Palette.dim)
                 } else {
                     split.line?.let { Text("$it. This turn plays the full song.", fontSize = 12.sp, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -540,12 +665,13 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 media == null -> Message("Pair this TV with the bridge first.")
                 failed != null -> Message(failed.orEmpty())
                 showResults -> Unit
-                singing != null && !words.asLine -> Unit
+                singing != null && (partner != null || !words.asLine) -> Unit
                 timed != null && timed.synced -> TimedLines(timed, position, before = singing == null)
                 timed != null && timed.found -> timed.lines.take(4).forEach { Text(it.text, fontSize = 26.sp, color = Palette.mute, textAlign = TextAlign.Center) }
                 durationMs <= 0 -> Loading("Starting the song…")
             }
-            micNote?.takeIf { unscored }?.let {
+            // In a duet it can be about one mic only, while the other scores.
+            micNote?.takeIf { !casual && (unscored || partner != null) && !showResults }?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
@@ -555,25 +681,59 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             }
         }
 
-        if (showResults && scorer != null) {
+        if (showResults) {
             Column(
                 Modifier.align(Alignment.Center).background(Palette.panel, RoundedCornerShape(24.dp)).padding(horizontal = 56.dp, vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(screen.singerName.ifBlank { "You" }, fontSize = 18.sp, color = Palette.mute)
-                Text("%,d".format(score), fontSize = 64.sp, fontWeight = FontWeight.Bold, color = SUNG)
-                Text(SingScorer.rating(score), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(64.dp)) {
+                    singers.forEachIndexed { i, name ->
+                        val got = scores[i].intValue
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(name, fontSize = 18.sp, color = Palette.mute)
+                            Text("%,d".format(got), fontSize = 64.sp, fontWeight = FontWeight.Bold, color = SINGER_COLORS[i])
+                            Text(SingScorer.rating(got), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            if (i in bests) Text("Best yet at this song", fontSize = 14.sp, color = Palette.gold)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
+                val (one, other) = scores.map { it.intValue }
+                if (partner != null) {
+                    Text(if (one == other) "A tie!" else "${singers[if (one > other) 0 else 1]} wins", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                }
                 Text("OK for the next singer", fontSize = 14.sp, color = Palette.dim)
             }
         }
     }
 }
 
+/** One singer of a duet: their name and score beside their own notes. */
+@Composable
+private fun DuetLane(name: String, notes: KaraokeNotes, judge: SingScorer?, trail: List<Pair<Long, Float>>, position: LongState, score: IntState, color: Color) {
+    Row(Modifier.fillMaxWidth().height(150.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(120.dp)) {
+            Text(name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ScoreNow(score, 26.sp)
+        }
+        NoteLane(notes, judge, trail, position, true, color, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+/** A level from nothing to full, with its percent. */
+@Composable
+private fun LevelBar(percent: Int) {
+    Box(Modifier.width(120.dp).height(5.dp).background(Palette.line, RoundedCornerShape(3.dp))) {
+        Box(Modifier.fillMaxWidth(percent / 100f).height(5.dp).background(Palette.cream, RoundedCornerShape(3.dp)))
+    }
+    Text(if (percent == 0) "Off" else "$percent%", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+}
+
 /** The score so far, written again when it changes. */
 @Composable
-private fun ScoreNow(score: IntState) {
-    Text("%,d".format(score.intValue), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Palette.cream)
+private fun ScoreNow(score: IntState, size: TextUnit = 34.sp) {
+    Text("%,d".format(score.intValue), fontSize = size, fontWeight = FontWeight.Bold, color = Palette.cream)
 }
 
 /** The time sung so far, written again once a second. */
@@ -655,6 +815,8 @@ private fun NoteLane(
     trail: List<Pair<Long, Float>>,
     position: LongState,
     syllables: Boolean,
+    /** What's been sung, in the singer's color. */
+    sung: Color,
     modifier: Modifier,
 ) {
     // Built again when the line changes; where the song is within it is read as the lane is drawn.
@@ -663,7 +825,7 @@ private fun NoteLane(
     // Room for a line's every word in each of its three styles, so drawing one again lays none out.
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val base = LocalTextStyle.current
-    val sungStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = SUNG))
+    val sungStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = sung))
     val nowStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.cream))
     val laterStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Medium, color = Palette.mute))
     Canvas(modifier) {
@@ -696,7 +858,7 @@ private fun NoteLane(
             }
             scorer?.hits?.get(lineIndex to i)?.forEach { hit ->
                 val hl = x(hit.first)
-                drawRoundRect(if (golden) Palette.gold else SUNG, Offset(hl, top), Size((x(hit.last) - hl).coerceAtLeast(3f), barH), r)
+                drawRoundRect(if (golden) Palette.gold else sung, Offset(hl, top), Size((x(hit.last) - hl).coerceAtLeast(3f), barH), r)
             }
             if (syllables && note.text.isNotBlank()) {
                 val style = when {

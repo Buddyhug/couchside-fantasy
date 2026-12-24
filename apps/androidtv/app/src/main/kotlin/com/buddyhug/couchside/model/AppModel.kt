@@ -599,6 +599,41 @@ class AppModel(
         keepProfiles(profiles.settingKaraokeVocals(profiles.activeId, percent))
     }
 
+    /** How far behind this TV's speakers are, in ms: karaoke's words, notes and score wait that long. */
+    var karaokeDelayMs: Int by mutableIntStateOf(viewingPrefs?.karaokeDelayMs ?: 0)
+        private set
+
+    fun setKaraokeDelay(ms: Int) {
+        karaokeDelayMs = com.buddyhug.couchside.core.karaoke.BeatTest.clamp(ms)
+        viewingPrefs?.karaokeDelayMs = karaokeDelayMs
+    }
+
+    /** How long the mic's sound takes to reach the TV, in ms: the score allows for it. */
+    var karaokeMicDelayMs: Int by mutableIntStateOf(viewingPrefs?.karaokeMicDelayMs ?: 0)
+        private set
+
+    fun setKaraokeMicDelay(ms: Int) {
+        karaokeMicDelayMs = com.buddyhug.couchside.core.karaoke.BeatTest.clamp(ms)
+        viewingPrefs?.karaokeMicDelayMs = karaokeMicDelayMs
+    }
+
+    /** How loud the mic is in the TV's speakers when singing without a score, for the profile watching now. */
+    fun setKaraokeMic(percent: Int) {
+        keepProfiles(profiles.settingKaraokeMic(profiles.activeId, percent))
+    }
+
+    /** Puts a song on the singer's scoreboard. True when it's their best at that song. */
+    fun addKaraokeScore(score: com.buddyhug.couchside.core.karaoke.KaraokeScore): Boolean {
+        val after = profiles.addingKaraokeScore(score)
+        if (after === profiles) return false
+        keepProfiles(after)
+        return true
+    }
+
+    fun clearKaraokeScores(profileId: String) {
+        keepProfiles(profiles.clearingKaraokeScores(profileId))
+    }
+
     /** Adds the ready-made Colombia page to the profile watching now. */
     fun addColombiaPage() {
         keepProfiles(profiles.addingColombia(profiles.activeId))

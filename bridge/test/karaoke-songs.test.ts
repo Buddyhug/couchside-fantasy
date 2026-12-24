@@ -112,10 +112,14 @@ describe('UltraStar notes', () => {
     expect(lyricsFromNotes(notes).lines.map((l) => l.text)).toEqual(['Hello', 'hey']);
   });
 
-  it('keeps the first singer of a duet, and gives null without notes', () => {
-    const duet = parseUltraStar('#BPM:240\nP1\n: 0 4 0 one\nP2\n: 0 4 5 two\nE\n')!;
+  it('keeps both singers of a duet apart, puts their words together, and gives null without notes', () => {
+    const duet = parseUltraStar('#BPM:240\nP1\n: 0 4 0 one\nP2\n: 8 4 5 two\nP3\n: 20 4 5 both\nE\n')!;
     expect(duet.duet).toBe(true);
-    expect(duet.lines.flatMap((l) => l.notes.map((n) => n.text))).toEqual(['one']);
+    expect(duet.lines.flatMap((l) => l.notes.map((n) => n.text))).toEqual(['one', 'both']);
+    expect(duet.second!.flatMap((l) => l.notes.map((n) => n.text))).toEqual(['two', 'both']);
+    expect(lyricsFromNotes(duet).lines.map((l) => l.text)).toEqual(['one', 'two', 'both']);
+    const alone = parseUltraStar('#BPM:240\nP2\n: 0 4 5 two\nE\n')!;
+    expect(alone).toMatchObject({ duet: false, lines: [{ notes: [{ text: 'two' }] }] });
     expect(parseUltraStar('#TITLE:x\n')).toBeNull();
   });
 });
