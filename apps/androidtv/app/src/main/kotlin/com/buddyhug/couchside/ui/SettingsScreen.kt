@@ -24,6 +24,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buddyhug.couchside.CouchsideApplication
+import com.buddyhug.couchside.core.CrashNote
 import com.buddyhug.couchside.core.PinLock
 import com.buddyhug.couchside.core.SourceKind
 import com.buddyhug.couchside.core.channels.ChannelFilter
@@ -48,6 +55,7 @@ import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.overlay.FloatingIslandService
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 /** A settings page. [icon] is stroke path data on a 24×24 grid. */
 enum class SettingsCategory(val label: String, val summary: String, val icon: String) {
@@ -524,6 +532,62 @@ private fun AppearanceSettings(
         row("caches", "Refresh Guide & Artwork", "Clears cached channel lists and guides") {
             model.clearCaches()
             say("Caches cleared. The guide and artwork load again as needed.")
+        }
+        val crashes = (LocalContext.current.applicationContext as CouchsideApplication).crashes
+        var crash by remember { mutableStateOf(crashes.last()) }
+        var crashOpen by remember { mutableStateOf(false) }
+        val last = crash
+        row(
+            "crash",
+            "Last Crash",
+            if (last == null) "Couchside hasn't closed by itself" else "${last.time(ZoneId.systemDefault())} · ${last.summary}",
+        ) {
+            if (last == null) say("Nothing to show: Couchside hasn't closed by itself since this was last cleared.") else crashOpen = true
+        }
+        if (crashOpen && last != null) {
+            CrashNoteDialog(
+                last,
+                onClear = {
+                    crashes.clear()
+                    crash = null
+                },
+                onDismiss = { crashOpen = false },
+            )
+        }
+    }
+}
+
+/** Why the app last closed by itself, to read out or photograph. Focus starts on Close. */
+@Composable
+private fun CrashNoteDialog(note: CrashNote, onClear: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val close = remember { FocusRequester() }
+        Panel(Modifier.width(760.dp)) {
+            Text("Couchside closed by itself", color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Message("${note.time(ZoneId.systemDefault())} · version ${note.version} · ${note.thread}")
+            for (cause in note.causes) Text(cause, color = Palette.text, fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(vertical = 8.dp)) {
+                for (frame in note.frames) Text(frame, color = Palette.mute, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Message("This stays on the TV. A photo of it tells whoever fixes Couchside where to look.")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionButton("Close", onClick = onDismiss, modifier = Modifier.focusRequester(close))
+                ActionButton(
+                    "Clear",
+                    onClick = {
+                        onDismiss()
+                        onClear()
+                    },
+                )
+            }
+        }
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            try {
+                close.requestFocus()
+            } catch (e: IllegalStateException) {
+                // Closed before it could take focus.
+            }
         }
     }
 }

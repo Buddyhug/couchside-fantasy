@@ -8,6 +8,7 @@ import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.data.BridgeStore
+import com.buddyhug.couchside.data.CrashLog
 import com.buddyhug.couchside.data.OkHttpGetting
 import com.buddyhug.couchside.data.ProfileLibrary
 import com.buddyhug.couchside.data.SourceStore
@@ -40,6 +41,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
      */
     override fun onCreate() {
         super.onCreate()
+        crashes.watch()
         val lists = FutureTask { FirstLists.read(files, saved, viewingPrefs.channelFilter) }
         firstLists = lists
         thread(name = "opening-saved") {
@@ -101,6 +103,9 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
     private val viewingPrefs by lazy { ViewingPrefs(this) }
     private val files by lazy { XtreamFiles(File(cacheDir, "lists")) }
     private val saved by lazy { SavedState.read(sources, profiles) }
+
+    /** Why the app last closed by itself, for Settings. */
+    val crashes by lazy { CrashLog(this, BuildConfig.VERSION_NAME) }
 
     /** Read as the app opens, and let go once [model] has them. */
     private var firstLists: FutureTask<FirstLists>? = null
