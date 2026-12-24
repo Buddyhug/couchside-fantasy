@@ -600,6 +600,9 @@ class AppModel(
     /** The sources' movies and shows. */
     internal val vod = VodLibrary(scope, shelves, reloads) { xtreamClient(it) }
 
+    /** What's on the viewers' own pages. */
+    internal val pages = PageLibrary(this)
+
     /** Each M3U source's whole XMLTV guide, loaded once for all its channels. */
     private val xmltvGuides = HashMap<String, SharedValue<XMLTVGuide>>()
 
@@ -677,6 +680,7 @@ class AppModel(
         playlists.forget { it == source.id }
         xmltvGuides.remove(source.id)
         vod.forget(source.id)
+        pages.forget(source.id)
         shelves.forget(source.id)
         watchProgressStore.let { store ->
             val cleaned = watchProgress.filterNot { it.sourceId == source.id }
@@ -1121,6 +1125,7 @@ class AppModel(
     /** Clears cached EPG, channel lists, and VOD/series metadata, here and on the Shield, so fresh data is loaded. */
     fun clearCaches() {
         vod.clear()
+        pages.clear()
         xmltvGuides.clear()
         guideFiles.values.forEach { it.first.delete() }
         guideFiles.clear()
