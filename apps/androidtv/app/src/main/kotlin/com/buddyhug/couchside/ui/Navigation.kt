@@ -251,7 +251,9 @@ class Navigator(private val states: SaveableStateHolder) {
         while (canGoBack) pop()
     }
 
-    private var tabToOpen: HomeTab? = null
+    /** The tab [openTab] asked for, until [takeTab]. The tabs watch it, since they may be on screen already. */
+    var tabToOpen: HomeTab? by mutableStateOf(null)
+        private set
 
     /** Back to the tabs, with [tab] open. */
     fun openTab(tab: HomeTab) {
@@ -384,12 +386,16 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             else -> false
         }
         var scoreCardUp by remember { mutableStateOf(false) }
-        RedZoneWatch(model, fantasy, active = !quiet && !confirmExitApp, giveWay = scoreCardUp) { source, channel ->
+        var redZoneCardUp by remember { mutableStateOf(false) }
+        RedZoneWatch(model, fantasy, active = !quiet && !confirmExitApp, giveWay = scoreCardUp, onShowing = { redZoneCardUp = it }) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
         PairRequestWatch(fantasy)
         ScoreReplayWatch(model, fantasy, active = !quiet && !confirmExitApp, onShowing = { scoreCardUp = it }) { navigator.push(it) }
+        StarterOutCard(fantasy, active = !quiet && !confirmExitApp && !scoreCardUp && !redZoneCardUp) {
+            navigator.openTab(HomeTab.FANTASY)
+        }
         SleepTimerWatch(model) {
             confirmExitApp = false
             navigator.popToRoot()

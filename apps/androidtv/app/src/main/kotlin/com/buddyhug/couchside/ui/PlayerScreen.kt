@@ -402,7 +402,6 @@ fun PlayerScreen(
     var lastAutoTuneAt by remember { mutableStateOf<Instant?>(null) }
     // Each followed team's recent points per player, so one play's alert can show every side of it (HANDOFF 4.10).
     val stakes = remember { Stakes() }
-    var lastInactivesAlertId by remember { mutableStateOf<String?>(null) }
     var lastSeenChatId by remember { mutableStateOf(fantasyState.chat.lastOrNull()?.id) }
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
     val streamGuardian = remember { StreamGuardian() }
@@ -1202,11 +1201,15 @@ fun PlayerScreen(
             lastAutoTuneAt = nowInstant
             tuneGameById(target)
         }
-        val inactive = fantasyState.matchup?.let { AlertCenter.inactivesAlert(it, nowInstant) }
-        if (inactive != null && inactive.id != lastInactivesAlertId) {
-            lastInactivesAlertId = inactive.id
-            if (activeAlert == null) activeAlert = inactive
-        }
+    }
+
+    // A starter listed out, on any followed team: once the toast's place is free. Not behind the
+    // spoiler shield, since it's news to act on before kickoff and gives no score away.
+    LaunchedEffect(rawFantasyState, activeAlert == null, overlay, settings.starterOutAlerts) {
+        if (!overlay || !settings.starterOutAlerts || activeAlert != null) return@LaunchedEffect
+        val notice = fantasy.starterOut.next(rawFantasyState, Instant.now(), ZoneId.systemDefault()) ?: return@LaunchedEffect
+        fantasy.starterOut.shown(notice)
+        activeAlert = notice.alert
     }
 
     /** Typing a public ESPN league; its teams to pick from follow (EspnTeamPicker). */

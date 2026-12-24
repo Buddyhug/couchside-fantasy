@@ -1,3 +1,4 @@
+import { injuryCode } from '../sleeper/injury.js';
 import type { Fetch } from '../yahoo/oauth.js';
 import type { ProjectionRequest, ProjectionSource } from './types.js';
 
@@ -10,6 +11,8 @@ export type SleeperProjectionEntry = {
     last_name?: string;
     position?: string;
     team?: string | null;
+    /** "Out", "IR", "Doubtful", "Questionable"…, for every player: the same as in Sleeper's player list. */
+    injury_status?: string | null;
   };
   /**
    * Projected stats under Sleeper's stat names (`pass_yd`, `rec`, `rush_td`, `pts_allow_28_34`…),
@@ -28,20 +31,28 @@ export type SleeperProjectionEntry = {
 export type SleeperProjectionOptions = {
   fetch?: Fetch;
   baseUrl?: string;
-  /** How long a fetched week's projections stay cached (default 30 minutes). */
+  /** How long a fetched week's projections stay cached (default 10 minutes). */
   cacheTtlMs?: number;
   now?: () => number;
 };
 
 type CachedWeek = {
+  /** When Sleeper last sent this week, or said it hadn't changed. */
   fetchedAt: number;
+  etag?: string;
   byId: Map<string, SleeperProjectionEntry>;
   byNameTeamPos: Map<string, SleeperProjectionEntry>;
   byNamePos: Map<string, SleeperProjectionEntry>;
   byDefTeam: Map<string, SleeperProjectionEntry>;
 };
 
-const DEFAULT_CACHE_TTL_MS = 30 * 60_000;
+/**
+ * Ten minutes, as long as Sleeper's own cache holds an answer: the injury statuses come with the
+ * projections, and teams name their inactives only 90 minutes before kickoff.
+ */
+const DEFAULT_CACHE_TTL_MS = 10 * 60_000;
+/** Injury statuses older than this aren't used: after a quiet night, "out" may be last week's news. */
+const INJURY_MAX_AGE_MS = 60 * 60_000;
 const SUFFIX_RE = /\b(?:jr\.?|sr\.?|ii|iii|iv|v)\b/gi;
 const NON_ALNUM_RE = /[^a-z0-9]+/g;
 
@@ -99,7 +110,7 @@ export class SleeperProjectionSource implements ProjectionSource {
   }
 
   /** Looks up basic player metadata from the latest cached week (helps Sleeper rosters when directory is empty). */
-  lookupCachedPlayer(sleeperPlayerId: string): { full_name?: string; position?: string; team?: string | null } | undefined {
+  lookupCachedPlayer(sleeperPlayerId: string): { full_name?: string; position?: string; team?: string | null; injury_status?: string } | undefined {
     for (const week of this.#cache.values()) {
       const hit = week.byId.get(sleeperPlayerId)?.player;
       if (hit) {
@@ -108,10 +119,32 @@ export class SleeperProjectionSource implements ProjectionSource {
           ...(full ? { full_name: full } : {}),
           ...(hit.position ? { position: hit.position } : {}),
           team: hit.team ?? null,
+          ...(hit.injury_status && this.#isFresh(week) ? { injury_status: hit.injury_status } : {}),
         };
       }
     }
     return undefined;
+  }
+
+  /**
+   * A player's injury status now, as the matchup's short codes, from the last week read. Sleeper
+   * lists every NFL player there, projected or not. By [pid] (the shared ID, Sleeper's own) when
+   * known, else by exact name, NFL team and position: a namesake on another team must not make
+   * someone's starter look hurt. Undefined when healthy, unknown, or the read is too old.
+   */
+  injury(player: ProjectionRequest['players'][number], pid?: string): string | undefined {
+    let latest: CachedWeek | undefined;
+    for (const week of this.#cache.values()) if (!latest || week.fetchedAt > latest.fetchedAt) latest = week;
+    if (!latest || !this.#isFresh(latest)) return undefined;
+    const id = pid ?? (player.id.startsWith('sleeper.p.') ? player.id.slice('sleeper.p.'.length) : undefined);
+    const entry = id !== undefined
+      ? latest.byId.get(id)
+      : latest.byNameTeamPos.get(`${normalizePlayerName(player.name)}|${normalizeNflTeam(player.nflTeam)}|${normalizePos(player.pos)}`);
+    return injuryCode(entry?.player?.injury_status);
+  }
+
+  #isFresh(week: CachedWeek): boolean {
+    return this.#now() - week.fetchedAt < INJURY_MAX_AGE_MS;
   }
 
   /**
@@ -142,14 +175,21 @@ export class SleeperProjectionSource implements ProjectionSource {
     const now = this.#now();
     const url = `${this.#baseUrl}/${encodeURIComponent(season)}/${week}?season_type=regular`;
     const res = await this.#fetch(url, {
-      headers: { Accept: 'application/json' },
+      // A week that hasn't changed isn't downloaded again (a few MB).
+      headers: { Accept: 'application/json', ...(existing?.etag ? { 'If-None-Match': existing.etag } : {}) },
       signal: AbortSignal.timeout(10_000),
     });
+    if (res.status === 304 && existing) {
+      existing.fetchedAt = now;
+      return existing;
+    }
     if (!res.ok) return existing ?? null;
     const raw = (await res.json()) as unknown;
     if (!Array.isArray(raw)) return existing ?? null;
 
     const built = indexEntries(raw as SleeperProjectionEntry[], now);
+    const etag = res.headers.get('etag');
+    if (etag) built.etag = etag;
     this.#cache.set(key, built);
     return built;
   }

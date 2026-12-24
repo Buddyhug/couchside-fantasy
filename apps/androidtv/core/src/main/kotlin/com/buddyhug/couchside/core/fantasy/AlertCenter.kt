@@ -348,28 +348,4 @@ object AlertCenter {
         createdAt = now,
         durationMs = 4_500L,
     )
-
-    private val inactiveCodes = setOf("O", "OUT", "IR", "INACTIVE", "PUP", "SUSP", "D", "DOUBTFUL")
-
-    /**
-     * Pregame inactives alert (HANDOFF §7 Phase 5): flags any starter in your lineup
-     * whose game hasn't kicked off yet and who is listed Out, Inactive, IR, or Doubtful.
-     */
-    fun inactivesAlert(matchup: Matchup, now: Instant): OverlayAlert? {
-        val flagged = matchup.me.starters.filter { player ->
-            player.state == PlayerState.Pre &&
-                player.injuryStatus?.trim()?.uppercase()?.let { it in inactiveCodes } == true
-        }
-        if (flagged.isEmpty()) return null
-        val names = flagged.joinToString(", ") { "${it.name} (${it.injuryStatus})" }
-        return OverlayAlert(
-            id = "inactives-${matchup.week}-${flagged.joinToString("-") { it.id }}",
-            badge = "⚠️",
-            title = if (flagged.size == 1) "Inactive starter in your lineup" else "${flagged.size} inactive starters in your lineup",
-            subtitle = "$names · swap before kickoff",
-            isRedZone = true,
-            createdAt = now,
-            durationMs = 9_000L,
-        )
-    }
 }
