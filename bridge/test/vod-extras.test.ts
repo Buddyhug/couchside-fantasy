@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { Devices } from '../src/devices.js';
-import { pickTrailer, TmdbExtras } from '../src/vod/extras.js';
+import { norm, pickTrailer, TmdbExtras } from '../src/vod/extras.js';
 import { MdbListScores, readScores } from '../src/vod/scores.js';
 import { memoryDb, PAIRING_CONFIG, testClock } from './helpers/bridge.js';
 
@@ -121,6 +121,32 @@ describe('TMDB extras', () => {
     now += 3 * 60_000;
     await expect(down.read('tv', 'Heat')).rejects.toThrow();
     expect(calls2).toHaveLength(2);
+  });
+});
+
+describe('TMDB extras, as providers and TMDB really write things', () => {
+  const answering = (search: unknown, detail: unknown) =>
+    (async (url: string) => Response.json(url.includes('/search/') ? search : detail)) as unknown as typeof fetch;
+
+  it('matches a title whose accents the provider left out, and the other way round', async () => {
+    const search = { results: [{ id: 7, name: 'Pasión de Gavilanes', first_air_date: '2003-10-21' }] };
+    const detail = { id: 7, name: 'Pasión de Gavilanes', first_air_date: '2003-10-21', vote_average: 7.8, vote_count: 900 };
+    const tmdb = new TmdbExtras({ token: 'SECRET-TOKEN-0123456789', fetch: answering(search, detail) });
+    expect(await tmdb.read('tv', 'Pasion de Gavilanes')).toMatchObject({ found: true, tmdbId: 7, title: 'Pasión de Gavilanes' });
+    expect(norm('Pasión de Gavilanes')).toBe('pasion de gavilanes');
+    expect(norm('Desafío: The Box')).toBe('desafio the box');
+  });
+
+  it("isn't thrown by the nulls TMDB sends for what it doesn't know", async () => {
+    const search = { results: [{ id: 1, name: 'Unaired', first_air_date: null }, { id: 9, name: 'La Reina del Flow', first_air_date: '2018-06-12' }] };
+    const detail = { id: 9, name: 'La Reina del Flow', first_air_date: null, tagline: null, vote_average: 8.1, vote_count: 40, content_ratings: null };
+    const tmdb = new TmdbExtras({ token: 'SECRET-TOKEN-0123456789', fetch: answering(search, detail) });
+    expect(await tmdb.read('tv', 'La Reina del Flow')).toEqual({ found: true, kind: 'tv', tmdbId: 9, title: 'La Reina del Flow', rating: 8.1, votes: 40 });
+    const spanish = new TmdbExtras({
+      token: 'SECRET-TOKEN-0123456789',
+      fetch: (async () => Response.json({ results: [{ title: 'Uno', original_title: null, release_date: null }, { title: 'Dos', original_title: 'Dos', release_date: '2020-01-01' }] })) as unknown as typeof fetch,
+    });
+    expect((await spanish.spanishTitles('movie')).map((t) => t.title)).toEqual(['Uno', 'Dos']);
   });
 });
 

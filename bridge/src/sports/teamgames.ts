@@ -44,7 +44,8 @@ const DAY_MS = 24 * 60 * 60_000;
 const WINDOW_AHEAD_DAYS = 75;
 const RECENT_DAYS = 2;
 
-const norm = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
+/** No capitals or accents: "Atlético" and "Atletico" are the same club, however the TV's owner typed it. */
+const norm = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
 /** Every calendar month from [from] to [to], as ESPN's scoreboard takes them: "202612", "202701". */
 export function monthsBetween(from: number, to: number): string[] {
   const months: string[] = [];
@@ -77,6 +78,11 @@ export class TeamGamesBook {
   readonly #book: OnDemand<{ games: SportsGame[]; recent?: SportsGame; matches: ChannelMatch[] }>;
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
+  /**
+   * Each competition's month, shared by every team asked for: GET /sports/team needs no pairing, so
+   * the teams asked for must not decide how often ESPN is read.
+   */
+  readonly #months = new Map<string, { at: number; games?: SportsGame[]; reading?: Promise<SportsGame[]> }>();
 
   constructor(options: { fetch?: typeof fetch; now?: () => number; matcher?: (games: readonly SportsGame[]) => ChannelMatch[] } = {}) {
     this.#fetch = options.fetch ?? fetch;
@@ -111,7 +117,7 @@ export class TeamGamesBook {
       Object.entries(places).map(async ([slug, label]) => {
         // One month after another, so ESPN gets one request per competition at a time.
         for (const month of months) {
-          const games = await this.#month(slug, month).catch(() => null);
+          const games = await this.#keptMonth(slug, month).catch(() => null);
           if (!games) continue;
           answered = true;
           for (const g of games) {
@@ -127,6 +133,39 @@ export class TeamGamesBook {
     const coming = all.filter((g) => g.status !== 'final' && g.status !== 'postponed');
     const recent = all.filter((g) => g.status === 'final').at(-1);
     return { games: coming.slice(0, 4), ...(recent ? { recent } : {}) };
+  }
+
+  /** [#month], read at most once in 15 minutes (a minute while one of its games is on), and once in 30 seconds after a failure. */
+  async #keptMonth(slug: string, month: string): Promise<SportsGame[]> {
+    const key = `${slug}|${month}`;
+    const now = this.#now();
+    // Months gone by are never asked for again.
+    for (const [k, v] of this.#months) if (!v.reading && now - v.at > DAY_MS) this.#months.delete(k);
+    let kept = this.#months.get(key);
+    if (!kept) this.#months.set(key, (kept = { at: -DAY_MS }));
+    const entry = kept;
+    const freshMs = entry.games === undefined ? 30_000 : entry.games.some((g) => g.status === 'live' || g.status === 'half') ? 60_000 : 15 * 60_000;
+    if (now - entry.at < freshMs) {
+      if (entry.games) return entry.games;
+      throw new Error(`ESPN's ${slug} scoreboard failed a moment ago`);
+    }
+    entry.reading ??= this.#month(slug, month)
+      .then(
+        (games) => {
+          entry.games = games;
+          return games;
+        },
+        (err: unknown) => {
+          // An older answer stands in while ESPN fails.
+          if (entry.games) return entry.games;
+          throw err;
+        },
+      )
+      .finally(() => {
+        entry.at = this.#now();
+        entry.reading = undefined;
+      });
+    return entry.reading;
   }
 
   /** One competition's games in [month] ("202612"). */

@@ -84,6 +84,7 @@ export type AppDeps = {
         | 'groupme'
         | 'commissionerPin'
         | 'adminToken'
+        | 'pairingLocked'
         | 'karaokeGuestUrl'
         | 'karaokeSongsDir'
         | 'karaokeDemucsPython'
@@ -277,6 +278,7 @@ export async function buildBridge({
   registerPairingRoutes(app, {
     pairings,
     missing: yahoo.missing,
+    locked: config.pairingLocked ?? false,
     sockets: pairingSockets,
     // The optional Sleeper step after a sign-in. Read at request time: Sleeper is set up below.
     sleeper: {

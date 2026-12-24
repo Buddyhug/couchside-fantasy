@@ -28,16 +28,18 @@ const SPANISH_MS = 12 * 60 * 60_000;
 const SPANISH_PAGES = 4;
 /** TMDB's number for the Reality genre of TV shows. */
 const REALITY_GENRE = '10764';
+/** A text field TMDB may leave out, or send as null: one null must not lose the whole answer. */
+const maybeText = z.string().nullish().transform((v) => v ?? undefined).catch(undefined);
 const discoverAnswer = z.object({
   results: z
     .array(
       z.object({
-        title: z.string().optional(),
-        name: z.string().optional(),
-        original_title: z.string().optional(),
-        original_name: z.string().optional(),
-        release_date: z.string().optional(),
-        first_air_date: z.string().optional(),
+        title: maybeText,
+        name: maybeText,
+        original_title: maybeText,
+        original_name: maybeText,
+        release_date: maybeText,
+        first_air_date: maybeText,
       }),
     )
     .catch([]),
@@ -51,23 +53,25 @@ const API = 'https://api.themoviedb.org/3';
 
 const video = z.object({ key: z.string(), name: z.string().catch(''), site: z.string(), type: z.string(), official: z.boolean().catch(false), published_at: z.string().catch('') });
 const searchAnswer = z.object({
-  results: z.array(z.object({ id: z.number(), title: z.string().optional(), name: z.string().optional(), release_date: z.string().optional(), first_air_date: z.string().optional() })).catch([]),
+  results: z.array(z.object({ id: z.number(), title: maybeText, name: maybeText, release_date: maybeText, first_air_date: maybeText })).catch([]),
 });
 const detailAnswer = z.object({
   id: z.number(),
-  title: z.string().optional(),
-  name: z.string().optional(),
-  release_date: z.string().optional(),
-  first_air_date: z.string().optional(),
+  title: maybeText,
+  name: maybeText,
+  release_date: maybeText,
+  first_air_date: maybeText,
   vote_average: z.number().catch(0),
   vote_count: z.number().catch(0),
-  tagline: z.string().optional(),
+  tagline: maybeText,
   videos: z.object({ results: z.array(video).catch([]) }).catch({ results: [] }),
-  release_dates: z.object({ results: z.array(z.object({ iso_3166_1: z.string(), release_dates: z.array(z.object({ certification: z.string().catch('') })).catch([]) })).catch([]) }).optional(),
-  content_ratings: z.object({ results: z.array(z.object({ iso_3166_1: z.string(), rating: z.string().catch('') })).catch([]) }).optional(),
+  release_dates: z.object({ results: z.array(z.object({ iso_3166_1: z.string(), release_dates: z.array(z.object({ certification: z.string().catch('') })).catch([]) })).catch([]) }).optional().catch(undefined),
+  content_ratings: z.object({ results: z.array(z.object({ iso_3166_1: z.string(), rating: z.string().catch('') })).catch([]) }).optional().catch(undefined),
 });
 
-const norm = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
+/** A name to compare: no capitals or accents ("Pasión" is "pasion", as providers often write it), only letters and digits. */
+export const norm = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
 
 /** The best trailer: an official one on YouTube, the newest; a teaser when there is no trailer. */
 export function pickTrailer(videos: z.infer<typeof video>[]): VodExtras['trailer'] {

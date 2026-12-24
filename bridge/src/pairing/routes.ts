@@ -9,6 +9,12 @@ export type PairingRoutesDeps = {
   pairings: Pairings | null;
   /** The .env variables pairing still needs, when it's null. */
   missing: readonly string[];
+  /**
+   * PAIRING_LOCKED: no new pairing starts. Anyone who can reach the bridge and has a Yahoo account
+   * can pair a device, and a paired device can use the owner's keys (AI search, YouTube, TMDB) and
+   * songs folder. Devices already paired go on working.
+   */
+  locked?: boolean;
   sockets: PairingSockets;
   /** Optional handler for `/chat` Yahoo OAuth callbacks sharing `/oauth/yahoo/callback`. */
   onChatCallback?: (req: FastifyRequest, reply: FastifyReply, state: string, code: string | undefined) => Promise<boolean>;
@@ -60,7 +66,7 @@ const PAIRED_FOR_DEMO = [
  * Codes, states and tokens never reach a log or another site: the logs show route
  * patterns, and every page is sent without a referrer.
  */
-export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, sockets, onChatCallback, sleeper, espn, now = Date.now }: PairingRoutesDeps): void {
+export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, locked = false, sockets, onChatCallback, sleeper, espn, now = Date.now }: PairingRoutesDeps): void {
   // Tickets for the steps after a sign-in: each lets one page set one device's Sleeper username
   // and add its ESPN leagues, for a while. Kept in memory only; a restart just means doing it
   // from the TV instead.
@@ -95,6 +101,9 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
   app.post('/pair', async (req, reply) => {
     void reply.header('Cache-Control', 'no-store');
     if (!pairings) return reply.code(503).send({ error: 'pairing_unavailable', message: notSetUp });
+    if (locked) {
+      return reply.code(403).send({ error: 'pairing_locked', message: "Pairing is locked on this bridge. Set PAIRING_LOCKED=false in the bridge's .env file and restart it to pair a new device." });
+    }
     const started = pairings.start(askedAt(req));
     if (!started) {
       return reply.code(429).send({ error: 'rate_limited', message: 'Too many pairings are open. Try again in a few minutes.' });
