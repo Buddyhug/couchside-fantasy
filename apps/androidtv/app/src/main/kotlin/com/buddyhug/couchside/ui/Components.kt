@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import android.os.SystemClock
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -34,9 +35,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -59,6 +62,7 @@ import androidx.compose.ui.zIndex
 import androidx.tv.material3.LocalContentColor
 import com.buddyhug.couchside.core.RemoteGestures
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 /** The space TVs may crop at the edges. */
 val ScreenPadding = Modifier.padding(horizontal = 48.dp, vertical = 27.dp)
@@ -340,6 +344,43 @@ internal fun Modifier.bar(fraction: Float, track: Color, fill: Color): Modifier 
     drawRoundRect(track, cornerRadius = round)
     drawRoundRect(fill, size = size.copy(width = size.width * fraction.coerceIn(0f, 1f)), cornerRadius = round)
 }
+
+/**
+ * A dot that blinks for as long as it's up: a game that's on, or one in the red zone.
+ *
+ * It changes ten times a second rather than with every frame, which looks the same on something
+ * this small. A dot can blink over a whole game, and each change has the Shield draw the screen
+ * again. All dots change in the same frame, and none while the app is away.
+ */
+@Composable
+internal fun BlinkingDot(color: Color, size: Dp, fadeMs: Int) {
+    val strength = remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(fadeMs) {
+        while (true) {
+            delay(BLINK_STEP_MS - SystemClock.uptimeMillis() % BLINK_STEP_MS)
+            withFrameMillis { now ->
+                // 0 to 1 while it fades, and on to 2 while it comes back.
+                val place = (now / BLINK_STEP_MS * BLINK_STEP_MS % (2 * fadeMs)).toFloat() / fadeMs
+                strength.floatValue = 1f - BLINK_DEPTH * (1f - abs(1f - place))
+            }
+        }
+    }
+    Box(
+        Modifier
+            .size(size)
+            // Read only here, so a change composes nothing and draws nothing else again.
+            .graphicsLayer {
+                alpha = strength.floatValue
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .background(color, CircleShape),
+    )
+}
+
+private const val BLINK_STEP_MS = 100L
+
+/** How much of its color a blinking dot loses. */
+private const val BLINK_DEPTH = 0.65f
 
 /** How long a load takes before it shows. What's kept on the Shield is there sooner, and a spinner would only flash. */
 private const val SLOW_MS = 150L
