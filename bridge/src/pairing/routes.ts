@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { page, type EspnForm, type EspnTeamChoice, type PairingSteps, type SleeperForm } from './pages.js';
-import { normalizeCode, PairingError, type Pairings } from './pairings.js';
-import { errorMessage, pairedMessage, type PairingSockets } from './sockets.js';
+import { normalizeCode, PairingError, type Finished, type Pairings } from './pairings.js';
+import { errorMessage, pairedMessage, pairRequestsMessage, type Approvers, type PairingSockets } from './sockets.js';
 
 export type PairingRoutesDeps = {
   /** Null until .env has what pairing needs. */
@@ -16,6 +16,10 @@ export type PairingRoutesDeps = {
    */
   locked?: boolean;
   sockets: PairingSockets;
+  /** The paired devices that can show "Let this device pair?", told whenever the waiting pairings change. */
+  approvers?: Approvers;
+  /** The paired device a request's bearer token belongs to, or null. */
+  device?: (req: FastifyRequest) => string | null;
   /** Optional handler for `/chat` Yahoo OAuth callbacks sharing `/oauth/yahoo/callback`. */
   onChatCallback?: (req: FastifyRequest, reply: FastifyReply, state: string, code: string | undefined) => Promise<boolean>;
   /**
@@ -66,7 +70,7 @@ const PAIRED_FOR_DEMO = [
  * Codes, states and tokens never reach a log or another site: the logs show route
  * patterns, and every page is sent without a referrer.
  */
-export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, locked = false, sockets, onChatCallback, sleeper, espn, now = Date.now }: PairingRoutesDeps): void {
+export function registerPairingRoutes(app: FastifyInstance, { pairings, missing, locked = false, sockets, approvers, device, onChatCallback, sleeper, espn, now = Date.now }: PairingRoutesDeps): void {
   // Tickets for the steps after a sign-in: each lets one page set one device's Sleeper username
   // and add its ESPN leagues, for a while. Kept in memory only; a restart just means doing it
   // from the TV instead.
@@ -101,14 +105,54 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
   app.post('/pair', async (req, reply) => {
     void reply.header('Cache-Control', 'no-store');
     if (!pairings) return reply.code(503).send({ error: 'pairing_unavailable', message: notSetUp });
-    if (locked) {
+    // A device that's paired already may pair again (a new Yahoo sign-in), locked or not, and nobody has to allow it.
+    const byPairedDevice = device?.(req) != null;
+    if (locked && !byPairedDevice) {
       return reply.code(403).send({ error: 'pairing_locked', message: "Pairing is locked on this bridge. Set PAIRING_LOCKED=false in the bridge's .env file and restart it to pair a new device." });
     }
-    const started = pairings.start(askedAt(req));
+    const started = pairings.start(askedAt(req), byPairedDevice);
     if (!started) {
       return reply.code(429).send({ error: 'rate_limited', message: 'Too many pairings are open. Try again in a few minutes.' });
     }
     return reply.send(started);
+  });
+
+  /**
+   * The phone finished. The TV gets its token now, or, when a paired TV has to allow the new
+   * device first, the paired TVs are asked. Returns the page for the phone in that case.
+   */
+  const handOver = (finished: Finished): string | null => {
+    if (!finished.pending) {
+      sockets.finish(finished.pairingId, pairedMessage(finished.deviceToken), 'paired');
+      return null;
+    }
+    sockets.send(finished.pairingId, JSON.stringify({ t: 'pair.waiting', v: 1 }));
+    approvers?.send(pairRequestsMessage(pairings?.requests() ?? []));
+    return page('One more step', [
+      `Now pick Allow on a TV that's already paired with this bridge. It shows the code ${spaced(finished.pending.code)}.`,
+      'The new device pairs as soon as you do. You can close this page.',
+      "No paired TV to answer? Add PAIRING_APPROVAL=false to the bridge's .env file, restart the bridge and pair again.",
+    ]);
+  };
+
+  // A paired device's answer to "Let this device pair?" (docs/bridge-api.md).
+  app.post<{ Params: { id: string }; Body: unknown }>('/pair/requests/:id', async (req, reply) => {
+    void reply.header('Cache-Control', 'no-store');
+    if (!pairings) return reply.code(503).send({ error: 'pairing_unavailable', message: notSetUp });
+    if (!device || device(req) === null) return reply.code(401).send({ error: 'unauthorized', message: 'Send the device token as a Bearer token.' });
+    const allow = (req.body as { allow?: unknown } | null)?.allow;
+    if (typeof allow !== 'boolean') return reply.code(400).send({ error: 'bad_request', message: 'Send { "allow": true } or { "allow": false }.' });
+    const decided = pairings.decide(req.params.id, allow);
+    if (!decided) return reply.code(404).send({ error: 'not_found', message: 'That device is no longer waiting. It was answered on another TV, or its code ran out.' });
+    if (decided.deviceToken) {
+      sockets.finish(req.params.id, pairedMessage(decided.deviceToken), 'paired');
+      req.log.info('pairing allowed by a paired device');
+    } else {
+      sockets.finish(req.params.id, errorMessage('pairing_denied', "A paired TV said no to this device. Start pairing again if that wasn't meant."), 'denied');
+      req.log.info('pairing turned down by a paired device');
+    }
+    approvers?.send(pairRequestsMessage(pairings.requests()));
+    return reply.send({ ok: true });
   });
 
   app.get<{ Querystring: { code?: unknown } }>('/pair', async (req, reply) => {
@@ -130,9 +174,9 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
     if (!pairings.signsIn) {
       const finished = pairings.finishWithoutSignIn(req.params.code);
       if (!finished) return html(reply, 404, codeExpiredPage);
-      sockets.finish(finished.pairingId, pairedMessage(finished.deviceToken), 'paired');
+      const waits = handOver(finished);
       req.log.info('pairing finished, for the demo league');
-      return html(reply, 200, page('Paired', PAIRED_FOR_DEMO));
+      return html(reply, 200, waits ?? page('Paired', PAIRED_FOR_DEMO));
     }
     const signIn = pairings.signInUrl(req.params.code);
     if (!signIn) return html(reply, 404, codeExpiredPage);
@@ -162,8 +206,9 @@ export function registerPairingRoutes(app: FastifyInstance, { pairings, missing,
 
     try {
       const finished = await pairings.complete(state, code);
-      sockets.finish(finished.pairingId, pairedMessage(finished.deviceToken), 'paired');
+      const waits = handOver(finished);
       req.log.info('pairing finished');
+      if (waits) return html(reply, 200, waits);
       // From /oauth/yahoo/callback, two levels up is where /pair lives, behind a proxy's path too.
       if (sleeper?.enabled() || espn?.enabled()) {
         const ticket = ticketFor(finished.deviceId);
@@ -303,4 +348,9 @@ function text(value: unknown): string | undefined {
 function list(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+/** A code as a TV shows it: ABCD EFGH. */
+function spaced(code: string): string {
+  return `${code.slice(0, 4)} ${code.slice(4)}`;
 }

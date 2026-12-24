@@ -34,8 +34,6 @@ data class FantasyPageView(
 object FantasyPage {
     const val FOCUS_MAX = 3
     private const val STILL_MAX = 4
-    private val out = setOf("O", "OUT", "IR", "INACTIVE", "PUP", "SUSP")
-    private val doubtful = setOf("D", "DOUBTFUL")
     private val shortTime = DateTimeFormatter.ofPattern("h:mm", Locale.US)
     private val longTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
     private val dayTime = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US)
@@ -59,11 +57,10 @@ object FantasyPage {
 
     /** The tag for one starter. Out beats everything before their game; a finished game says FINAL. */
     fun starter(player: FantasyPlayer, game: Game?, zone: ZoneId): StarterLine {
-        val status = player.injuryStatus?.trim()?.uppercase()
         val notStarted = game == null || game.status == GameStatus.Pre || player.state == PlayerState.Pre
         return when {
             player.state == PlayerState.Bye -> StarterLine(player, StarterTag.Bye, "BYE")
-            status in out && notStarted -> StarterLine(player, StarterTag.Out, "OUT")
+            Availability.of(player.injuryStatus) == Availability.Out && notStarted -> StarterLine(player, StarterTag.Out, "OUT")
             player.state == PlayerState.RedZone || (game?.redZone == true && game.isOn) -> StarterLine(player, StarterTag.RedZone, "RED ZONE")
             game?.status == GameStatus.Half -> StarterLine(player, StarterTag.Half, "HALF")
             game?.status == GameStatus.Live || player.state == PlayerState.Live -> StarterLine(player, StarterTag.Live, "LIVE")
@@ -82,14 +79,14 @@ object FantasyPage {
     fun headsUp(matchup: Matchup, state: FantasyState, now: Instant, zone: ZoneId): List<HeadsUp> =
         matchup.me.starters.mapNotNull { p ->
             val game = state.game(p.gameId)
-            val status = p.injuryStatus?.trim()?.uppercase()
+            val availability = Availability.of(p.injuryStatus)
             val notStarted = game == null || game.status == GameStatus.Pre || p.state == PlayerState.Pre
             val slot = p.slot.ifBlank { p.pos }
             val before = game?.takeIf { it.status == GameStatus.Pre }?.let { " before ${kickoff(it, now, zone)}" }.orEmpty()
             val title = when {
                 p.state == PlayerState.Bye -> "$slot ${p.name} is on bye"
-                status in out && notStarted -> "$slot ${p.name} is out"
-                status in doubtful && notStarted -> "$slot ${p.name} is doubtful"
+                availability == Availability.Out && notStarted -> "$slot ${p.name} is out"
+                availability == Availability.Doubtful && notStarted -> "$slot ${p.name} is doubtful"
                 else -> return@mapNotNull null
             }
             HeadsUp(

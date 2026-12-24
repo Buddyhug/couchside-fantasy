@@ -161,7 +161,7 @@ struct MatchupView: View {
                                         .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(p.name).font(.subheadline.bold())
-                                        Text("\(p.nflTeam) · \(p.state.uppercased())")
+                                        Text([p.nflTeam, p.state.uppercased(), p.state == "pre" ? p.injuryStatus : nil].compactMap { $0 }.joined(separator: " · "))
                                             .font(.caption2)
                                             .foregroundStyle(p.state == "redzone" ? .red : .secondary)
                                     }

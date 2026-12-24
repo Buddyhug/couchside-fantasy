@@ -11,6 +11,7 @@ import com.buddyhug.couchside.core.fantasy.Game
 import com.buddyhug.couchside.core.fantasy.GameStatus
 import com.buddyhug.couchside.core.fantasy.Matchup
 import com.buddyhug.couchside.core.fantasy.MatchupStatus
+import com.buddyhug.couchside.core.fantasy.PairRequest
 import com.buddyhug.couchside.core.fantasy.PlayerState
 import com.buddyhug.couchside.core.fantasy.ScoresDelayed
 import com.buddyhug.couchside.core.fantasy.ServerMessage
@@ -159,6 +160,24 @@ class BridgeProtocolTest {
         assertEquals("tv", hello["device"]!!.jsonPrimitive.content)
         assertEquals("0.3.0", hello["appVersion"]!!.jsonPrimitive.content)
         assertFalse("delaySec" in hello)
+        // It can ask "Let this device pair?".
+        assertEquals("true", hello["approvals"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `reads the devices waiting for a yes`() {
+        val message = BridgeProtocol.decode(
+            """{"t":"pair.requests","v":1,"requests":[{"id":"p1","code":"ABCDEFGH","expiresAt":"2026-12-24T20:10:00.000Z"}]}""",
+        ) as ServerMessage.PairRequests
+        val request = message.requests.single()
+        assertEquals("p1", request.id)
+        assertEquals("ABCD EFGH", request.spaced)
+        assertFalse(request.expired(java.time.Instant.parse("2026-12-24T20:09:59Z")))
+        assertEquals(true, request.expired(java.time.Instant.parse("2026-12-24T20:10:00Z")))
+        assertFalse(PairRequest("p2", "XY", "soon").expired(java.time.Instant.EPOCH))
+        assertEquals(emptyList<PairRequest>(), (BridgeProtocol.decode("""{"t":"pair.requests","v":1,"requests":[]}""") as ServerMessage.PairRequests).requests)
+        assertEquals(ServerMessage.PairWaiting, BridgeProtocol.decode("""{"t":"pair.waiting","v":1}"""))
+        assertEquals("""{"allow":false}""", BridgeProtocol.pairAnswer(false))
     }
 }
 
