@@ -81,7 +81,8 @@ var timer=null;
 var $=function(id){return document.getElementById(id)};
 function show(which){$('join').hidden=which!=='join';$('room').hidden=which!=='room';}
 function api(method,path,body){
-  var h={'Content-Type':'application/json'};if(token)h['X-Guest-Token']=token;
+  // No content type without a body: the bridge refuses an empty JSON body, and Remove sends none.
+  var h={};if(body)h['Content-Type']='application/json';if(token)h['X-Guest-Token']=token;
   return fetch(path,{method:method,headers:h,body:body?JSON.stringify(body):undefined}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.message||'Something went wrong.');e.status=r.status;throw e;}return j;});
   });
