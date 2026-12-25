@@ -21,6 +21,14 @@ class KaraokeVocalsTests {
     }
 
     @Test
+    fun `says how much room splitting songs can take before it starts`() {
+        assertEquals("Up to 80 MB", KaraokeVocals.room(1))
+        assertEquals("Up to 960 MB", KaraokeVocals.room(12))
+        assertEquals("Up to 25.6 GB", KaraokeVocals.room(320))
+        assertEquals("Up to 0 MB", KaraokeVocals.room(-3))
+    }
+
+    @Test
     fun `turns the singer up and down under the same music`() {
         assertEquals(listOf(100, 200), mixed(0, 100, 200, 1000, -1000))
         assertEquals(listOf(400, -100), mixed(30, 100, 200, 1000, -1000))

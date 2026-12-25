@@ -35,6 +35,15 @@ data class KaraokeVocals(
         }
 
     companion object {
+        /** About what one split song takes on the PC's drive: its music and its singer as two plain recordings. */
+        private const val SPLIT_MB = 80
+
+        /** What splitting [songs] songs can take on the PC's drive, to say before it starts: "Up to 25.6 GB", or "Up to 400 MB". */
+        fun room(songs: Int): String {
+            val mb = songs.coerceAtLeast(0).toLong() * SPLIT_MB
+            return if (mb >= 1000) "Up to %.1f GB".format(java.util.Locale.US, mb / 1000f) else "Up to $mb MB"
+        }
+
         fun decode(body: String): KaraokeVocals? = try {
             BridgeProtocol.json.decodeFromString(serializer(), body)
         } catch (_: SerializationException) {

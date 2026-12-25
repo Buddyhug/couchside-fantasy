@@ -22,6 +22,15 @@ class KaraokeSongsTests {
     }
 
     @Test
+    fun `says when the folder has more songs than the bridge sent`() {
+        val song = """{"id":"abc","title":"Neon Harbor"}"""
+        assertEquals("Showing 1 of 1,240. Search to find the rest.", KaraokeSongList.decode("""{"songs":[$song],"total":1240}""")!!.more)
+        assertEquals(null, KaraokeSongList.decode("""{"songs":[$song],"total":1}""")!!.more)
+        // A bridge from before the count says nothing about it.
+        assertEquals(null, KaraokeSongList.decode("""{"songs":[$song]}""")!!.more)
+    }
+
+    @Test
     fun `finds the line being sung and how much of it is sung`() {
         val lyrics = KaraokeLyrics.decode(
             """{"found":true,"source":"file","synced":true,"lines":[

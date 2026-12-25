@@ -498,7 +498,6 @@ class FantasyModel(
     enum class KaraokeAsk(val method: String, val path: String) {
         LOAD("GET", "karaoke/room"),
         NEXT("POST", "karaoke/room/next"),
-        STOP("POST", "karaoke/room/stop"),
         RESET("POST", "karaoke/room/reset"),
         REMOVE("DELETE", "karaoke/room/queue"),
         TO_FRONT("POST", "karaoke/room/queue"),
@@ -560,6 +559,15 @@ class FantasyModel(
             put("ref", songId)
         }.toString()
         return call("karaoke/room/queue", "POST", body) { KaraokeRoom.decode(it) ?: throw IllegalArgumentException("not a karaoke room") }
+    }
+
+    /** Gives the queued song [entryId], one a guest only typed, its real song; it keeps its singer and its place. */
+    suspend fun karaokeSetSong(entryId: String, songId: String, source: String = "library"): KaraokeRoom {
+        val body = buildJsonObject {
+            put("source", source)
+            put("ref", songId)
+        }.toString()
+        return call("karaoke/room/queue/$entryId/song", "POST", body) { KaraokeRoom.decode(it) ?: throw IllegalArgumentException("not a karaoke room") }
     }
 
     /** The words of [songId]: its own .lrc, or LRCLIB's. [durationMs] helps LRCLIB pick the right version. */

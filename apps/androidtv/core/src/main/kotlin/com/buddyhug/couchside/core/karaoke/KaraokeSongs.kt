@@ -28,6 +28,8 @@ data class KaraokeLibrarySong(
 @Serializable
 data class KaraokeSongList(
     val songs: List<KaraokeLibrarySong> = emptyList(),
+    /** How many songs match in all: the bridge sends the first 300. 0 from a bridge older than that. */
+    val total: Int = 0,
     val folder: String? = null,
     val problem: String? = null,
     /** The bridge has a YouTube key, so karaoke videos can be searched. */
@@ -35,6 +37,9 @@ data class KaraokeSongList(
     /** The bridge has a Spotify app, so songs can be picked from playlists. */
     val spotify: Boolean = false,
 ) {
+    /** "Showing 300 of 1,240. Search to find the rest.", or null when every match is here. */
+    val more: String? get() = if (total > songs.size) "Showing %,d of %,d. Search to find the rest.".format(java.util.Locale.US, songs.size, total) else null
+
     companion object {
         fun decode(body: String): KaraokeSongList? = decodeOrNull(serializer(), body)
     }

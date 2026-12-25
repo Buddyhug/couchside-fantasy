@@ -160,9 +160,14 @@ sealed interface Screen {
     data object CommissionerRoom : Screen
 
     /** The songs folder on the bridge's PC, to put a song in the karaoke queue. */
-    class KaraokeSongs : Screen {
+    class KaraokeSongs(
+        /** A queued song a guest only typed: the song picked here takes its place, for [finderFor]. */
+        val replaces: String? = null,
+        val finderFor: String = "",
+        query: String = "",
+    ) : Screen {
         /** The search. Kept here because the box it's typed in covers the screen, which forgets its own state. */
-        val query: MutableState<String> = mutableStateOf("")
+        val query: MutableState<String> = mutableStateOf(query)
 
         /** The search was typed for YouTube, which is asked once the screen is back. */
         val forYouTube: MutableState<Boolean> = mutableStateOf(false)

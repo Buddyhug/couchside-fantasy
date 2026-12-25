@@ -242,6 +242,20 @@ The player's menu has **Multiview…**: Picture-in-picture, Side by side, 2×2 g
 
 Resize, Move the small window and Change channel turn the arrows over to that job until OK or Back.
 
+### Karaoke
+
+On the Karaoke page, Down from the tabs lands on **Sing**: one press starts the song on stage or the one up next. OK on a queue row opens its menu (Find this song for one a guest only typed, Sing next, Remove).
+
+| During a song | Songs folder song | YouTube video |
+|---|---|---|
+| OK | Pause, with a menu: Go on, Start over, Next singer, Back to the queue | Pause or go on (no menu: nothing may sit over YouTube's player) |
+| Hold OK | Mic mixer: Mic, Echo, Tune | The same |
+| Play/Pause | Pause or go on | The same |
+| Left / Right | The original singer quieter or louder, once the song is split | Move a music video's words sooner or later |
+| Up / Down | Where the words show; in a duet, swap the mics; in Just lyrics, the mic's level | Down hands the remote to YouTube's own buttons, such as Skip ad |
+| Rewind / Fast-forward | Sound delay 20 ms less or more | |
+| Back | To the queue; the singer keeps their turn | The same |
+
 In every channel list (Live TV channels and Recent, a folder's channels, Search), a double press on OK adds or removes the channel from Favorites (the first press then waits for the window before it plays).
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
