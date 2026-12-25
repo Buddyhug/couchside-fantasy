@@ -51,10 +51,39 @@ class XtreamVodTest {
 
         val seriesList = client.series("20")
         assertEquals("Gridiron Nights", seriesList.single().name)
+        assertEquals("Football drama.", seriesList.single().plot)
 
         val seriesInfo = client.seriesInfo(88)
         assertEquals(listOf(1, 2), seriesInfo.seasons)
         assertEquals("Pilot", seriesInfo.episodesBySeason[1]?.single()?.title)
         assertEquals("1001", seriesInfo.episodesBySeason[1]?.single()?.id)
+    }
+
+    @Test
+    fun `all of a source's shows come without their plots and directors, and say the rest`() = runBlocking {
+        val rows = (1..40).joinToString(",") { n ->
+            """{"num":$n,"series_id":${100 + n},"name":"Show $n","cover":"https://img.example/s$n.jpg","plot":"Plot \"$n\" {[, that runs on.","cast":"Ana $n, Ben","director":"Dee $n","genre":"Drama","releaseDate":"2024-03-0${n % 3 + 1}","last_modified":"17000000$n","rating":"${n % 4}.5","backdrop_path":["https://img.example/b$n.jpg"],"category_id":"${n % 2 + 20}"}"""
+        }
+        val http = object : HttpGetting {
+            override suspend fun get(url: String) = HttpResponse("[$rows]".toByteArray(), 200)
+
+            override fun askingAs(player: PlayerAgent?): HttpGetting = this
+        }
+        val client = XtreamClient(creds, http)
+        val all = client.series()
+        val category = client.series("20")
+        assertEquals(40, all.size)
+        assertEquals(category.map { it.copy(plot = null, director = null) }, all)
+        assertEquals("Plot \"7\" {[, that runs on.", category[6].plot)
+        assertEquals("Dee 7", category[6].director)
+        assertEquals("Ana 7, Ben", all[6].cast)
+        assertEquals("https://img.example/b7.jpg", all[6].backdropUrl)
+        // What rows say over and over, they share: a provider has tens of thousands of shows.
+        for (list in listOf(all, category)) {
+            assertEquals(1, list.map { System.identityHashCode(it.genre) }.distinct().size)
+            assertEquals(4, list.map { System.identityHashCode(it.rating) }.distinct().size)
+            assertEquals(3, list.map { System.identityHashCode(it.releaseDate) }.distinct().size)
+            assertEquals(2, list.map { System.identityHashCode(it.categoryId) }.distinct().size)
+        }
     }
 }

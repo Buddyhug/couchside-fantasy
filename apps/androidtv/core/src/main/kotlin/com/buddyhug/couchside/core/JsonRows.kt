@@ -10,10 +10,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonUnquotedLiteral
 import java.io.InputStream
 
-/** How the rows of a JSON list are read: the [fields] each one needs, and what they make, or null for a row to leave out. */
-internal class RowFormat<T : Any>(private val fields: Array<String>, private val convert: (JsonObject) -> T?) {
+/**
+ * How the rows of a JSON list are read: the [fields] each one needs, and what they make, or null for a row to
+ * leave out. [convert] gets a [Repeated] too, the same one for every row of a list.
+ */
+internal class RowFormat<T : Any>(private val fields: Array<String>, private val convert: (JsonObject, Repeated) -> T?) {
     /** The rows [input] has, as [JsonRows] reads them. */
-    fun read(input: InputStream, beforeEach: () -> Unit = {}): List<T> = JsonRows(input, fields).read(beforeEach, convert)
+    fun read(input: InputStream, beforeEach: () -> Unit = {}): List<T> {
+        val repeated = Repeated()
+        return JsonRows(input, fields).read(beforeEach) { convert(it, repeated) }
+    }
 }
 
 /**

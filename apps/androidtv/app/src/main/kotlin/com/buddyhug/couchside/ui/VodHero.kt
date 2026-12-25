@@ -48,6 +48,7 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Scale
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.xtream.XtreamSeriesInfo
 import com.buddyhug.couchside.core.xtream.XtreamVodInfo
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.PosterItem
@@ -172,8 +173,9 @@ internal fun heroPicture(context: Context, url: String): ImageRequest {
 }
 
 /**
- * A title's details, at once when they're here or kept on the Shield. A list has all there is to say
- * of a show. A movie's source is asked for them once the hero rests on it.
+ * A title's details, at once when they're here or kept on the Shield. A category's list has all there is
+ * to say of a show. A movie's source is asked for them once the hero rests on it, and so is a show's when
+ * its row has no plot, as in a list of everything the source has.
  */
 @Composable
 private fun rememberDetails(pick: HeroPick, model: AppModel): HeroDetails? {
@@ -181,7 +183,7 @@ private fun rememberDetails(pick: HeroPick, model: AppModel): HeroDetails? {
         mutableStateOf(
             when (val item = pick.item) {
                 is PosterItem.Movie -> model.vod.cachedMovie(pick.source, item.id)?.let { movieDetails(item, it) }
-                is PosterItem.Show -> showDetails(item)
+                is PosterItem.Show -> showDetails(item, model.vod.cachedShow(pick.source, item.id))
             },
         )
     }
@@ -191,6 +193,10 @@ private fun rememberDetails(pick: HeroPick, model: AppModel): HeroDetails? {
             details = model.vod.keptMovie(pick.source, item.id)?.let { movieDetails(item, it) }
             if (details == null) delay(REST_MS)
         }
+        if (item is PosterItem.Show && details?.plot == null) {
+            val kept = model.vod.keptShow(pick.source, item.id)
+            if (kept == null) delay(REST_MS) else details = showDetails(item, kept)
+        }
         details = loadDetails(pick, model)
     }
     return details
@@ -198,7 +204,7 @@ private fun rememberDetails(pick: HeroPick, model: AppModel): HeroDetails? {
 
 private suspend fun loadDetails(pick: HeroPick, model: AppModel): HeroDetails = when (val item = pick.item) {
     is PosterItem.Movie -> movieDetails(item, orNull { model.vod.movie(pick.source, item.id) })
-    is PosterItem.Show -> showDetails(item)
+    is PosterItem.Show -> showDetails(item, if (item.show.plot == null) orNull { model.vod.show(pick.source, item.id) } else null)
 }
 
 private fun movieDetails(item: PosterItem.Movie, info: XtreamVodInfo?) = HeroDetails(
@@ -207,10 +213,15 @@ private fun movieDetails(item: PosterItem.Movie, info: XtreamVodInfo?) = HeroDet
     info?.plot,
 )
 
-private fun showDetails(item: PosterItem.Show) = HeroDetails(
-    item.show.backdropUrl,
-    listOfNotNull(year(item.show.releaseDate) ?: extractYearFromTitle(item.name), firstGenre(item.show.genre), stars(item)),
-    item.show.plot,
+/** What the list says of a show, and for what it doesn't, the show's own details when they're here. */
+private fun showDetails(item: PosterItem.Show, info: XtreamSeriesInfo?) = HeroDetails(
+    item.show.backdropUrl ?: info?.backdropUrl,
+    listOfNotNull(
+        year(item.show.releaseDate ?: info?.releaseDate) ?: extractYearFromTitle(item.name),
+        firstGenre(item.show.genre ?: info?.genre),
+        stars(item),
+    ),
+    item.show.plot ?: info?.plot,
 )
 
 private fun stars(item: PosterItem) = formatRating(item.rating)?.let { "★ $it" }

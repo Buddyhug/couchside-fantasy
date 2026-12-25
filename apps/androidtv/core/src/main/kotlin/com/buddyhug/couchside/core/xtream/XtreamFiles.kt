@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.core.xtream
 
 import com.buddyhug.couchside.core.Kept
+import com.buddyhug.couchside.core.Repeated
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -12,11 +13,16 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 
-/** A kind of answer an Xtream source gives, and how a row of it is written down and read back. A title's details are a list of one. */
+/**
+ * A kind of answer an Xtream source gives, and how a row of it is written down and read back. A title's
+ * details are a list of one. [readWhole] reads a row of everything a source has, where that leaves out some
+ * of what a category's rows say.
+ */
 class XtreamFileKind<T : Any> private constructor(
     internal val name: String,
     internal val write: RowWriter.(T) -> Unit,
     internal val read: RowReader.() -> T,
+    internal val readWhole: RowReader.() -> T = read,
 ) {
     companion object {
         val CHANNEL_CATEGORIES = categories("channel-categories")
@@ -41,7 +47,7 @@ class XtreamFileKind<T : Any> private constructor(
                     number = number()?.toInt(),
                     iconUrl = text(),
                     epgChannelId = text(),
-                    categoryId = text(),
+                    categoryId = again(),
                     archiveDays = whole(),
                 )
             },
@@ -63,9 +69,9 @@ class XtreamFileKind<T : Any> private constructor(
                     id = whole(),
                     name = text().orEmpty(),
                     iconUrl = text(),
-                    rating = text(),
-                    categoryId = text(),
-                    containerExtension = text(),
+                    rating = again(),
+                    categoryId = again(),
+                    containerExtension = again(),
                     added = number(),
                 )
             },
@@ -87,23 +93,22 @@ class XtreamFileKind<T : Any> private constructor(
                 text(it.categoryId)
                 number(it.updated)
             },
-            read = {
-                XtreamSeries(
-                    id = whole(),
-                    name = text().orEmpty(),
-                    coverUrl = text(),
-                    backdropUrl = text(),
-                    plot = text(),
-                    genre = text(),
-                    cast = text(),
-                    director = text(),
-                    rating = text(),
-                    releaseDate = text(),
-                    categoryId = text(),
-                    updated = number(),
-                )
-            },
+            read = { show(whole = false) },
+            // As XtreamSeries.WHOLE_ROWS leaves them out. A file from before that still has them, and they're passed over.
+            readWhole = { show(whole = true) },
         )
+
+        private fun RowReader.show(whole: Boolean): XtreamSeries {
+            val id = whole()
+            val name = text().orEmpty()
+            val coverUrl = text()
+            val backdropUrl = text()
+            val plot = if (whole) pass() else text()
+            val genre = again()
+            val cast = text()
+            val director = if (whole) pass() else text()
+            return XtreamSeries(id, name, coverUrl, backdropUrl, plot, genre, cast, director, rating = again(), releaseDate = again(), categoryId = again(), updated = number())
+        }
 
         val MOVIE_DETAILS = XtreamFileKind<XtreamVodInfo>(
             "movie-details",
@@ -215,7 +220,7 @@ class XtreamFiles(private val folder: File, private val now: () -> Instant = Ins
         val at = Instant.ofEpochMilli(file.lastModified())
         if (Duration.between(at, now()) > LONGEST) return null
         return try {
-            Kept(file.inputStream().use { RowReader(it, file.length()).rows(kind.read) }, at)
+            Kept(file.inputStream().use { RowReader(it, file.length()).rows(if (part == null) kind.readWhole else kind.read) }, at)
         } catch (e: IOException) {
             null
         } catch (e: RuntimeException) {
@@ -415,6 +420,7 @@ internal class RowReader(private val input: InputStream, length: Long) {
     private var rest = length
     private val before = ArrayList<String?>()
     private var place = 0
+    private val repeated = Repeated()
 
     fun <T> rows(read: RowReader.() -> T): List<T> {
         require(byte() == RowWriter.FORMAT) { "Written by another version" }
@@ -449,6 +455,26 @@ internal class RowReader(private val input: InputStream, length: Long) {
                 }
             }
         }
+    }
+
+    /** A text that many rows of a list say, such as a category's id: they all get the one copy ([Repeated]). */
+    fun again(): String? = repeated.once(text())
+
+    /** Goes past a text without making it. Always null. */
+    fun pass(): String? {
+        // What the row before had here is never asked for: a place that's passed over is passed over in every row.
+        if (place++ == before.size) before += null
+        val count = count()
+        if (count < 2) return null
+        var length = Math.toIntExact(count - 2)
+        require(length in 0..left) { "Damaged" }
+        while (length > 0) {
+            if (at == end) need(1)
+            val step = minOf(length, end - at)
+            at += step
+            length -= step
+        }
+        return null
     }
 
     private val left: Long get() = rest + (end - at)
