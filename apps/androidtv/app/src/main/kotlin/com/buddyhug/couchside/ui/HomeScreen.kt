@@ -71,7 +71,6 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     }
     remember { openAskedTab() }
     LaunchedEffect(navigator.tabToOpen) { openAskedTab() }
-    val fantasyState by fantasy.store.state.collectAsState()
 
     // Back from a page goes up to its pill in the top bar first; Back from the bar is the app's (exit question).
     // Real focus decides, not the focus memory: a page's first row can share the pill's key.
@@ -204,17 +203,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             }
         } else {
             Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp)) {
-                if (tab == HomeTab.LIVE_TV) {
-                    LiveTvHub(
-                        model,
-                        fantasyState,
-                        navigator,
-                        http,
-                        focus,
-                        tabKeys = HomeTab.KEYS,
-                        fallbackKey = HomeTab.LIVE_TV.key,
-                    )
-                }
+                if (tab == HomeTab.LIVE_TV) LiveTvTab(model, fantasy, navigator, http, focus)
             }
         }
 
@@ -242,6 +231,17 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
+}
+
+/**
+ * Live TV, whose channels say what the followed teams' games mean to them. It reads the scores
+ * here, not at the top of [HomeScreen]: each one that arrives composes this tab while it's
+ * showing, and nothing at all under another tab.
+ */
+@Composable
+private fun LiveTvTab(model: AppModel, fantasy: FantasyModel, navigator: Navigator, http: OkHttpClient, focus: FocusMemory) {
+    val fantasyState by fantasy.store.state.collectAsState()
+    LiveTvHub(model, fantasyState, navigator, http, focus, tabKeys = HomeTab.KEYS, fallbackKey = HomeTab.LIVE_TV.key)
 }
 
 /** What kind of source it is, how many streams it allows, and who its server is asked as when that isn't Couchside. */
