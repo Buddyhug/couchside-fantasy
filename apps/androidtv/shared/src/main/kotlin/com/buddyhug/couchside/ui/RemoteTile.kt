@@ -31,7 +31,7 @@ import android.view.KeyEvent as RemoteKey
 
 /** How a [FocusSurface] stands: whether the remote is on it, and how large it's drawn. */
 @Stable
-internal class TileState {
+class TileState {
     var focused by mutableStateOf(false)
 
     /** 1 is its own size. Only the tile's layer reads it, so nothing composes or lays out while it grows. */
@@ -49,7 +49,7 @@ internal class TileState {
  * runs about a hundred composables and starts seven coroutines for every tile, and composes the
  * tile again for each frame of its growing, which was most of the work of a press on the remote.
  */
-internal data class RemoteTile(
+data class RemoteTile(
     val state: TileState,
     /** How large it gets with focus. */
     val grow: Float,
@@ -75,7 +75,7 @@ internal data class RemoteTile(
     }
 }
 
-internal class RemoteTileNode(var tile: RemoteTile) :
+class RemoteTileNode(var tile: RemoteTile) :
     Modifier.Node(), KeyInputModifierNode, FocusEventModifierNode, SemanticsModifierNode {
 
     /** OK went down here, and it hasn't been held. A press that began elsewhere, such as on the menu that just closed, isn't this tile's. */

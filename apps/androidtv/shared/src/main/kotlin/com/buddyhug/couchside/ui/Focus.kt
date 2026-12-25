@@ -32,7 +32,8 @@ import kotlinx.coroutines.flow.first
 @Stable
 class FocusMemory(private val saved: MutableState<String?>) {
     /** True until the remembered row has taken focus since the screen showed. */
-    internal var pending by mutableStateOf(true)
+    var pending by mutableStateOf(true)
+        internal set
 
     /** The row that had focus last, or the one to start on. */
     val key: String? get() = saved.value

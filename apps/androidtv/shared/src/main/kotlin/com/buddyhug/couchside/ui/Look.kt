@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import com.buddyhug.couchside.R
+import com.buddyhug.couchside.shared.R
 
 @OptIn(ExperimentalTextApi::class)
 private fun quicksand(weight: FontWeight, drawn: Int) =
@@ -41,7 +41,7 @@ val Quicksand = FontFamily(
 )
 
 /** True inside a [FocusSurface] that's cream because the remote is on it. */
-internal val LocalOnCream = compositionLocalOf { false }
+val LocalOnCream = compositionLocalOf { false }
 
 /**
  * [Palette]'s text colors for what's inside a [FocusSurface]: the same as the palette's until the

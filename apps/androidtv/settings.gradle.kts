@@ -18,5 +18,6 @@ dependencyResolutionManagement {
 rootProject.name = "couchside-androidtv"
 
 // core: the logic with no screen, the Kotlin port of CouchsideKit.
+// shared: how every app here looks and is moved through with a remote.
 // app: the Android TV app.
-include(":core", ":app")
+include(":core", ":shared", ":app")
