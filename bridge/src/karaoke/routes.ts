@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
-import { copyFile, readFile, stat, writeFile } from 'node:fs/promises';
+import { copyFile, stat, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import { notesFromVoice } from './melody.js';
 import { lyricsFromNotes, parseUltraStar, type SongNotes } from './notes.js';
 import { guestPage } from './page.js';
 import type { StemMaker } from './stems.js';
+import { readText } from './text.js';
 import type { WordMaker } from './words.js';
 import { wordsPage } from './words-page.js';
 import { hasOwnWords, songOf, YouTubeError, type VideoKind, type YouTubeKaraoke } from './youtube.js';
@@ -37,6 +38,16 @@ const MAX_GUEST_SEARCHES = 10;
 /** A music video can run longer than its song: a scene before it, credits after. */
 const VIDEO_EXTRA_MS = 90_000;
 const SEARCH_WINDOW_MS = 60 * 60_000;
+/** Songs of the folder a TV is sent at once; `total` says how many there are, and a search finds the rest. */
+const TV_SONGS = 300;
+const GUEST_SONGS = 30;
+/** More background videos than a song needs. */
+const MAX_LOOPS = 20;
+
+const MEDIA_TYPES: Record<string, string> = {
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.wav': 'audio/wav',
+  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
+};
 
 export function registerKaraokeRoutes(
   app: FastifyInstance,
@@ -82,10 +93,14 @@ export function registerKaraokeRoutes(
     return rooms.forDevice(deviceId);
   };
 
-  const failed = (reply: FastifyReply, err: unknown) => {
+  /**
+   * [guest]: the guest page takes a 404 to mean the room is gone and signs the phone out, so a song that
+   * just isn't waiting any more (it started, or the TV removed it) is a 409 there.
+   */
+  const failed = (reply: FastifyReply, err: unknown, guest = false) => {
     if (err instanceof RoomError) {
-      const status = err.code === 'not_found' ? 404 : err.code === 'not_yours' ? 403 : 409;
-      return reply.code(status).send({ error: err.code, message: err.message });
+      const status = err.code === 'not_found' ? (guest ? 409 : 404) : err.code === 'not_yours' ? 403 : 409;
+      return reply.code(status).send({ error: guest && err.code === 'not_found' ? 'song_gone' : err.code, message: err.message });
     }
     throw err;
   };
@@ -140,17 +155,9 @@ export function registerKaraokeRoutes(
 
   // ---- Your songs ----
 
-  /** More background videos than a song needs. */
-const MAX_LOOPS = 20;
-
-const MEDIA_TYPES: Record<string, string> = {
-    '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.wav': 'audio/wav',
-    '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
-  };
-
-  const songsAnswer = async (q: unknown) => {
-    const songs = opts.library ? await opts.library.search(typeof q === 'string' ? q.slice(0, 100) : '') : [];
-    return { songs: songs.map(summary), folder: opts.library?.dir ?? null, problem: opts.library?.problem ?? (opts.library ? null : 'No songs folder is set.'), youtube: opts.youtube?.on ?? false, spotify: opts.spotify ?? false };
+  const songsAnswer = async (q: unknown, limit = TV_SONGS) => {
+    const all = opts.library ? await opts.library.matching(typeof q === 'string' ? q.slice(0, 100) : '') : [];
+    return { songs: all.slice(0, limit).map(summary), total: all.length, folder: opts.library?.dir ?? null, problem: opts.library?.problem ?? (opts.library ? null : 'No songs folder is set.'), youtube: opts.youtube?.on ?? false, spotify: opts.spotify ?? false };
   };
 
   /** The library song [id] for a paired TV, or null after answering. */
@@ -265,24 +272,24 @@ const MEDIA_TYPES: Record<string, string> = {
     await opts.words?.want(found);
   };
 
-  /** Lyrics for a song: its .lrc file, else LRCLIB by name. Null when neither has any. */
   /** The notes of a song with an UltraStar file beside it. Null when it has none or it can't be read. */
   const notesFor = async (song: LibrarySong): Promise<SongNotes | null> => {
     const file = song.notesPath ? opts.library?.file(song.notesPath) : null;
     if (!file) return null;
     try {
-      return parseUltraStar(await readFile(file, 'utf8'));
+      return parseUltraStar(await readText(file));
     } catch {
       return null;
     }
   };
 
+  /** Lyrics for a song: its .lrc file, else its UltraStar file's words, else LRCLIB by name. Null when none has any. */
   const lyricsFor = async (title: string, artist: string, durationMs: number | undefined, lrcPath?: string, song?: LibrarySong): Promise<Lyrics | null> => {
     if (lrcPath) {
       const file = opts.library?.file(lrcPath);
       if (file) {
         try {
-          const parsed = parseLrc(await readFile(file, 'utf8'), 'file');
+          const parsed = parseLrc(await readText(file), 'file');
           if (parsed) return parsed;
         } catch {
           // Unreadable: try LRCLIB.
@@ -426,6 +433,31 @@ const MEDIA_TYPES: Record<string, string> = {
     if (!song) return reply.code(404).send({ error: 'not_found', message: asked.source === 'youtube' ? NO_VIDEO : "That song isn't in your songs folder any more." });
     try {
       room.addAs(singerName, song);
+      await splitSoon(song);
+    } catch (err) {
+      return failed(reply, err);
+    }
+    return reply.send(tvView(room));
+  });
+
+  /**
+   * The TV found the song a typed request meant: the entry keeps its singer and its place, and plays the
+   * library song or video from now on.
+   */
+  app.post('/karaoke/room/queue/:id/song', async (req, reply) => {
+    const room = tv(req, reply);
+    if (!room) return reply;
+    const body = z.object({ source: z.enum(['library', 'youtube']), ref: z.string().trim().min(1).max(200) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'bad_request', message: 'Which song is it?' });
+    let song: Awaited<ReturnType<typeof resolveSong>>;
+    try {
+      song = await resolveSong({ title: 'x', artist: '', ...body.data });
+    } catch (err) {
+      return youtubeFailed(reply, err);
+    }
+    if (!song) return reply.code(404).send({ error: 'not_found', message: body.data.source === 'youtube' ? NO_VIDEO : "That song isn't in your songs folder any more." });
+    try {
+      room.setSong((req.params as { id: string }).id, song);
       await splitSoon(song);
     } catch (err) {
       return failed(reply, err);
@@ -595,8 +627,8 @@ const MEDIA_TYPES: Record<string, string> = {
     const room = roomByCode(req, reply, code);
     if (!room) return reply;
     if (!room.singerFor(guestToken(req))) return reply.code(401).send({ error: 'join_first', message: 'Join the room first.' });
-    const { songs, youtube } = await songsAnswer(q.q);
-    return reply.send({ songs: songs.slice(0, 30), youtube });
+    const { songs, youtube } = await songsAnswer(q.q, GUEST_SONGS);
+    return reply.send({ songs, youtube });
   });
 
   app.get('/sing/youtube', async (req, reply) => {
@@ -637,7 +669,7 @@ const MEDIA_TYPES: Record<string, string> = {
       room.add(me.id, song);
       await splitSoon(song);
     } catch (err) {
-      return failed(reply, err);
+      return failed(reply, err, true);
     }
     return reply.send({ me, room: guestView(room.view()) });
   });
@@ -653,7 +685,7 @@ const MEDIA_TYPES: Record<string, string> = {
     try {
       room.removeOwn(me.id, (req.params as { id: string }).id);
     } catch (err) {
-      return failed(reply, err);
+      return failed(reply, err, true);
     }
     return reply.send({ me, room: guestView(room.view()) });
   });

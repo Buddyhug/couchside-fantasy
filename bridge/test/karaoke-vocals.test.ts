@@ -7,7 +7,7 @@ import { SongLibrary } from '../src/karaoke/library.js';
 import { LrclibLyrics, parseLrc } from '../src/karaoke/lyrics.js';
 import { hearNotes, notesFromVoice } from '../src/karaoke/melody.js';
 import { registerKaraokeRoutes } from '../src/karaoke/routes.js';
-import { StemMaker, type Splitter } from '../src/karaoke/stems.js';
+import { MIN_FREE_BYTES, StemMaker, type Splitter } from '../src/karaoke/stems.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -171,6 +171,33 @@ describe('splitting songs', () => {
     await stems.want(song!);
     await stems.idle();
     expect(asked).toHaveLength(3);
+  });
+
+  it("stops splitting when the PC's drive is nearly full, and says so once", async () => {
+    const dir = folder();
+    for (const name of ['One', 'Two', 'Three']) writeFileSync(join(dir, `Band - ${name}.mp3`), 'song');
+    const library = new SongLibrary(dir);
+    const asked: string[] = [];
+    const said: string[] = [];
+    let free = MIN_FREE_BYTES * 2;
+    const stems = new StemMaker(library, async (song, out, signal) => {
+      await fakeDemucs(asked)(song, out, signal);
+      // The first split used up the room.
+      free = 3.5 * 1024 ** 3;
+    }, (m) => said.push(m), async () => free);
+    const songs = await library.list();
+    for (const song of songs) await stems.want(song, false);
+    await stems.idle();
+    expect(asked).toHaveLength(1);
+    expect((await stems.status(songs[0]!)).state).toBe('ready');
+    expect(await stems.status(songs[1]!)).toMatchObject({ state: 'failed', problem: expect.stringMatching(/only 3\.5 GB left/) });
+    expect((await stems.status(songs[2]!)).state).toBe('failed');
+    expect(said).toHaveLength(1);
+    // With room again, a song that's asked for is split.
+    free = MIN_FREE_BYTES * 2;
+    await stems.want(songs[1]!);
+    await stems.idle();
+    expect((await stems.status(songs[1]!)).state).toBe('ready');
   });
 
   it('says why a split failed, leaves nothing half made, and goes on to the next song', async () => {
