@@ -323,13 +323,14 @@ data class XtreamSeriesInfo(
 /** Parses Xtream comma/semicolon-separated cast lists into clean, unique actor names. */
 object CastParser {
     private val PLACEHOLDERS = setOf("n/a", "na", "none", "unknown", "tba", "-")
+    private val SPACES = Regex("\\s+")
 
     fun parse(raw: String?, limit: Int = 20): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
         val seen = linkedSetOf<String>()
         val result = mutableListOf<String>()
         for (part in raw.split(',', ';', '|', '\n')) {
-            val name = part.trim().replace(Regex("\\s+"), " ")
+            val name = part.trim().replace(SPACES, " ")
             if (name.length < 2) continue
             val key = name.lowercase()
             if (key in PLACEHOLDERS) continue
