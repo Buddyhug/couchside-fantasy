@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,7 +62,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -267,12 +270,21 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         else -> refused
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Row(
-            Modifier
-                .fillMaxSize()
-                .background(STAGE)
-                .focusRequester(focus)
+    val hint = when {
+        showResults -> "OK for the next singer"
+        problem != null -> "Back to the queue, then Next singer."
+        mixer.open -> ""
+        inPlayer -> "The remote moves YouTube's own buttons. Back when you're done."
+        else -> "OK to pause or go on. Hold OK for the mic mixer. Down for YouTube's own buttons, such as Skip ad."
+    }
+    // A karaoke video has its words in the picture, so the picture gets the screen. A music video's words go under it.
+    val big = words == null
+    val high = if (big) BIG_VIDEO else SMALL_VIDEO
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(STAGE)
+            .focusRequester(focus)
                 .onKeyEvent { event ->
                     if (inPlayer) {
                         // Tab past the player's last button leaves it: any key goes back in.
@@ -309,61 +321,74 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
                         else -> false
                     }
                 }
-                .focusable()
-                .padding(start = 48.dp, end = 48.dp, top = if (words != null) 24.dp else 0.dp),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = if (words != null) Alignment.Top else Alignment.CenterVertically,
+            .focusable(),
+    ) {
+        // Always the same box, whichever way the screen is laid out: the player isn't built twice.
+        Box(
+            Modifier.align(if (big) Alignment.TopCenter else Alignment.TopStart).padding(start = if (big) 0.dp else 48.dp, top = if (big) 12.dp else 24.dp)
+                .size(high * 16 / 9, high).background(Color.Black),
+            contentAlignment = Alignment.Center,
         ) {
-            val high = if (words != null) 306.dp else 360.dp
-            Box(Modifier.size(high * 16 / 9, high).background(Color.Black), contentAlignment = Alignment.Center) {
-                if (web != null && problem == null) AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().focusRequester(playerFocus))
-                problem?.let { Text(it, fontSize = 17.sp, color = Palette.mute, modifier = Modifier.padding(40.dp)) }
-            }
-            Column(Modifier.weight(1f).height(high)) {
-                Text(singers.joinToString(" and "), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(screen.title, fontSize = 14.sp, lineHeight = 18.sp, color = Palette.mute, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (web != null && problem == null) AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().focusRequester(playerFocus))
+            problem?.let { Text(it, fontSize = 17.sp, color = Palette.mute, modifier = Modifier.padding(40.dp)) }
+        }
+        if (big && !mixer.open) Row(
+            // Under the video, never over it, which YouTube doesn't allow.
+            Modifier.align(Alignment.TopCenter).padding(top = 12.dp + BIG_VIDEO + 6.dp).width(BIG_VIDEO * 16 / 9).height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(singers.joinToString(" and "), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOf("YouTube", screen.channel).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.weight(1f))
-                if (!screen.casual) Column(Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp)) {
-                    Text("Party score", fontSize = 13.sp, color = Palette.mute)
-                    if (partner == null) {
-                        PartyScore(scores[0], final = showResults)
-                    } else {
-                        singers.forEachIndexed { i, name ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(name, fontSize = 14.sp, color = SINGER_COLORS[i], maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                PartyScore(scores[i], final = false)
-                            }
-                        }
-                    }
-                    Text(
-                        if (showResults) resultLine(singers, scores.map { it.intValue }) else "Just for fun: sing out and hold your notes.",
-                        fontSize = if (showResults) 18.sp else 12.sp,
-                        lineHeight = if (showResults) 24.sp else 16.sp,
-                        fontWeight = if (showResults) FontWeight.Bold else FontWeight.Medium,
-                        color = if (showResults) Palette.text else Palette.dim,
-                    )
-                    micNote?.takeIf { !scored || partner != null }?.let { Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.gold) }
+            }
+            if (!screen.casual) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (showResults) {
+                    Text(resultLine(singers, scores.map { it.intValue }), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Text("Party score", fontSize = 12.sp, color = Palette.mute)
                 }
-                Spacer(Modifier.weight(1f))
-                if (problem == null) VideoClock(status)
-                if (noWords && !showResults) Text("No timed words found for this video.", fontSize = 12.sp, lineHeight = 16.sp, color = Palette.gold)
-                if (words != null && !showResults && !inPlayer) Text(shiftLine(shift), fontSize = 12.sp, lineHeight = 16.sp, color = Palette.mute)
-                Text(
-                    when {
-                        showResults -> "OK for the next singer"
-                        problem != null -> "Back to the queue, then Next singer or Stop."
-                        mixer.open -> ""
-                        inPlayer -> "The remote moves YouTube's own buttons. Back when you're done."
-                        else -> "OK to pause or go on. Hold OK for the mic mixer. Down for YouTube's own buttons, such as Skip ad."
-                    },
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = Palette.dim,
-                )
+                singers.forEachIndexed { i, _ -> PartyScore(scores[i], final = showResults, color = if (partner != null) SINGER_COLORS[i] else null, size = 30.sp) }
+            }
+            Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.End) {
+                if (problem == null && !showResults) VideoClock(status)
+                val note = micNote?.takeIf { !screen.casual && !showResults && (!scored || partner != null) }
+                    ?: "No timed words found for this video.".takeIf { noWords && !showResults && !inPlayer }
+                Text(note ?: hint, fontSize = 12.sp, lineHeight = 15.sp, color = if (note != null) Palette.gold else Palette.dim, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
             }
         }
-        // Under the video, never over it, which YouTube doesn't allow.
+        if (!big) Column(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp).width(960.dp - 96.dp - 28.dp - SMALL_VIDEO * 16 / 9).height(SMALL_VIDEO)) {
+            Text(singers.joinToString(" and "), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(screen.title, fontSize = 14.sp, lineHeight = 18.sp, color = Palette.mute, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(listOf("YouTube", screen.channel).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            if (!screen.casual) Column(Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                Text("Party score", fontSize = 13.sp, color = Palette.mute)
+                if (partner == null) {
+                    PartyScore(scores[0], final = showResults)
+                } else {
+                    singers.forEachIndexed { i, name ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, fontSize = 14.sp, color = SINGER_COLORS[i], maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            PartyScore(scores[i], final = false)
+                        }
+                    }
+                }
+                Text(
+                    if (showResults) resultLine(singers, scores.map { it.intValue }) else "Just for fun: sing out and hold your notes.",
+                    fontSize = if (showResults) 18.sp else 12.sp,
+                    lineHeight = if (showResults) 24.sp else 16.sp,
+                    fontWeight = if (showResults) FontWeight.Bold else FontWeight.Medium,
+                    color = if (showResults) Palette.text else Palette.dim,
+                )
+                micNote?.takeIf { !scored || partner != null }?.let { Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.gold) }
+            }
+            Spacer(Modifier.weight(1f))
+            if (problem == null) VideoClock(status)
+            if (!showResults && !inPlayer) Text(shiftLine(shift), fontSize = 12.sp, lineHeight = 16.sp, color = Palette.mute)
+            Text(hint, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.dim)
+        }
+        // Under the video too.
         words?.takeIf { problem == null && !showResults }?.let {
             Column(
                 Modifier.align(Alignment.TopCenter).padding(top = 346.dp, start = 48.dp, end = 48.dp).fillMaxWidth(),
@@ -375,6 +400,10 @@ internal fun KaraokeVideoScreen(screen: Screen.KaraokeVideo, model: AppModel, fa
         }
     }
 }
+
+/** How high the picture is on a 540-high screen: a karaoke video's, and a music video's with its words underneath. */
+private val BIG_VIDEO = 448.dp
+private val SMALL_VIDEO = 306.dp
 
 private const val NO_USB_MIC = "No USB mic found. Plug one in for a party score."
 
@@ -397,8 +426,8 @@ private fun resultLine(singers: List<String>, scores: List<Int>): String = when 
 }
 
 @Composable
-private fun PartyScore(score: IntState, final: Boolean) {
-    Text("%,d".format(score.intValue), fontSize = if (final) 46.sp else 34.sp, fontWeight = FontWeight.Bold, color = if (final) SUNG else Palette.cream)
+private fun PartyScore(score: IntState, final: Boolean, color: Color? = null, size: TextUnit? = null) {
+    Text("%,d".format(score.intValue), fontSize = size ?: if (final) 46.sp else 34.sp, fontWeight = FontWeight.Bold, color = color ?: if (final) SUNG else Palette.cream)
 }
 
 /** "1:05 / 4:13", drawn again once a second. */

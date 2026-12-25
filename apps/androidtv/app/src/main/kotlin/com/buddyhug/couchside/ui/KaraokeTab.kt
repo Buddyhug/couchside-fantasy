@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +54,7 @@ import kotlinx.coroutines.launch
 private const val KARAOKE_POLL_MS = 3_000L
 
 private const val KEY_MAIN = "karaoke:main"
-private const val KEY_STOP = "karaoke:stop"
+private const val KEY_FIND = "karaoke:find"
 private const val KEY_RESET = "karaoke:reset"
 private const val KEY_SING = "karaoke:sing"
 private const val KEY_ADD = "karaoke:add"
@@ -56,12 +62,12 @@ private const val KEY_DUET = "karaoke:duet"
 private const val KEY_LYRICS = "karaoke:lyrics"
 private const val KEY_SCORES = "karaoke:scores"
 private const val KEY_DELAY = "karaoke:delay"
-private val KEYS = setOf(KEY_MAIN, KEY_STOP, KEY_RESET, KEY_SING, KEY_ADD, KEY_DUET, KEY_LYRICS, KEY_SCORES, KEY_DELAY)
+/** The queue panel's own buttons, which are always there. */
+private val PANEL_KEYS = setOf(KEY_RESET, KEY_ADD, KEY_SCORES, KEY_DELAY)
 /** Ways to sing a song: for a score, with somebody else, or just along to the words. */
 internal enum class KaraokeHow { SCORED, DUET, LYRICS }
 
 private fun entryKey(id: String) = "karaoke:entry:$id"
-private fun entryActionKey(id: String, action: String) = "karaoke:entry:$id:$action"
 
 /**
  * The karaoke page a profile can add (Settings, Tabs & Pages): who's singing, the queue in turn order,
@@ -77,6 +83,8 @@ internal fun KaraokeTab(
     onAddSong: () -> Unit,
     /** Sings [KaraokeEntry] the way picked; the names are everyone else in the queue. */
     onSing: (KaraokeEntry, KaraokeHow, List<String>) -> Unit,
+    /** Finds the song a guest only typed, to play in its place. */
+    onFind: (KaraokeEntry) -> Unit,
     onScores: () -> Unit,
     onDelay: () -> Unit,
 ) {
@@ -86,6 +94,9 @@ internal fun KaraokeTab(
     var attempt by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     var vocals by remember { mutableStateOf<KaraokeVocals?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
+    // Down from the tabs lands on the song's own button, not on whatever is nearest.
+    val main = remember { FocusRequester() }
 
     fun ask(what: KaraokeAsk, entryId: String? = null) {
         scope.launch {
@@ -126,9 +137,49 @@ internal fun KaraokeTab(
     }
 
     val current = room
-    val entryKeys = current?.queue?.flatMap { listOf(entryKey(it.id), entryActionKey(it.id, "next"), entryActionKey(it.id, "remove")) }.orEmpty()
-    FocusFallback(focus, tabKey, settled = current != null || problem != null) { key ->
-        key in tabKeys || key in KEYS || key in entryKeys
+    // The buttons on the page right now. The song's own change with it: a typed song has Find, a found one Sing,
+    // and the row the remote was on can be gone when the page shows again. Focus then goes to the song's main button.
+    val shownEntry = current?.current ?: current?.upNext
+    val heroKeys = when {
+        shownEntry == null -> emptySet()
+        shownEntry.song.playable -> setOf(KEY_SING, KEY_DUET, KEY_LYRICS)
+        else -> setOf(KEY_FIND)
+    } + if (current?.current != null) setOf(KEY_MAIN) else emptySet()
+    val entryKeys = current?.queue?.map { entryKey(it.id) }.orEmpty()
+
+    /** One press: the song up next takes the stage first, then opens the way picked. */
+    fun sing(entry: KaraokeEntry, how: KaraokeHow) {
+        val now = room ?: return
+        if (now.current?.id == entry.id) {
+            onSing(entry, how, now.queue.map { it.singerName })
+            return
+        }
+        scope.launch {
+            try {
+                val next = fantasy.karaoke(KaraokeAsk.NEXT)
+                room = next
+                problem = null
+                // Somebody else's turn came first meanwhile: the page shows it, and nothing starts by surprise.
+                next.current?.takeIf { it.id == entry.id }?.let { onSing(it, how, next.queue.map { e -> e.singerName }) }
+            } catch (e: BridgeHttpException) {
+                problem = e.message
+            }
+        }
+    }
+    val fallback = when {
+        current == null -> tabKey
+        shownEntry == null -> KEY_ADD
+        shownEntry.song.playable -> KEY_SING
+        else -> KEY_FIND
+    }
+    val shows = { key: String ->
+        key in tabKeys || (current == null && key == KEY_MAIN) || (current != null && (key in PANEL_KEYS || key in heroKeys || key in entryKeys))
+    }
+    FocusFallback(focus, fallback, settled = current != null || problem != null, shows = shows)
+    // The same while the page is up: a song that ends, or one a guest takes back, can take the button the remote was on.
+    LaunchedEffect(heroKeys, entryKeys) {
+        val on = focus.key
+        if (current != null && on != null && !shows(on)) focus.moveTo(fallback)
     }
 
     if (current == null) {
@@ -144,42 +195,57 @@ internal fun KaraokeTab(
         return
     }
 
+    if (confirmReset) ActionMenu(
+        "Start a new room? The queue is cleared and guests need the new code.",
+        listOf(MenuAction("Keep this room") {}, MenuAction("New room", Palette.hot) { ask(KaraokeAsk.RESET) }),
+        onDismiss = { confirmReset = false },
+    )
+
+    // A waiting song's own choices, over the page as a row's are everywhere else.
+    current.queue.firstOrNull { it.id == picked }?.let { entry ->
+        ActionMenu(
+            "${entry.singerName} · ${entry.song.title}",
+            listOfNotNull(
+                MenuAction("Find this song") { onFind(entry) }.takeIf { !entry.playable },
+                MenuAction("Sing next") {
+                    focus.moveTo(entryKey(entry.id))
+                    ask(KaraokeAsk.TO_FRONT, entry.id)
+                }.takeIf { current.upNext?.id != entry.id },
+                MenuAction("Remove", Palette.hot) {
+                    // The row goes: the remote moves to something that stays.
+                    focus.moveTo(KEY_ADD)
+                    ask(KaraokeAsk.REMOVE, entry.id)
+                },
+            ),
+            onDismiss = { picked = null },
+        )
+    }
+
+    val shown = current.current ?: current.upNext
     Row(
         // Under the floating top bar, as Live TV is.
-        Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp, bottom = 24.dp),
+        Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 88.dp, bottom = 24.dp).landsOn(main, enabled = shown != null),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Hero(current, vocals, focus, onMain = { ask(KaraokeAsk.NEXT) }, onStop = { ask(KaraokeAsk.STOP) }, onSing = { entry, how ->
-                onSing(entry, how, current.queue.map { it.singerName })
+            Hero(current, vocals, focus, main, onSing = ::sing, onFind = onFind, onNext = {
+                // On to whoever's next: the remote goes to their song's button, or to Add a song after the last one.
+                val next = current.upNext
+                focus.moveTo(if (next == null) KEY_ADD else if (next.song.playable) KEY_SING else KEY_FIND)
+                ask(KaraokeAsk.NEXT)
             })
             Spacer(Modifier.height(16.dp))
             JoinCard(current)
             // Right under the card: the bottom corner is the status pill's.
             Spacer(Modifier.height(10.dp))
             problem?.let { Text(it, color = Palette.hot, fontSize = 13.sp) }
-            // Room for it only without a song's own buttons.
-            if (current.current == null) Text(
-                "Songs from your songs folder and karaoke videos from YouTube play here. A song only typed on a phone just keeps its place in the queue.",
-                color = Palette.dim,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-            )
         }
         QueuePanel(
             room = current,
-            picked = picked,
             focus = focus,
-            onPick = { picked = if (picked == it) null else it },
-            onToFront = {
-                picked = null
-                ask(KaraokeAsk.TO_FRONT, it)
-            },
-            onRemove = {
-                picked = null
-                ask(KaraokeAsk.REMOVE, it)
-            },
-            onReset = { ask(KaraokeAsk.RESET) },
+            onPick = { picked = it },
+            // An empty room has nothing to lose.
+            onReset = { if (current.current == null && current.queue.isEmpty()) ask(KaraokeAsk.RESET) else confirmReset = true },
             onAddSong = onAddSong,
             onScores = onScores,
             onDelay = onDelay,
@@ -188,12 +254,43 @@ internal fun KaraokeTab(
     }
 }
 
+/** Whether it can play as it is: a song a guest only typed has to be found first. */
+private val KaraokeEntry.playable: Boolean get() = song.playable
+
+/** Focus that comes in from above goes to [target], the page's main button, while [enabled]. */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.landsOn(target: FocusRequester, enabled: Boolean): Modifier = this
+    .focusProperties {
+        onEnter = {
+            if (enabled && requestedFocusDirection == FocusDirection.Down) {
+                try {
+                    target.requestFocus()
+                } catch (_: IllegalStateException) {
+                    // The button isn't on the page yet: focus goes where it was going.
+                }
+            }
+        }
+    }
+    .focusGroup()
+
+/**
+ * The song on stage, or the one up next, with its buttons: each way to sing it starts it in one press.
+ * A song a guest only typed gets Find this song instead.
+ */
 @Composable
-private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, onMain: () -> Unit, onStop: () -> Unit, onSing: (KaraokeEntry, KaraokeHow) -> Unit) {
+private fun Hero(
+    room: KaraokeRoom,
+    vocals: KaraokeVocals?,
+    focus: FocusMemory,
+    main: FocusRequester,
+    onNext: () -> Unit,
+    onSing: (KaraokeEntry, KaraokeHow) -> Unit,
+    onFind: (KaraokeEntry) -> Unit,
+) {
     val singing = room.current
     val next = room.upNext
     val label = when {
-        singing != null -> "Singing now"
+        singing != null -> "On stage"
         next != null -> "Up next"
         else -> "Karaoke night"
     }
@@ -203,40 +300,40 @@ private fun Hero(room: KaraokeRoom, vocals: KaraokeVocals?, focus: FocusMemory, 
     val shown = singing ?: next
     if (shown == null) {
         Text("Scan the code to add songs", fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-        Text("Guests add songs from their phones. Singers take turns.", color = Palette.mute, fontSize = 15.sp)
+        Text("Guests add songs from their phones, or press Add a song here. Singers take turns.", color = Palette.mute, fontSize = 15.sp)
         return
     }
     Text(shown.song.title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(
-        listOf(shown.singerName + if (singing != null) " is singing" else " sings next", shown.song.artist).filter { it.isNotBlank() }.joinToString(" · "),
+        listOf(if (singing != null) "${shown.singerName}'s turn" else "${shown.singerName} sings next", shown.song.artist).filter { it.isNotBlank() }.joinToString(" · "),
         color = Palette.mute,
         fontSize = 15.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
-    vocals?.line?.let { Text(it, color = if (vocals.state == "failed") Palette.gold else Palette.mute, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    if (shown.playable) {
+        vocals?.line?.let { Text(it, color = if (vocals.state == "failed") Palette.gold else Palette.mute, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    } else {
+        Text("${shown.singerName} typed this on a phone. Find it in your songs or on YouTube to play it.", color = Palette.gold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
     Spacer(Modifier.height(16.dp))
-    val playable = singing?.takeIf { it.song.source != "request" && it.song.ref != null }
-    if (playable != null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton("Sing", onClick = { onSing(playable, KaraokeHow.SCORED) }, primary = true, modifier = Modifier.remembersFocus(focus, KEY_SING))
-            ActionButton("Duet", onClick = { onSing(playable, KaraokeHow.DUET) }, modifier = Modifier.remembersFocus(focus, KEY_DUET))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (shown.playable) {
+            ActionButton("Sing", onClick = { onSing(shown, KaraokeHow.SCORED) }, primary = true, modifier = Modifier.focusRequester(main).remembersFocus(focus, KEY_SING))
+            ActionButton("Duet", onClick = { onSing(shown, KaraokeHow.DUET) }, modifier = Modifier.remembersFocus(focus, KEY_DUET))
             ActionButton(
-                if (playable.song.source == "youtube") "No score" else "Just lyrics",
-                onClick = { onSing(playable, KaraokeHow.LYRICS) },
+                if (shown.song.source == "youtube") "No score" else "Just lyrics",
+                onClick = { onSing(shown, KaraokeHow.LYRICS) },
                 modifier = Modifier.remembersFocus(focus, KEY_LYRICS),
             )
+        } else {
+            ActionButton("Find this song", onClick = { onFind(shown) }, primary = true, modifier = Modifier.focusRequester(main).remembersFocus(focus, KEY_FIND))
         }
-        Spacer(Modifier.height(10.dp))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val mainLabel = when {
-            singing != null && next != null -> "Next singer: ${next.singerName}"
-            singing != null -> "Done singing"
-            else -> "Start ${shown.singerName}'s turn"
-        }
-        ActionButton(mainLabel, onClick = onMain, primary = playable == null, modifier = Modifier.remembersFocus(focus, KEY_MAIN))
-        if (singing != null) ActionButton("Stop", onClick = onStop, modifier = Modifier.remembersFocus(focus, KEY_STOP))
+    // Once a song has the stage, the way on to whoever's after it.
+    if (singing != null) {
+        Spacer(Modifier.height(10.dp))
+        ActionButton(if (next != null) "Next singer: ${next.singerName}" else "Done singing", onClick = onNext, modifier = Modifier.remembersFocus(focus, KEY_MAIN))
     }
 }
 
@@ -265,11 +362,8 @@ private fun JoinCard(room: KaraokeRoom) {
 @Composable
 private fun QueuePanel(
     room: KaraokeRoom,
-    picked: String?,
     focus: FocusMemory,
     onPick: (String) -> Unit,
-    onToFront: (String) -> Unit,
-    onRemove: (String) -> Unit,
     onReset: () -> Unit,
     onAddSong: () -> Unit,
     onScores: () -> Unit,
@@ -287,15 +381,7 @@ private fun QueuePanel(
         }
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(room.queue, key = { it.id }) { entry ->
-                Column {
-                    QueueRow(entry, Modifier.fillMaxWidth().remembersFocus(focus, entryKey(entry.id))) { onPick(entry.id) }
-                    if (picked == entry.id) {
-                        Row(Modifier.padding(start = 40.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ActionButton("Sing next", onClick = { onToFront(entry.id) }, modifier = Modifier.remembersFocus(focus, entryActionKey(entry.id, "next")))
-                            ActionButton("Remove", onClick = { onRemove(entry.id) }, color = Palette.hot, modifier = Modifier.remembersFocus(focus, entryActionKey(entry.id, "remove")))
-                        }
-                    }
-                }
+                QueueRow(entry, Modifier.fillMaxWidth().remembersFocus(focus, entryKey(entry.id))) { onPick(entry.id) }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -336,8 +422,9 @@ private fun QueueRow(entry: KaraokeEntry, modifier: Modifier, onClick: () -> Uni
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(entry.singerName, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(entry.song.line, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (LocalOnCream.current) RowInk.text else Palette.mute)
+                // A typed song says so, since it can't play until it's found.
+                Text(if (entry.playable) entry.song.line else "To find: ${entry.song.line}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (LocalOnCream.current) RowInk.text else if (entry.playable) Palette.mute else Palette.gold)
             }
         }
     }

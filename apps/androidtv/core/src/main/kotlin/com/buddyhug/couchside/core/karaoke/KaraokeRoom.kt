@@ -15,6 +15,12 @@ data class KaraokeSong(
 ) {
     /** "Neon Harbor · The Midnight Fleet", or just the title. */
     val line: String get() = if (artist.isBlank()) title else "$title · $artist"
+
+    /** False for a song a guest only typed: it has to be found in the songs folder or on YouTube first. */
+    val playable: Boolean get() = source != "request" && !ref.isNullOrBlank()
+
+    /** What to search for to find it: "Neon Harbor The Midnight Fleet". */
+    val search: String get() = listOf(title, artist).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 @Serializable

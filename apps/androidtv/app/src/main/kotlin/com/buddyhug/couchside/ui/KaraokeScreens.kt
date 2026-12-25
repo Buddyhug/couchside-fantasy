@@ -120,8 +120,9 @@ private const val WORDS_AGAIN_MS = 15_000L
 private const val DELAY_STEP_MS = 20
 
 /**
- * The songs in the bridge's songs folder, to search and put in the queue under [singerName]
- * (the profile watching). Typed requests from phones go through the guest page instead.
+ * The songs in the bridge's songs folder and karaoke videos on YouTube, to search and put in the queue
+ * under [singerName] (the profile watching). Opened for a song a guest only typed ([Screen.KaraokeSongs.replaces]),
+ * the one picked takes that song's place in the queue instead.
  */
 @Composable
 internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyModel, singerName: String, navigator: Navigator) {
@@ -132,6 +133,9 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
     var attempt by remember { mutableIntStateOf(0) }
     var wordsUrl by remember { mutableStateOf<String?>(null) }
     var fixing by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    var confirmSplit by remember { mutableStateOf(false) }
+    val finding = screen.replaces != null
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     // Asked for with a button, since the bridge has 100 YouTube searches a day.
@@ -140,14 +144,6 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
     // What [videos] are: official music videos, or karaoke ones, which come first.
     var official by remember(query) { mutableStateOf(false) }
 
-    LaunchedEffect(query, attempt) {
-        try {
-            list = if (attempt > 0 && query.isEmpty()) fantasy.karaokeRescan() else fantasy.karaokeSongs(query)
-            problem = null
-        } catch (e: BridgeHttpException) {
-            problem = e.message
-        }
-    }
     LaunchedEffect(Unit) { first.requestFocus() }
     LaunchedEffect(Unit) {
         wordsUrl = try {
@@ -177,10 +173,23 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
         if (query.isNotBlank()) findVideos()
     }
 
+    LaunchedEffect(query, attempt) {
+        try {
+            val found = if (attempt > 0 && query.isEmpty()) fantasy.karaokeRescan() else fantasy.karaokeSongs(query)
+            list = found
+            problem = null
+            // Nothing in the folder: YouTube is where they'd look next, so it's asked without another press.
+            if (query.isNotBlank() && found.songs.isEmpty() && found.problem == null && found.youtube && videos == null) findVideos()
+        } catch (e: BridgeHttpException) {
+            problem = e.message
+        }
+    }
+
     fun add(id: String, source: String = "library") {
         scope.launch {
             try {
-                fantasy.karaokeAdd(singerName, id, source)
+                val entry = screen.replaces
+                if (entry != null) fantasy.karaokeSetSong(entry, id, source) else fantasy.karaokeAdd(singerName, id, source)
                 navigator.pop()
             } catch (e: BridgeHttpException) {
                 note = e.message
@@ -188,8 +197,44 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
         }
     }
 
+    fun splitAll() {
+        scope.launch {
+            note = try {
+                fantasy.karaokeSplitAll()
+                "Your PC is working through your songs, a few minutes each. Leave the bridge running."
+            } catch (e: BridgeHttpException) {
+                e.message
+            }
+        }
+    }
+    // The folder's own chores, out of the way of finding a song.
+    if (more) ActionMenu(
+        "Your songs folder",
+        listOfNotNull(
+            MenuAction("Read the folder again") {
+                query = ""
+                attempt++
+            },
+            MenuAction("Split all vocals") { confirmSplit = true },
+            wordsUrl?.let { MenuAction(if (fixing) "Hide the code for fixing words" else "Fix the words on a phone") { fixing = !fixing } },
+        ),
+        onDismiss = { more = false },
+    )
+    if (confirmSplit) {
+        val count = list?.let { maxOf(it.total, it.songs.size) } ?: 0
+        ActionMenu(
+            "Split the vocals of ${if (count == 1) "your song" else "all %,d songs".format(count)}? ${KaraokeVocals.room(count)} on your PC, a few minutes each.",
+            listOf(MenuAction("Split them") { splitAll() }, MenuAction("Not now") {}),
+            onDismiss = { confirmSplit = false },
+        )
+    }
+
     Column(Modifier.fillMaxSize().padding(start = 96.dp, end = 96.dp, top = 48.dp, bottom = 24.dp)) {
-        ScreenTitle("Add a song", "Karaoke · sings as ${singerName.ifBlank { "you" }}")
+        if (finding) {
+            ScreenTitle("Find ${screen.finderFor.ifBlank { "this singer" }}'s song", "Karaoke · the one you pick takes its place in the queue")
+        } else {
+            ScreenTitle("Add a song", "Karaoke · sings as ${singerName.ifBlank { "you" }}")
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionButton(
@@ -200,9 +245,11 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
                 primary = true,
                 modifier = Modifier.focusRequester(first),
             )
-            if (query.isNotBlank() && list?.youtube == true) ActionButton(if (searching) "Searching YouTube…" else "Find on YouTube", onClick = { findVideos() })
-            if (query.isNotBlank() && list?.youtube == true) ActionButton("Official video + lyrics", onClick = { findVideos(musicVideos = true) })
-            if (query.isNotBlank()) ActionButton("Show all", onClick = { query = "" })
+            if (query.isNotBlank() && list?.youtube == true) {
+                ActionButton(if (searching) "Searching YouTube…" else "Find on YouTube", onClick = { findVideos() })
+                ActionButton("Official video + lyrics", onClick = { findVideos(musicVideos = true) })
+            }
+            if (query.isNotBlank() && !finding) ActionButton("Show all", onClick = { query = "" })
             if (query.isBlank()) {
                 if (list != null) ActionButton("Search YouTube", onClick = {
                     if (list?.youtube == true) {
@@ -215,41 +262,21 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
                     }
                 })
                 if (list?.spotify == true) ActionButton("From Spotify", onClick = { navigator.push(Screen.KaraokeSpotify { query = it }) })
+                if (list != null) ActionButton("More…", onClick = { more = true })
             }
         }
-        // The folder's own buttons wait while a search is on.
-        if (query.isBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton("Read the folder again", onClick = {
-                    query = ""
-                    attempt++
-                })
-                ActionButton("Split all vocals", onClick = {
-                    scope.launch {
-                        note = try {
-                            fantasy.karaokeSplitAll()
-                            "Your PC is working through your songs, a few minutes each. Leave the bridge running."
-                        } catch (e: BridgeHttpException) {
-                            e.message
-                        }
-                    }
-                })
-                if (wordsUrl != null) ActionButton(if (fixing) "Done fixing" else "Fix the words", onClick = { fixing = !fixing })
-            }
-            wordsUrl?.takeIf { fixing }?.let { url ->
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    QrCode(url, Modifier.size(132.dp))
-                    Column(Modifier.width(420.dp)) {
-                        Text("Scan to fix words on your phone", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(4.dp))
-                        Text("Pick a song, correct the words, and move lines sooner or later. Anyone who scans this can change your lyrics files.", color = Palette.mute, fontSize = 13.sp)
-                    }
+        wordsUrl?.takeIf { fixing && query.isBlank() }?.let { url ->
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.background(Palette.card, RoundedCornerShape(16.dp)).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                QrCode(url, Modifier.size(132.dp))
+                Column(Modifier.width(420.dp)) {
+                    Text("Scan to fix words on your phone", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Pick a song, correct the words, and move lines sooner or later. Anyone who scans this can change your lyrics files.", color = Palette.mute, fontSize = 13.sp)
                 }
             }
         }
@@ -261,14 +288,16 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, fantasy: FantasyMod
             list == null -> Loading("Reading your songs folder…")
             list?.problem != null -> Message(list?.problem.orEmpty())
             videos != null -> Unit
-            songs.isEmpty() && query.isNotBlank() -> Message("No song in your folder matches \"$query\"." + if (list?.youtube == true) " Try Find on YouTube." else "")
+            songs.isEmpty() && query.isNotBlank() -> Message(
+                "No song in your folder matches \"$query\"." + if (list?.youtube == true) (if (searching) " Looking on YouTube…" else "") else " YouTube search isn't on, so only your folder was searched.",
+            )
             songs.isEmpty() -> Message(
                 "Your songs folder is empty. Put song files (mp3, m4a, mp4, mkv…) in ${list?.folder ?: "the folder set in the bridge's .env"}, " +
-                    "with a .lrc of the same name for timed words, then Read the folder again.",
+                    "with a .lrc of the same name for timed words, then More… and Read the folder again.",
             )
         }
         if (list?.folder != null && songs.isNotEmpty()) {
-            if (videos == null) Text("From ${list?.folder}", color = Palette.dim, fontSize = 12.sp)
+            if (videos == null) Text(listOfNotNull("From ${list?.folder}", list?.more).joinToString(" · "), color = Palette.dim, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.widthIn(max = 900.dp)) {
@@ -381,6 +410,11 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     var lyricsNote by remember { mutableStateOf<String?>(null) }
     var ended by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    // OK pauses and asks what next: go on, start over, the next singer, or the queue.
+    var menu by remember { mutableStateOf(false) }
+    // Counts the times the song was started over, each with a clean score.
+    var take by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     // Sing mode: the song's notes, the mic, and the score.
     var notes by remember { mutableStateOf<KaraokeNotes?>(null) }
@@ -388,6 +422,8 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
     var micNote by remember { mutableStateOf<String?>(null) }
+    // Sing was picked, and the song has nothing to score against.
+    var noNotes by remember { mutableStateOf(false) }
     // A mic plugged in during the song is used from then on.
     val usbMics by rememberUsbMics(context)
     LaunchedEffect(usbMics) {
@@ -430,7 +466,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
     val shownLyrics = remember(lyrics, singing) { singing?.let { lyrics?.following(it) } ?: lyrics }
     // What each singer sings, and their score: one of each, or two for a duet.
     val parts = remember(singing, partner) { singing?.let { notes -> singers.indices.map { notes.part(it) } }.orEmpty() }
-    val judges = remember(parts) { parts.map { SingScorer(it) } }
+    val judges = remember(parts, take) { parts.map { SingScorer(it) } }
 
     val player = remember(media, vocals) {
         val split = vocals ?: return@remember null
@@ -513,7 +549,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         } catch (_: BridgeHttpException) {
             null
         }
-        if (partner != null && notes?.found != true) micNote = "This song has no notes, so there's no score."
+        noNotes = notes?.found != true
         if (notes?.found == true && !micAllowed) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
     LaunchedEffect(judges, micAllowed, player, onScreen, voiced, usbMics) {
@@ -587,6 +623,36 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
         onClose()
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // The menu is its own window: when it closes, the remote is the stage's again.
+    LaunchedEffect(menu) { if (!menu) focus.requestFocus() }
+
+    fun startOver() {
+        scores.forEach { it.intValue = 0 }
+        trails.forEach { it.clear() }
+        take++
+        player?.seekTo(0)
+        player?.play()
+    }
+    fun nextSinger() {
+        scope.launch {
+            try {
+                fantasy.karaoke(KaraokeAsk.NEXT)
+            } catch (_: BridgeHttpException) {
+            }
+            onClose()
+        }
+    }
+    if (menu) ActionMenu(
+        if (failed != null) "This song won't play" else "Paused · ${screen.title}",
+        listOfNotNull(
+            MenuAction("Go on") { player?.play() }.takeIf { failed == null },
+            MenuAction("Start over") { startOver() }.takeIf { failed == null },
+            MenuAction("Next singer") { nextSinger() },
+            // The singer keeps their turn.
+            MenuAction("Back to the queue") { onClose() },
+        ),
+        onDismiss = { menu = false },
+    )
 
     Box(
         Modifier
@@ -622,7 +688,16 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 }
                 if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
                 when (event.key) {
-                    Key.DirectionCenter, Key.Enter, Key.MediaPlayPause, Key.Spacebar -> {
+                    Key.DirectionCenter, Key.Enter -> {
+                        if (showResults) {
+                            showResults = false
+                        } else if (!ended) {
+                            player?.pause()
+                            menu = true
+                        }
+                        true
+                    }
+                    Key.MediaPlayPause, Key.Spacebar -> {
                         if (showResults) showResults = false else player?.let { if (it.isPlaying) it.pause() else it.play() }
                         true
                     }
@@ -676,7 +751,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
             )
             Row {
                 SongClock(position, Modifier.weight(1f))
-                if (!playing && !ended && player != null && failed == null && durationMs > 0) Text("Paused · OK to go on", color = Palette.mute, fontSize = 12.sp)
+                if (!playing && !ended && player != null && failed == null && durationMs > 0) Text("Paused · OK for the menu", color = Palette.mute, fontSize = 12.sp)
                 Spacer(Modifier.width(12.dp))
                 Text(if (durationMs > 0) karaokeClock(durationMs) else "", color = Palette.dim, fontSize = 12.sp)
             }
@@ -771,7 +846,13 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: AppModel, fa
                 durationMs <= 0 -> Loading("Starting the song…")
             }
             // In a duet it can be about one mic only, while the other scores.
-            micNote?.takeIf { !casual && (unscored || partner != null) && !showResults }?.let {
+            val noScore = when {
+                !noNotes -> null
+                // The PC makes notes from the singer once the song is split, so a later turn may have them.
+                vocals?.busy == true -> "No notes for this song yet, so no score this time. Your PC is still splitting its vocals."
+                else -> "This song has no notes, so there's no score."
+            }
+            (micNote ?: noScore)?.takeIf { !casual && (unscored || partner != null) && !showResults }?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
