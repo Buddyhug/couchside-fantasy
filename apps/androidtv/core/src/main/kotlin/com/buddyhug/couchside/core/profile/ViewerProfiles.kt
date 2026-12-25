@@ -305,6 +305,26 @@ data class ViewerProfiles(
 
     fun clearingKaraokeScores(id: String): ViewerProfiles = changing(id) { it.copy(karaokeScores = emptyList()) }
 
+    /** Only what karaoke needs of each profile: who they are, their voice settings and their scores. */
+    fun forKaraoke(): ViewerProfiles = copy(
+        profiles = profiles.map {
+            ViewerProfile(
+                it.id, it.name, it.color,
+                karaokeWords = it.karaokeWords, karaokeVocals = it.karaokeVocals, karaokeMic = it.karaokeMic, karaokeSingMic = it.karaokeSingMic,
+                karaokeEcho = it.karaokeEcho, karaokeTune = it.karaokeTune, karaokeScores = it.karaokeScores,
+            )
+        },
+    )
+
+    /**
+     * The same people as [theirs], under the names they have there, each with what this book kept of them. For the
+     * karaoke app, whose profiles are Couchside's: one added there turns up here, and one deleted there goes.
+     */
+    fun following(theirs: ViewerProfiles): ViewerProfiles {
+        val people = theirs.profiles.map { them -> find(them.id)?.copy(name = them.name, color = them.color) ?: them }
+        return ViewerProfiles(people, if (people.any { it.id == activeId }) activeId else theirs.active.id)
+    }
+
     /** Adds a page for [id] in the first free place, or returns this when all places are used or [words] is empty. */
     fun addingPage(id: String, title: String, words: List<String>): ViewerProfiles {
         val me = find(id) ?: return this

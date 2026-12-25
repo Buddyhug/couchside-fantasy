@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From design/mockup.html. -->
+    <color name="accent">#3CF0A0</color>
+    <color name="panel">#0E121A</color>
+    <!-- Palette.background in Theme.kt. -->
+    <color name="ground">#1D2029</color>
+</resources>
