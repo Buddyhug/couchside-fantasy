@@ -26,7 +26,7 @@ import androidx.tv.material3.LocalTextStyle
  * while it grows.
  */
 @Composable
-internal fun Text(
+fun Text(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
@@ -54,7 +54,7 @@ internal fun Text(
 
 /** The same, for a text with parts in other colors or weights. */
 @Composable
-internal fun Text(
+fun Text(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,

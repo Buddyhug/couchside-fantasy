@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.buddyhug.couchside.core.channels.ChannelEditException
 
 /** Said wherever there's something to type: a phone keyboard is easier than the remote. */
-internal const val PHONE_KEYBOARD = "You can type or paste with the Google TV app on your phone."
+const val PHONE_KEYBOARD = "You can type or paste with the Google TV app on your phone."
 
 /** What's typed: [NUMBER] brings up the keyboard's digits, with a dot for numbers such as 2.1. */
 enum class TextKind { PLAIN, ADDRESS, PASSWORD, NUMBER }

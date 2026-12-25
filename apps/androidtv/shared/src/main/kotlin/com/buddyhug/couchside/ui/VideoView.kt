@@ -10,7 +10,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
-import com.buddyhug.couchside.R
+import com.buddyhug.couchside.shared.R
 
 /**
  * A view for [player]'s picture, with no controls of its own: the remote's keys go to the screen
@@ -20,7 +20,7 @@ import com.buddyhug.couchside.R
  */
 @SuppressLint("InflateParams") // The AndroidView it goes in gives it its size.
 @OptIn(UnstableApi::class)
-internal fun videoView(
+fun videoView(
     context: Context,
     player: Player,
     captions: Boolean = true,

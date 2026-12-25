@@ -339,7 +339,7 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
 }
 
 /** A bar with round ends, filled to [fraction]: one drawing, not a box in a box, as lists have one in every row. */
-internal fun Modifier.bar(fraction: Float, track: Color, fill: Color): Modifier = drawBehind {
+fun Modifier.bar(fraction: Float, track: Color, fill: Color): Modifier = drawBehind {
     val round = CornerRadius(size.height / 2)
     drawRoundRect(track, cornerRadius = round)
     drawRoundRect(fill, size = size.copy(width = size.width * fraction.coerceIn(0f, 1f)), cornerRadius = round)
@@ -353,7 +353,7 @@ internal fun Modifier.bar(fraction: Float, track: Color, fill: Color): Modifier 
  * again. All dots change in the same frame, and none while the app is away.
  */
 @Composable
-internal fun BlinkingDot(color: Color, size: Dp, fadeMs: Int) {
+fun BlinkingDot(color: Color, size: Dp, fadeMs: Int) {
     val strength = remember { mutableFloatStateOf(1f) }
     LaunchedEffect(fadeMs) {
         while (true) {
