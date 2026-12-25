@@ -197,6 +197,43 @@ describe('the demo league in replay (--demo-league)', () => {
     device.socket.close();
   });
 
+  it('has a paired TV allow the next one, as with Yahoo, and asks nobody with PAIRING_APPROVAL=false', SLOW, async () => {
+    /** A demo bridge with one TV paired, connected, and able to ask "Let this device pair?". */
+    async function withApprover(config: Parameters<typeof demoBridge>[0]) {
+      const made = await demoBridge(config);
+      const approver = await tv(made.ws, await pairTv(made.ws));
+      approver.socket.send(JSON.stringify({ t: 'hello', v: 1, device: 'tv', appVersion: 'test', approvals: true }));
+      await vi.waitFor(() => expect(made.db.prepare('SELECT approves FROM devices').pluck().get()).toBe(1));
+      return { ...made, approver };
+    }
+    /** A second TV: it asks for a code, connects, and its phone opens the link. */
+    async function secondTv(ws: string) {
+      const started = (await app!.inject({ method: 'POST', url: '/pair' })).json<Started>();
+      const waiting = await tv(ws, started.pairingToken);
+      const page = await app!.inject({ method: 'GET', url: `/pair/${started.code}` });
+      expect(page.statusCode).toBe(200);
+      return { waiting, page };
+    }
+
+    const asked = await withApprover({ logLevel: 'silent' });
+    const held = await secondTv(asked.ws);
+    expect(held.page.body).toContain('One more step');
+    expect(await held.waiting.next()).toEqual({ t: 'pair.waiting', v: 1 });
+    held.waiting.socket.close();
+    asked.approver.socket.close();
+    await stopReplay!();
+    stopReplay = undefined;
+    await app!.close();
+
+    // What that page says to do when no paired TV is around to answer.
+    const off = await withApprover({ logLevel: 'silent', pairingApproval: false });
+    const straight = await secondTv(off.ws);
+    expect(straight.page.body).toContain('Your TV is paired with this bridge.');
+    expect(await straight.waiting.next()).toMatchObject({ t: 'paired', v: 1, deviceToken: expect.any(String) });
+    off.approver.socket.close();
+    expect(count(off.db, 'devices')).toBe(2);
+  });
+
   it('lists the demo league for the picker, and keeps no pick', SLOW, async () => {
     const { db, ws } = await demoBridge();
     const auth = { authorization: `Bearer ${await pairTv(ws)}` };
