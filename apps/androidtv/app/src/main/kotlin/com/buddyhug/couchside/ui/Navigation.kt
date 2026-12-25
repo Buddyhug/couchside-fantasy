@@ -159,61 +159,6 @@ sealed interface Screen {
     /** Commissioner's Room league updates. */
     data object CommissionerRoom : Screen
 
-    /** The songs folder on the bridge's PC, to put a song in the karaoke queue. */
-    class KaraokeSongs(
-        /** A queued song a guest only typed: the song picked here takes its place, for [finderFor]. */
-        val replaces: String? = null,
-        val finderFor: String = "",
-        query: String = "",
-    ) : Screen {
-        /** The search. Kept here because the box it's typed in covers the screen, which forgets its own state. */
-        val query: MutableState<String> = mutableStateOf(query)
-
-        /** The search was typed for YouTube, which is asked once the screen is back. */
-        val forYouTube: MutableState<Boolean> = mutableStateOf(false)
-    }
-
-    /** The owner's Spotify playlists, to take a song's name from. [onPick] gets what to search for. */
-    class KaraokeSpotify(val onPick: (String) -> Unit) : Screen
-
-    /** One playlist's songs. [onPick] gets what to search for. */
-    class KaraokeSpotifySongs(val id: String, val name: String, val onPick: (String) -> Unit) : Screen
-
-    /** A songs-folder song playing full screen with its timed words. */
-    class KaraokeStage(
-        val songId: String,
-        val title: String,
-        val artist: String,
-        val singerName: String,
-        /** Who else sings, on the second mic. */
-        val partner: String? = null,
-        /** Just the lyrics: no notes and no score. */
-        val casual: Boolean = false,
-    ) : Screen
-
-    /** Who sings a duet with [singer]. [names] are the people it could be; [onPick] gets the one picked. */
-    class KaraokePartner(val singer: String, names: List<String>, val onPick: (String) -> Unit) : Screen {
-        /** Grows with a name typed in, which covers the screen. */
-        val names: MutableState<List<String>> = mutableStateOf(names)
-    }
-
-    /** The karaoke scoreboards: each profile's, and everyone's. */
-    data object KaraokeScores : Screen
-
-    /** Finds how far behind the TV's speakers are. */
-    data object KaraokeDelay : Screen
-
-    /** A karaoke video in YouTube's own player, with the singer and a party score beside it. */
-    class KaraokeVideo(
-        val videoId: String,
-        val title: String,
-        val channel: String,
-        val singerName: String,
-        val partner: String? = null,
-        /** No score. */
-        val casual: Boolean = false,
-    ) : Screen
-
     /** Every movie or show in a category, as a grid of posters, with the other categories over it. */
     class Browse(val sourceId: String, val kind: VodKind, categoryId: String) : Screen {
         val categoryId: MutableState<String> = mutableStateOf(categoryId)
@@ -368,7 +313,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     val entry = navigator.current
     // Play (or Play/Pause) goes back to what was being watched, from any screen but a player, a text box,
     // or "Who's watching?". The activity hands the key over before any screen sees it.
-    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.KaraokeVideo && entry.screen != Screen.KaraokeDelay && entry.screen !is Screen.EnterText &&
+    val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.EnterText &&
         !(entry.screen == Screen.Home && !model.profileChosen) && !confirmExitApp
     val resume: (() -> Unit)? = if (resumable && watching.resume() != null) {
         { watching.resume()?.let { navigator.push(it.again()) } }
@@ -426,14 +371,14 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             }
         }
         BackgroundHost(model, background, watching, entry.screen)
-        UpdateStatusPill(model, hidden = playing || entry.screen is Screen.KaraokeStage || entry.screen is Screen.KaraokeVideo)
+        UpdateStatusPill(model, hidden = playing)
         ReminderWatch(model) { source, channel ->
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
         // Outside the player (it has its own toast) and not while typing or editing.
         val quiet = when (entry.screen) {
-            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.KaraokeVideo, Screen.KaraokeDelay, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
+            is Screen.Player, is Screen.VodPlayer, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
             is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
             is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
             // "Who's watching?" at start-up.
@@ -576,14 +521,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
         Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
-        is Screen.KaraokeSongs -> KaraokeSongsScreen(screen, fantasy, model.profiles.active.name, navigator)
-        is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
-        is Screen.KaraokePartner -> KaraokePartnerScreen(screen, navigator)
-        Screen.KaraokeScores -> KaraokeScoresScreen(model)
-        Screen.KaraokeDelay -> KaraokeDelayScreen(model)
-        is Screen.KaraokeSpotify -> SpotifyPlaylistsScreen(screen, fantasy, navigator)
-        is Screen.KaraokeSpotifySongs -> SpotifySongsScreen(screen, fantasy, navigator)
-        is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, model, fantasy, onClose = { navigator.pop() })
+
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.Posters -> PostersScreen(screen, navigator)
         is Screen.Collections -> CollectionsScreen(screen, navigator)
