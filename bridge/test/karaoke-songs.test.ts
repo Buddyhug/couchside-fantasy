@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { namesFromFile, readUltraStarHeader, SongLibrary } from '../src/karaoke/library.js';
 import { LrclibLyrics, parseLrc } from '../src/karaoke/lyrics.js';
 import { lyricsFromNotes, parseUltraStar } from '../src/karaoke/notes.js';
@@ -86,6 +86,43 @@ describe('song library', () => {
     ]);
     expect((await lib.search('kitchen')).map((s) => s.title)).toEqual(['Slow Dance in the Kitchen']);
     expect(lib.file('../outside.mp3')).toBeNull();
+  });
+
+  it("pairs an .lrc whose name differs from its song's only in case", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'couchside-songs-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'Ana Vidal - Marea.MP3'), 'sound');
+    writeFileSync(join(dir, 'ana vidal - marea.LRC'), '[00:01.00]Sube la marea\n');
+    writeFileSync(join(dir, 'Ana Vidal - Sin Letra.mp3'), 'sound');
+    const songs = await new SongLibrary(dir).list();
+    expect(songs.map((s) => [s.title, s.lrcPath])).toEqual([
+      ['Marea', 'ana vidal - marea.LRC'],
+      ['Sin Letra', undefined],
+    ]);
+  });
+
+  it("lists a big folder without going through every file again for each song", async () => {
+    // Songs with notes and a picture and no .lrc, as in a pack made for Sing mode: the list was read
+    // through once for every song, looking for its .lrc, which held up every score for seconds.
+    const dir = mkdtempSync(join(tmpdir(), 'couchside-songs-'));
+    dirs.push(dir);
+    const count = 300;
+    for (let i = 0; i < count; i++) {
+      const name = `Band ${String(i).padStart(3, '0')} - Song ${i}`;
+      writeFileSync(join(dir, `${name}.mp3`), '');
+      writeFileSync(join(dir, `${name}.jpg`), '');
+      if (i % 50 === 0) writeFileSync(join(dir, `${name}.lrc`), '[00:01.00]La\n');
+    }
+    const lowered = vi.spyOn(String.prototype, 'toLowerCase');
+    try {
+      const songs = await new SongLibrary(dir).list();
+      expect(songs).toHaveLength(count);
+      expect(songs.filter((s) => s.lrcPath)).toHaveLength(6);
+      // A few for each file. Read through for every song, it was two for each file, 300 times over.
+      expect(lowered.mock.calls.length).toBeLessThan(count * 2 * 20);
+    } finally {
+      lowered.mockRestore();
+    }
   });
 
   it('says when the folder is missing', async () => {
