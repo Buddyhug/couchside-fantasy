@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { AUTOMATIC } from './lyrics.js';
+import { readText, searchable } from './text.js';
 
 /**
  * Your own song files (KARAOKE_SONGS_DIR, C:\Users\you\Music\Karaoke by default on Windows): audio or video,
@@ -86,7 +87,10 @@ const idOf = (path: string): string => createHash('sha256').update(path).digest(
 export class SongLibrary {
   private songs: LibrarySong[] = [];
   private loops: Background[] = [];
+  /** Each song's title and artist as they're searched, by id. */
+  private names = new Map<string, string>();
   private readAt = 0;
+  private scanned = false;
   private reading: Promise<void> | null = null;
   problem: string | null = null;
 
@@ -98,8 +102,22 @@ export class SongLibrary {
     return this.songs;
   }
 
+  /**
+   * The song [id]. One on the list is answered at once, even when the list is due to be read again: a song
+   * being played asks for itself many times, and none of those should wait for the whole folder.
+   */
   async find(id: string): Promise<LibrarySong | null> {
-    return (await this.list()).find((s) => s.id === id) ?? null;
+    if (!this.dir) return null;
+    if (!this.scanned) await this.rescan();
+    const known = this.songs.find((s) => s.id === id);
+    const stale = this.now() - this.readAt > FRESH_MS;
+    if (known) {
+      if (stale) void this.rescan().catch(() => {});
+      return known;
+    }
+    if (!stale) return null;
+    await this.rescan();
+    return this.songs.find((s) => s.id === id) ?? null;
   }
 
   /** The videos of the Backgrounds folder. */
@@ -108,17 +126,29 @@ export class SongLibrary {
     return this.loops;
   }
 
-  /** Songs whose title or artist hold every word of [query], best first; all of them, by name, with none. */
-  async search(query: string, limit = 50): Promise<LibrarySong[]> {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  /**
+   * Every song whose title or artist hold every word of [query], best first; all of them, by name, with none.
+   * Accents, capitals and punctuation don't count: "besame" finds "Bésame Mucho", "dont stop" finds "Don't Stop".
+   */
+  async matching(query: string): Promise<LibrarySong[]> {
+    const q = searchable(query);
     const all = await this.list();
-    const hits = words.length === 0 ? all : all.filter((s) => {
-      const hay = `${s.title} ${s.artist}`.toLowerCase();
-      return words.every((w) => hay.includes(w));
-    });
-    const q = query.toLowerCase().trim();
-    const rank = (s: LibrarySong) => (s.title.toLowerCase().startsWith(q) ? 0 : s.title.toLowerCase().includes(q) ? 1 : 2);
-    return [...hits].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title)).slice(0, limit);
+    if (!q) return all;
+    const words = q.split(' ');
+    const ranked: { song: LibrarySong; rank: number }[] = [];
+    for (const song of all) {
+      const hay = this.names.get(song.id) ?? searchable(`${song.title} ${song.artist}`);
+      if (!words.every((w) => hay.includes(w))) continue;
+      const title = searchable(song.title);
+      ranked.push({ song, rank: title.startsWith(q) ? 0 : title.includes(q) ? 1 : 2 });
+    }
+    // The list is by title already, and sorting keeps that order within a rank.
+    return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.song);
+  }
+
+  /** The first [limit] of [matching]. */
+  async search(query: string, limit = 50): Promise<LibrarySong[]> {
+    return (await this.matching(query)).slice(0, limit);
   }
 
   /** The file on disk for a song path, only if it stays inside the songs folder. */
@@ -152,6 +182,7 @@ export class SongLibrary {
   private async scan(): Promise<void> {
     const dir = this.dir;
     if (!dir) return;
+    this.scanned = true;
     const files: string[] = [];
     const walk = async (folder: string, depth: number): Promise<void> => {
       if (depth > MAX_DEPTH || files.length >= MAX_FILES) return;
@@ -176,6 +207,7 @@ export class SongLibrary {
     } catch {
       this.problem = `The songs folder ${dir} doesn't exist yet. Make it and put your songs in it.`;
       this.songs = [];
+      this.names = new Map();
       this.loops = [];
       this.readAt = this.now();
       return;
@@ -194,7 +226,7 @@ export class SongLibrary {
       try {
         const s = await stat(f);
         if (s.size > 512 * 1024) continue;
-        text = await readFile(f, 'utf8');
+        text = await readText(f);
       } catch {
         continue;
       }
@@ -241,7 +273,7 @@ export class SongLibrary {
       const song: LibrarySong = { id: idOf(rel(f)), title: names.title, artist: names.artist, kind, path: rel(f) };
       if (lrcFile) {
         song.lrcPath = rel(lrcFile);
-        if ((await readFile(lrcFile, 'utf8').catch(() => '')).startsWith(AUTOMATIC)) song.lrcAuto = true;
+        if ((await readText(lrcFile).catch(() => '')).startsWith(AUTOMATIC)) song.lrcAuto = true;
       }
       if (us) song.notesPath = rel(us.txt);
       const video = behind.get(f);
@@ -253,6 +285,7 @@ export class SongLibrary {
     }
     songs.sort((a, b) => a.title.localeCompare(b.title));
     this.songs = songs;
+    this.names = new Map(songs.map((s) => [s.id, searchable(`${s.title} ${s.artist}`)]));
     this.loops = files.filter((f) => isBackground(f) && isVideo(f)).map((f) => ({ id: idOf(rel(f)), path: rel(f) }));
     this.problem = null;
     this.readAt = this.now();

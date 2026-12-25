@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import Fastify from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { namesFromFile, readUltraStarHeader, SongLibrary } from '../src/karaoke/library.js';
-import { LrclibLyrics, parseLrc } from '../src/karaoke/lyrics.js';
+import { LrclibLyrics, parseLrc, plainName } from '../src/karaoke/lyrics.js';
 import { lyricsFromNotes, parseUltraStar } from '../src/karaoke/notes.js';
 import { registerKaraokeRoutes } from '../src/karaoke/routes.js';
+import { decodeText } from '../src/karaoke/text.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -76,7 +77,93 @@ describe('lyrics', () => {
   });
 });
 
+describe('lyrics by a plain name', () => {
+  it('drops what files and playlists add to a name', () => {
+    expect(plainName('Paper Lanterns (Remastered 2011)')).toBe('Paper Lanterns');
+    expect(plainName('Paper Lanterns - 2011 Remaster')).toBe('Paper Lanterns');
+    expect(plainName('Paper Lanterns [Live] (Radio Edit)')).toBe('Paper Lanterns');
+    expect(plainName('Ivy Marlow feat. The Midnight Fleet')).toBe('Ivy Marlow');
+    expect(plainName('A Feat of Strength')).toBe('A Feat of Strength');
+    expect(plainName('Left of the Dial')).toBe('Left of the Dial');
+  });
+
+  it("asks LRCLIB again without the extras when it doesn't know the name as written", async () => {
+    const asked: string[] = [];
+    const fake = (async (url: URL) => {
+      const name = `${url.searchParams.get('track_name')}|${url.searchParams.get('artist_name')}`;
+      asked.push(name);
+      return new Response(JSON.stringify(name === 'Paper Lanterns|Ivy Marlow' ? [{ trackName: 'Paper Lanterns', artistName: 'Ivy Marlow', duration: 200, instrumental: false, syncedLyrics: '[00:02.00]Found', plainLyrics: null }] : []));
+    }) as unknown as typeof fetch;
+    const lrclib = new LrclibLyrics(fake, () => 0);
+    const found = await lrclib.find('Paper Lanterns (Remastered 2011)', 'Ivy Marlow feat. Someone', 200_000);
+    expect(found?.lines[0]?.text).toBe('Found');
+    expect(asked).toEqual(['Paper Lanterns (Remastered 2011)|Ivy Marlow feat. Someone', 'Paper Lanterns|Ivy Marlow']);
+    // Kept under the name it was asked by.
+    await lrclib.find('Paper Lanterns (Remastered 2011)', 'Ivy Marlow feat. Someone', 200_000);
+    expect(asked).toHaveLength(2);
+    // A name with nothing to drop is asked once.
+    await lrclib.find('Nobody Knows This', 'X');
+    expect(asked).toHaveLength(3);
+  });
+});
+
 describe('song library', () => {
+  it('finds songs whatever their accents, capitals and punctuation', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'couchside-songs-'));
+    dirs.push(dir);
+    for (const name of ['Ana Vidal - Bésame Mucho', "Journey Lane - Don't Stop", 'Ana Vidal - Corazón', 'Zed - Besame Otra Vez']) writeFileSync(join(dir, `${name}.mp3`), '');
+    const lib = new SongLibrary(dir);
+    expect((await lib.search('besame')).map((s) => s.title)).toEqual(['Bésame Mucho', 'Besame Otra Vez']);
+    expect((await lib.search('BÉSAME mucho')).map((s) => s.title)).toEqual(['Bésame Mucho']);
+    expect((await lib.search('dont stop')).map((s) => s.title)).toEqual(["Don't Stop"]);
+    expect((await lib.search('vidal corazon')).map((s) => s.title)).toEqual(['Corazón']);
+    expect(await lib.search('   ')).toHaveLength(4);
+    expect(await lib.search('', 2)).toHaveLength(2);
+  });
+
+  it('reads lyrics and UltraStar files saved in the Windows alphabet, not only UTF-8', async () => {
+    expect(decodeText(Buffer.from('B\u00e9same', 'latin1'))).toBe('Bésame');
+    expect(decodeText(Buffer.from('Bésame', 'utf8'))).toBe('Bésame');
+    expect(decodeText(Buffer.from('\ufeffBésame', 'utf16le'))).toBe('Bésame');
+    const dir = mkdtempSync(join(tmpdir(), 'couchside-songs-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'besame.mp3'), '');
+    writeFileSync(join(dir, 'besame.txt'), Buffer.from('#TITLE:B\u00e9same Mucho\r\n#ARTIST:Ana Vidal\r\n#MP3:besame.mp3\r\n#BPM:240\r\n#GAP:0\r\n: 0 4 7 B\u00e9\r\n: 4 4 9 same\r\nE\r\n', 'latin1'));
+    writeFileSync(join(dir, 'Ana Vidal - Corazon.mp3'), '');
+    writeFileSync(join(dir, 'Ana Vidal - Corazon.lrc'), Buffer.from('[00:01.00]Mi coraz\u00f3n\n', 'latin1'));
+    const library = new SongLibrary(dir);
+    expect((await library.list()).map((s) => s.title)).toEqual(['Bésame Mucho', 'Corazon']);
+    const app = Fastify();
+    registerKaraokeRoutes(app, { authenticate: () => 'tv-1', library });
+    const [besame, corazon] = await library.list();
+    expect((await app.inject({ method: 'GET', url: `/karaoke/songs/${besame!.id}/notes` })).json().lines[0].notes[0].text).toBe('Bé');
+    expect((await app.inject({ method: 'GET', url: `/karaoke/songs/${corazon!.id}/lyrics` })).json().lines[0].text).toBe('Mi corazón');
+  });
+
+  it("answers for a song it knows at once, and reads the folder again behind it", async () => {
+    let t = 1_000_000;
+    const dir = songsFolder();
+    const lib = new SongLibrary(dir, () => t);
+    const [first] = await lib.list();
+    writeFileSync(join(dir, 'Zed - New One.mp3'), '');
+    t += 11 * 60_000;
+    const scans = vi.spyOn(lib, 'rescan');
+    // Known: answered from the list in hand, and the folder is read again without being waited for.
+    expect((await lib.find(first!.id))?.title).toBe(first!.title);
+    expect(scans).toHaveBeenCalledTimes(1);
+    await scans.mock.results[0]!.value;
+    expect((await lib.search('new one')).map((s) => s.title)).toEqual(['New One']);
+    // Unknown and the list is fresh: no reading.
+    expect(await lib.find('nope')).toBeNull();
+    expect(scans).toHaveBeenCalledTimes(1);
+    // Unknown and the list is old: it may be new, so the folder is read first.
+    writeFileSync(join(dir, 'Zed - Newer.mp3'), '');
+    t += 11 * 60_000;
+    const newer = (await new SongLibrary(dir).search('newer'))[0]!;
+    expect((await lib.find(newer.id))?.title).toBe('Newer');
+  });
+
+
   it('names songs from UltraStar files and file names, pairs .lrc files, and skips its own stems', async () => {
     const lib = new SongLibrary(songsFolder());
     const songs = await lib.list();
@@ -226,6 +313,50 @@ describe('karaoke song routes', () => {
     expect(bad.statusCode).toBe(409);
     const room = (await app.inject({ method: 'GET', url: '/karaoke/room', headers: tv })).json();
     expect(room.queue[0].song.ref).toBe(found.songs[0].id);
+  });
+
+  it('says how many songs there are when it sends only the first of them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'couchside-songs-'));
+    dirs.push(dir);
+    for (let i = 0; i < 320; i++) writeFileSync(join(dir, `Band - Song ${String(i).padStart(3, '0')}.mp3`), '');
+    const app = Fastify();
+    const rooms = registerKaraokeRoutes(app, { authenticate: () => 'tv-1', library: new SongLibrary(dir) });
+    const all = (await app.inject({ method: 'GET', url: '/karaoke/songs' })).json();
+    expect(all.songs).toHaveLength(300);
+    expect(all.total).toBe(320);
+    const some = (await app.inject({ method: 'GET', url: '/karaoke/songs?q=song%2031' })).json();
+    expect(some.songs).toHaveLength(13);
+    expect(some.total).toBe(13);
+    const code = rooms.forDevice('tv-1').code;
+    const g = (await app.inject({ method: 'POST', url: '/sing/join', payload: { code, name: 'Ana' } })).json();
+    expect((await app.inject({ method: 'GET', url: `/sing/songs?code=${code}&q=song`, headers: { 'x-guest-token': g.token } })).json().songs).toHaveLength(30);
+  });
+
+  it('lets the TV say which song a typed request meant, keeping its singer and place', async () => {
+    const { app, rooms, tv } = setup();
+    const code = rooms.forDevice('tv-1').code;
+    const g = (await app.inject({ method: 'POST', url: '/sing/join', payload: { code, name: 'Ana' } })).json();
+    const headers = { 'x-guest-token': g.token };
+    const typed = (await app.inject({ method: 'POST', url: '/sing/queue', headers, payload: { code, title: 'that kitchen song' } })).json();
+    await app.inject({ method: 'POST', url: '/sing/queue', headers, payload: { code, title: 'another' } });
+    const entry = typed.room.queue[0].id;
+    const kitchen = (await app.inject({ method: 'GET', url: '/karaoke/songs?q=kitchen', headers: tv })).json().songs[0];
+    const swapped = await app.inject({ method: 'POST', url: `/karaoke/room/queue/${entry}/song`, headers: tv, payload: { source: 'library', ref: kitchen.id } });
+    expect(swapped.statusCode).toBe(200);
+    expect(swapped.json().queue.map((e: { id: string; singerName: string; song: object }) => [e.id === entry, e.singerName, e.song])).toEqual([
+      [true, 'Ana', { title: 'Slow Dance in the Kitchen', artist: 'Ivy Marlow', source: 'library', ref: kitchen.id }],
+      [false, 'Ana', { title: 'another', artist: '', source: 'request' }],
+    ]);
+    // The one being sung can be found too.
+    await app.inject({ method: 'POST', url: '/karaoke/room/next', headers: tv });
+    const other = (await app.inject({ method: 'POST', url: '/karaoke/room/next', headers: tv })).json().current;
+    expect(other.song.title).toBe('another');
+    const now = await app.inject({ method: 'POST', url: `/karaoke/room/queue/${other.id}/song`, headers: tv, payload: { source: 'library', ref: kitchen.id } });
+    expect(now.json().current.song).toMatchObject({ title: 'Slow Dance in the Kitchen', source: 'library' });
+    expect((await app.inject({ method: 'POST', url: '/karaoke/room/queue/nope/song', headers: tv, payload: { source: 'library', ref: kitchen.id } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: `/karaoke/room/queue/${other.id}/song`, headers: tv, payload: { source: 'library', ref: 'nope' } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: `/karaoke/room/queue/${other.id}/song`, headers: tv, payload: { source: 'request', ref: 'x' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: `/karaoke/room/queue/${other.id}/song`, payload: { source: 'library', ref: kitchen.id } })).statusCode).toBe(401);
   });
 
   it('lets the TV queue a song for someone by name', async () => {

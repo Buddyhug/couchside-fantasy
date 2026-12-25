@@ -77,6 +77,25 @@ describe('karaoke routes', () => {
     return { fastify, rooms };
   };
 
+  it('keeps a guest in the room when their song is no longer waiting', async () => {
+    const { fastify, rooms } = app();
+    const tv = { authorization: 'Bearer tv' };
+    const code = rooms.forDevice('tv-1').code;
+    const g = (await fastify.inject({ method: 'POST', url: '/sing/join', payload: { code, name: 'Ana' } })).json();
+    const headers = { 'x-guest-token': g.token };
+    const added = (await fastify.inject({ method: 'POST', url: '/sing/queue', headers, payload: { code, title: 'First' } })).json();
+    const id = added.room.queue[0].id;
+    // It starts just as the guest presses Remove.
+    await fastify.inject({ method: 'POST', url: '/karaoke/room/next', headers: tv });
+    const gone = await fastify.inject({ method: 'DELETE', url: `/sing/queue/${id}?code=${code}`, headers });
+    // Not 404: the guest page takes that for a closed room, and would sign the phone out.
+    expect(gone.statusCode).toBe(409);
+    expect(gone.json()).toMatchObject({ error: 'song_gone' });
+    expect((await fastify.inject({ method: 'GET', url: `/sing/room?code=${code}`, headers })).statusCode).toBe(200);
+    // The TV's own routes still say 404 for a song that isn't there.
+    expect((await fastify.inject({ method: 'DELETE', url: `/karaoke/room/queue/${id}`, headers: tv })).statusCode).toBe(404);
+  });
+
   it('opens the TV room, lets a guest join and queue, and the TV starts the next singer', async () => {
     const { fastify } = app();
     const tv = { authorization: 'Bearer tv' };

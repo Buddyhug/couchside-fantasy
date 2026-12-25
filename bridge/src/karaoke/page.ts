@@ -92,7 +92,7 @@ function row(e,me,removable){
   var d=document.createElement('span');d.className='dot';d.style.background=COLORS[e.singerColor%COLORS.length];d.textContent=initials(e.singerName);
   var g=document.createElement('span');g.className='grow';
   var t=document.createElement('span');t.className='t';t.textContent=e.title+(e.artist?' · '+e.artist:'');
-  var s=document.createElement('span');s.className='sub';s.textContent=e.singerId===me.id?'You':e.singerName;
+  var s=document.createElement('span');s.className='sub';s.textContent=(e.singerId===me.id?'You':e.singerName)+(e.source==='request'?' \u00b7 to be found on the TV':'');
   g.appendChild(t);g.appendChild(s);li.appendChild(d);li.appendChild(g);
   if(removable&&e.singerId===me.id){var b=document.createElement('button');b.className='small';b.type='button';b.textContent='Remove';
     b.addEventListener('click',function(){api('DELETE','/sing/queue/'+encodeURIComponent(e.id)+'?code='+code).then(render).catch(fail)});li.appendChild(b);}
@@ -115,6 +115,8 @@ function render(data){
   show('room');
 }
 function fail(err){
+  // The queue moved on under this phone (a song started, or the TV took it off): show it as it is now.
+  if(err.status===409&&token)poll();
   if(err.status===401||err.status===404){localStorage.removeItem(key(code));token=null;startJoin(err.status===404?err.message:'');return;}
   $('addErr').textContent=err.message;
 }
@@ -164,6 +166,11 @@ $('title').addEventListener('input',function(){clearTimeout(searchTimer);videos(
 });
 function poll(){api('GET','/sing/room?code='+code).then(render).catch(fail);}
 function startRoom(){show('room');poll();clearInterval(timer);timer=setInterval(poll,4000);}
+// A phone in a pocket has no need to ask, and asks at once when it's looked at again.
+document.addEventListener('visibilitychange',function(){
+  if(!token||$('room').hidden)return;
+  clearInterval(timer);if(!document.hidden)startRoom();
+});
 function startJoin(msg){clearInterval(timer);show('join');$('code').value=code;$('joinErr').textContent=msg||'';(code?$('name'):$('code')).focus();}
 $('joinForm').addEventListener('submit',function(ev){ev.preventDefault();
   var c=$('code').value.replace(/\\D/g,'');

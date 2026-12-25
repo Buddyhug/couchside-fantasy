@@ -134,6 +134,19 @@ const lrclibAnswer = z.array(
   }),
 );
 
+/**
+ * A song's or artist's name without what a file or a playlist adds to it: "(Remastered 2011)", "[Live]",
+ * "- Radio Edit", "feat. Someone".
+ */
+export function plainName(text: string): string {
+  return text
+    .replace(/\s*[([{][^)\]}]*[)\]}]/g, ' ')
+    .replace(/\s+[-–—]\s+(?:(?:\d{4}\s+)?remaster(?:ed)?|live|radio edit|single version|album version|karaoke|instrumental|bonus track|mono|stereo)\b.*$/i, '')
+    .replace(/\s+(?:feat\.|ft\.|featuring\s).*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 type Fetch = typeof globalThis.fetch;
 const HIT_MS = 24 * 60 * 60_000;
 const MISS_MS = 60 * 60_000;
@@ -155,25 +168,37 @@ export class LrclibLyrics {
     private readonly site = 'https://lrclib.net',
   ) {}
 
-  /** [within]: how far a version's length may be from [durationMs]. */
+  /**
+   * [within]: how far a version's length may be from [durationMs]. A name LRCLIB doesn't know is asked for
+   * again without its extras: "Song (Remastered 2011)" and "Artist feat. Someone" as "Song" by "Artist".
+   */
   async find(title: string, artist: string, durationMs?: number, within = 15_000): Promise<Lyrics | null> {
     const key = `${title.toLowerCase()}|${artist.toLowerCase()}|${durationMs ? Math.round(durationMs / 2000) : ''}|${within}`;
     const hit = this.kept.get(key);
     if (hit && this.now() - hit.at < (hit.lyrics ? HIT_MS : MISS_MS)) return hit.lyrics;
-    const near = this.copy ? await this.ask(this.copy, 3000, title, artist, durationMs, within).catch(() => null) : null;
-    let lyrics = near;
-    if (!near?.synced) {
-      try {
-        lyrics = (await this.ask(this.site, 8000, title, artist, durationMs, within)) ?? near;
-      } catch (err) {
-        // Untimed words are better than none, but not worth keeping for a day.
-        if (near) return near;
-        throw err;
-      }
+    let { lyrics, keep } = await this.lookup(title, artist, durationMs, within);
+    const plain = { title: plainName(title), artist: plainName(artist) };
+    if (!lyrics?.synced && plain.title && (plain.title !== title || plain.artist !== artist)) {
+      const again = await this.lookup(plain.title, plain.artist, durationMs, within).catch(() => null);
+      if (again?.lyrics && (again.lyrics.synced || !lyrics)) ({ lyrics, keep } = again);
     }
+    if (!keep) return lyrics;
     if (this.kept.size >= MAX_ENTRIES) this.kept.delete(this.kept.keys().next().value!);
     this.kept.set(key, { at: this.now(), lyrics });
     return lyrics;
+  }
+
+  /** The copy first, then the site. [keep] is false for an answer only the copy gave while the site was away. */
+  private async lookup(title: string, artist: string, durationMs: number | undefined, within: number): Promise<{ lyrics: Lyrics | null; keep: boolean }> {
+    const near = this.copy ? await this.ask(this.copy, 3000, title, artist, durationMs, within).catch(() => null) : null;
+    if (near?.synced) return { lyrics: near, keep: true };
+    try {
+      return { lyrics: (await this.ask(this.site, 8000, title, artist, durationMs, within)) ?? near, keep: true };
+    } catch (err) {
+      // Untimed words are better than none, but not worth keeping for a day.
+      if (near) return { lyrics: near, keep: false };
+      throw err;
+    }
   }
 
   private async ask(base: string, patienceMs: number, title: string, artist: string, durationMs: number | undefined, within: number): Promise<Lyrics | null> {

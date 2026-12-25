@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import type { LibrarySong, SongLibrary } from './library.js';
@@ -52,6 +52,23 @@ export function demucs(python: string): Splitter {
     });
 }
 
+/**
+ * A split song is kept as plain sound, about 20 MB a minute, and Demucs needs as much again while it works.
+ * With less room than this left on the songs folder's drive, nothing more is split: a whole library can
+ * come to hundreds of GB, and a full drive stops far more than karaoke.
+ */
+export const MIN_FREE_BYTES = 10 * 1024 ** 3;
+
+/** How much room is left on the drive that holds [dir], or null when the PC won't say. */
+export async function freeBytes(dir: string): Promise<number | null> {
+  try {
+    const s = await statfs(dir);
+    return s.bavail * s.bsize;
+  } catch {
+    return null;
+  }
+}
+
 /** Lets one heavy job run at a time, in the order they ask. */
 export class Turns {
   private last: Promise<unknown> = Promise.resolve();
@@ -82,7 +99,16 @@ export class StemMaker {
     private readonly library: SongLibrary,
     private readonly split: Splitter | null,
     private readonly log: (message: string) => void = () => {},
+    /** Room left on the songs folder's drive. Tests pass a stand-in. */
+    private readonly free: (dir: string) => Promise<number | null> = freeBytes,
   ) {}
+
+  /** Why nothing more can be split now, or null when there's room. */
+  private async full(): Promise<string | null> {
+    const left = this.library.dir ? await this.free(this.library.dir) : null;
+    if (left === null || left >= MIN_FREE_BYTES) return null;
+    return `the PC's drive has only ${(left / 1024 ** 3).toFixed(1)} GB left. Free some room, or delete split songs you don't sing from the .couchside-stems folder in your songs folder`;
+  }
 
   private path(song: LibrarySong, ending: string): string {
     return join(this.library.dir ?? '', '.couchside-stems', `${song.id}${ending}`);
@@ -183,6 +209,13 @@ export class StemMaker {
   private async work(): Promise<void> {
     while (this.line.length) {
       await this.turns.run(async () => {
+        const full = await this.full();
+        if (full) {
+          // The whole line stops at once, said once: a thousand songs would each fail the same way.
+          for (const waiting of this.line.splice(0)) this.states.set(waiting.id, { state: 'failed', problem: full });
+          this.log(`Karaoke: no more songs are split, ${full}.`);
+          return;
+        }
         const song = this.line.shift();
         if (song) await this.make(song);
       });

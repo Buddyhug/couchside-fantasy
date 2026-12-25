@@ -126,6 +126,17 @@ export class KaraokeRoom {
     this.touch();
   }
 
+  /**
+   * The TV found what a typed request meant: the entry, waiting or being sung, keeps its singer and its
+   * place and plays [song] from now on.
+   */
+  setSong(entryId: string, song: Song): void {
+    const entry = this.current?.id === entryId ? this.current : this.waiting.find((e) => e.id === entryId);
+    if (!entry) throw new RoomError('not_found', 'That song is no longer waiting.');
+    entry.song = song;
+    this.touch();
+  }
+
   /** The TV moves a waiting song to the front of the line. */
   playNext(entryId: string): void {
     const entry = this.waiting.find((e) => e.id === entryId);
