@@ -75,6 +75,14 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Gives Couchside Karaoke the bridge and the profiles. It answers only an app signed with the same key. -->
+        <provider
+            android:name=".data.KaraokeHandoverProvider"
+            android:authorities="com.buddyhug.couchside.karaoke.handover"
+            android:exported="true"
+            android:process=":handover"
+            tools:ignore="ExportedContentProvider" />
+
         <service
             android:name=".overlay.FloatingIslandService"
             android:exported="false"

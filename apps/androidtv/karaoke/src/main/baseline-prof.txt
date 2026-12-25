@@ -1,0 +1,20 @@
+# What Android turns into machine code when the app is installed. app/src/main/baseline-prof.txt says why
+# whole packages.
+
+HSPLcom/buddyhug/couchside/**->**(**)**
+Lcom/buddyhug/couchside/**;
+
+HSPLandroidx/activity/**->**(**)**
+HSPLandroidx/collection/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLandroidx/core/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLandroidx/media3/**->**(**)**
+HSPLandroidx/savedstate/**->**(**)**
+HSPLandroidx/tv/**->**(**)**
+
+HSPLcom/google/common/**->**(**)**
+HSPLkotlin/**->**(**)**
+HSPLkotlinx/**->**(**)**
+HSPLokhttp3/**->**(**)**
+HSPLokio/**->**(**)**

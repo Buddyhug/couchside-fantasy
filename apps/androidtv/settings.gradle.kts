@@ -20,4 +20,5 @@ rootProject.name = "couchside-androidtv"
 // core: the logic with no screen, the Kotlin port of CouchsideKit.
 // shared: how every app here looks and is moved through with a remote.
 // app: the Android TV app.
-include(":core", ":shared", ":app")
+// karaoke: Couchside Karaoke, a second app.
+include(":core", ":shared", ":app", ":karaoke")

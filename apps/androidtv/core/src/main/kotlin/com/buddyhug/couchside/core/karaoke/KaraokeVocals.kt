@@ -77,6 +77,16 @@ object VocalMix {
         }
     }
 
+    /** The same for a recording with its music on the left and its singer on the right: both come out of both speakers. */
+    fun mixPair(input: ByteBuffer, output: ByteBuffer, percent: Int) {
+        val gain = percent / 100f
+        repeat(input.remaining() / 4) {
+            val both = add(input.short, input.short, gain)
+            output.putShort(both)
+            output.putShort(both)
+        }
+    }
+
     private fun add(music: Short, vocal: Short, gain: Float): Short =
         (music + vocal * gain).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
 }

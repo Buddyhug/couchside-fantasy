@@ -1,6 +1,9 @@
 package com.buddyhug.couchside
 
+import android.app.ActivityManager
 import android.app.Application
+import android.os.Build
+import android.os.Process
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -50,6 +53,8 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
      */
     override fun onCreate() {
         super.onCreate()
+        // The process that only answers Couchside Karaoke needs none of this.
+        if (isHandover()) return
         crashes.watch()
         val lists = FutureTask { FirstLists.read(files, saved, viewingPrefs.channelFilter) }
         firstLists = lists
@@ -63,6 +68,15 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
             streamHttp
             runBlocking { createFontFamilyResolver(this@CouchsideApplication).preload(Quicksand) }
         }
+    }
+
+    private fun isHandover(): Boolean {
+        val name = if (Build.VERSION.SDK_INT >= 28) {
+            getProcessName()
+        } else {
+            getSystemService(ActivityManager::class.java).runningAppProcesses?.firstOrNull { it.pid == Process.myPid() }?.processName
+        }
+        return name?.endsWith(":handover") == true
     }
 
     /**
