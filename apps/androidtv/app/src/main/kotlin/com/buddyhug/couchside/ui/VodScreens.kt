@@ -586,7 +586,8 @@ fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: Fa
                         firstGenre(loaded?.genre ?: series.genre),
                         extras?.certification,
                     ),
-                    plot = loaded?.plot ?: series.plot,
+                    // A show out of a list of everything its source has comes without a plot.
+                    plot = loaded?.plot ?: series.plot ?: "Loading details…".takeIf { loaded == null },
                 )
                 ScoresRow(extras, series.rating)
                 if (loaded != null) {

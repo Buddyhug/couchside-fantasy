@@ -66,9 +66,12 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
     suspend fun seriesCategories(): List<XtreamCategory> =
         list("get_series_categories", XtreamCategory.ROWS)
 
-    /** TV series in [categoryId], or all of them when null. */
+    /**
+     * TV series in [categoryId], or all of them when null. All of them come without their plots and
+     * directors ([XtreamSeries.WHOLE_ROWS]): [seriesInfo] has a show's.
+     */
     suspend fun series(categoryId: String? = null): List<XtreamSeries> =
-        inCategory("get_series", categoryId, XtreamSeries.ROWS)
+        inCategory("get_series", categoryId, if (categoryId == null) XtreamSeries.WHOLE_ROWS else XtreamSeries.ROWS)
 
     /** Series seasons and episodes from `get_series_info`. */
     suspend fun seriesInfo(seriesId: Int): XtreamSeriesInfo {

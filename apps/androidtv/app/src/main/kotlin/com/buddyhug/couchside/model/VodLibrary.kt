@@ -176,7 +176,10 @@ internal class VodLibrary(
     /** The categories that are here already, to show at once on the way back from a title. */
     fun cachedCategories(kind: VodKind, source: SourceConfig): List<XtreamCategory>? = categories.cached(kind to source.id)
 
-    /** A category's titles, in the source's order, or every title the source has for a null [categoryId]. */
+    /**
+     * A category's titles, in the source's order, or every title the source has for a null [categoryId]. A
+     * show among all of them comes without its plot and director ([XtreamClient.series]).
+     */
     suspend fun posters(kind: VodKind, source: SourceConfig, categoryId: String?): List<PosterItem> =
         lists.get(ListKey(kind, source.id, categoryId)) {
             turns.withPermit {
@@ -223,6 +226,9 @@ internal class VodLibrary(
     suspend fun show(source: SourceConfig, id: Int): XtreamSeriesInfo = shows.get(source.id to id) { client(source).seriesInfo(id) }
 
     fun cachedShow(source: SourceConfig, id: Int): XtreamSeriesInfo? = shows.cached(source.id to id)
+
+    /** A show's details as the source sent them last, from the Shield. The source isn't asked. */
+    suspend fun keptShow(source: SourceConfig, id: Int): XtreamSeriesInfo? = shows.kept(source.id to id)
 
     /**
      * The titles loaded so far with [actor] in them: the source's cast has the name, or the title

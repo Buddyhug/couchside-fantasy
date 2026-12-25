@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.core.xtream
 
+import com.buddyhug.couchside.core.Repeated
 import com.buddyhug.couchside.core.RowFormat
 import com.buddyhug.couchside.core.lenientBool
 import com.buddyhug.couchside.core.lenientDate
@@ -86,7 +87,7 @@ data class XtreamCategory(
     companion object {
         private val LEADING_MARKS = Regex("""^[^\p{L}\p{N}]+""")
 
-        internal val ROWS = RowFormat(arrayOf("category_id", "category_name"), ::fromJson)
+        internal val ROWS = RowFormat(arrayOf("category_id", "category_name")) { json, _ -> fromJson(json) }
 
         /** Null for a category without an id. */
         internal fun fromJson(json: JsonObject): XtreamCategory? {
@@ -118,7 +119,7 @@ data class XtreamLiveStream(
         )
 
         /** Null for a stream without a stream id. */
-        internal fun fromJson(json: JsonObject): XtreamLiveStream? {
+        internal fun fromJson(json: JsonObject, repeated: Repeated = Repeated()): XtreamLiveStream? {
             val id = json.lenientInt("stream_id") ?: return null
             return XtreamLiveStream(
                 id = id,
@@ -126,7 +127,7 @@ data class XtreamLiveStream(
                 number = json.lenientInt("num"),
                 iconUrl = json.lenientString("stream_icon")?.let(::webAddress),
                 epgChannelId = json.lenientString("epg_channel_id"),
-                categoryId = json.lenientString("category_id"),
+                categoryId = repeated.once(json.lenientString("category_id")),
                 archiveDays = if (json.lenientBool("tv_archive") == true) {
                     json.lenientInt("tv_archive_duration")?.takeIf { it > 0 } ?: 1
                 } else {
@@ -153,15 +154,15 @@ data class XtreamVodStream(
             ::fromJson,
         )
 
-        internal fun fromJson(json: JsonObject): XtreamVodStream? {
+        internal fun fromJson(json: JsonObject, repeated: Repeated = Repeated()): XtreamVodStream? {
             val id = json.lenientInt("stream_id") ?: return null
             return XtreamVodStream(
                 id = id,
                 name = json.lenientString("name") ?: "Movie $id",
                 iconUrl = json.lenientString("stream_icon")?.let(::webAddress),
-                rating = json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" },
-                categoryId = json.lenientString("category_id"),
-                containerExtension = json.lenientString("container_extension"),
+                rating = repeated.once(json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" }),
+                categoryId = repeated.once(json.lenientString("category_id")),
+                containerExtension = repeated.once(json.lenientString("container_extension")),
                 added = json.lenientString("added")?.toLongOrNull(),
             )
         }
@@ -217,28 +218,33 @@ data class XtreamSeries(
     val updated: Long? = null,
 ) {
     companion object {
-        internal val ROWS = RowFormat(
-            arrayOf(
-                "series_id", "name", "cover", "backdrop_path", "plot", "genre", "cast", "director", "rating",
-                "releaseDate", "release_date", "category_id", "last_modified",
-            ),
-            ::fromJson,
+        private val SHORT = arrayOf(
+            "series_id", "name", "cover", "backdrop_path", "genre", "cast", "rating", "releaseDate", "release_date", "category_id", "last_modified",
         )
 
-        internal fun fromJson(json: JsonObject): XtreamSeries? {
+        internal val ROWS = RowFormat(SHORT + arrayOf("plot", "director")) { json, repeated -> fromJson(json, repeated) }
+
+        /**
+         * For everything a source has, tens of thousands of shows: each one without its [plot] and [director],
+         * which are most of what a list says and nothing a search looks at. [XtreamSeriesInfo] has them for the
+         * show a page is about.
+         */
+        internal val WHOLE_ROWS = RowFormat(SHORT) { json, repeated -> fromJson(json, repeated, whole = true) }
+
+        internal fun fromJson(json: JsonObject, repeated: Repeated = Repeated(), whole: Boolean = false): XtreamSeries? {
             val id = json.lenientInt("series_id") ?: return null
             return XtreamSeries(
                 id = id,
                 name = json.lenientString("name") ?: "Series $id",
                 coverUrl = json.lenientString("cover")?.let(::webAddress),
                 backdropUrl = firstHttpUrl(json["backdrop_path"]),
-                plot = json.lenientString("plot"),
-                genre = json.lenientString("genre"),
+                plot = if (whole) null else json.lenientString("plot"),
+                genre = repeated.once(json.lenientString("genre")),
                 cast = json.lenientString("cast"),
-                director = json.lenientString("director"),
-                rating = json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" },
-                releaseDate = json.lenientString("releaseDate") ?: json.lenientString("release_date"),
-                categoryId = json.lenientString("category_id"),
+                director = if (whole) null else json.lenientString("director"),
+                rating = repeated.once(json.lenientString("rating")?.takeIf { it != "0" && it != "0.0" }),
+                releaseDate = repeated.once(json.lenientString("releaseDate") ?: json.lenientString("release_date")),
+                categoryId = repeated.once(json.lenientString("category_id")),
                 updated = json.lenientString("last_modified")?.toLongOrNull(),
             )
         }

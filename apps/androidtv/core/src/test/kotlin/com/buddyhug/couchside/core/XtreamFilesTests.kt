@@ -80,17 +80,58 @@ class XtreamFilesTest {
         // One plot is longer than the buffer by itself, and the others end anywhere in it.
         val many = List(3_000) { XtreamSeries(it, "Show $it", plot = "Más ".repeat(it % 97), categoryId = "5", updated = it.toLong()) } +
             XtreamSeries(9_999, "Long", plot = "ñ".repeat(100_000)) + XtreamSeries(10_000, "Last")
-        files.write(XtreamFileKind.SHOWS, "s1", null, many, null)
-        val file = folder.listFiles()!!.single()
-        assertTrue(file.length() > 500_000)
-        assertEquals(many, files.read(XtreamFileKind.SHOWS, "s1")?.value)
-        val whole = file.readBytes()
-        for (cut in listOf(1, 70_000, 250_000)) {
-            file.writeBytes(whole.copyOf(whole.size - cut))
-            file.setLastModified(clock.now.toEpochMilli())
-            assertNull(files.read(XtreamFileKind.SHOWS, "s1"))
-            assertFalse(file.exists())
+        // As a category's shows, and as all of a source's, which are read without their plots.
+        for (part in listOf("5", null)) {
+            files.write(XtreamFileKind.SHOWS, "s1", part, many, null)
+            val file = folder.listFiles()!!.single()
+            assertTrue(file.length() > 500_000)
+            assertEquals(if (part == null) many.map { it.copy(plot = null) } else many, files.read(XtreamFileKind.SHOWS, "s1", part)?.value)
+            val whole = file.readBytes()
+            for (cut in listOf(1, 70_000, 250_000)) {
+                file.writeBytes(whole.copyOf(whole.size - cut))
+                file.setLastModified(clock.now.toEpochMilli())
+                assertNull(files.read(XtreamFileKind.SHOWS, "s1", part))
+                assertFalse(file.exists())
+            }
         }
+    }
+
+    @Test
+    fun `all of a source's shows come back without their plots and directors, whichever version kept them`() {
+        val short = shows.map { it.copy(plot = null, director = null) }
+        // As the version before kept them, with everything a show says, and as this one does.
+        for (kept in listOf(shows, short)) {
+            files.write(XtreamFileKind.SHOWS, "s1", null, kept, "s3cret")
+            assertEquals(short, files.read(XtreamFileKind.SHOWS, "s1")?.value)
+        }
+        assertTrue(shows.any { it.plot != null && it.director != null })
+        // A category's shows keep theirs: a hero shows them.
+        files.write(XtreamFileKind.SHOWS, "s1", "5", shows, "s3cret")
+        assertEquals(shows, files.read(XtreamFileKind.SHOWS, "s1", "5")?.value)
+    }
+
+    @Test
+    fun `what many rows say is one text for all of them`() {
+        // Not next to each other, and each its own text going in.
+        fun own(text: String) = String(text.toCharArray())
+        val manyMovies = List(300) { XtreamVodStream(it, "Movie $it", "http://logos.example.com/$it.jpg", own("${it % 7}.5"), own("${it % 3}"), own(if (it % 2 == 0) "mkv" else "mp4"), it.toLong()) }
+        val manyShows = List(300) { XtreamSeries(it, "Show $it", genre = own("Drama ${it % 4}"), rating = own("${it % 7}"), releaseDate = own("2020-01-0${it % 5 + 1}"), categoryId = own("${it % 3}")) }
+        val manyChannels = List(300) { XtreamLiveStream(it, "Channel $it", it, null, "ch$it.us", own("${it % 3}")) }
+        files.write(XtreamFileKind.MOVIES, "s1", null, manyMovies, null)
+        files.write(XtreamFileKind.SHOWS, "s1", "5", manyShows, null)
+        files.write(XtreamFileKind.CHANNELS, "s1", null, manyChannels, null)
+        val movies = files.read(XtreamFileKind.MOVIES, "s1")!!.value
+        val shows = files.read(XtreamFileKind.SHOWS, "s1", "5")!!.value
+        val channels = files.read(XtreamFileKind.CHANNELS, "s1")!!.value
+        assertEquals(manyMovies, movies)
+        assertEquals(manyShows, shows)
+        assertEquals(manyChannels, channels)
+        fun <T> texts(rows: List<T>, vararg of: (T) -> String?) = of.sumOf { text -> rows.map { java.lang.System.identityHashCode(text(it)) }.distinct().size }
+        assertEquals(7 + 3 + 2, texts(movies, { it.rating }, { it.categoryId }, { it.containerExtension }))
+        assertEquals(4 + 7 + 5 + 3, texts(shows, { it.genre }, { it.rating }, { it.releaseDate }, { it.categoryId }))
+        assertEquals(3, texts(channels, { it.categoryId }))
+        // A name is a row's own.
+        assertEquals(300, texts(movies, { it.name }))
     }
 
     @Test
