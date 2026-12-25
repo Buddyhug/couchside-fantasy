@@ -272,7 +272,16 @@ export async function buildBridge({
   let settings: DeviceSettingsStore | null = null;
   if (demoLeague) {
     // Without TOKEN_ENCRYPTION_KEY, a key for this run seals the device tokens waiting for TVs.
-    pairings = new Pairings({ db, key: config.tokenEncryptionKey ?? randomBytes(32), publicUrl: config.publicUrl, devices, now, ttlMs: pairingTtlMs });
+    pairings = new Pairings({
+      db,
+      key: config.tokenEncryptionKey ?? randomBytes(32),
+      publicUrl: config.publicUrl,
+      devices,
+      now,
+      ttlMs: pairingTtlMs,
+      // As with Yahoo: a paired TV is asked about the next one, unless .env says not to.
+      approval: config.pairingApproval ?? true,
+    });
     app.log.info('demo league: TVs pair without Yahoo, and nothing is read from it');
   } else if (yahoo.ready) {
     const tokens = new YahooTokenStore({ db, key: yahoo.key, app: yahoo.app, fetch, now });
