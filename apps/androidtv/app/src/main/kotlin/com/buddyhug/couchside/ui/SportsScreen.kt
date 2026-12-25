@@ -220,7 +220,9 @@ fun SportsScreen(
                         }
                     }
                 }
-                val now = Instant.now()
+                // The minute it is, for "Tonight" and the days' names: a time read anew with every score would
+                // look like a change to each row of games, and all of them would compose again.
+                val now by rememberMinuteClock()
                 LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item("days") {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

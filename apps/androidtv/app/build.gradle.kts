@@ -6,6 +6,18 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Which of :core's classes Compose may take as unchanging: the file says which, and why.
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
+// Gradle doesn't count that file as something the Kotlin compile reads (seen with Kotlin 2.5.0:
+// adding it, or taking it away, left the compile up to date and the old code in place). Named as
+// an input here, a change to it compiles the whole app again.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    inputs.file(layout.projectDirectory.file("compose-stability.conf")).withPropertyName("composeStability").withPathSensitivity(PathSensitivity.NONE)
+}
+
 android {
     namespace = "com.buddyhug.couchside"
     compileSdk = 37
