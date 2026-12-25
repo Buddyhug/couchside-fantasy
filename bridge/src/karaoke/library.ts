@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import { readdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { AUTOMATIC } from './lyrics.js';
+import { pairByName, type NoteFile } from './pairing.js';
 import { readText, searchable } from './text.js';
 
 /**
  * Your own song files (KARAOKE_SONGS_DIR, C:\Users\you\Music\Karaoke by default on Windows): audio or video,
- * with an .lrc file of the same name for timed lyrics, and an UltraStar .txt for notes (Sing mode). Names come
+ * with an .lrc file of the same name for timed lyrics, and an UltraStar .txt for notes (Sing mode), anywhere in
+ * the folder: one that doesn't name a sound file that's there is paired by artist and title (pairing.ts). Names come
  * from the UltraStar file, else "Artist - Title" in the file name. The list is read again at most every
  * 10 minutes, or when asked. A video beside an audio song (the UltraStar file's #VIDEO, or the same name)
  * plays behind its words, and the videos in a Backgrounds folder play behind songs without one.
@@ -89,6 +91,7 @@ export class SongLibrary {
   private loops: Background[] = [];
   /** Each song's title and artist as they're searched, by id. */
   private names = new Map<string, string>();
+  private unpaired: NoteFile[] = [];
   private readAt = 0;
   private scanned = false;
   private reading: Promise<void> | null = null;
@@ -124,6 +127,12 @@ export class SongLibrary {
   async backgrounds(): Promise<Background[]> {
     await this.list();
     return this.loops;
+  }
+
+  /** The UltraStar note files that fit no song in the folder, by path. */
+  async notesWithoutSong(): Promise<NoteFile[]> {
+    await this.list();
+    return this.unpaired;
   }
 
   /**
@@ -209,6 +218,7 @@ export class SongLibrary {
       this.songs = [];
       this.names = new Map();
       this.loops = [];
+      this.unpaired = [];
       this.readAt = this.now();
       return;
     }
@@ -220,6 +230,7 @@ export class SongLibrary {
 
     // UltraStar files name their audio and video: those songs take the UltraStar names and notes.
     const ultra = new Map<string, { header: UltraStarHeader; txt: string }>();
+    const loose = new Map<string, { header: UltraStarHeader; txt: string }>();
     for (const f of files) {
       if (extname(f).toLowerCase() !== '.txt') continue;
       let text: string;
@@ -232,9 +243,26 @@ export class SongLibrary {
       }
       const header = readUltraStarHeader(text);
       if (!header) continue;
+      let there = false;
       for (const media of [header.audio, header.video]) {
-        if (media) ultra.set(join(dirname(f), media).toLowerCase(), { header, txt: f });
+        if (!media) continue;
+        const at = join(dirname(f), media).toLowerCase();
+        if (!byPath.has(at)) continue;
+        ultra.set(at, { header, txt: f });
+        there = true;
       }
+      if (!there) loose.set(rel(f), { header, txt: f });
+    }
+    // The rest go to the song of their name. Sound files come first: a video of the song may start elsewhere.
+    for (const kinds of [AUDIO, VIDEO]) {
+      if (!loose.size) break;
+      const without = files.filter((f) => kinds.has(extname(f).toLowerCase()) && !isBackground(f) && !ultra.has(f.toLowerCase()));
+      const byRel = new Map(without.map((f) => [rel(f), f]));
+      const notes = [...loose].map(([path, { header }]) => ({ path, title: header.title!, artist: header.artist ?? '' }));
+      for (const [song, note] of pairByName([...byRel.keys()], notes)) {
+        ultra.set(byRel.get(song)!.toLowerCase(), { header: loose.get(note.path)!.header, txt: loose.get(note.path)!.txt });
+      }
+      for (const { txt } of ultra.values()) loose.delete(rel(txt));
     }
 
     // The video that goes behind each audio song. It isn't a song of its own then.
@@ -258,7 +286,6 @@ export class SongLibrary {
     }
 
     const songs: LibrarySong[] = [];
-    const seenUltra = new Set<string>();
     for (const f of files) {
       const ext = extname(f).toLowerCase();
       const kind = AUDIO.has(ext) ? 'audio' : VIDEO.has(ext) ? 'video' : null;
@@ -267,13 +294,13 @@ export class SongLibrary {
       // An UltraStar song with both audio and video is one song: its audio. The audio may be the video file itself.
       const sound = us?.header.audio ? join(dirname(us.txt), us.header.audio).toLowerCase() : null;
       if (kind === 'video' && sound && sound !== f.toLowerCase() && byPath.has(sound)) continue;
-      if (us) seenUltra.add(us.txt);
       const lrcFile = lyricsAt.get((f.slice(0, -ext.length) + '.lrc').toLowerCase());
       const names = us ? { title: us.header.title!, artist: us.header.artist ?? '' } : namesFromFile(f);
       const song: LibrarySong = { id: idOf(rel(f)), title: names.title, artist: names.artist, kind, path: rel(f) };
       if (lrcFile) {
         song.lrcPath = rel(lrcFile);
-        if ((await readText(lrcFile).catch(() => '')).startsWith(AUTOMATIC)) song.lrcAuto = true;
+        // Words written by a person, note by note, come before the ones the bridge heard.
+        if (!us && (await readText(lrcFile).catch(() => '')).startsWith(AUTOMATIC)) song.lrcAuto = true;
       }
       if (us) song.notesPath = rel(us.txt);
       const video = behind.get(f);
@@ -287,6 +314,7 @@ export class SongLibrary {
     this.songs = songs;
     this.names = new Map(songs.map((s) => [s.id, searchable(`${s.title} ${s.artist}`)]));
     this.loops = files.filter((f) => isBackground(f) && isVideo(f)).map((f) => ({ id: idOf(rel(f)), path: rel(f) }));
+    this.unpaired = [...loose].map(([path, { header }]) => ({ path, title: header.title!, artist: header.artist ?? '' })).sort((a, b) => (a.path < b.path ? -1 : 1));
     this.problem = null;
     this.readAt = this.now();
   }
