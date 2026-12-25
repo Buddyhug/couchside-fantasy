@@ -90,7 +90,6 @@ internal fun TopBar(
     /** Each pill's focus handle, for a screen that puts focus on the bar itself (Back). */
     requesters: Map<HomeTab, FocusRequester> = remember { HomeTab.entries.associateWith { FocusRequester() } },
 ) {
-    val fantasyState by fantasy.store.state.collectAsState()
     val tabs = HomeTab.entries.filter { model.tabShown(it.name) || it == selected }
     BarLayout(
         modifier
@@ -151,7 +150,7 @@ internal fun TopBar(
                 }
             }
         }
-        TimeAndScore(if (fantasy.paired) fantasyState.matchup else null)
+        TimeAndMatchup(fantasy)
     }
 }
 
@@ -254,6 +253,16 @@ private fun WhoIsWatching(profile: ViewerProfile, name: String, onClick: () -> U
             }
         }
     }
+}
+
+/**
+ * The time, and the followed team's matchup. The scores are read here, not at the top of the bar:
+ * one arriving composes these two lines, and none of the tabs.
+ */
+@Composable
+private fun TimeAndMatchup(fantasy: FantasyModel) {
+    val state by fantasy.store.state.collectAsState()
+    TimeAndScore(if (fantasy.paired) state.matchup else null)
 }
 
 /** The day and time, and under it this week's matchup once it's in. */
