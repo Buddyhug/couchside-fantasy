@@ -216,6 +216,14 @@ export class SongLibrary {
       if (video) behind.set(f, video);
     }
     const isBehind = new Set(behind.values());
+    // Each .lrc by its name in small letters, the first of two that differ only in case. Looked up, not
+    // searched for: going through every file for every song held up everything else the bridge does,
+    // 1.6 seconds for 3,000 songs and four times that for twice as many.
+    const lyricsAt = new Map<string, string>();
+    for (const f of files) {
+      const lower = f.toLowerCase();
+      if (lower.endsWith('.lrc') && !lyricsAt.has(lower)) lyricsAt.set(lower, f);
+    }
 
     const songs: LibrarySong[] = [];
     const seenUltra = new Set<string>();
@@ -228,8 +236,7 @@ export class SongLibrary {
       const sound = us?.header.audio ? join(dirname(us.txt), us.header.audio).toLowerCase() : null;
       if (kind === 'video' && sound && sound !== f.toLowerCase() && byPath.has(sound)) continue;
       if (us) seenUltra.add(us.txt);
-      const lrc = f.slice(0, -ext.length) + '.lrc';
-      const lrcFile = files.find((x) => x.toLowerCase() === lrc.toLowerCase());
+      const lrcFile = lyricsAt.get((f.slice(0, -ext.length) + '.lrc').toLowerCase());
       const names = us ? { title: us.header.title!, artist: us.header.artist ?? '' } : namesFromFile(f);
       const song: LibrarySong = { id: idOf(rel(f)), title: names.title, artist: names.artist, kind, path: rel(f) };
       if (lrcFile) {
