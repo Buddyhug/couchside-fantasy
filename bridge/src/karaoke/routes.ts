@@ -283,14 +283,14 @@ export function registerKaraokeRoutes(
     }
   };
 
-  /** Lyrics for a song: its .lrc file, else its UltraStar file's words, else LRCLIB by name. Null when none has any. */
+  /** Lyrics for a song: its .lrc file (not one the bridge wrote by ear, if there's an UltraStar file), else its UltraStar file's words, else LRCLIB by name. Null when none has any. */
   const lyricsFor = async (title: string, artist: string, durationMs: number | undefined, lrcPath?: string, song?: LibrarySong): Promise<Lyrics | null> => {
     if (lrcPath) {
       const file = opts.library?.file(lrcPath);
       if (file) {
         try {
           const parsed = parseLrc(await readText(file), 'file');
-          if (parsed) return parsed;
+          if (parsed && !(parsed.source === 'auto' && song?.notesPath)) return parsed;
         } catch {
           // Unreadable: try LRCLIB.
         }
