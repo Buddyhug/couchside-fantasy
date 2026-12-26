@@ -61,18 +61,38 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** A settings page. [icon] is stroke path data on a 24×24 grid. */
+/**
+ * A settings page, in the order of the first one: who's watching, what they watch,
+ * how it plays, fantasy and game day, then looks and upkeep.
+ * [icon] is stroke path data on a 24×24 grid.
+ */
 enum class SettingsCategory(val label: String, val summary: String, val icon: String) {
+    PROFILE(
+        "Profiles & Home",
+        "Who's watching, tabs and the startup screen",
+        "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+    ),
+    SOURCES("Sources & Channels", "Playlists, channel filters and PIN lock", "M3 6h18v12H3zM8 21h8M8 2l4 4 4-4"),
+    PLAYBACK("Playback", "Video, the small window and game streams", "M7 4l13 8-13 8z"),
     FANTASY(
         "Fantasy",
-        "Leagues, game day and Sports tab",
+        "Leagues, pairing and the bridge",
         "M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v4M8 20h8M10 17h4",
     ),
-    SOURCES("Sources & TV", "Playlists, channel filters and startup", "M3 6h18v12H3zM8 21h8M8 2l4 4 4-4"),
-    PLAYBACK("Playback", "Video, buffer and game streams", "M7 4l13 8-13 8z"),
-    APPEARANCE("Appearance & App", "Colors, poster titles and maintenance", "M14 3l7 7-6 6-7-7zM8 9l-5 8a3 3 0 0 0 4 4l8-5"),
+    GAME_DAY("Game Day", "Spoilers, alerts and the score overlay", "M13 2L4 14h7l-1 8 9-12h-7z"),
+    SPORTS(
+        "Sports",
+        "Leagues shown, followed teams and reminders",
+        "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    ),
+    APPEARANCE("Appearance", "Team colors and poster titles", "M14 3l7 7-6 6-7-7zM8 9l-5 8a3 3 0 0 0 4 4l8-5"),
+    APP(
+        "App & Backup",
+        "Backup, updates and troubleshooting",
+        "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
+    ),
 
-    /** Opened from the Fantasy page, so it isn't listed on the first one. */
+    /** Opened from the Sports page, so it isn't listed on the first one. */
     LEAGUES("Leagues Shown", "", "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"),
 }
 
@@ -121,6 +141,7 @@ fun SettingsScreen(fantasy: FantasyModel, navigator: Navigator, focus: FocusMemo
             else -> "Bridge not paired"
         },
         topSpace = 96.dp,
+        barSpace = 76.dp,
     ) {
         SettingsCategory.entries.filter { it != SettingsCategory.LEAGUES }.forEach { category ->
             SettingsRow(
@@ -139,21 +160,71 @@ fun SettingsScreen(fantasy: FantasyModel, navigator: Navigator, focus: FocusMemo
 fun SettingsPageScreen(category: SettingsCategory, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
     var notice by remember { mutableStateOf<String?>(null) }
     val first = when (category) {
-        SettingsCategory.FANTASY -> if (fantasy.paired) "leagues" else "address"
+        SettingsCategory.PROFILE -> "profile"
         SettingsCategory.SOURCES -> model.savedSources.firstOrNull()?.let { "source:${it.id}" } ?: "add:xtream"
         SettingsCategory.PLAYBACK -> "hardware"
-        SettingsCategory.APPEARANCE -> "name"
+        SettingsCategory.FANTASY -> if (fantasy.paired) "leagues" else "address"
+        SettingsCategory.GAME_DAY -> "game-day"
+        SettingsCategory.SPORTS -> "leagues-shown"
+        SettingsCategory.APPEARANCE -> "team-colors"
+        SettingsCategory.APP -> "tv-backup"
         SettingsCategory.LEAGUES -> "league:${SportsLeagueChoices.all.first().id}"
     }
     val focus = rememberFocusMemory(first)
     SettingsLayout(icon = category.icon, title = category.label, note = notice) {
         val say: (String) -> Unit = { notice = it }
         when (category) {
-            SettingsCategory.FANTASY -> FantasySettings(fantasy, navigator, focus, say)
+            SettingsCategory.PROFILE -> ProfileSettings(model, navigator, focus)
             SettingsCategory.SOURCES -> SourceSettings(model, navigator, focus, say)
             SettingsCategory.PLAYBACK -> PlaybackSettings(model, fantasy, focus, say)
-            SettingsCategory.APPEARANCE -> AppearanceSettings(model, fantasy, navigator, focus, say)
+            SettingsCategory.FANTASY -> FantasySettings(fantasy, navigator, focus, say)
+            SettingsCategory.GAME_DAY -> GameDaySettings(fantasy, focus, say)
+            SettingsCategory.SPORTS -> SportsSettings(fantasy, navigator, focus)
+            SettingsCategory.APPEARANCE -> AppearanceSettings(model, fantasy, navigator, focus)
+            SettingsCategory.APP -> AppSettings(model, navigator, focus, say)
             SettingsCategory.LEAGUES -> LeagueSettings(fantasy, focus)
+        }
+    }
+}
+
+/** A row that keeps the remote's place under [key]. */
+@Composable
+private fun KeyedRow(
+    focus: FocusMemory,
+    key: String,
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    onClick: () -> Unit,
+) {
+    SettingsRow(title, subtitle, value, modifier = Modifier.remembersFocus(focus, key), onClick = onClick)
+}
+
+@Composable
+private fun ProfileSettings(model: AppModel, navigator: Navigator, focus: FocusMemory) {
+    val context = LocalContext.current
+    var startup by remember { mutableStateOf(StartupDestination.load(context)) }
+
+    @Composable
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
+
+    SettingsSection("Who's Watching") {
+        row("profile", "Switch Profile", "Favorites, watchlist and Continue watching are kept for each person", model.viewerName) {
+            navigator.push(Screen.Profiles)
+        }
+        row("name", "Profile Name", "For the greeting at the top of the screen", model.viewerName.ifEmpty { "Not set" }) {
+            navigator.push(Screen.EnterText(TextEntry("Your name", model.viewerName) { model.changeViewerName(it) }))
+        }
+    }
+    SettingsSection("Home & Tabs") {
+        row("tabs", "Tabs & Pages", "Hide tabs and add pages like Colombia, for ${model.viewerName.ifEmpty { "this profile" }} only", tabSummary(model)) {
+            navigator.push(Screen.TabsEditor)
+        }
+        row("startup", "Startup Screen", "Opens when Couchside starts", startup.label) {
+            val all = StartupDestination.entries
+            startup = all[(all.indexOf(startup) + 1) % all.size]
+            StartupDestination.save(context, startup)
         }
     }
 }
@@ -162,8 +233,9 @@ fun SettingsPageScreen(category: SettingsCategory, model: AppModel, fantasy: Fan
 private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: FocusMemory, say: (String) -> Unit) {
     val state by fantasy.store.state.collectAsState()
     val settings = fantasy.settings
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var health by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
 
     LaunchedEffect(fantasy.paired) {
         if (fantasy.paired && fantasy.sleeperStatus == null) fantasy.refreshSleeper()
@@ -171,21 +243,18 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
     }
 
     @Composable
-    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) {
-        SettingsRow(title, subtitle, value, modifier = Modifier.remembersFocus(focus, key), onClick = onClick)
-    }
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
 
-    SettingsSection("Accounts") {
-        if (fantasy.paired) {
+    if (fantasy.paired) {
+        SettingsSection("Leagues") {
             row("leagues", "Leagues & Teams", state.matchup?.leagueName?.ifBlank { null } ?: "${state.teams.size} followed") {
                 navigator.push(Screen.Leagues)
             }
         }
-        if (fantasy.bridge != null) {
-            row("pair", if (fantasy.paired) "Pair Again" else "Pair This TV", "Scan a QR code with your phone") {
-                navigator.push(Screen.Pair)
-            }
-        }
+    }
+
+    SettingsSection("Bridge & Pairing") {
         row("address", "Bridge Address", value = settings.address ?: "Not set") {
             navigator.push(
                 Screen.EnterText(
@@ -211,6 +280,20 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
                 )
             }
         }
+        row("health", "Test Bridge Connection", if (testing) "Testing…" else health) {
+            if (!testing) {
+                testing = true
+                scope.launch {
+                    health = fantasy.testBridgeHealth()
+                    testing = false
+                }
+            }
+        }
+        if (fantasy.bridge != null) {
+            row("pair", if (fantasy.paired) "Pair Again" else "Pair This TV", "Scan a QR code with your phone") {
+                navigator.push(Screen.Pair)
+            }
+        }
         if (fantasy.paired) {
             row("backup", "Cloud Backup", "Save fantasy settings to your bridge") {
                 scope.launch {
@@ -227,7 +310,22 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
         }
     }
 
-    SettingsSection("Game Day") {
+    // Yahoo's Fantasy API agreement asks for this wherever Yahoo Fantasy data is shown.
+    SettingsSection("About & Legal") {
+        row("yahoo-attribution", LegalText.YAHOO_ATTRIBUTION, LegalText.YAHOO_NOTE) {}
+    }
+}
+
+@Composable
+private fun GameDaySettings(fantasy: FantasyModel, focus: FocusMemory, say: (String) -> Unit) {
+    val settings = fantasy.settings
+    val context = LocalContext.current
+
+    @Composable
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
+
+    SettingsSection("Spoilers & Auto-Tune") {
         val gameDayOn = settings.spoilerShield && settings.autoFollow
         row("game-day", "Sunday Game Day Mode", "Spoiler Shield and Red-Zone Auto-Follow together", onOff(gameDayOn)) {
             fantasy.setGameDayMode(!gameDayOn)
@@ -237,15 +335,6 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
         }
         row("auto-follow", "Red-Zone Auto-Follow", "Tunes to drives with your starters", onOff(settings.autoFollow)) {
             fantasy.setAutoFollow(!settings.autoFollow)
-        }
-        row("rz-popup", "Red-Zone Pop-up", "A Watch card on any screen when your starter is inside the 20", onOff(settings.redZonePopup)) {
-            fantasy.setRedZonePopup(!settings.redZonePopup)
-        }
-        row("starter-out", "Starter Out Alerts", "When a starter is listed out or doubtful before kickoff, on any team you follow", onOff(settings.starterOutAlerts)) {
-            fantasy.setStarterOutAlerts(!settings.starterOutAlerts)
-        }
-        row("score-replay", "Replay Card", "A Replay button on any screen when your player scores (needs catch-up)", onOff(settings.scoreReplayCard)) {
-            fantasy.setScoreReplayCard(!settings.scoreReplayCard)
         }
         val hidden = fantasy.hiddenSportsKeys
         row(
@@ -258,15 +347,24 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
             },
             countOrNone(hidden.size),
         ) { fantasy.clearHiddenTeams() }
+    }
+
+    SettingsSection("Alerts") {
+        row("rz-popup", "Red-Zone Pop-up", "A Watch card on any screen when your starter is inside the 20", onOff(settings.redZonePopup)) {
+            fantasy.setRedZonePopup(!settings.redZonePopup)
+        }
+        row("score-replay", "Replay Card", "A Replay button on any screen when your player scores (needs catch-up)", onOff(settings.scoreReplayCard)) {
+            fantasy.setScoreReplayCard(!settings.scoreReplayCard)
+        }
+        row("starter-out", "Starter Out Alerts", "When a starter is listed out or doubtful before kickoff, on any team you follow", onOff(settings.starterOutAlerts)) {
+            fantasy.setStarterOutAlerts(!settings.starterOutAlerts)
+        }
         row("catch-up", "Catch-up Toast", "Key plays so far when you tune in late", onOff(settings.catchUp)) {
             fantasy.setCatchUp(!settings.catchUp)
         }
-        row("lines", "Pre-game Lines", "Spread and over/under before kickoff", onOff(settings.showLines)) {
-            fantasy.setShowLines(!settings.showLines)
-        }
     }
 
-    SettingsSection("On Screen") {
+    SettingsSection("Score Overlay") {
         row("score-bar", "Score Bar", "The score of the game you're watching", settings.scoreBar.label) {
             fantasy.cycleScoreBar()
         }
@@ -276,6 +374,15 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
                 fantasy.setLayout(if (sideBySide) OverlayLayout.Overlay else OverlayLayout.SideBySide)
             }
         }
+        row("cycle", "Cycle Live Teams", "Every 10 seconds", onOff(settings.cycleTeams)) {
+            fantasy.setCycleTeams(!settings.cycleTeams)
+        }
+        row("swear", "Family Chat Filter", "Masks profanity in chat bubbles", onOff(settings.swearFilter)) {
+            fantasy.setSwearFilter(!settings.swearFilter)
+        }
+    }
+
+    SettingsSection("Over Other Apps") {
         row("island", "Mini-Island Over Other Apps", "A score pill over YouTube TV or Prime", onOff(settings.floatingIslandOverApps)) {
             val next = !settings.floatingIslandOverApps
             if (next && !FloatingIslandService.canDrawOverlays(context)) {
@@ -293,13 +400,16 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
         row("island-transparency", "Island Transparency", "How see-through the score pill is, so the game shows through", if (settings.islandTransparency == 0) "Solid" else "${settings.islandTransparency}%") {
             fantasy.cycleIslandTransparency()
         }
-        row("cycle", "Cycle Live Teams", "Every 10 seconds", onOff(settings.cycleTeams)) {
-            fantasy.setCycleTeams(!settings.cycleTeams)
-        }
-        row("swear", "Family Chat Filter", "Masks profanity in chat bubbles", onOff(settings.swearFilter)) {
-            fantasy.setSwearFilter(!settings.swearFilter)
-        }
     }
+}
+
+@Composable
+private fun SportsSettings(fantasy: FantasyModel, navigator: Navigator, focus: FocusMemory) {
+    val settings = fantasy.settings
+
+    @Composable
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
 
     SettingsSection("Sports Tab") {
         val picked = SportsLeagueChoices.picked(settings.sportsLeagues)
@@ -309,6 +419,11 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
             "With the NFL",
             SportsLeagueChoices.all.filter { it.id in picked }.joinToString(", ") { it.label }.ifEmpty { "NFL only" },
         ) { navigator.push(Screen.Settings(SettingsCategory.LEAGUES)) }
+        row("lines", "Pre-game Lines", "Spread and over/under before kickoff", onOff(settings.showLines)) {
+            fantasy.setShowLines(!settings.showLines)
+        }
+    }
+    SettingsSection("Your Teams") {
         val followed = settings.followedTeams
         row(
             "followed",
@@ -332,11 +447,6 @@ private fun FantasySettings(fantasy: FantasyModel, navigator: Navigator, focus: 
             countOrNone(reminders.size),
         ) { fantasy.clearRemindTeams() }
     }
-
-    // Yahoo's Fantasy API agreement asks for this wherever Yahoo Fantasy data is shown.
-    SettingsSection("About & Legal") {
-        row("yahoo-attribution", LegalText.YAHOO_ATTRIBUTION, LegalText.YAHOO_NOTE) {}
-    }
 }
 
 @Composable
@@ -356,18 +466,14 @@ private fun LeagueSettings(fantasy: FantasyModel, focus: FocusMemory) {
 
 @Composable
 private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMemory, say: (String) -> Unit) {
-    val context = LocalContext.current
-    var startup by remember { mutableStateOf(StartupDestination.load(context)) }
-
     @Composable
-    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) {
-        SettingsRow(title, subtitle, value, modifier = Modifier.remembersFocus(focus, key), onClick = onClick)
-    }
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
 
     // A source removed on its own screen leaves no row to come back to.
     FocusFallback(
         focus,
-        model.savedSources.map { "source:${it.id}" }.toSet() + setOf("shown", "add:xtream", "add:m3u", "adult", "english", "pin", "startup", "refresh", "tv-backup"),
+        model.savedSources.map { "source:${it.id}" }.toSet() + setOf("shown", "add:xtream", "add:m3u", "adult", "english", "pin"),
         "add:xtream",
     )
     SettingsSection("Connected Sources") {
@@ -389,18 +495,10 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
                 navigator.push(Screen.ProfileSources(model.profiles.activeId))
             }
         }
+    }
+    SettingsSection("Add a Source") {
         row("add:xtream", "Add Xtream Login") { navigator.push(Screen.AddXtream()) }
         row("add:m3u", "Add M3U or Channels DVR") { navigator.push(Screen.AddM3U()) }
-        row("refresh", "Update While Closed", refreshSummary(context, model.refreshEvery), model.refreshEvery.label) {
-            val every = model.refreshEvery.next()
-            model.changeRefreshEvery(every)
-            RefreshJob.plan(context, every)
-        }
-        row("tv-backup", "Backup & Restore", "Save sources, favorites and settings, or put them back") {
-            // The file holds the logins and the PIN, so it's behind the PIN.
-            val open = { navigator.push(Screen.Backup) }
-            if (model.hasPin) navigator.askPin(model, "PIN for backup and restore") { open() } else open()
-        }
     }
     SettingsSection("Channel Filters") {
         val filter = model.channelFilter
@@ -425,13 +523,6 @@ private fun SourceSettings(model: AppModel, navigator: Navigator, focus: FocusMe
             say(if (englishOnly) "Showing folders from every country." else "Showing English-language folders only.")
         }
     }
-    SettingsSection("Startup") {
-        row("startup", "Startup Screen", "Opens when Couchside starts", startup.label) {
-            val all = StartupDestination.entries
-            startup = all[(all.indexOf(startup) + 1) % all.size]
-            StartupDestination.save(context, startup)
-        }
-    }
 }
 
 /** What the refresh while closed does, and when it last did. */
@@ -451,9 +542,8 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
     var preferSoftware by remember { mutableStateOf(model.trackPreferences.preferSoftwareDecoders) }
 
     @Composable
-    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) {
-        SettingsRow(title, subtitle, value, modifier = Modifier.remembersFocus(focus, key), onClick = onClick)
-    }
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
 
     SettingsSection("Video") {
         row(
@@ -484,6 +574,14 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
             say("Live buffer set to ${next.label}.")
         }
     }
+    SettingsSection("Small Window") {
+        row("pip", "Picture in Picture", "Keeps your channel playing in a small window while you browse", onOff(model.pipEnabled)) {
+            model.changePipEnabled(!model.pipEnabled)
+        }
+        row("replay-pip", "Live Window in Replays", "Keeps the game live in the corner during an instant replay. Needs a provider that allows two streams", onOff(model.replayPip)) {
+            model.changeReplayPip(!model.replayPip)
+        }
+    }
     SettingsSection("Game Streams") {
         row("guardian", "Stream Guardian", "Backup channel if a game stream stalls", fantasy.settings.streamGuardian.label) {
             fantasy.setStreamGuardian(
@@ -498,65 +596,56 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
 }
 
 @Composable
-private fun AppearanceSettings(
-    model: AppModel,
-    fantasy: FantasyModel,
-    navigator: Navigator,
-    focus: FocusMemory,
-    say: (String) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    var health by remember { mutableStateOf<String?>(null) }
-    var testing by remember { mutableStateOf(false) }
-
+private fun AppearanceSettings(model: AppModel, fantasy: FantasyModel, navigator: Navigator, focus: FocusMemory) {
     @Composable
-    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) {
-        SettingsRow(title, subtitle, value, modifier = Modifier.remembersFocus(focus, key), onClick = onClick)
-    }
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
 
-    SettingsSection("Theme") {
-        row("profile", "Switch Profile", "Favorites, watchlist and Continue watching are kept for each person", model.viewerName) {
-            navigator.push(Screen.Profiles)
-        }
-        row("name", "Profile Name", "For the greeting at the top of the screen", model.viewerName.ifEmpty { "Not set" }) {
-            navigator.push(Screen.EnterText(TextEntry("Your name", model.viewerName) { model.changeViewerName(it) }))
-        }
-        row("tabs", "Tabs & Pages", "Hide tabs and add pages like Colombia, for ${model.viewerName.ifEmpty { "this profile" }} only", tabSummary(model)) {
-            navigator.push(Screen.TabsEditor)
-        }
-        row("poster-titles", "Titles Under Posters", "Off shows movies and shows as artwork alone", onOff(model.posterTitles)) {
-            model.changePosterTitles(!model.posterTitles)
-        }
-        row("update-status", "Update Status", "A small text in the corner while channels and titles update, then \"Up to date\"", onOff(model.updateStatusShown)) {
-            model.changeUpdateStatusShown(!model.updateStatusShown)
-        }
-        row("pip", "Picture in Picture", "Keeps your channel playing in a small window while you browse", onOff(model.pipEnabled)) {
-            model.changePipEnabled(!model.pipEnabled)
-        }
-        row("replay-pip", "Live Window in Replays", "Keeps the game live in the corner during an instant replay. Needs a provider that allows two streams", onOff(model.replayPip)) {
-            model.changeReplayPip(!model.replayPip)
-        }
+    SettingsSection("Colors") {
         val team = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
         row("team-colors", "Team Colors", value = team?.name ?: "Couchside Neon") { navigator.push(Screen.NflThemes) }
         row("league-colors", "Doo Doo & Chuckles Colors", "Gold and brown league look", onOff(fantasy.settings.leagueTheme)) {
             fantasy.setLeagueTheme(!fantasy.settings.leagueTheme)
         }
     }
-    SettingsSection("Maintenance") {
-        row("health", "Test Bridge Connection", if (testing) "Testing…" else health) {
-            if (!testing) {
-                testing = true
-                scope.launch {
-                    health = fantasy.testBridgeHealth()
-                    testing = false
-                }
-            }
+    SettingsSection("Posters") {
+        row("poster-titles", "Titles Under Posters", "Off shows movies and shows as artwork alone", onOff(model.posterTitles)) {
+            model.changePosterTitles(!model.posterTitles)
+        }
+    }
+}
+
+@Composable
+private fun AppSettings(model: AppModel, navigator: Navigator, focus: FocusMemory, say: (String) -> Unit) {
+    val context = LocalContext.current
+
+    @Composable
+    fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
+        KeyedRow(focus, key, title, subtitle, value, onClick)
+
+    SettingsSection("Backup") {
+        row("tv-backup", "Backup & Restore", "Save sources, favorites and settings, or put them back") {
+            // The file holds the logins and the PIN, so it's behind the PIN.
+            val open = { navigator.push(Screen.Backup) }
+            if (model.hasPin) navigator.askPin(model, "PIN for backup and restore") { open() } else open()
+        }
+    }
+    SettingsSection("Updates") {
+        row("refresh", "Update While Closed", refreshSummary(context, model.refreshEvery), model.refreshEvery.label) {
+            val every = model.refreshEvery.next()
+            model.changeRefreshEvery(every)
+            RefreshJob.plan(context, every)
+        }
+        row("update-status", "Update Status", "A small text in the corner while channels and titles update, then \"Up to date\"", onOff(model.updateStatusShown)) {
+            model.changeUpdateStatusShown(!model.updateStatusShown)
         }
         row("caches", "Refresh Guide & Artwork", "Clears cached channel lists and guides") {
             model.clearCaches()
             say("Caches cleared. The guide and artwork load again as needed.")
         }
-        val crashes = (LocalContext.current.applicationContext as CouchsideApplication).crashes
+    }
+    SettingsSection("Troubleshooting") {
+        val crashes = (context.applicationContext as CouchsideApplication).crashes
         var crash by remember { mutableStateOf(crashes.last()) }
         var crashOpen by remember { mutableStateOf(false) }
         val last = crash
@@ -654,6 +743,8 @@ internal fun SettingsLayout(
     title: String,
     note: String?,
     topSpace: Dp = 48.dp,
+    /** The height the top bar covers, when this is the page under it. */
+    barSpace: Dp = 0.dp,
     rows: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
@@ -666,19 +757,22 @@ internal fun SettingsLayout(
             Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (note != null) Text(note, color = Soft, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
-        BoxWithRows(topSpace, rows)
+        BoxWithRows(topSpace, barSpace, rows)
     }
 }
 
 @Composable
-private fun BoxWithRows(topSpace: Dp, rows: @Composable () -> Unit) {
+private fun BoxWithRows(topSpace: Dp, barSpace: Dp, rows: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
         Column(
             modifier = Modifier
                 .width(540.dp)
+                // Under the top bar the list starts below it: one long enough to scroll would
+                // otherwise reach up behind the bar, and Down from the bar wouldn't find a row.
+                .padding(top = barSpace)
                 .verticalScroll(rememberScrollState())
                 // Room around the rows for the focused one to grow into.
-                .padding(start = 8.dp, end = 8.dp, top = topSpace, bottom = 48.dp),
+                .padding(start = 8.dp, end = 8.dp, top = topSpace - barSpace, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) { rows() }
     }

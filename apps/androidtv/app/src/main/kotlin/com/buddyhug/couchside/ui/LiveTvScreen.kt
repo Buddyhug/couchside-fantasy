@@ -122,7 +122,7 @@ internal fun LiveTvHub(
     fallbackKey: String,
 ) {
     if (model.sources.isEmpty()) {
-        EmptyState("Every source is off for ${model.profiles.active.name}. Turn one on in Settings, Sources & TV.")
+        EmptyState("Every source is off for ${model.profiles.active.name}. Turn one on in Settings, Sources & Channels.")
         return
     }
     val uiScope = rememberCoroutineScope()
