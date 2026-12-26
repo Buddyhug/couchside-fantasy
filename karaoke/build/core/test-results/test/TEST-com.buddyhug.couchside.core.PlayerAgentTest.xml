@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.PlayerAgentTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.539Z" hostname="vm" time="0.021">
+  <properties/>
+  <testcase name="a web page instead of the answer may be, but a login the server read and turned down isn't()" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="asks as VLC, then a generic Android app, then a web browser()" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.003"/>
+  <testcase name="[1] 400" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.003"/>
+  <testcase name="[2] 401" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[3] 403" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[4] 404" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[5] 405" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.001"/>
+  <testcase name="[6] 406" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[7] 410" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[8] 451" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.001"/>
+  <testcase name="players are saved by names that don't change()" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[1] 408" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[2] 429" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[3] 500" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[4] 502" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[5] 503" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <testcase name="[6] 504" classname="com.buddyhug.couchside.core.PlayerAgentTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

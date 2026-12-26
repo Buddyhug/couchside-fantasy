@@ -1,0 +1,16 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml:2:13-83
+INJECTED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml:2:13-83
+	package
+		INJECTED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml
+	xmlns:android
+		ADDED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml:2:23-81
+uses-sdk
+INJECTED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml reason: use-sdk injection requested
+INJECTED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml
+INJECTED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml
+	android:targetSdkVersion
+		INJECTED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml
+	android:minSdkVersion
+		INJECTED from /home/user/couchside-fantasy/apps/androidtv/shared/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest14364793989049279537.xml

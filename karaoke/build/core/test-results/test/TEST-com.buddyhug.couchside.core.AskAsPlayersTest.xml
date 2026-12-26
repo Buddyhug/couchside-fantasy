@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.AskAsPlayersTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:32.015Z" hostname="vm" time="0.127">
+  <properties/>
+  <testcase name="a server that answers Couchside is asked once, as Couchside()" classname="com.buddyhug.couchside.core.AskAsPlayersTest" time="0.085"/>
+  <testcase name="a login the server read and turned down isn't asked again()" classname="com.buddyhug.couchside.core.AskAsPlayersTest" time="0.003"/>
+  <testcase name="a server that's down isn't asked four times()" classname="com.buddyhug.couchside.core.AskAsPlayersTest" time="0.002"/>
+  <testcase name="when Couchside is turned away and VLC's login is turned down, the login is what's wrong()" classname="com.buddyhug.couchside.core.AskAsPlayersTest" time="0.002"/>
+  <testcase name="a server that turns Couchside away is asked as each player in turn, until one is answered()" classname="com.buddyhug.couchside.core.AskAsPlayersTest" time="0.002"/>
+  <testcase name="when the server turns everyone away, Couchside's own problem is given, saying the players were tried()" classname="com.buddyhug.couchside.core.AskAsPlayersTest" time="0.002"/>
+  <testcase name="a web page instead of JSON is asked again too()" classname="com.buddyhug.couchside.core.AskAsPlayersTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

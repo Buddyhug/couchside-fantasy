@@ -1,0 +1,9 @@
+com.buddyhug.couchside.karaoke-pngs-0 /home/user/couchside-fantasy/karaoke/app/build/generated/res/pngs/release
+com.buddyhug.couchside.karaoke-updated_navigation_xml-1 /home/user/couchside-fantasy/karaoke/app/build/generated/updated_navigation_xml/release
+com.buddyhug.couchside.karaoke-packageReleaseResources-2 /home/user/couchside-fantasy/karaoke/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+com.buddyhug.couchside.karaoke-packageReleaseResources-3 /home/user/couchside-fantasy/karaoke/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+com.buddyhug.couchside.karaoke-merged-not-compiled-resources-4 /home/user/couchside-fantasy/karaoke/app/build/intermediates/merged-not-compiled-resources/release
+com.buddyhug.couchside.karaoke-release-5 /home/user/couchside-fantasy/karaoke/app/build/intermediates/merged_res/release/mergeReleaseResources
+com.buddyhug.couchside.karaoke-main-6 /home/user/couchside-fantasy/karaoke/app/src/main/res
+com.buddyhug.couchside.karaoke-release-7 /home/user/couchside-fantasy/karaoke/app/src/release/res
+gradleHome-0 /root/.gradle

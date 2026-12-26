@@ -1,0 +1,16 @@
+#EXTM3U url-tvg="http://dvr.example.com:8089/devices/ANY/guide/xmltv"
+
+#EXTINF:-1 channel-id="2.1" channel-number="2.1" tvg-chno="2.1" tvg-id="2.1" tvg-name="WAAA" tvg-logo="http://dvr.example.com:8089/tmc/Images/waaa.png" group-title="Local",WAAA Hometown 2
+http://dvr.example.com:8089/devices/ANY/channels/2.1/hls/master.m3u8
+
+#EXTINF:-1 channel-id="4.1" channel-number="4.1" tvg-chno="4.1" tvg-id="4.1" tvg-name="KBBB" tvg-logo="http://dvr.example.com:8089/tmc/Images/kbbb.png" group-title="Local",KBBB Sports 4
+http://dvr.example.com:8089/devices/ANY/channels/4.1/hls/master.m3u8
+
+#EXTINF:-1 channel-id="6070" channel-number="6070" tvg-chno="6070" tvg-id="BIGGAME.example" tvg-logo="http://dvr.example.com:8089/tmc/Images/biggame.png" group-title="TV Everywhere, Sports",Big Game Network HD
+http://dvr.example.com:8089/devices/ANY/channels/6070/hls/master.m3u8
+
+#EXTINF:-1 channel-number="9.1" tvg-chno="9.1" tvg-logo="/tmc/Images/weather.png",Weather Now
+/devices/ANY/channels/9.1/hls/master.m3u8
+
+#EXTINF:-1 tvg-id="radio.example" group-title="Local",Old Radio Feed
+rtmp://dvr.example.com/live/radio

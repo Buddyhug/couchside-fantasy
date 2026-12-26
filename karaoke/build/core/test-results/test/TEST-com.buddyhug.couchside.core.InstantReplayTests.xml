@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.InstantReplayTests" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.516Z" hostname="vm" time="0.005">
+  <properties/>
+  <testcase name="aPlayJustAfterAMinuteStartsInThePreviousOne()" classname="com.buddyhug.couchside.core.InstantReplayTests" time="0.001"/>
+  <testcase name="startsTwentySecondsBeforeThePlayOnAWholeMinute()" classname="com.buddyhug.couchside.core.InstantReplayTests" time="0.001"/>
+  <testcase name="aVeryRecentPlayWaitsForTheArchive()" classname="com.buddyhug.couchside.core.InstantReplayTests" time="0.001"/>
+  <testcase name="playTimeUsesTheNewestScoringPlayOfTheGame()" classname="com.buddyhug.couchside.core.InstantReplayTests" time="0.001"/>
+  <testcase name="countdownShowsInTheLastTenSeconds()" classname="com.buddyhug.couchside.core.InstantReplayTests" time="0.0"/>
+  <testcase name="noArchiveOrTooOldMeansNoReplay()" classname="com.buddyhug.couchside.core.InstantReplayTests" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

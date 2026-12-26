@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.CheckM3USourceTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.116Z" hostname="vm" time="0.089">
+  <properties/>
+  <testcase name="a playlist the server answers is an M3U source()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.065"/>
+  <testcase name="when the Xtream login check is turned away too, the playlist's problem is given, saying Xtream was tried()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.004"/>
+  <testcase name="a playlist server that's down isn't tried as Xtream()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.002"/>
+  <testcase name="the Xtream login keeps asking as the player the server answered()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.003"/>
+  <testcase name="when the Xtream login check says the login is wrong, that's the problem given()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.003"/>
+  <testcase name="when every player is turned away from the playlist, the login in its link is tried as an Xtream login()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.002"/>
+  <testcase name="a playlist link with no login in it isn't tried as Xtream()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.002"/>
+  <testcase name="when it says the account has run out, that's the problem given()" classname="com.buddyhug.couchside.core.CheckM3USourceTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

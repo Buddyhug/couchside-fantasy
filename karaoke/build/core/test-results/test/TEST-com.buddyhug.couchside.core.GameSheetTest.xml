@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.GameSheetTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.411Z" hostname="vm" time="0.003">
+  <properties/>
+  <testcase name="no sheet for a game the bridge doesn't have()" classname="com.buddyhug.couchside.core.GameSheetTest" time="0.0"/>
+  <testcase name="the score line uses the hidden-score text when a team is hidden()" classname="com.buddyhug.couchside.core.GameSheetTest" time="0.001"/>
+  <testcase name="the sheet lists only this game's plays, oldest first, with the last eight()" classname="com.buddyhug.couchside.core.GameSheetTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

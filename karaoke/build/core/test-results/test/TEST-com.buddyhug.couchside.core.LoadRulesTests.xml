@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.LoadRulesTests" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.831Z" hostname="vm" time="0.006">
+  <properties/>
+  <testcase name="it fills to the most it keeps, then waits until it's under the least()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.001"/>
+  <testcase name="it starts with what the setting says, and with more after running dry()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.0"/>
+  <testcase name="every setting starts before it stops loading()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.0"/>
+  <testcase name="a movie played faster keeps more of it ahead()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.001"/>
+  <testcase name="a stall, a raw live stream and the Steady setting always wait their full time()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.0"/>
+  <testcase name="a preview that goes full screen loads on, and back in the preview it stops()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.001"/>
+  <testcase name="memory stops it, however little that is in time()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.0"/>
+  <testcase name="a jump measures how fast it comes in afresh()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.0"/>
+  <testcase name="a stream that comes in fast starts with a second of it()" classname="com.buddyhug.couchside.core.LoadRulesTests" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

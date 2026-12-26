@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SportsBoardTests" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.709Z" hostname="vm" time="0.051">
+  <properties/>
+  <testcase name="puts the game with most at stake in the spotlight, then live games by stakes, fantasy first()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.006"/>
+  <testcase name="decodes a GET sports answer into one message per league()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.002"/>
+  <testcase name="counts only games on now in each league's button()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.002"/>
+  <testcase name="takes NFL channels from the fantasy cards or the snapshot's matches()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.002"/>
+  <testcase name="writes scores and status for the TV()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.004"/>
+  <testcase name="says a league is behind once its staleSince has passed()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.002"/>
+  <testcase name="shows one league, with its channels and whether its scores are behind()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.002"/>
+  <testcase name="is empty with no leagues, as before the bridge sends any()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.0"/>
+  <testcase name="lists games to come soonest first and finished ones latest first()" classname="com.buddyhug.couchside.core.SportsBoardTests" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

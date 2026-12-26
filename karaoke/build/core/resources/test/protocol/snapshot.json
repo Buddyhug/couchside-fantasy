@@ -1,0 +1,902 @@
+{
+  "t": "snapshot",
+  "v": 1,
+  "following": {
+    "leagueId": "470.l.10001",
+    "teamId": "470.l.10001.t.3"
+  },
+  "matchup": {
+    "week": 14,
+    "status": "live",
+    "isPlayoffs": false,
+    "leagueName": "Made-up Main League",
+    "scoring": "½-PPR Superflex",
+    "me": {
+      "teamId": "470.l.10001.t.3",
+      "teamName": "Couch Potatoes",
+      "points": 85.9,
+      "projectedFinal": 97.9,
+      "roster": [
+        {
+          "id": "470.p.40001",
+          "name": "Avery Stone",
+          "pos": "QB",
+          "slot": "QB",
+          "nflTeam": "PHI",
+          "gameId": "990008",
+          "points": 18.5,
+          "projected": null,
+          "remaining": null,
+          "state": "redzone"
+        },
+        {
+          "id": "470.p.40002",
+          "name": "Jordan Lane",
+          "pos": "WR",
+          "slot": "WR",
+          "nflTeam": "KC",
+          "gameId": "990011",
+          "points": 12.3,
+          "projected": null,
+          "remaining": null,
+          "state": "live"
+        },
+        {
+          "id": "470.p.40003",
+          "name": "Casey Ford",
+          "pos": "WR",
+          "slot": "WR",
+          "nflTeam": "WSH",
+          "gameId": "990012",
+          "points": 0,
+          "projected": null,
+          "remaining": null,
+          "injuryStatus": "Q",
+          "state": "pre"
+        },
+        {
+          "id": "470.p.40004",
+          "name": "Riley Brooks",
+          "pos": "RB",
+          "slot": "RB",
+          "nflTeam": "SF",
+          "gameId": "990010",
+          "points": 9.7,
+          "projected": null,
+          "remaining": null,
+          "state": "live"
+        },
+        {
+          "id": "470.p.40005",
+          "name": "Morgan Hale",
+          "pos": "RB",
+          "slot": "RB",
+          "nflTeam": "DET",
+          "gameId": "990003",
+          "points": 14.2,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.40006",
+          "name": "Quinn Archer",
+          "pos": "TE",
+          "slot": "TE",
+          "nflTeam": "BUF",
+          "gameId": "990004",
+          "points": 6.8,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.40007",
+          "name": "Drew Cole",
+          "pos": "WR",
+          "slot": "FLEX",
+          "nflTeam": "MIN",
+          "gameId": "990001",
+          "points": 4.1,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.40008",
+          "name": "Sam Reyes",
+          "pos": "QB",
+          "slot": "SF",
+          "nflTeam": "NE",
+          "gameId": "990001",
+          "points": 11.3,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.40009",
+          "name": "Taylor Vance",
+          "pos": "K",
+          "slot": "K",
+          "nflTeam": "BAL",
+          "gameId": "990002",
+          "points": 5,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.100023",
+          "name": "Pittsburgh",
+          "pos": "DEF",
+          "slot": "DEF",
+          "nflTeam": "PIT",
+          "gameId": "990002",
+          "points": 4,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.40011",
+          "name": "Jesse Park",
+          "pos": "RB",
+          "slot": "BN",
+          "nflTeam": "LAR",
+          "gameId": "990010",
+          "points": 7.3,
+          "projected": null,
+          "remaining": null,
+          "state": "live"
+        },
+        {
+          "id": "470.p.40012",
+          "name": "Robin Hart",
+          "pos": "WR",
+          "slot": "BN",
+          "nflTeam": "SEA",
+          "gameId": "990012",
+          "points": 0,
+          "projected": null,
+          "remaining": null,
+          "state": "pre"
+        },
+        {
+          "id": "470.p.40013",
+          "name": "Cameron Wells",
+          "pos": "RB",
+          "slot": "IR",
+          "nflTeam": "NYJ",
+          "points": 0,
+          "projected": null,
+          "remaining": null,
+          "injuryStatus": "IR",
+          "state": "bye"
+        }
+      ]
+    },
+    "opp": {
+      "teamId": "470.l.10001.t.8",
+      "teamName": "Taco <Tuesday> & Co",
+      "points": 79.4,
+      "projectedFinal": 88.7,
+      "roster": [
+        {
+          "id": "470.p.50001",
+          "name": "Blake Turner",
+          "pos": "QB",
+          "slot": "QB",
+          "nflTeam": "DAL",
+          "gameId": "990008",
+          "points": 15.2,
+          "projected": null,
+          "remaining": null,
+          "state": "live"
+        },
+        {
+          "id": "470.p.50002",
+          "name": "Emery Quinn",
+          "pos": "WR",
+          "slot": "WR",
+          "nflTeam": "MIA",
+          "gameId": "990004",
+          "points": 13.1,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.50003",
+          "name": "Frankie Moss",
+          "pos": "WR",
+          "slot": "WR",
+          "nflTeam": "CIN",
+          "gameId": "990005",
+          "points": 9.4,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.50004",
+          "name": "Harper Diaz",
+          "pos": "RB",
+          "slot": "RB",
+          "nflTeam": "ATL",
+          "gameId": "990005",
+          "points": 8.9,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.50005",
+          "name": "Indy Shaw",
+          "pos": "RB",
+          "slot": "RB",
+          "nflTeam": "GB",
+          "gameId": "990003",
+          "points": 11.6,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.50006",
+          "name": "Jules Carter",
+          "pos": "TE",
+          "slot": "TE",
+          "nflTeam": "LV",
+          "gameId": "990006",
+          "points": 3.2,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.50007",
+          "name": "Kai Morgan",
+          "pos": "RB",
+          "slot": "FLEX",
+          "nflTeam": "HOU",
+          "gameId": "990006",
+          "points": 6,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        },
+        {
+          "id": "470.p.50008",
+          "name": "Lee Foster",
+          "pos": "QB",
+          "slot": "SF",
+          "nflTeam": "JAX",
+          "gameId": "990009",
+          "points": 7,
+          "projected": null,
+          "remaining": null,
+          "state": "live"
+        },
+        {
+          "id": "470.p.50009",
+          "name": "Max Rivera",
+          "pos": "K",
+          "slot": "K",
+          "nflTeam": "TB",
+          "gameId": "990009",
+          "points": 3,
+          "projected": null,
+          "remaining": null,
+          "state": "live"
+        },
+        {
+          "id": "470.p.100007",
+          "name": "Denver",
+          "pos": "DEF",
+          "slot": "DEF",
+          "nflTeam": "DEN",
+          "gameId": "990011",
+          "points": 2,
+          "projected": null,
+          "remaining": null,
+          "state": "live"
+        },
+        {
+          "id": "470.p.50011",
+          "name": "Noel Grant",
+          "pos": "WR",
+          "slot": "BN",
+          "nflTeam": "CAR",
+          "gameId": "990007",
+          "points": 5.5,
+          "projected": null,
+          "remaining": null,
+          "state": "final"
+        }
+      ]
+    },
+    "winChance": 71,
+    "need": 2.8,
+    "myRemaining": 12,
+    "playerProjections": false,
+    "countingOn": [],
+    "rootAgainst": [],
+    "winHistory": [
+      {
+        "at": "2026-12-13T22:40:00.000Z",
+        "value": 71,
+        "reason": "In progress"
+      }
+    ]
+  },
+  "teams": [
+    {
+      "teamKey": "470.l.10001.t.3",
+      "leagueId": "470.l.10001",
+      "teamId": "470.l.10001.t.3",
+      "matchup": {
+        "week": 14,
+        "status": "live",
+        "isPlayoffs": false,
+        "leagueName": "Made-up Main League",
+        "scoring": "½-PPR Superflex",
+        "me": {
+          "teamId": "470.l.10001.t.3",
+          "teamName": "Couch Potatoes",
+          "points": 85.9,
+          "projectedFinal": 97.9,
+          "roster": [
+            {
+              "id": "470.p.40001",
+              "name": "Avery Stone",
+              "pos": "QB",
+              "slot": "QB",
+              "nflTeam": "PHI",
+              "gameId": "990008",
+              "points": 18.5,
+              "projected": null,
+              "remaining": null,
+              "state": "redzone"
+            },
+            {
+              "id": "470.p.40002",
+              "name": "Jordan Lane",
+              "pos": "WR",
+              "slot": "WR",
+              "nflTeam": "KC",
+              "gameId": "990011",
+              "points": 12.3,
+              "projected": null,
+              "remaining": null,
+              "state": "live"
+            },
+            {
+              "id": "470.p.40003",
+              "name": "Casey Ford",
+              "pos": "WR",
+              "slot": "WR",
+              "nflTeam": "WSH",
+              "gameId": "990012",
+              "points": 0,
+              "projected": null,
+              "remaining": null,
+              "injuryStatus": "Q",
+              "state": "pre"
+            },
+            {
+              "id": "470.p.40004",
+              "name": "Riley Brooks",
+              "pos": "RB",
+              "slot": "RB",
+              "nflTeam": "SF",
+              "gameId": "990010",
+              "points": 9.7,
+              "projected": null,
+              "remaining": null,
+              "state": "live"
+            },
+            {
+              "id": "470.p.40005",
+              "name": "Morgan Hale",
+              "pos": "RB",
+              "slot": "RB",
+              "nflTeam": "DET",
+              "gameId": "990003",
+              "points": 14.2,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.40006",
+              "name": "Quinn Archer",
+              "pos": "TE",
+              "slot": "TE",
+              "nflTeam": "BUF",
+              "gameId": "990004",
+              "points": 6.8,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.40007",
+              "name": "Drew Cole",
+              "pos": "WR",
+              "slot": "FLEX",
+              "nflTeam": "MIN",
+              "gameId": "990001",
+              "points": 4.1,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.40008",
+              "name": "Sam Reyes",
+              "pos": "QB",
+              "slot": "SF",
+              "nflTeam": "NE",
+              "gameId": "990001",
+              "points": 11.3,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.40009",
+              "name": "Taylor Vance",
+              "pos": "K",
+              "slot": "K",
+              "nflTeam": "BAL",
+              "gameId": "990002",
+              "points": 5,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.100023",
+              "name": "Pittsburgh",
+              "pos": "DEF",
+              "slot": "DEF",
+              "nflTeam": "PIT",
+              "gameId": "990002",
+              "points": 4,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.40011",
+              "name": "Jesse Park",
+              "pos": "RB",
+              "slot": "BN",
+              "nflTeam": "LAR",
+              "gameId": "990010",
+              "points": 7.3,
+              "projected": null,
+              "remaining": null,
+              "state": "live"
+            },
+            {
+              "id": "470.p.40012",
+              "name": "Robin Hart",
+              "pos": "WR",
+              "slot": "BN",
+              "nflTeam": "SEA",
+              "gameId": "990012",
+              "points": 0,
+              "projected": null,
+              "remaining": null,
+              "state": "pre"
+            },
+            {
+              "id": "470.p.40013",
+              "name": "Cameron Wells",
+              "pos": "RB",
+              "slot": "IR",
+              "nflTeam": "NYJ",
+              "points": 0,
+              "projected": null,
+              "remaining": null,
+              "injuryStatus": "IR",
+              "state": "bye"
+            }
+          ]
+        },
+        "opp": {
+          "teamId": "470.l.10001.t.8",
+          "teamName": "Taco <Tuesday> & Co",
+          "points": 79.4,
+          "projectedFinal": 88.7,
+          "roster": [
+            {
+              "id": "470.p.50001",
+              "name": "Blake Turner",
+              "pos": "QB",
+              "slot": "QB",
+              "nflTeam": "DAL",
+              "gameId": "990008",
+              "points": 15.2,
+              "projected": null,
+              "remaining": null,
+              "state": "live"
+            },
+            {
+              "id": "470.p.50002",
+              "name": "Emery Quinn",
+              "pos": "WR",
+              "slot": "WR",
+              "nflTeam": "MIA",
+              "gameId": "990004",
+              "points": 13.1,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.50003",
+              "name": "Frankie Moss",
+              "pos": "WR",
+              "slot": "WR",
+              "nflTeam": "CIN",
+              "gameId": "990005",
+              "points": 9.4,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.50004",
+              "name": "Harper Diaz",
+              "pos": "RB",
+              "slot": "RB",
+              "nflTeam": "ATL",
+              "gameId": "990005",
+              "points": 8.9,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.50005",
+              "name": "Indy Shaw",
+              "pos": "RB",
+              "slot": "RB",
+              "nflTeam": "GB",
+              "gameId": "990003",
+              "points": 11.6,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.50006",
+              "name": "Jules Carter",
+              "pos": "TE",
+              "slot": "TE",
+              "nflTeam": "LV",
+              "gameId": "990006",
+              "points": 3.2,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.50007",
+              "name": "Kai Morgan",
+              "pos": "RB",
+              "slot": "FLEX",
+              "nflTeam": "HOU",
+              "gameId": "990006",
+              "points": 6,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            },
+            {
+              "id": "470.p.50008",
+              "name": "Lee Foster",
+              "pos": "QB",
+              "slot": "SF",
+              "nflTeam": "JAX",
+              "gameId": "990009",
+              "points": 7,
+              "projected": null,
+              "remaining": null,
+              "state": "live"
+            },
+            {
+              "id": "470.p.50009",
+              "name": "Max Rivera",
+              "pos": "K",
+              "slot": "K",
+              "nflTeam": "TB",
+              "gameId": "990009",
+              "points": 3,
+              "projected": null,
+              "remaining": null,
+              "state": "live"
+            },
+            {
+              "id": "470.p.100007",
+              "name": "Denver",
+              "pos": "DEF",
+              "slot": "DEF",
+              "nflTeam": "DEN",
+              "gameId": "990011",
+              "points": 2,
+              "projected": null,
+              "remaining": null,
+              "state": "live"
+            },
+            {
+              "id": "470.p.50011",
+              "name": "Noel Grant",
+              "pos": "WR",
+              "slot": "BN",
+              "nflTeam": "CAR",
+              "gameId": "990007",
+              "points": 5.5,
+              "projected": null,
+              "remaining": null,
+              "state": "final"
+            }
+          ]
+        },
+        "winChance": 71,
+        "need": 2.8,
+        "myRemaining": 12,
+        "playerProjections": false,
+        "countingOn": [],
+        "rootAgainst": [],
+        "winHistory": [
+          {
+            "at": "2026-12-13T22:40:00.000Z",
+            "value": 71,
+            "reason": "In progress"
+          }
+        ]
+      }
+    }
+  ],
+  "games": [
+    {
+      "id": "990001",
+      "week": 14,
+      "kickoff": "2026-12-11T01:15:00.000Z",
+      "home": {
+        "abbr": "NE",
+        "name": "Patriots"
+      },
+      "away": {
+        "abbr": "MIN",
+        "name": "Vikings"
+      },
+      "status": "final",
+      "quarter": 4,
+      "redZone": false,
+      "homeScore": 27,
+      "awayScore": 20
+    },
+    {
+      "id": "990002",
+      "week": 14,
+      "kickoff": "2026-12-13T18:00:00.000Z",
+      "home": {
+        "abbr": "PIT",
+        "name": "Steelers"
+      },
+      "away": {
+        "abbr": "BAL",
+        "name": "Ravens"
+      },
+      "status": "final",
+      "quarter": 4,
+      "redZone": false,
+      "homeScore": 17,
+      "awayScore": 23
+    },
+    {
+      "id": "990003",
+      "week": 14,
+      "kickoff": "2026-12-13T18:00:00.000Z",
+      "home": {
+        "abbr": "GB",
+        "name": "Packers"
+      },
+      "away": {
+        "abbr": "DET",
+        "name": "Lions"
+      },
+      "status": "final",
+      "quarter": 4,
+      "redZone": false,
+      "homeScore": 24,
+      "awayScore": 31
+    },
+    {
+      "id": "990004",
+      "week": 14,
+      "kickoff": "2026-12-13T18:00:00.000Z",
+      "home": {
+        "abbr": "MIA",
+        "name": "Dolphins"
+      },
+      "away": {
+        "abbr": "BUF",
+        "name": "Bills"
+      },
+      "status": "final",
+      "quarter": 4,
+      "redZone": false,
+      "homeScore": 20,
+      "awayScore": 28
+    },
+    {
+      "id": "990005",
+      "week": 14,
+      "kickoff": "2026-12-13T18:00:00.000Z",
+      "home": {
+        "abbr": "ATL",
+        "name": "Falcons"
+      },
+      "away": {
+        "abbr": "CIN",
+        "name": "Bengals"
+      },
+      "status": "final",
+      "quarter": 5,
+      "redZone": false,
+      "homeScore": 30,
+      "awayScore": 27
+    },
+    {
+      "id": "990006",
+      "week": 14,
+      "kickoff": "2026-12-13T18:00:00.000Z",
+      "home": {
+        "abbr": "HOU",
+        "name": "Texans"
+      },
+      "away": {
+        "abbr": "LV",
+        "name": "Raiders"
+      },
+      "status": "final",
+      "quarter": 4,
+      "redZone": false,
+      "homeScore": 21,
+      "awayScore": 10
+    },
+    {
+      "id": "990007",
+      "week": 14,
+      "kickoff": "2026-12-13T18:00:00.000Z",
+      "home": {
+        "abbr": "NO",
+        "name": "Saints"
+      },
+      "away": {
+        "abbr": "CAR",
+        "name": "Panthers"
+      },
+      "status": "final",
+      "quarter": 4,
+      "redZone": false,
+      "homeScore": 16,
+      "awayScore": 13
+    },
+    {
+      "id": "990008",
+      "week": 14,
+      "kickoff": "2026-12-13T21:05:00.000Z",
+      "home": {
+        "abbr": "DAL",
+        "name": "Cowboys"
+      },
+      "away": {
+        "abbr": "PHI",
+        "name": "Eagles"
+      },
+      "offense": "away",
+      "status": "live",
+      "quarter": 2,
+      "clock": "1:48",
+      "down": 1,
+      "distance": 6,
+      "yardLine": "DAL 6",
+      "redZone": true,
+      "homeScore": 10,
+      "awayScore": 14
+    },
+    {
+      "id": "990009",
+      "week": 14,
+      "kickoff": "2026-12-13T21:05:00.000Z",
+      "home": {
+        "abbr": "TB",
+        "name": "Buccaneers"
+      },
+      "away": {
+        "abbr": "JAX",
+        "name": "Jaguars"
+      },
+      "offense": "home",
+      "status": "live",
+      "quarter": 2,
+      "clock": "6:30",
+      "down": 2,
+      "distance": 7,
+      "yardLine": "TB 38",
+      "redZone": false,
+      "homeScore": 7,
+      "awayScore": 3
+    },
+    {
+      "id": "990010",
+      "week": 14,
+      "kickoff": "2026-12-13T21:05:00.000Z",
+      "home": {
+        "abbr": "LAR",
+        "name": "Rams"
+      },
+      "away": {
+        "abbr": "SF",
+        "name": "49ers"
+      },
+      "status": "half",
+      "quarter": 2,
+      "redZone": false,
+      "homeScore": 13,
+      "awayScore": 17
+    },
+    {
+      "id": "990011",
+      "week": 14,
+      "kickoff": "2026-12-13T21:25:00.000Z",
+      "home": {
+        "abbr": "DEN",
+        "name": "Broncos"
+      },
+      "away": {
+        "abbr": "KC",
+        "name": "Chiefs"
+      },
+      "offense": "home",
+      "status": "live",
+      "quarter": 2,
+      "clock": "2:00",
+      "down": 3,
+      "distance": 4,
+      "yardLine": "KC 41",
+      "redZone": false,
+      "homeScore": 6,
+      "awayScore": 10
+    },
+    {
+      "id": "990012",
+      "week": 14,
+      "kickoff": "2026-12-14T01:20:00.000Z",
+      "home": {
+        "abbr": "WSH",
+        "name": "Commanders"
+      },
+      "away": {
+        "abbr": "SEA",
+        "name": "Seahawks"
+      },
+      "status": "pre",
+      "redZone": false,
+      "homeScore": 0,
+      "awayScore": 0
+    }
+  ],
+  "matches": [],
+  "chat": {
+    "recent": []
+  },
+  "presence": []
+}

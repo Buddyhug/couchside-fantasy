@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.TitleTextTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.559Z" hostname="vm" time="0.256">
+  <properties/>
+  <testcase name="a shown title keeps what only looks like a country or a year()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.001"/>
+  <testcase name="a name with nothing to tidy comes back as it is, with nothing made()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.0"/>
+  <testcase name="what's taken out first can make room for what's taken out next()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.0"/>
+  <testcase name="a quality tag is only taken out where it's a word of its own()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.001"/>
+  <testcase name="spaces that don't break a line count as spaces()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.0"/>
+  <testcase name="a shown title loses the country in front and the year at the end()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.0"/>
+  <testcase name="a title to look up loses marks, years, brackets and quality tags()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.0"/>
+  <testcase name="names are tidied as the patterns tidied them()" classname="com.buddyhug.couchside.core.TitleTextTest" time="0.253"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

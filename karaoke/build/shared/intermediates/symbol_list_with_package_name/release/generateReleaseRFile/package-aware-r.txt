@@ -1,0 +1,4 @@
+com.buddyhug.couchside.shared
+font quicksand
+layout video_view
+layout video_view_parts

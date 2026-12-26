@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.TimedLoadsTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.508Z" hostname="vm" time="0.051">
+  <properties/>
+  <testcase name="reloads wait for the app to open, and take turns, but a first load doesn't()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.012"/>
+  <testcase name="whoever asks while it loads waits for the same load, and it's here for the next()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.003"/>
+  <testcase name="reloads wait while something else has the TV, and first loads don't()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="the same thing again keeps the one that's here()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.001"/>
+  <testcase name="it opens on what the shelf has, and only asks the source when that's old()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="a first load that fails isn't kept()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.004"/>
+  <testcase name="what's forgotten doesn't come back, or go on the shelf()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.004"/>
+  <testcase name="an old one is handed out at once, and what comes in its place is told of()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="looking at what's kept doesn't load anything()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="someone who can't use what's here can wait for what's coming()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="when a reload fails, what's here stays, and it's tried again in a minute()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="a source that hangs on a reload holds no one up()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="what was read ahead of time is there at once, and loaded again when it's old()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="what something else put on the shelf is taken up when it's newer()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <testcase name="something from the future is old, since the clock was wrong when it came()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.001"/>
+  <testcase name="past the most, the one asked for longest ago goes()" classname="com.buddyhug.couchside.core.TimedLoadsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.FantasyGuideTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.306Z" hostname="vm" time="0.012">
+  <properties/>
+  <testcase name="formats player short names, channel numbers, source badges, and matchup lines()" classname="com.buddyhug.couchside.core.FantasyGuideTest" time="0.001"/>
+  <testcase name="decodes matches in snapshot and matches messages()" classname="com.buddyhug.couchside.core.FantasyGuideTest" time="0.002"/>
+  <testcase name="maps bridge source ids to local source kinds()" classname="com.buddyhug.couchside.core.FantasyGuideTest" time="0.001"/>
+  <testcase name="ranks games by your live players first, then opponent players, with pre and final below()" classname="com.buddyhug.couchside.core.FantasyGuideTest" time="0.006"/>
+  <testcase name="places guide strip full width in overlay and between open columns in side by side()" classname="com.buddyhug.couchside.core.FantasyGuideTest" time="0.001"/>
+  <testcase name="encodes match override pick and clear()" classname="com.buddyhug.couchside.core.FantasyGuideTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

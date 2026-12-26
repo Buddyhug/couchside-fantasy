@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.BridgeProtocolTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:32.826Z" hostname="vm" time="0.058">
+  <properties/>
+  <testcase name="reads rosters in Yahoo's order, starters then the bench and IR()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.007"/>
+  <testcase name="keeps user-written names as they come, for the app to show as plain text()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.002"/>
+  <testcase name="reads the deltas()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.007"/>
+  <testcase name="reads the devices waiting for a yes()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.003"/>
+  <testcase name="says hello as a TV()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.001"/>
+  <testcase name="passes over what it can't or doesn't read()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.018"/>
+  <testcase name="reads the snapshot the bridge sends()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.007"/>
+  <testcase name="reads a game with the ball in the red zone()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.009"/>
+  <testcase name="a value it doesn't know takes the field's default()" classname="com.buddyhug.couchside.core.BridgeProtocolTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+com.buddyhug.couchside.shared-main-0 /home/user/couchside-fantasy/apps/androidtv/shared/src/main/res
+com.buddyhug.couchside.shared-release-1 /home/user/couchside-fantasy/apps/androidtv/shared/src/release/res
+com.buddyhug.couchside.shared-pngs-2 /home/user/couchside-fantasy/karaoke/build/shared/generated/res/pngs/release
+com.buddyhug.couchside.shared-updated_navigation_xml-3 /home/user/couchside-fantasy/karaoke/build/shared/generated/updated_navigation_xml/release
+com.buddyhug.couchside.shared-mergeReleaseResources-4 /home/user/couchside-fantasy/karaoke/build/shared/intermediates/incremental/release/mergeReleaseResources/merged.dir
+com.buddyhug.couchside.shared-mergeReleaseResources-5 /home/user/couchside-fantasy/karaoke/build/shared/intermediates/incremental/release/mergeReleaseResources/stripped.dir
+com.buddyhug.couchside.shared-release-6 /home/user/couchside-fantasy/karaoke/build/shared/intermediates/merged_res/release/mergeReleaseResources
+com.buddyhug.couchside.shared-release-7 /home/user/couchside-fantasy/karaoke/build/shared/intermediates/packaged_res/release/packageReleaseResources
+gradleHome-0 /root/.gradle

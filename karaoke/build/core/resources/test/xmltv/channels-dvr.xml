@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<tv generator-info-name="Made up for Couchside's tests">
+  <channel id="2.1">
+    <display-name>2.1 WAAA</display-name>
+    <display-name>WAAA</display-name>
+    <icon src="http://dvr.example.com:8089/tmc/Images/waaa.png"/>
+  </channel>
+  <channel id="4.1">
+    <display-name>KBBB</display-name>
+  </channel>
+  <channel id="biggame.example">
+    <display-name>Big Game Network</display-name>
+  </channel>
+  <channel id="weather.example">
+    <display-name>Weather Now</display-name>
+    <icon src="weather.png"/>
+  </channel>
+  <channel id="movies.example">
+    <display-name>Movie Vault</display-name>
+  </channel>
+
+  <programme start="20261213120000 -0500" stop="20261213130000 -0500" channel="2.1">
+    <title lang="en">Hometown News &amp; Weather</title>
+    <desc lang="en">The morning's stories, and the week ahead.</desc>
+  </programme>
+  <programme start="20261213130000 -0500" channel="2.1">
+    <title lang="en">Cooking at Home</title>
+  </programme>
+  <programme start="20261213140000 -0500" stop="20261213150000 -0500" channel="2.1">
+    <title lang="en">Afternoon Movie</title>
+    <title lang="es">Cine de la tarde</title>
+    <desc lang="en"><![CDATA[A film for a <quiet> Sunday.]]></desc>
+  </programme>
+
+  <programme start="20261213170000 +0000" stop="20261213180000 +0000" channel="4.1">
+    <title lang="en">Pregame Show</title>
+  </programme>
+  <programme start="20261213180000 +0000" stop="20261213211500 +0000" channel="4.1">
+    <title lang="en">Football: Hawks at Owls</title>
+  </programme>
+  <programme start="20261213211500 +0000" stop="20261213220000 +0000" channel="4.1">
+    <title lang="en">Late Highlights</title>
+  </programme>
+  <programme start="20261213220000 +0000" stop="20261213223000 +0000" channel="4.1">
+    <title lang="en">Local News</title>
+  </programme>
+
+  <programme start="20261213160000 +0000" stop="20261214000000 +0000" channel="biggame.example">
+    <title>Sunday Football All Day</title>
+  </programme>
+
+  <programme start="20261213000000" stop="20261214000000" channel="weather.example">
+    <title>Weather All Day</title>
+  </programme>
+
+  <programme start="20261213180000 +0000" stop="20261213200000 +0000" channel="movies.example">
+    <title>Movie Night</title>
+  </programme>
+  <programme start="20261213200000 +0000" stop="20261213210000 +0000" channel="nowhere.example">
+    <title>A Channel Without a Channel Element</title>
+  </programme>
+</tv>
