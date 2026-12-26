@@ -8,3 +8,8 @@ bridge/data/
 bridge/dist/
 apps/tvos/*.xcodeproj/
 apps/ios/*.xcodeproj/
+# Android builds, wherever a folder moves to
+.gradle/
+.kotlin/
+/karaoke/**/build/
+/apps/androidtv/**/build/

@@ -441,7 +441,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 items(SearchScope.entries, key = { it.name }) { sc ->
                     Pill(sc.label, onClick = { scopeFilter = sc }, selected = scopeFilter == sc)
                 }
-                // Only for a profile that has sources off (Settings, Sources & TV).
+                // Only for a profile that has sources off (Settings, Sources & Channels).
                 if (model.sources.size < model.savedSources.size) {
                     item(key = "off-sources") {
                         val on = model.profiles.active.searchesHidden

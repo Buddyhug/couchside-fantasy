@@ -790,7 +790,7 @@ class AppModel(
     /** What's loading again in the background, for the small status text. */
     val updates = UpdateStatus()
 
-    /** Whether that status text is shown (Settings → Appearance & App). */
+    /** Whether that status text is shown (Settings → App & Backup). */
     var updateStatusShown: Boolean by mutableStateOf(viewingPrefs?.updateStatus ?: true)
         private set
 
@@ -880,7 +880,7 @@ class AppModel(
         }
     }
 
-    /** How often the lists are asked for again while Couchside is closed (Settings → Sources & TV). */
+    /** How often the lists are asked for again while Couchside is closed (Settings → App & Backup). */
     var refreshEvery: RefreshEvery by mutableStateOf(viewingPrefs?.refreshEvery ?: RefreshEvery.OFF)
         private set
 

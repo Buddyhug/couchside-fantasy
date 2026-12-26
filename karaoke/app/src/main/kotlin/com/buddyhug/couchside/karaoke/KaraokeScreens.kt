@@ -45,6 +45,7 @@ import com.buddyhug.couchside.core.karaoke.SingScorer
 import com.buddyhug.couchside.core.karaoke.KaraokeVideo
 import com.buddyhug.couchside.core.karaoke.KaraokeVocals
 import com.buddyhug.couchside.core.karaoke.VocalMix
+import com.buddyhug.couchside.core.karaoke.VoiceDot
 import kotlinx.coroutines.flow.map
 import com.buddyhug.couchside.core.karaoke.KaraokeScore
 import androidx.compose.ui.unit.TextUnit
@@ -76,7 +77,7 @@ import androidx.compose.runtime.LongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextLayoutResult
 import com.buddyhug.couchside.core.karaoke.KaraokeLyricLine
 import androidx.compose.runtime.getValue
@@ -93,7 +94,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -101,6 +102,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -808,7 +810,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel
                 )
             }
             if (partner == null) Column(Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 96.dp), horizontalAlignment = Alignment.End) {
-                ScoreNow(scores[0])
+                ScoreNow(scores[0], atEnd = true)
                 val label = if (wordsJustChanged) "Words: ${words.label}" else "Up or Down: words ${words.label.lowercase()}"
                 val about = if (singing.heard) "Notes made from the recording" else if (singing.duet) "Duet: the first singer's part" else null
                 Text(listOfNotNull(about, label).joinToString(" · "), fontSize = 12.sp, color = Palette.dim)
@@ -947,10 +949,19 @@ internal fun LevelBar(percent: Int, chosen: Boolean = false) {
     Text(if (percent == 0) "Off" else "$percent%", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (chosen) Palette.ink else Palette.text)
 }
 
-/** The score so far, written again when it changes. */
+/**
+ * The score so far. It can change 25 times a second, so it's drawn in a box of its own size: a new score
+ * neither builds nor lays out anything around it.
+ */
 @Composable
-private fun ScoreNow(score: IntState, size: TextUnit = 34.sp) {
-    Text("%,d".format(score.intValue), fontSize = size, fontWeight = FontWeight.Bold, color = Palette.cream)
+private fun ScoreNow(score: IntState, size: TextUnit = 34.sp, atEnd: Boolean = false) {
+    val measurer = rememberTextMeasurer(cacheSize = 2)
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = size, fontWeight = FontWeight.Bold, color = Palette.cream))
+    val room = remember(measurer, style) { measurer.measure("00,000", style).size }
+    Canvas(with(LocalDensity.current) { Modifier.size(room.width.toDp(), room.height.toDp()) }.graphicsLayer()) {
+        val laid = measurer.measure("%,d".format(score.intValue), style)
+        drawText(laid, topLeft = Offset(if (atEnd) this.size.width - laid.size.width else 0f, 0f))
+    }
 }
 
 /** The time sung so far, written again once a second. */
@@ -1014,12 +1025,13 @@ private fun SungLine(line: KaraokeLyricLine, position: LongState) {
             val layout = laidOut ?: return@drawWithContent
             val length = layout.layoutInput.text.length
             val done = sung.value.coerceAtMost(length.toFloat())
-            val letters = done.toInt()
-            if (done <= 0f) return@drawWithContent
-            val green = layout.getPathForRange(0, letters)
-            // Part of the letter being sung, so the green glides instead of stepping.
-            if (letters < length) layout.getBoundingBox(letters).let { green.addRect(it.copy(right = it.left + it.width * (done - letters))) }
-            clipPath(green) { drawText(layout, color = SUNG) }
+            if (done <= 0f || length == 0) return@drawWithContent
+            val letter = done.toInt().coerceAtMost(length - 1)
+            // Up to part of the letter being sung, so the green glides instead of stepping.
+            val edge = layout.getBoundingBox(letter).let { it.left + it.width * (done - letter) }
+            val row = layout.getLineForOffset(letter)
+            // Cut by plain boxes, one a row: cutting by a shape is far more work for the Shield, with every picture.
+            for (i in 0..row) clipRect(0f, layout.getLineTop(i), if (i < row) size.width else edge, layout.getLineBottom(i)) { drawText(layout, color = SUNG) }
         },
     )
 }
@@ -1031,7 +1043,7 @@ internal fun karaokeClock(ms: Long): String {
 
 /**
  * The line of notes being sung, SingStar style: a bar per note at its pitch, the singer's pitch as a
- * line, the parts sung on pitch filled in, and (with [syllables]) each note's word under it.
+ * dot with a tail, the parts sung on pitch filled in, and (with [syllables]) each note's word under it.
  */
 @Composable
 private fun NoteLane(
@@ -1058,74 +1070,88 @@ private fun NoteLane(
     val sungStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = sung))
     val nowStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.cream))
     val laterStyle = base.merge(TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Medium, color = Palette.mute))
-    Box(modifier.background(Color(0x26000000), RoundedCornerShape(18.dp)).graphicsLayer { alpha = shown.value }) {
-        // The bars and words, drawn again only as a note starts or ends.
-        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-            val lane = LaneShape(line, size, density, syllables)
-            val (started, ended) = passed
-            line.notes.forEachIndexed { i, note ->
-                val left = lane.x(note.startMs)
-                val width = (lane.x(note.endMs) - left).coerceAtLeast(4f)
-                val top = lane.top(note)
-                val r = CornerRadius(lane.bar / 2)
-                if (note.scored) {
-                    drawRoundRect(if (note.kind == "golden") Color(0x66FFD54A) else Color(0x40FFFFFF), Offset(left, top), Size(width, lane.bar), r)
-                } else {
-                    drawRoundRect(Color(0x55FFFFFF), Offset(left, top), Size(width, lane.bar), r, style = Stroke(1.5.dp.toPx()))
+    val dot = remember(notes) { VoiceDot() }
+    Box(modifier.background(Color(0x26000000), RoundedCornerShape(18.dp))) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
+            // The bars and words, drawn again only as a note starts or ends, and kept as a picture until then.
+            Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+                val lane = LaneShape(line, size, density, syllables)
+                val (started, ended) = passed
+                line.notes.forEachIndexed { i, note ->
+                    val left = lane.x(note.startMs)
+                    val width = (lane.x(note.endMs) - left).coerceAtLeast(4f)
+                    val top = lane.top(note)
+                    val r = CornerRadius(lane.bar / 2)
+                    if (note.scored) {
+                        drawRoundRect(if (note.kind == "golden") Color(0x66FFD54A) else Color(0x40FFFFFF), Offset(left, top), Size(width, lane.bar), r)
+                    } else {
+                        drawRoundRect(Color(0x55FFFFFF), Offset(left, top), Size(width, lane.bar), r, style = Stroke(1.5.dp.toPx()))
+                    }
+                    if (syllables && note.text.isNotBlank()) {
+                        val style = if (i < ended) sungStyle else if (i < started) nowStyle else laterStyle
+                        val laid = measurer.measure(note.text.replace("~", "").trim(), style)
+                        val tx = (left + width / 2 - laid.size.width / 2).coerceIn(0f, (size.width - laid.size.width).coerceAtLeast(0f))
+                        drawText(laid, topLeft = Offset(tx, top + lane.bar + 4.dp.toPx()))
+                    }
                 }
-                if (syllables && note.text.isNotBlank()) {
-                    val style = if (i < ended) sungStyle else if (i < started) nowStyle else laterStyle
-                    val laid = measurer.measure(note.text.replace("~", "").trim(), style)
-                    val tx = (left + width / 2 - laid.size.width / 2).coerceIn(0f, (size.width - laid.size.width).coerceAtLeast(0f))
-                    drawText(laid, topLeft = Offset(tx, top + lane.bar + 4.dp.toPx()))
+            }
+            // The parts sung so far.
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+                val positionMs = position.longValue
+                val lane = LaneShape(line, size, density, syllables)
+                line.notes.forEachIndexed { i, note ->
+                    scorer?.hits?.get(lineIndex to i)?.forEach { hit ->
+                        // A part still being sung reaches to now, not to when the mic was last heard.
+                        val end = if (positionMs - hit.last in 0..HEARD_MS) minOf(positionMs, note.endMs) else hit.last
+                        val left = lane.x(hit.first)
+                        drawRoundRect(
+                            if (note.kind == "golden") Palette.gold else sung,
+                            Offset(left, lane.top(note)),
+                            Size((lane.x(end) - left).coerceAtLeast(3f), lane.bar),
+                            CornerRadius(lane.bar / 2),
+                        )
+                    }
+                }
+            }
+            // The singer's pitch: a line through what was heard close together, drawn again only as more is heard.
+            // A jump of half an octave or more isn't a slide, so it isn't joined.
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+                val lane = LaneShape(line, size, density, syllables)
+                // The first slanted line and dot a Shield draws hold it up for a few pictures while it gets ready
+                // for them, so two that can't be seen go first, before anybody sings.
+                if (trail.isEmpty()) {
+                    drawLine(UNSEEN, Offset(0f, 0f), Offset(12f, 7f), 4.dp.toPx())
+                    drawCircle(UNSEEN, 5.dp.toPx(), Offset(12f, 12f))
+                    drawRoundRect(UNSEEN, Offset(0f, 0f), Size(24f, lane.bar), CornerRadius(lane.bar / 2))
+                }
+                var before: Pair<Long, Offset>? = null
+                val leap = lane.y(lane.low) - lane.y(lane.low + 6)
+                trail.forEach { (ms, pitch) ->
+                    if (ms !in lane.from..lane.to) return@forEach
+                    val here = Offset(lane.x(ms), lane.y(pitch.coerceIn(lane.low, lane.high)))
+                    val last = before
+                    // Square ends with a dot at each joint: the Shield draws a slanted line with round ends as a shape, one by one.
+                    if (last != null && ms - last.first in 0..HEARD_MS && abs(here.y - last.second.y) < leap) drawLine(VOICE_PAST, last.second, here, 3.dp.toPx())
+                    drawCircle(VOICE_PAST, 1.5.dp.toPx(), here)
+                    before = ms to here
                 }
             }
         }
-        // What moves with the song: the parts sung, where it is, and the voice.
+        // What moves with every picture: where the song is, and the singer's dot on it with its tail. Both
+        // are always there: before a line, they wait at its start.
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val positionMs = position.longValue
             val lane = LaneShape(line, size, density, syllables)
-            line.notes.forEachIndexed { i, note ->
-                scorer?.hits?.get(lineIndex to i)?.forEach { hit ->
-                    // A part still being sung reaches to now, not to when the mic was last heard.
-                    val end = if (positionMs - hit.last in 0..HEARD_MS) minOf(positionMs, note.endMs) else hit.last
-                    val left = lane.x(hit.first)
-                    drawRoundRect(
-                        if (note.kind == "golden") Palette.gold else sung,
-                        Offset(left, lane.top(note)),
-                        Size((lane.x(end) - left).coerceAtLeast(3f), lane.bar),
-                        CornerRadius(lane.bar / 2),
-                    )
-                }
-            }
-            // Where the song is.
-            if (positionMs in lane.from..lane.to) {
-                val now = lane.x(positionMs)
-                drawLine(Color(0x80F4EAD9), Offset(now, 0f), Offset(now, size.height - lane.textRoom), 2.dp.toPx())
-            }
-            // The singer's pitch: a line through what was heard close together, with a dot where it is now.
-            // A jump of half an octave or more isn't a slide, so it isn't joined.
-            var before: Pair<Long, Offset>? = null
-            val leap = lane.y(lane.low) - lane.y(lane.low + 6)
-            trail.forEach { (ms, pitch) ->
-                if (ms !in lane.from..lane.to) return@forEach
-                val here = Offset(lane.x(ms), lane.y(pitch.coerceIn(lane.low, lane.high)))
-                val last = before
-                if (last != null && ms - last.first in 0..HEARD_MS && abs(here.y - last.second.y) < leap) drawLine(VOICE, last.second, here, 4.dp.toPx(), StrokeCap.Round)
-                else drawCircle(VOICE, 2.dp.toPx(), here)
-                before = ms to here
-            }
-            before?.takeIf { positionMs - it.first in 0..HEARD_MS }?.let { (_, there) ->
-                val here = Offset(lane.x(positionMs.coerceAtMost(lane.to)), there.y)
-                drawLine(VOICE, there, here, 4.dp.toPx(), StrokeCap.Round)
-                drawCircle(VOICE, 5.dp.toPx(), here)
-            }
+            val now = lane.x(positionMs.coerceIn(lane.from, lane.to))
+            drawLine(Color(0x80F4EAD9), Offset(now, 0f), Offset(now, size.height - lane.textRoom), 2.dp.toPx())
+            if (scorer == null) return@Canvas
+            val heard = trail.lastOrNull()
+            dot.move(positionMs, heard?.first, heard?.second)
+            // In the middle until they've sung.
+            drawVoiceDot(dot, now, lane.y((lane.low + lane.high) / 2), lane.from, lane::x) { lane.y(it.coerceIn(lane.low, lane.high)) }
         }
     }
 }
-
-/** The singer's voice on the lane. */
-private val VOICE = Color(0xFF7FE7FF)
 
 /** Sounds heard no further apart than this, in ms, are one going on. */
 private const val HEARD_MS = 120L

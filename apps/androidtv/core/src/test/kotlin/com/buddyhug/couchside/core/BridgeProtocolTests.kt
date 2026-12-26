@@ -337,7 +337,11 @@ class BridgeHttpTest {
         assertFalse(off.unpaired)
         assertTrue(http.failure(401, null).unpaired)
         assertTrue(http.failure(403, """{"error":"yahoo_reauth_required","message":"Pair it again."}""").unpaired)
-        assertEquals("The bridge had a problem (HTTP 502). Try again soon.", http.failure(502, "<html>").message)
+        assertEquals("The bridge had a problem (HTTP 500). Try again soon.", http.failure(500, "<html>").message)
+        // Tailscale's own answer when the bridge is down, not the bridge's.
+        assertEquals("The bridge isn't running on your PC.", http.failure(502, "").message)
+        assertEquals(0, http.failure(502, "<html>").status)
+        assertEquals(502, http.failure(502, """{"error":"espn_unavailable","message":"Try again in a minute."}""").status)
         assertEquals("That address answers, but it isn't a Couchside bridge.", http.failure(404, """{"statusCode":404}""").message)
     }
 }

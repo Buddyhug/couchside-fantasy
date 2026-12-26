@@ -23,6 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -165,10 +167,15 @@ internal fun KaraokeApp(model: KaraokeModel, bridge: KaraokeBridge, couchside: C
     )
     val onDemo = { demoMenu = true }
 
-    Box(Modifier.fillMaxSize().colorWash()) {
+    Box(Modifier.fillMaxSize()) {
         val now = answer
         // The demo song needs no bridge, so it can be open over a page that does.
         val open = navigator.canGoBack || (now as? CouchsideLink.Answer.Has)?.handover?.paired == true
+        // The stage has a ground of its own over all of this, and a song leaves the Shield little time to draw what isn't seen.
+        // Elsewhere, the four washes of color are kept as one picture.
+        if (!open || navigator.current.screen !is Screen.KaraokeStage) {
+            Box(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).colorWash())
+        }
         if (open) {
             val entry = navigator.current
             key(entry.id) {

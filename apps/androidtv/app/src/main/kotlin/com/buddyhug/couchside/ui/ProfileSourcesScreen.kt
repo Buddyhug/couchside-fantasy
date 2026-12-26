@@ -71,7 +71,7 @@ internal fun noSourceText(model: AppModel, use: String, needs: (SourceConfig) ->
     val hidden = model.savedSources.filter(needs)
     return when {
         hidden.isNotEmpty() -> "${hidden.joinToString(" and ") { it.label }} ${if (hidden.size == 1) "is" else "are"} off for " +
-            "${model.profiles.active.name}. Turn ${if (hidden.size == 1) "it" else "one"} on in Settings, Sources & TV, to $use."
+            "${model.profiles.active.name}. Turn ${if (hidden.size == 1) "it" else "one"} on in Settings, Sources & Channels, to $use."
         else -> "Add an Xtream source in Settings to $use."
     }
 }
