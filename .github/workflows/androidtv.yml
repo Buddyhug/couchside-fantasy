@@ -9,12 +9,14 @@ on:
   push:
     paths:
       - 'apps/androidtv/**'
+      - 'karaoke/**'
       - 'apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/**'
       - 'bridge/test/fixtures/protocol/**'
       - '.github/workflows/androidtv.yml'
   pull_request:
     paths:
       - 'apps/androidtv/**'
+      - 'karaoke/**'
       - 'apps/tvos/CouchsideKit/Tests/CouchsideKitTests/Fixtures/**'
       - 'bridge/test/fixtures/protocol/**'
       - '.github/workflows/androidtv.yml'
@@ -47,7 +49,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Test the core and build the app
-        run: ./gradlew :core:test :app:assembleDebug :app:assembleRelease :karaoke:assembleRelease --console=plain
+        run: ./gradlew :core:test :app:assembleDebug :app:assembleRelease --console=plain
+
+      - name: Build Couchside Karaoke
+        working-directory: karaoke
+        run: ./gradlew :karaoke:assembleRelease --console=plain
 
       # The optimized build to try on the Shield. It's signed with this run's
       # throwaway debug key, so it won't install over a build from the PC:
@@ -58,7 +64,7 @@ jobs:
           name: couchside-androidtv-release
           path: |
             apps/androidtv/app/build/outputs/apk/release/app-release.apk
-            apps/androidtv/karaoke/build/outputs/apk/release/karaoke-release.apk
+            karaoke/app/build/outputs/apk/release/karaoke-release.apk
           retention-days: 14
 
       - name: Keep the test reports
