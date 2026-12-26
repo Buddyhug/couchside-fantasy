@@ -27,7 +27,7 @@ data class DemoVoice(val stepMs: Long, val pitches: List<Double?>) {
 object DemoGuide {
     private val TIPS = listOf(
         0L to "Each bar is a note to sing. A higher bar is a higher note, and its word is under it.",
-        9_000L to "The blue line is the singer's voice. On the bar, it fills in and scores. Any octave counts.",
+        9_000L to "The blue dot is the singer's voice. On the bar, it fills in and scores. Any octave counts.",
         28_500L to "Gold bars count double.",
         38_000L to "Left and Right turn the original singer up or down. With a mic, turn them off and it's all you.",
         52_000L to "Two mics can sing a duet, each with their own notes and score.",
