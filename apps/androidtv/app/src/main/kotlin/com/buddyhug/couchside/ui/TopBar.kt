@@ -29,6 +29,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +96,7 @@ internal fun TopBar(
     requesters: Map<HomeTab, FocusRequester> = remember { HomeTab.entries.associateWith { FocusRequester() } },
 ) {
     val tabs = HomeTab.entries.filter { model.tabShown(it.name) || it == selected }
+    val profile = remember { FocusRequester() }
     BarLayout(
         modifier
             .fillMaxWidth()
@@ -110,16 +116,30 @@ internal fun TopBar(
             .focusGroup(),
     ) {
         Box {
-            WhoIsWatching(model.profiles.active, model.viewerName, onProfile, Modifier.remembersFocus(focus, HomeTab.PROFILE_KEY))
+            WhoIsWatching(
+                model.profiles.active,
+                model.viewerName,
+                onProfile,
+                Modifier
+                    .focusRequester(profile)
+                    .remembersFocus(focus, HomeTab.PROFILE_KEY)
+                    .wrapsTo(requesters.getValue(tabs.last()), Key.DirectionLeft, FocusDirection.Left),
+            )
         }
         Row(
             Modifier
                 .background(Color(0x73121419), CircleShape)
                 .padding(4.dp)
                 // With pages switching on focus, landing on whichever tab is above would change the
-                // page. Right from who's watching goes to the first one, which isn't a page.
+                // page. Right from who's watching goes to the first one, which isn't a page, and Left
+                // from there goes around to the last one.
                 .focusProperties {
-                    onEnter = { if (requestedFocusDirection != FocusDirection.Right) requesters.getValue(selected).requestFocus() }
+                    onEnter = {
+                        when (requestedFocusDirection) {
+                            FocusDirection.Left, FocusDirection.Right -> Unit
+                            else -> requesters.getValue(selected).requestFocus()
+                        }
+                    }
                 }
                 .focusGroup(),
             verticalAlignment = Alignment.CenterVertically,
@@ -143,6 +163,7 @@ internal fun TopBar(
                     .remembersFocus(focus, tab.key)
                     // Sliding across the bar shows each page at once, no OK needed.
                     .onFocusChanged { if (it.isFocused && tab != selected) onTab(tab) }
+                    .then(if (tab == tabs.last()) Modifier.wrapsTo(profile, Key.DirectionRight, FocusDirection.Right) else Modifier)
                 if (tab == HomeTab.SETTINGS) {
                     TabIcon(SETTINGS_ICON, tab == selected, { onTab(tab) }, place)
                 } else {
@@ -152,6 +173,16 @@ internal fun TopBar(
         }
         TimeAndMatchup(fantasy)
     }
+}
+
+/**
+ * One end of the bar: [key], which has nowhere further to go, goes around to [other], the other end.
+ * Only on a new press: holding the key stops at the end, rather than running through the pages again and again.
+ */
+private fun Modifier.wrapsTo(other: FocusRequester, key: Key, direction: FocusDirection): Modifier = onKeyEvent { event ->
+    if (event.key != key || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+    if (event.nativeKeyEvent.repeatCount == 0) other.requestFocus(direction)
+    true
 }
 
 /** The least room for who's watching: Couchside's mark, with its padding. */
