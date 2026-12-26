@@ -22,15 +22,18 @@ class SmoothClock {
         if (!playing || fresh || abs(off) > JUMP_MS || passed > JUMP_MS) {
             at = toldMs.toDouble()
         } else {
-            at = maxOf(at, expected + off * LEAN)
+            at = maxOf(at, expected + (off * LEAN).coerceIn(-passed * BEND, passed * BEND))
         }
         return at.toLong().coerceAtLeast(0)
     }
 
     private companion object {
-        const val JUMP_MS = 200.0
+        const val JUMP_MS = 250.0
 
-        /** How much of the difference is made up in one picture: about a third of a second for most of it. */
-        const val LEAN = 0.05
+        /** How much of the difference is made up in one picture: about half a second for most of it. */
+        const val LEAN = 0.03
+
+        /** Never more than this much faster or slower than the song, so catching up can't be seen. */
+        const val BEND = 0.08
     }
 }
