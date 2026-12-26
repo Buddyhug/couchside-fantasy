@@ -68,6 +68,7 @@ private const val KARAOKE_POLL_MS = 3_000L
 
 private const val KEY_PROFILE = "karaoke:profile"
 private const val KEY_DEMO = "karaoke:demo"
+private const val KEY_COACH = "karaoke:coach"
 private const val KEY_MAIN = "karaoke:main"
 private const val KEY_FIND = "karaoke:find"
 private const val KEY_RESET = "karaoke:reset"
@@ -102,6 +103,7 @@ internal fun RoomScreen(
     onDelay: () -> Unit,
     /** Asks how to try the demo song. */
     onDemo: () -> Unit,
+    onCoach: () -> Unit,
 ) {
     val focus = rememberFocusMemory(KEY_SING)
     var picksProfile by remember { mutableStateOf(false) }
@@ -190,7 +192,7 @@ internal fun RoomScreen(
         else -> KEY_FIND
     }
     val shows = { key: String ->
-        key == KEY_PROFILE || key == KEY_DEMO || (current == null && key == KEY_MAIN) || (current != null && (key in PANEL_KEYS || key in heroKeys || key in entryKeys))
+        key == KEY_PROFILE || key == KEY_DEMO || key == KEY_COACH || (current == null && key == KEY_MAIN) || (current != null && (key in PANEL_KEYS || key in heroKeys || key in entryKeys))
     }
     FocusFallback(focus, fallback, settled = current != null || problem != null, shows = shows)
     // The same while the page is up: a song that ends, or one a guest takes back, can take the button the remote was on.
@@ -205,7 +207,7 @@ internal fun RoomScreen(
         onDismiss = { picksProfile = false },
         focused = model.profiles.profiles.indexOfFirst { it.id == model.profiles.activeId },
     )
-    RoomBar(model.profiles.active.name, Modifier.remembersFocus(focus, KEY_DEMO), onDemo, Modifier.remembersFocus(focus, KEY_PROFILE)) { picksProfile = true }
+    RoomBar(model.profiles.active.name, Modifier.remembersFocus(focus, KEY_COACH), onCoach, Modifier.remembersFocus(focus, KEY_DEMO), onDemo, Modifier.remembersFocus(focus, KEY_PROFILE)) { picksProfile = true }
 
     if (current == null) {
         if (problem != null) {
@@ -278,14 +280,16 @@ internal fun RoomScreen(
     }
 }
 
-/** The app's name, the demo song, and [singer], the profile in use, to change. */
+/** The app's name, the singing coach, the demo song, and [singer], the profile in use, to change. */
 @Composable
-private fun RoomBar(singer: String, demo: Modifier, onDemo: () -> Unit, profile: Modifier, onProfile: () -> Unit) {
+private fun RoomBar(singer: String, coach: Modifier, onCoach: () -> Unit, demo: Modifier, onDemo: () -> Unit, profile: Modifier, onProfile: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         LineIcon(MIC_ICON, 26.dp, SUNG)
         Spacer(Modifier.width(8.dp))
         Text("Karaoke", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
+        ActionButton("Singing coach", onClick = onCoach, modifier = coach)
+        Spacer(Modifier.width(10.dp))
         ActionButton("Demo song", onClick = onDemo, modifier = demo)
         Spacer(Modifier.width(10.dp))
         ActionButton("Singing as $singer", onClick = onProfile, modifier = profile)
