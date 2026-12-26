@@ -16,7 +16,7 @@ import java.nio.ByteOrder
 
 /** The demo song as the karaoke app ships it. */
 class KaraokeDemoTests {
-    private fun read(name: String) = File("../karaoke/src/main/assets/demo/$name").readText()
+    private fun read(name: String) = File("../../../karaoke/app/src/main/assets/demo/$name").readText()
 
     private val notes = KaraokeNotes.decode(read("notes.json"))!!
     private val voice = DemoVoice.decode(read("voice.json"))!!

@@ -6,12 +6,12 @@ plugins {
 }
 
 composeCompiler {
-    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("../compose-stability.conf"))
 }
 
 // As in :app: Gradle doesn't see that file as something the compile reads.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    inputs.file(rootProject.layout.projectDirectory.file("compose-stability.conf")).withPropertyName("composeStability").withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(layout.projectDirectory.file("../compose-stability.conf")).withPropertyName("composeStability").withPathSensitivity(PathSensitivity.NONE)
 }
 
 android {
