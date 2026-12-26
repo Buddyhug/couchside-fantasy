@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.buddyhug.couchside.core.MultiviewTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.100Z" hostname="vm" time="0.005">
-  <properties/>
-  <testcase name="moves audio to red zone unless a 30-second manual hold is active()" classname="com.buddyhug.couchside.core.MultiviewTest" time="0.002"/>
-  <testcase name="respects stream limit and never consumes streams for pregame placeholders()" classname="com.buddyhug.couchside.core.MultiviewTest" time="0.002"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

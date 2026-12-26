@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.buddyhug.couchside.core.SwearFilterTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.476Z" hostname="vm" time="0.004">
-  <properties/>
-  <testcase name="never censors normal football talk()" classname="com.buddyhug.couchside.core.SwearFilterTest" time="0.001"/>
-  <testcase name="masks profanity when enabled and leaves it alone when disabled()" classname="com.buddyhug.couchside.core.SwearFilterTest" time="0.001"/>
-  <testcase name="cleans chat message lists and persists setting()" classname="com.buddyhug.couchside.core.SwearFilterTest" time="0.001"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

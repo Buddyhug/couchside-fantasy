@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.buddyhug.couchside.core.IslandTeamFocusTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.522Z" hostname="vm" time="0.002">
-  <properties/>
-  <testcase name="up and down step through teams, anything else ends the focus()" classname="com.buddyhug.couchside.core.IslandTeamFocusTest" time="0.001"/>
-  <testcase name="with one team, left opens and closes as before()" classname="com.buddyhug.couchside.core.IslandTeamFocusTest" time="0.001"/>
-  <testcase name="left opens the island, focuses an open one with several teams, then closes it()" classname="com.buddyhug.couchside.core.IslandTeamFocusTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

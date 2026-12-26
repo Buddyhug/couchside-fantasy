@@ -1,3 +1,0 @@
-int font quicksand 0x0
-int layout video_view 0x0
-int layout video_view_parts 0x0
