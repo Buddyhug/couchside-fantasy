@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.XtreamClientTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:36.375Z" hostname="vm" time="0.232">
+  <properties/>
+  <testcase name="error messages never include the login()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.0"/>
+  <testcase name="other HTTP errors are reported with their status()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.001"/>
+  <testcase name="every channel can run past what's held in memory()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.196"/>
+  <testcase name="a turned-down login or a server error while saving every channel is reported, and the file deleted()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.005"/>
+  <testcase name="liveCategories() decodes the category list()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.002"/>
+  <testcase name="liveStreams(categoryId) asks for that category only()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.002"/>
+  <testcase name="[1] 401" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.003"/>
+  <testcase name="[2] 403" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.002"/>
+  <testcase name="a byte-order mark before the JSON is skipped()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.002"/>
+  <testcase name="a turned-down login throws LoginRejected()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.002"/>
+  <testcase name="a web page instead of JSON is an unexpected response()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.002"/>
+  <testcase name="an expired account throws AccountNotActive()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.002"/>
+  <testcase name="account() checks the login against player_api()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.001"/>
+  <testcase name="liveStreams() saves every channel to a file, reads it a channel at a time, and deletes it()" classname="com.buddyhug.couchside.core.XtreamClientTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

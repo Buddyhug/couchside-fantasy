@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.GuideGridTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.480Z" hostname="vm" time="0.022">
+  <properties/>
+  <testcase name="up and down keep the moment, and stop at the first and last rows()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="a page moves several rows and stops at the ends()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="a cell starting before the view brings it back, but not before the grid's start()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="programs are clipped to the span, and the stretch after them is split at the half hours()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="a gap's first and last few minutes join the half hours next to them()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="when programs overlap, the one that started last is on from its start()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="a half hour starts on the hour or at half past()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="a few minutes without a program at the grid's start go to the program after()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="the cell at a moment is the one covering it, or the nearest end()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="a program listed twice is one cell, and programs with no length or outside the span are left out()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="the view stays put while the focused cell starts inside it()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="a channel without a guide is half hours with nothing in them()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="a few minutes without a program go to the program before()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="a cell starting in the view's last half hour, or after it, moves the view on()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="half hours follow the local clock, even 45 minutes off the hour()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="a gap that starts between half hours is cut at the next one()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="an empty span has no cells()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="fast-forward and rewind land on the cell an hour away, inside the grid()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.002"/>
+  <testcase name="the cells cover the span with no gaps or overlaps()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <testcase name="left and right go to the start of the cell before or after()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="a program that outlasts one inside it comes back after it()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.001"/>
+  <testcase name="left stops at a row's first cell, and right at its last()" classname="com.buddyhug.couchside.core.GuideGridTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

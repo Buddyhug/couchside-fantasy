@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.ShowTagsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.669Z" hostname="vm" time="0.008">
+  <properties/>
+  <testcase name="specials aren't episodes to announce()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.002"/>
+  <testcase name="a show with nothing coming reads as no episodes, and junk reads as nothing()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.0"/>
+  <testcase name="an episode this week gets the day()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.001"/>
+  <testcase name="only a close regular episode is worth looking up the season for()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.0"/>
+  <testcase name="an episode after this week gets nothing()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.0"/>
+  <testcase name="a first episode of a later season is a new season while it's within two months()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.0"/>
+  <testcase name="the last episode of a season is its finale()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.001"/>
+  <testcase name="reads a TVmaze show answer()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.001"/>
+  <testcase name="a show that has ended says final season, and series finale at the end()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.0"/>
+  <testcase name="reads the season lengths, skipping seasons whose length isn't known()" classname="com.buddyhug.couchside.core.ShowTagsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

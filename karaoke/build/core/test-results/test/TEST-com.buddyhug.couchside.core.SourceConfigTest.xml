@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SourceConfigTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.690Z" hostname="vm" time="0.004">
+  <properties/>
+  <testcase name="a saved source round-trips through JSON, login included()" classname="com.buddyhug.couchside.core.SourceConfigTest" time="0.001"/>
+  <testcase name="an M3U source saves and reads back()" classname="com.buddyhug.couchside.core.SourceConfigTest" time="0.0"/>
+  <testcase name="a source saved without the newer fields still reads()" classname="com.buddyhug.couchside.core.SourceConfigTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

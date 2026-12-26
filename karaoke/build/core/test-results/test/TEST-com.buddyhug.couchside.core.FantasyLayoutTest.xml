@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.FantasyLayoutTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.319Z" hostname="vm" time="0.004">
+  <properties/>
+  <testcase name="moving the island()" classname="com.buddyhug.couchside.core.FantasyLayoutTest" time="0.001"/>
+  <testcase name="the picture grows into a column that's empty, as far as the rows under it allow()" classname="com.buddyhug.couchside.core.FantasyLayoutTest" time="0.0"/>
+  <testcase name="the island's nine spots()" classname="com.buddyhug.couchside.core.FantasyLayoutTest" time="0.001"/>
+  <testcase name="side by side with both columns open, centered vertically()" classname="com.buddyhug.couchside.core.FantasyLayoutTest" time="0.001"/>
+  <testcase name="the columns()" classname="com.buddyhug.couchside.core.FantasyLayoutTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

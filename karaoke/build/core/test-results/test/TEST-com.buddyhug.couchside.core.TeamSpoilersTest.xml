@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.TeamSpoilersTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.491Z" hostname="vm" time="0.002">
+  <properties/>
+  <testcase name="either side of the game hides it()" classname="com.buddyhug.couchside.core.TeamSpoilersTest" time="0.0"/>
+  <testcase name="a hidden team blanks its game, plays and scoring alerts()" classname="com.buddyhug.couchside.core.TeamSpoilersTest" time="0.001"/>
+  <testcase name="nothing hidden hands the same state back()" classname="com.buddyhug.couchside.core.TeamSpoilersTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.NowNextTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.157Z" hostname="vm" time="0.004">
+  <properties/>
+  <testcase name="before the guide starts there's only next, in its last program only now, and after it nothing()" classname="com.buddyhug.couchside.core.NowNextTest" time="0.002"/>
+  <testcase name="a guide is due again after 30 minutes, when its last program starts, or 5 minutes at the soonest()" classname="com.buddyhug.couchside.core.NowNextTest" time="0.0"/>
+  <testcase name="in a gap between programs nothing is on, and next is the one coming up()" classname="com.buddyhug.couchside.core.NowNextTest" time="0.0"/>
+  <testcase name="progress runs from 0 at the start to 1 at the end, and stays in between()" classname="com.buddyhug.couchside.core.NowNextTest" time="0.0"/>
+  <testcase name="now is the program on at the moment, and next is the one after it()" classname="com.buddyhug.couchside.core.NowNextTest" time="0.0"/>
+  <testcase name="a program that starts at the moment is now, not next()" classname="com.buddyhug.couchside.core.NowNextTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

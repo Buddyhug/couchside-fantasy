@@ -1,0 +1,31 @@
+<variant
+    name="release"
+    package="com.buddyhug.couchside.shared"
+    minSdkVersion="26"
+    targetSdkVersion="37.0"
+    mergedManifest="/home/user/couchside-fantasy/karaoke/build/shared/intermediates/merged_manifest/release/processReleaseManifest/AndroidManifest.xml"
+    proguardFiles="/home/user/couchside-fantasy/karaoke/build/shared/intermediates/default_proguard_files/global/proguard-android-optimize.txt-9.5.3"
+    partialResultsDir="/home/user/couchside-fantasy/karaoke/build/shared/intermediates/lint_vital_partial_results/release/lintVitalAnalyzeRelease/out"
+    desugaredMethodsFiles="/root/.gradle/caches/9.9.4/transforms/ff3446b1bc8cba8d9201a0ce615c3054/transformed/D8BackportedDesugaredMethods.txt">
+  <buildFeatures/>
+  <sourceProviders>
+    <sourceProvider
+        manifests="src/main/AndroidManifest.xml"
+        javaDirectories="src/main/java:src/release/java:src/main/kotlin:src/release/kotlin"
+        resDirectories="src/main/res:src/release/res"
+        assetsDirectories="src/main/assets:src/release/assets"
+        keepRulesDirectories="src/main/keepRules:src/release/keepRules"
+        aarKeepRulesDirectories="src/main/aarKeepRules:src/release/aarKeepRules"/>
+  </sourceProviders>
+  <testSourceProviders>
+  </testSourceProviders>
+  <testFixturesSourceProviders>
+  </testFixturesSourceProviders>
+  <artifact
+      classOutputs="/home/user/couchside-fantasy/karaoke/build/shared/intermediates/javac/release/compileReleaseJavaWithJavac/classes:/home/user/couchside-fantasy/karaoke/build/shared/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes:/home/user/couchside-fantasy/karaoke/build/shared/intermediates/compile_r_class_jar/release/generateReleaseRFile/R.jar"
+      type="MAIN"
+      applicationId="com.buddyhug.couchside.shared"
+      generatedSourceFolders="/home/user/couchside-fantasy/karaoke/build/shared/generated/ap_generated_sources/release/out"
+      desugaredMethodsFiles="/root/.gradle/caches/9.9.4/transforms/ff3446b1bc8cba8d9201a0ce615c3054/transformed/D8BackportedDesugaredMethods.txt">
+  </artifact>
+</variant>

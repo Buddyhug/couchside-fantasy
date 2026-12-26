@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.FantasyPageTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.324Z" hostname="vm" time="0.021">
+  <properties/>
+  <testcase name="starters skip the bench and carry a tag()" classname="com.buddyhug.couchside.core.FantasyPageTest" time="0.011"/>
+  <testcase name="heads up names out, doubtful and bye starters and never offers to change the lineup()" classname="com.buddyhug.couchside.core.FantasyPageTest" time="0.002"/>
+  <testcase name="margin reads up, down, tied and final()" classname="com.buddyhug.couchside.core.FantasyPageTest" time="0.0"/>
+  <testcase name="still to play lists pregame games in kickoff order with who is in them()" classname="com.buddyhug.couchside.core.FantasyPageTest" time="0.001"/>
+  <testcase name="no matchup gives an empty page()" classname="com.buddyhug.couchside.core.FantasyPageTest" time="0.002"/>
+  <testcase name="games that matter now are live games with matchup players, most at stake first, three at most()" classname="com.buddyhug.couchside.core.FantasyPageTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

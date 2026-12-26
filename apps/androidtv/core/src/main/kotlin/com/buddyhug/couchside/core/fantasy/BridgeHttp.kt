@@ -129,7 +129,11 @@ object BridgeHttp {
     /** `DELETE /device/teams/:teamKey`'s path. Team keys have no slashes; the URL builder escapes the rest. */
     fun teamPath(teamKey: String): String = "device/teams/" + teamKey.replace("/", "")
 
-    /** A failed answer as an exception, worded by the bridge when it said why. */
+    /**
+     * A failed answer as an exception, worded by the bridge when it said why. A 502 to 504 without the bridge's
+     * words is Tailscale's, in front of a bridge that's down: it counts as no answer (status 0), so the
+     * bridge's other address gets its turn and the words say what's wrong.
+     */
     fun failure(status: Int, body: String?): BridgeHttpException {
         val answer = try {
             body?.let { BridgeProtocol.json.parseToJsonElement(it) as? JsonObject }
@@ -138,6 +142,7 @@ object BridgeHttp {
         }
         val code = (answer?.get("error") as? JsonPrimitive)?.takeIf { it.isString }?.content
         val message = (answer?.get("message") as? JsonPrimitive)?.takeIf { it.isString }?.content?.ifBlank { null }
+        if (status in 502..504 && code == null && message == null) return BridgeHttpException(0, null, BridgeTrouble.NOT_RUNNING)
         return BridgeHttpException(status, code, message ?: fallback(status))
     }
 

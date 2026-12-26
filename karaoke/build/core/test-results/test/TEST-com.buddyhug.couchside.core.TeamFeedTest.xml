@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.TeamFeedTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.480Z" hostname="vm" time="0.005">
+  <properties/>
+  <testcase name="reads the bridge's answer, without what can't be opened()" classname="com.buddyhug.couchside.core.TeamFeedTest" time="0.003"/>
+  <testcase name="says who it's from and how long ago()" classname="com.buddyhug.couchside.core.TeamFeedTest" time="0.001"/>
+  <testcase name="only Colombia and Ríos have a feed()" classname="com.buddyhug.couchside.core.TeamFeedTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

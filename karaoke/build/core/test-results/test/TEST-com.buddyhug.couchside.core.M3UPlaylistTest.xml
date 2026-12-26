@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.M3UPlaylistTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.969Z" hostname="vm" time="0.026">
+  <properties/>
+  <testcase name="reads Windows line endings and a byte-order mark()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="names a channel by tvg-name, then by its place, when the entry has no name()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="resolves relative streams and logos against the playlist's address()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="[1] &quot;&lt;html&gt;&lt;body&gt;Sign in&lt;/body&gt;&lt;/html&gt;&quot;" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="[2] &quot;{\&quot;user_info\&quot;:{\&quot;auth\&quot;:0}}&quot;" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.0"/>
+  <testcase name="[3] &quot;&quot;" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.0"/>
+  <testcase name="takes the group from EXTGRP when there's no group-title, for that channel only()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.0"/>
+  <testcase name="groups channels in the order groups first appear, with the ungrouped last()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.005"/>
+  <testcase name="leaves out streams that aren't http(s), and counts them()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="a header with no entries is a playlist with no channels()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.0"/>
+  <testcase name="the first of a repeated attribute wins()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.0"/>
+  <testcase name="a channel's stream address never shows up in its description()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="reads a playlist without the EXTM3U header when it has entries()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="takes the first http guide address when the header lists several()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="reads a Channels DVR playlist - names, streams, guide ids, logos, groups and numbers()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.001"/>
+  <testcase name="reads quoted values with commas, single quotes, bare values, and names with commas()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.0"/>
+  <testcase name="a playlist with no groups has one - All channels()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.0"/>
+  <testcase name="reads Latin-1 text, as old playlists use()" classname="com.buddyhug.couchside.core.M3UPlaylistTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.StarterOutTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.467Z" hostname="vm" time="0.009">
+  <properties/>
+  <testcase name="tells of a starter on any followed team once, with the time to swap by()" classname="com.buddyhug.couchside.core.StarterOutTest" time="0.004"/>
+  <testcase name="reads every site's codes()" classname="com.buddyhug.couchside.core.StarterOutTest" time="0.001"/>
+  <testcase name="works with an older bridge that sends one matchup, and tells again next week()" classname="com.buddyhug.couchside.core.StarterOutTest" time="0.001"/>
+  <testcase name="speaks up again when doubtful becomes out, not when out becomes doubtful()" classname="com.buddyhug.couchside.core.StarterOutTest" time="0.001"/>
+  <testcase name="one player on two teams is one line, and several players are one alert, out first()" classname="com.buddyhug.couchside.core.StarterOutTest" time="0.001"/>
+  <testcase name="leaves out the bench, the opponent, and games already started()" classname="com.buddyhug.couchside.core.StarterOutTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

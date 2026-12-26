@@ -1,0 +1,1613 @@
+androidx.compose.ui.focus.FocusChangedElement
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchResultTypeBoundaryInterface
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface
+org.chromium.support_lib_boundary.WebViewCookieManagerBoundaryInterface
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface
+androidx.compose.foundation.layout.BoxChildDataElement
+androidx.media3.exoplayer.video.spherical.SphericalGLSurfaceView
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface
+androidx.compose.ui.viewinterop.FocusTargetInteropElement
+androidx.compose.ui.layout.OnSizeChangedModifier
+androidx.media3.ui.PlayerView
+okhttp3.internal.platform.PlatformInitializer
+androidx.compose.foundation.FocusableElement
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface
+androidx.compose.ui.draw.PainterElement
+androidx.compose.ui.focus.FocusTargetNode$FocusTargetElement
+androidx.emoji2.text.EmojiCompatInitializer
+androidx.compose.ui.viewinterop.FocusGroupPropertiesElement
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface
+androidx.compose.foundation.text.handwriting.StylusHandwritingElement
+com.buddyhug.couchside.karaoke.KaraokeApplication
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport
+org.chromium.support_lib_boundary.ScriptHandlerBoundaryInterface
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface
+org.chromium.support_lib_boundary.ServiceWorkerControllerBoundaryInterface
+androidx.compose.foundation.text.modifiers.TextAnnotatedStringElement
+org.chromium.support_lib_boundary.WebViewBackForwardCacheSettingsBoundaryInterface
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface
+androidx.compose.foundation.layout.IntrinsicWidthElement
+androidx.graphics.path.ConicConverter
+androidx.core.app.CoreComponentFactory
+androidx.recyclerview.widget.StaggeredGridLayoutManager
+org.chromium.support_lib_boundary.WebContentBoundaryInterface
+androidx.lifecycle.LifecycleDispatcher$DispatcherActivityCallback
+androidx.media3.exoplayer.image.ImageOutput
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface
+androidx.compose.ui.ZIndexElement
+androidx.compose.foundation.lazy.layout.LazyLayoutSemanticsModifier
+androidx.compose.foundation.text.HeightInLinesElement
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface
+androidx.core.app.RemoteActionCompatParcelizer
+androidx.recyclerview.widget.LinearLayoutManager
+androidx.window.reflection.Predicate2
+androidx.compose.ui.draw.DrawWithCacheElement
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface
+androidx.compose.foundation.text.modifiers.TextStringSimpleElement
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants
+androidx.compose.ui.input.key.KeyInputElement
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems
+androidx.compose.foundation.relocation.BringIntoViewRequesterElement
+androidx.compose.foundation.layout.SizeElement
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface
+androidx.compose.ui.input.nestedscroll.NestedScrollElement
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface
+androidx.compose.ui.platform.LifecycleRetainedValuesStoreOwner
+androidx.recyclerview.widget.RecyclerView
+androidx.compose.ui.draw.DrawWithContentElement
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface
+androidx.lifecycle.SavedStateHandlesVM
+androidx.compose.foundation.lazy.layout.TraversablePrefetchStateModifierElement
+androidx.compose.foundation.FocusGroupElement
+androidx.startup.InitializationProvider
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface
+androidx.versionedparcelable.ParcelImpl
+androidx.core.graphics.drawable.IconCompatParcelizer
+androidx.lifecycle.ReportFragment
+androidx.annotation.Keep
+androidx.compose.ui.graphics.BlockGraphicsLayerElement
+androidx.compose.ui.viewinterop.FocusTargetPropertiesElement
+android.support.v4.app.RemoteActionCompatParcelizer
+org.chromium.support_lib_boundary.WebMessageListenerBoundaryInterface
+androidx.compose.ui.input.pointer.PointerInputEventHandler
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface
+androidx.compose.foundation.BorderModifierNodeElement
+kotlin.coroutines.jvm.internal.BaseContinuationImpl
+androidx.compose.foundation.text.modifiers.SelectableTextAnnotatedStringElement
+androidx.window.reflection.Consumer2
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface
+androidx.compose.foundation.ClickableElement
+androidx.lifecycle.ProcessLifecycleInitializer
+androidx.compose.foundation.lazy.layout.LazyLayoutBeyondBoundsModifierElement
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$SpeculativeLoadingStatus
+androidx.lifecycle.ProcessLifecycleOwner$attach$1
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface
+org.chromium.support_lib_boundary.NavigationParametersBoundaryInterface
+android.support.v4.graphics.drawable.IconCompatParcelizer
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface
+androidx.window.layout.adapter.sidecar.SidecarCompat$TranslatingCallback
+androidx.compose.foundation.layout.LayoutWeightElement
+androidx.core.graphics.drawable.IconCompat
+androidx.recyclerview.widget.GridLayoutManager
+com.buddyhug.couchside.karaoke.MainActivity
+androidx.compose.foundation.text.input.internal.TextFieldCoreModifier
+org.chromium.support_lib_boundary.WebContentConfig
+androidx.lifecycle.ProcessLifecycleOwner$attach$1$onActivityPreCreated$1
+androidx.compose.foundation.text.contextmenu.modifier.TextContextMenuGestureElement
+androidx.compose.ui.focus.FocusOwnerImpl$modifier$1
+androidx.compose.foundation.lazy.layout.DisplayingDisappearingItemsElement
+androidx.media3.ui.AspectRatioFrameLayout
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface$ExecuteJavaScriptExceptionTypeBoundaryInterface
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface$JavaScriptInjectionTime
+androidx.compose.foundation.text.TextFieldSizeConstrainerElement
+org.chromium.support_lib_boundary.WebViewRendererClientBoundaryInterface
+androidx.media3.ui.SubtitleView
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField
+androidx.compose.foundation.text.input.internal.TextFieldDecoratorModifier
+androidx.compose.ui.layout.OnGloballyPositionedElement
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface$WebMessagePayloadType
+androidx.compose.ui.viewinterop.BringIntoViewElement
+androidx.compose.foundation.layout.FillElement
+androidx.compose.ui.draganddrop.AndroidDragAndDropManager$modifier$1
+androidx.compose.foundation.lazy.layout.AwaitFirstLayoutModifier
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Baseline
+androidx.media3.exoplayer.video.VideoDecoderGLSurfaceView
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface
+androidx.compose.ui.focus.FocusRequesterElement
+androidx.window.area.reflectionguard.ExtensionWindowAreaPresentationRequirements
+androidx.compose.ui.draw.ShadowGraphicsLayerElement
+androidx.compose.ui.input.pointer.SuspendPointerInputElement
+androidx.window.reflection.JFunction2
+androidx.lifecycle.ReportFragment$LifecycleCallbacks
+androidx.profileinstaller.ProfileInstallerInitializer
+androidx.profileinstaller.ProfileInstallReceiver
+org.chromium.support_lib_boundary.VisualStateCallbackBoundaryInterface
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements
+androidx.compose.foundation.BackgroundElement
+androidx.compose.foundation.gestures.ScrollableElement
+org.chromium.support_lib_boundary.WebStorageBoundaryInterface
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface
+androidx.compose.ui.platform.AndroidComposeView$root$1$1
+androidx.compose.ui.semantics.AppendedSemanticsElement
+org.chromium.support_lib_boundary.WebResourceRequestBoundaryInterface
+androidx.core.app.RemoteActionCompat
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface
+androidx.compose.ui.input.pointer.PointerHoverIconModifierElement
+org.chromium.support_lib_boundary.StaticsBoundaryInterface
+org.chromium.support_lib_boundary.ServiceWorkerClientBoundaryInterface
+androidx.compose.ui.input.pointer.StylusHoverIconModifierElement
+kotlinx.coroutines.internal.StackTraceRecoveryKt
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField
+androidx.graphics.path.PathIteratorPreApi34Impl
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus
+org.chromium.support_lib_boundary.IsomorphicObjectBoundaryInterface
+org.chromium.support_lib_boundary.WebMessageCallbackBoundaryInterface
+androidx.lifecycle.LegacySavedStateHandleController$OnRecreation
+androidx.compose.foundation.layout.PaddingElement
+androidx.window.layout.adapter.sidecar.DistinctElementSidecarCallback
+androidx.window.layout.adapter.extensions.MulticastConsumer
+org.chromium.support_lib_boundary.ProfileBoundaryInterface
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface
+androidx.compose.ui.graphics.GraphicsLayerElement
+androidx.compose.foundation.ScrollingLayoutElement
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField
+androidx.compose.ui.layout.LayoutElement
+org.chromium.support_lib_boundary.FeatureFlagHolderBoundaryInterface
+androidx.compose.foundation.OldBorderModifierNodeElement
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface
+androidx.compose.foundation.text.contextmenu.modifier.AddTextContextMenuDataComponentsWithContextElement
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface
+androidx.window.area.reflectionguard.ExtensionWindowAreaStatusRequirements
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchExceptionTypeBoundaryInterface
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartupErrorType
+androidx.compose.foundation.text.TextFieldSizeElement
+org.chromium.support_lib_boundary.WebViewPageBoundaryInterface
+org.chromium.support_lib_boundary.WebViewStartUpCallbackBoundaryInterface
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface
+androidx.compose.ui.focus.FocusPropertiesElement
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior
+androidx.compose.foundation.layout.WrapContentElement
+org.chromium.support_lib_boundary.WebViewRendererBoundaryInterface
+com.buddyhug.couchside.ui.RemoteTile
+androidx.versionedparcelable.CustomVersionedParcelable
+androidx.compose.foundation.text.modifiers.SelectionModifierElement
+androidx.compose.foundation.text.input.internal.TextFieldTextLayoutModifier
+androidx.compose.foundation.ScrollableAreaElement
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants$ProcessGlobalConfigMapKey
+androidx.media3.exoplayer.ExoPlayer
+androidx.compose.ui.draw.DrawBehindElement
+com.buddyhug.couchside.core.karaoke.KaraokeHandover: com.buddyhug.couchside.core.karaoke.KaraokeHandover$Companion Companion
+kotlinx.coroutines.JobSupport$Finishing: java.lang.Object _rootCause$volatile
+com.buddyhug.couchside.core.profile.ViewerProfiles: com.buddyhug.couchside.core.profile.ViewerProfiles$Companion Companion
+androidx.concurrent.futures.AbstractResolvableFuture: androidx.concurrent.futures.AbstractResolvableFuture$Listener listeners
+kotlinx.coroutines.internal.ConcurrentLinkedListNode: java.lang.Object _prev$volatile
+com.buddyhug.couchside.core.karaoke.KaraokeLibrarySong: com.buddyhug.couchside.core.karaoke.KaraokeLibrarySong$Companion Companion
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_SHORT_TASKS
+com.buddyhug.couchside.core.profile.ViewerProfiles$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartupErrorType: int CODE
+com.buddyhug.couchside.core.karaoke.KaraokeNotes$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+androidx.concurrent.futures.AbstractResolvableFuture: androidx.concurrent.futures.AbstractResolvableFuture$Waiter waiters
+com.google.common.util.concurrent.AbstractFuture: com.google.common.util.concurrent.AbstractFuture$Waiter waiters
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior: int PREFER_MEDIA_QUERY_OVER_FORCE_DARK
+com.buddyhug.couchside.core.karaoke.YouTubeStatus: com.buddyhug.couchside.core.karaoke.YouTubeStatus$Companion Companion
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: java.lang.String profileName
+kotlinx.serialization.json.JsonNull: kotlinx.serialization.json.JsonNull INSTANCE
+kotlinx.coroutines.scheduling.CoroutineScheduler: int _isTerminated$volatile
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface$ExecuteJavaScriptExceptionTypeBoundaryInterface: int GENERIC
+androidx.customview.view.AbsSavedState: android.os.Parcelable$Creator CREATOR
+com.google.common.util.concurrent.AbstractFuture: com.google.common.util.concurrent.AbstractFuture$Listener listeners
+com.buddyhug.couchside.core.karaoke.DemoVoice: com.buddyhug.couchside.core.karaoke.DemoVoice$Companion Companion
+kotlinx.coroutines.scheduling.CoroutineScheduler$Worker: int workerCtl$volatile
+androidx.compose.foundation.lazy.layout.DefaultLazyKey: android.os.Parcelable$Creator CREATOR
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_PAUSE
+com.buddyhug.couchside.core.karaoke.KaraokeVocals: com.buddyhug.couchside.core.karaoke.KaraokeVocals$Companion Companion
+androidx.media3.common.DrmInitData: android.os.Parcelable$Creator CREATOR
+kotlinx.coroutines.internal.ThreadSafeHeap: int _size$volatile
+com.buddyhug.couchside.core.karaoke.KaraokeScore$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.buddyhug.couchside.core.karaoke.SpotifyLink$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+kotlinx.coroutines.CancelledContinuation: int _resumed$volatile
+kotlinx.coroutines.flow.StateFlowImpl: java.lang.Object _state$volatile
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int BASELINE
+kotlinx.coroutines.flow.ReadonlyStateFlow: kotlinx.coroutines.Job job
+kotlinx.coroutines.channels.BufferedChannel: long completedExpandBuffersAndPauseFlag$volatile
+com.buddyhug.couchside.core.karaoke.SungNote: com.buddyhug.couchside.core.karaoke.SungNote$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$SpeculativeLoadingStatus: int PRERENDER_ENABLED
+kotlinx.coroutines.sync.SemaphoreAndMutexImpl: java.lang.Object tail$volatile
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String DATA_DIRECTORY_SUFFIX
+kotlinx.coroutines.channels.BufferedChannel: long bufferEnd$volatile
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_PLUS_MULTI_PROCESS
+com.buddyhug.couchside.core.karaoke.SpotifyPlaylist$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+androidx.activity.result.ActivityResult: android.os.Parcelable$Creator CREATOR
+kotlinx.coroutines.JobSupport: java.lang.Object _parentHandle$volatile
+kotlinx.coroutines.internal.LockFreeTaskQueueCore: java.lang.Object _next$volatile
+kotlinx.coroutines.EventLoopImplBase: int _isCompleted$volatile
+kotlinx.coroutines.sync.SemaphoreAndMutexImpl: java.lang.Object head$volatile
+androidx.concurrent.futures.AbstractResolvableFuture$Waiter: androidx.concurrent.futures.AbstractResolvableFuture$Waiter next
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String CACHE_DIRECTORY_BASE_PATH
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_CREATE
+com.buddyhug.couchside.core.karaoke.KaraokeVideoList: com.buddyhug.couchside.core.karaoke.KaraokeVideoList$Companion Companion
+kotlinx.coroutines.scheduling.WorkQueue: java.lang.Object lastScheduledTask$volatile
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Baseline: int DEFAULT
+androidx.compose.runtime.ParcelableSnapshotMutableIntState: android.os.Parcelable$Creator CREATOR
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_DESTROY
+kotlinx.serialization.json.JsonObject: kotlinx.serialization.json.JsonObject$Companion Companion
+kotlinx.coroutines.channels.BufferedChannel: java.lang.Object sendSegment$volatile
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int WEB_SOURCE_AND_WEB_TRIGGER
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchExceptionTypeBoundaryInterface: int NETWORK
+com.buddyhug.couchside.core.karaoke.SungNote$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.buddyhug.couchside.core.karaoke.DemoVoice$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.buddyhug.couchside.core.karaoke.SpotifyPlaylists$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_VERY_SHORT_TASKS
+kotlinx.coroutines.internal.ConcurrentLinkedListNode: java.lang.Object _next$volatile
+kotlinx.coroutines.flow.ChannelAsFlow: int consumed$volatile
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: int baseline
+androidx.recyclerview.widget.LinearLayoutManager$SavedState: android.os.Parcelable$Creator CREATOR
+com.buddyhug.couchside.core.karaoke.SpotifyLink: com.buddyhug.couchside.core.karaoke.SpotifyLink$Companion Companion
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String UI_THREAD_STARTUP_MODE
+kotlinx.coroutines.scheduling.CoroutineScheduler: long controlState$volatile
+com.buddyhug.couchside.core.karaoke.SpotifyPlaylists: com.buddyhug.couchside.core.karaoke.SpotifyPlaylists$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus: int DISABLED
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int DISABLED
+androidx.recyclerview.widget.StaggeredGridLayoutManager$LazySpanLookup$FullSpanItem: android.os.Parcelable$Creator CREATOR
+com.buddyhug.couchside.core.karaoke.KaraokeRoom$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+kotlinx.coroutines.JobSupport$Finishing: int _isCompleting$volatile
+kotlinx.coroutines.JobSupport$Finishing: java.lang.Object _exceptionsHolder$volatile
+kotlinx.coroutines.channels.BufferedChannel: java.lang.Object closeHandler$volatile
+com.buddyhug.couchside.core.profile.BannerTeam$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.buddyhug.couchside.core.karaoke.KaraokeEntry$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int ASYNC_START_UP_LOCATION
+kotlinx.coroutines.scheduling.WorkQueue: int blockingTasksInBuffer$volatile
+kotlinx.coroutines.internal.LockFreeTaskQueue: java.lang.Object _cur$volatile
+com.buddyhug.couchside.core.karaoke.SpotifySongs$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event$Companion Companion
+androidx.concurrent.futures.AbstractResolvableFuture$Waiter: java.lang.Thread thread
+kotlinx.serialization.json.JsonElement: kotlinx.serialization.json.JsonElement$Companion Companion
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_DEFAULT
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_STOP
+kotlinx.coroutines.android.AndroidExceptionPreHandler: java.lang.Object _preHandler
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport: int NONE
+com.buddyhug.couchside.core.karaoke.SpotifyPlaylist: com.buddyhug.couchside.core.karaoke.SpotifyPlaylist$Companion Companion
+com.buddyhug.couchside.core.karaoke.YouTubeStatus$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.buddyhug.couchside.core.karaoke.KaraokeVideo$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.String MULTI_COOKIE_VALUE_SEPARATOR
+com.buddyhug.couchside.core.karaoke.KaraokeLyricLine$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+kotlinx.coroutines.internal.LockFreeTaskQueueCore: long _state$volatile
+com.google.common.util.concurrent.AbstractFuture$Waiter: com.google.common.util.concurrent.AbstractFuture$Waiter next
+com.buddyhug.couchside.core.karaoke.NoteLine: com.buddyhug.couchside.core.karaoke.NoteLine$Companion Companion
+androidx.lifecycle.ProcessLifecycleOwner$attach$1$onActivityPreCreated$1: androidx.lifecycle.ProcessLifecycleOwner this$0
+androidx.compose.runtime.snapshots.SnapshotStateList: android.os.Parcelable$Creator CREATOR
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchResultTypeBoundaryInterface: int DUPLICATE
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int TOTAL_TIME_UI_THREAD_MILLIS
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_START
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_ANY
+com.buddyhug.couchside.core.karaoke.KaraokeVocals$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport: int BROWSER
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus: int ENABLED_WITHOUT_APP_IDENTITY
+androidx.lifecycle.Lifecycle$Event: kotlin.enums.EnumEntries $ENTRIES
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface$WebMessagePayloadType: int TYPE_STRING
+com.buddyhug.couchside.core.karaoke.KaraokeLyricWord$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.google.common.util.concurrent.AbstractFuture$Waiter: java.lang.Thread thread
+androidx.concurrent.futures.AbstractResolvableFuture: java.lang.Object value
+kotlinx.coroutines.internal.DispatchedContinuation: java.lang.Object _reusableCancellableContinuation$volatile
+kotlinx.coroutines.channels.BufferedChannel: java.lang.Object receiveSegment$volatile
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField: int BACKGROUND_EXECUTOR
+kotlinx.coroutines.CancellableContinuationImpl: java.lang.Object _parentHandle$volatile
+androidx.compose.runtime.ParcelableSnapshotMutableLongState: android.os.Parcelable$Creator CREATOR
+com.buddyhug.couchside.core.karaoke.SpotifyStatus$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.buddyhug.couchside.core.karaoke.NoteLine$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+kotlinx.coroutines.internal.LockFreeLinkedListNode: java.lang.Object _next$volatile
+com.buddyhug.couchside.core.karaoke.KaraokeSong: com.buddyhug.couchside.core.karaoke.KaraokeSong$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior: int FORCE_DARK_ONLY
+com.buddyhug.couchside.core.profile.CustomPage$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int RESTRICT_JAVASCRIPT_INTERFACE
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchResultTypeBoundaryInterface: int SUCCESS
+kotlinx.coroutines.CancellableContinuationImpl: java.lang.Object _state$volatile
+com.buddyhug.couchside.core.karaoke.KaraokeBackdrop: com.buddyhug.couchside.core.karaoke.KaraokeBackdrop$Companion Companion
+kotlinx.coroutines.DispatchedCoroutine: int _decision$volatile
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.String MULTI_COOKIE_HEADER_NAME
+com.buddyhug.couchside.core.karaoke.KaraokeLyricLine: com.buddyhug.couchside.core.karaoke.KaraokeLyricLine$Companion Companion
+kotlinx.coroutines.sync.SemaphoreAndMutexImpl: long deqIdx$volatile
+androidx.compose.runtime.ParcelableSnapshotMutableFloatState: android.os.Parcelable$Creator CREATOR
+com.buddyhug.couchside.core.karaoke.SpotifySong: com.buddyhug.couchside.core.karaoke.SpotifySong$Companion Companion
+com.buddyhug.couchside.core.karaoke.KaraokeSong$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+androidx.media3.common.DrmInitData$SchemeData: android.os.Parcelable$Creator CREATOR
+com.buddyhug.couchside.core.karaoke.KaraokeNotes: com.buddyhug.couchside.core.karaoke.KaraokeNotes$Companion Companion
+androidx.activity.result.IntentSenderRequest: android.os.Parcelable$Creator CREATOR
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int APP_SOURCE_AND_APP_TRIGGER
+okhttp3.internal.connection.RealCall: okhttp3.EventListener eventListener
+kotlinx.coroutines.internal.LimitedDispatcher: int runningWorkers$volatile
+com.buddyhug.couchside.core.karaoke.SpotifySongs: com.buddyhug.couchside.core.karaoke.SpotifySongs$Companion Companion
+androidx.compose.runtime.snapshots.SnapshotStateSet: android.os.Parcelable$Creator CREATOR
+kotlinx.coroutines.CompletedExceptionally: int _handled$volatile
+kotlinx.coroutines.internal.ResizableAtomicArray: java.util.concurrent.atomic.AtomicReferenceArray array
+androidx.versionedparcelable.ParcelImpl: android.os.Parcelable$Creator CREATOR
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int PROFILE_NAME
+com.buddyhug.couchside.core.profile.BannerTeam: com.buddyhug.couchside.core.profile.BannerTeam$Companion Companion
+kotlin.coroutines.SafeContinuation: java.lang.Object result
+com.buddyhug.couchside.core.karaoke.KaraokeVideoList$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String CONFIGURE_PARTITIONED_COOKIES
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_LONG_TASKS
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: androidx.lifecycle.ReportFragment$LifecycleCallbacks$Companion Companion
+kotlinx.coroutines.channels.BufferedChannel: java.lang.Object bufferEndSegment$volatile
+kotlinx.coroutines.EventLoopImplBase: java.lang.Object _queue$volatile
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface$WebMessagePayloadType: int TYPE_ARRAY_BUFFER
+com.buddyhug.couchside.core.profile.ViewerProfile$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+androidx.recyclerview.widget.StaggeredGridLayoutManager$SavedState: android.os.Parcelable$Creator CREATOR
+com.buddyhug.couchside.core.karaoke.KaraokeLibrarySong$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+androidx.recyclerview.widget.RecyclerView$SavedState: android.os.Parcelable$Creator CREATOR
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int COPY_LINK_TEXT
+androidx.lifecycle.ProcessLifecycleOwner$attach$1: androidx.lifecycle.ProcessLifecycleOwner this$0
+com.buddyhug.couchside.core.karaoke.KaraokeScore: com.buddyhug.couchside.core.karaoke.KaraokeScore$Companion Companion
+com.buddyhug.couchside.core.profile.CustomPage: com.buddyhug.couchside.core.profile.CustomPage$Companion Companion
+kotlinx.coroutines.DefaultExecutor: java.lang.Thread _thread
+kotlinx.coroutines.scheduling.CoroutineScheduler$Worker: java.lang.Object nextParkedWorker
+kotlinx.coroutines.internal.LockFreeLinkedListNode: java.lang.Object _prev$volatile
+kotlinx.coroutines.sync.MutexImpl: java.lang.Object owner$volatile
+kotlinx.coroutines.JobSupport: java.lang.Object _state$volatile
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchExceptionTypeBoundaryInterface: int GENERIC
+kotlinx.coroutines.channels.BufferedChannel: long receivers$volatile
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField: int PROFILE_NAMES_TO_LOAD
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int BLOCKING_START_UP_LOCATION
+kotlinx.serialization.json.JsonPrimitive: kotlinx.serialization.json.JsonPrimitive$Companion Companion
+androidx.compose.ui.platform.ParcelableMapHolder: android.os.Parcelable$Creator CREATOR
+com.buddyhug.couchside.core.karaoke.KaraokeRoom: com.buddyhug.couchside.core.karaoke.KaraokeRoom$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int COPY_LINK_ADDRESS
+kotlinx.coroutines.scheduling.WorkQueue: int producerIndex$volatile
+com.buddyhug.couchside.core.karaoke.KaraokeHandover$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+androidx.compose.runtime.ParcelableSnapshotMutableState: android.os.Parcelable$Creator CREATOR
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_SYNC
+kotlin.SafePublicationLazyImpl: java.lang.Object _value
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int MAX_TIME_PER_TASK_UI_THREAD_MILLIS
+kotlinx.coroutines.scheduling.CoroutineScheduler: long parkedWorkersStack$volatile
+kotlinx.coroutines.internal.Segment: int cleanedAndPointers$volatile
+com.buddyhug.couchside.core.karaoke.SpotifyStatus: com.buddyhug.couchside.core.karaoke.SpotifyStatus$Companion Companion
+kotlinx.coroutines.InvokeOnCancelling: int _invoked$volatile
+kotlinx.coroutines.EventLoopImplBase$DelayedTask: java.lang.Object _heap
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartupErrorType: int MESSAGE
+kotlinx.coroutines.DefaultExecutor: int debugStatus
+com.buddyhug.couchside.core.karaoke.KaraokeSongList: com.buddyhug.couchside.core.karaoke.KaraokeSongList$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int APP_SOURCE_AND_WEB_TRIGGER
+kotlinx.coroutines.EventLoopImplBase: java.lang.Object _delayed$volatile
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface$JavaScriptInjectionTime: int DOCUMENT_END
+kotlinx.coroutines.CancellableContinuationImpl: int _decisionAndIndex$volatile
+kotlinx.coroutines.sync.SemaphoreAndMutexImpl: long enqIdx$volatile
+kotlinx.coroutines.scheduling.WorkQueue: int consumerIndex$volatile
+kotlinx.serialization.json.JsonArray: kotlinx.serialization.json.JsonArray$Companion Companion
+com.buddyhug.couchside.core.karaoke.KaraokeVideo: com.buddyhug.couchside.core.karaoke.KaraokeVideo$Companion Companion
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: boolean restrictJavascriptInterface
+com.google.common.util.concurrent.AbstractFuture: java.lang.Object value
+com.buddyhug.couchside.core.karaoke.KaraokeLyrics$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface$ExecuteJavaScriptExceptionTypeBoundaryInterface: int FRAME_DESTROYED
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport: int APP
+com.buddyhug.couchside.core.profile.ViewerProfile: com.buddyhug.couchside.core.profile.ViewerProfile$Companion Companion
+com.buddyhug.couchside.core.karaoke.KaraokeSongList$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String DATA_DIRECTORY_BASE_PATH
+kotlinx.coroutines.sync.SemaphoreAndMutexImpl: int _availablePermits$volatile
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_RESUME
+com.buddyhug.couchside.core.karaoke.KaraokeBackdrop$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+com.buddyhug.couchside.core.karaoke.KaraokeEntry: com.buddyhug.couchside.core.karaoke.KaraokeEntry$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int DISABLED
+kotlinx.coroutines.UndispatchedCoroutine: boolean threadLocalIsSet
+kotlinx.coroutines.channels.BufferedChannel: java.lang.Object _closeCause$volatile
+kotlinx.coroutines.internal.LockFreeLinkedListNode: java.lang.Object _removedRef$volatile
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event[] $VALUES
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int JAVASCRIPT_INTERFACE
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$SpeculativeLoadingStatus: int DISABLED
+com.buddyhug.couchside.core.karaoke.KaraokeLyricWord: com.buddyhug.couchside.core.karaoke.KaraokeLyricWord$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior: int MEDIA_QUERY_ONLY
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int OPEN_LINK
+com.buddyhug.couchside.core.karaoke.SpotifySong$$serializer: kotlinx.serialization.descriptors.SerialDescriptor descriptor
+kotlinx.coroutines.scheduling.CoroutineScheduler$Worker: int indexInArray
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus: int ENABLED
+kotlinx.coroutines.android.HandlerDispatcherKt: android.view.Choreographer choreographer
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField: int UI_THREAD_START_UP_TASKS
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface$JavaScriptInjectionTime: int DOCUMENT_START
+com.buddyhug.couchside.core.karaoke.KaraokeLyrics: com.buddyhug.couchside.core.karaoke.KaraokeLyrics$Companion Companion
+kotlinx.coroutines.channels.BufferedChannel: long sendersAndCloseStatus$volatile
+androidx.compose.ui.platform.AndroidComposeView: void setUncaughtExceptionHandler$androidx_compose_ui_ui(androidx.compose.ui.node.RootForTest$UncaughtExceptionHandler)
+androidx.media3.exoplayer.ExoPlayer: boolean isScrubbingModeEnabled()
+androidx.core.widget.EdgeEffectCompat$Api31Impl: float getDistance(android.widget.EdgeEffect)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setProfile(java.lang.String)
+androidx.compose.foundation.text.input.internal.undo.TextEditType: androidx.compose.foundation.text.input.internal.undo.TextEditType valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl35: WindowInsetsCompat$Impl35(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl35)
+androidx.core.view.WindowInsetsCompat$Impl: void setRootWindowInsets(androidx.core.view.WindowInsetsCompat)
+androidx.recyclerview.widget.RecyclerView: boolean getClipToPadding()
+androidx.media3.ui.SubtitleView: SubtitleView(android.content.Context,android.util.AttributeSet)
+androidx.compose.foundation.internal.InlineClassHelperKt: void throwIndexOutOfBoundsException(java.lang.String)
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface: void applyTo(android.webkit.WebView,java.util.function.Consumer)
+androidx.media3.exoplayer.video.VideoDecoderGLSurfaceView: void setOutputBuffer(androidx.media3.decoder.VideoDecoderOutputBuffer)
+androidx.core.graphics.drawable.IconCompatParcelizer: IconCompatParcelizer()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: int getMaxPrefetches()
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void registerIn(android.app.Activity)
+androidx.compose.ui.focus.CustomDestinationResult: androidx.compose.ui.focus.CustomDestinationResult[] values()
+androidx.compose.ui.platform.AndroidComposeView: void setComposeViewContextIncrementedDuringInit$androidx_compose_ui_ui(boolean)
+androidx.compose.ui.platform.AndroidComposeView: void setPrimaryDirectionalMotionAxisOverride-r2epLt8$androidx_compose_ui_ui(androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis)
+androidx.compose.ui.platform.AndroidComposeView: long getLastMatrixRecalculationAnimationTime$androidx_compose_ui_ui()
+kotlinx.coroutines.scheduling.CoroutineScheduler$WorkerState: kotlinx.coroutines.scheduling.CoroutineScheduler$WorkerState valueOf(java.lang.String)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.os.ParcelFileDescriptor openFile(android.content.ContentProvider,android.net.Uri)
+androidx.media3.ui.PlayerView: void setShowPreviousButton(boolean)
+androidx.media3.ui.DefaultTimeBar: long getPreferredUpdateDelay()
+androidx.window.reflection.Consumer2: void accept(java.lang.Object)
+androidx.media3.ui.PlayerView: void setControllerShowTimeoutMs(int)
+androidx.compose.ui.platform.AndroidComposeView: void setConfiguration(android.content.res.Configuration)
+androidx.media3.ui.SubtitleView: void setApplyEmbeddedFontSizes(boolean)
+androidx.compose.foundation.text.Handle: androidx.compose.foundation.text.Handle valueOf(java.lang.String)
+com.google.common.base.Predicates$ObjectPredicate: com.google.common.base.Predicates$ObjectPredicate[] values()
+androidx.core.view.WindowInsetsCompat$Impl: void setSystemUiVisibility(int)
+androidx.core.view.ViewCompat$Api21Impl: void callCompatInsetAnimationCallback(android.view.WindowInsets,android.view.View)
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: void setSystemGestureInsets(androidx.core.graphics.Insets)
+androidx.compose.ui.platform.AndroidComposeView: android.view.Window getWindow$androidx_compose_ui_ui()
+androidx.core.view.WindowInsetsCompat$Impl30: WindowInsetsCompat$Impl30(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+androidx.compose.ui.layout.IntrinsicWidthHeight: androidx.compose.ui.layout.IntrinsicWidthHeight valueOf(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: int getImportantForAutofill()
+androidx.core.view.WindowInsetsCompat$Impl: void copyRootViewBounds(android.view.View)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.input.InputModeManager getInputModeManager()
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityResumed(android.app.Activity)
+kotlin.coroutines.intrinsics.CoroutineSingletons: kotlin.coroutines.intrinsics.CoroutineSingletons valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewRendererClient()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.Clipboard getClipboard()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPerformanceMarkMillis(java.lang.reflect.InvocationHandler,java.lang.String,long)
+androidx.core.view.WindowInsetsCompat$Impl34: WindowInsetsCompat$Impl34(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+androidx.recyclerview.widget.RecyclerView: void setLayoutFrozen(boolean)
+androidx.core.widget.EdgeEffectCompat$Api31Impl: float onPullDistance(android.widget.EdgeEffect,float,float)
+androidx.lifecycle.ProcessLifecycleOwner$attach$1: ProcessLifecycleOwner$attach$1(androidx.lifecycle.ProcessLifecycleOwner)
+androidx.media3.ui.AspectRatioFrameLayout: AspectRatioFrameLayout(android.content.Context,android.util.AttributeSet)
+androidx.core.view.WindowInsetsCompat$BuilderImpl35: WindowInsetsCompat$BuilderImpl35()
+androidx.compose.ui.platform.Api24Impl: android.view.PointerIcon toAndroidPointerIcon(android.content.Context,androidx.compose.ui.input.pointer.PointerIcon)
+androidx.media3.ui.AspectRatioFrameLayout: void setAspectRatioListener(androidx.media3.ui.AspectRatioFrameLayout$AspectRatioListener)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setCacheMode(int)
+com.google.zxing.BarcodeFormat: com.google.zxing.BarcodeFormat[] values()
+androidx.media3.ui.DefaultTimeBar: void setBufferedPosition(long)
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: void setSystemWindowInsets(androidx.core.graphics.Insets)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getProfileStore()
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface: void onFailure(int,java.lang.String)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityStopped(android.app.Activity)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.text.intl.LocaleList getLocaleList()
+androidx.lifecycle.ProcessLifecycleOwner$attach$1: void onActivityStopped(android.app.Activity)
+androidx.compose.ui.platform.AndroidComposeView: androidx.collection.MutableIntObjectMap getLayoutNodes()
+kotlin.coroutines.intrinsics.CoroutineSingletons: kotlin.coroutines.intrinsics.CoroutineSingletons[] values()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.runtime.retain.RetainedValuesStore getRetainedValuesStore()
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.graphics.Insets getVisibleInsets(android.view.View)
+androidx.core.view.WindowInsetsCompat$BuilderImpl35: void setInsets(int,androidx.core.graphics.Insets)
+androidx.compose.ui.window.PopupLayout: androidx.compose.ui.unit.IntRect getDisplayBounds()
+androidx.compose.ui.platform.AndroidComposeView: void setDensity(androidx.compose.ui.unit.Density)
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: java.util.List getConsideredQueryParameters()
+androidx.compose.ui.window.PopupLayout: void setParentLayoutCoordinates(androidx.compose.ui.layout.LayoutCoordinates)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityPrePaused(android.app.Activity)
+androidx.media3.ui.DefaultTimeBar: void setUnplayedColor(int)
+androidx.compose.ui.platform.AndroidComposeView: long getMeasureIteration()
+androidx.core.view.WindowInsetsCompat$Impl21: androidx.core.view.WindowInsetsCompat consumeSystemWindowInsets()
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.graphics.Insets getSystemGestureInsets()
+kotlinx.serialization.json.ClassDiscriminatorMode: kotlinx.serialization.json.ClassDiscriminatorMode valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isRestore()
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void addRearDisplayPresentationStatusListener(androidx.window.extensions.core.util.function.Consumer)
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: boolean getVaryOnKeyOrder()
+kotlin.DeprecationLevel: kotlin.DeprecationLevel[] values()
+androidx.lifecycle.LifecycleDispatcher$DispatcherActivityCallback: LifecycleDispatcher$DispatcherActivityCallback()
+androidx.core.view.WindowInsetsCompat$Impl: int hashCode()
+androidx.compose.ui.text.AnnotationType: androidx.compose.ui.text.AnnotationType valueOf(java.lang.String)
+androidx.compose.ui.graphics.GradientColorLongVerifier: android.graphics.LinearGradient createLinearGradientColorLong-VjE6UOU(long,long,long[],float[],int)
+androidx.compose.ui.platform.AbstractComposeView: void setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy)
+androidx.core.view.WindowInsetsCompat$Impl20: void setTypeMaxBoundingRectsMap(android.graphics.Rect[][])
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.autofill.AutofillTree getAutofillTree()
+androidx.media3.ui.SubtitleView: void setCues(java.util.List)
+androidx.core.view.WindowInsetsCompat$BuilderImpl31: WindowInsetsCompat$BuilderImpl31()
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface: int getPrefetchTTLSeconds()
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void removeRearDisplayPresentationStatusListener(androidx.window.extensions.core.util.function.Consumer)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getDisabledActionModeMenuItems()
+androidx.lifecycle.SavedStateHandlesVM: SavedStateHandlesVM()
+androidx.recyclerview.widget.RecyclerView: androidx.recyclerview.widget.RecyclerView$Adapter getAdapter()
+androidx.recyclerview.widget.RecyclerView: androidx.recyclerview.widget.RecyclerView$EdgeEffectFactory getEdgeEffectFactory()
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setOnRequestDisallowInterceptTouchEvent$androidx_compose_ui_ui(kotlin.jvm.functions.Function1)
+kotlinx.coroutines.flow.SharingCommand: kotlinx.coroutines.flow.SharingCommand valueOf(java.lang.String)
+androidx.compose.foundation.text.input.internal.undo.TextDeleteType: androidx.compose.foundation.text.input.internal.undo.TextDeleteType valueOf(java.lang.String)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: java.lang.String getType(android.net.Uri)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.modifier.ModifierLocalManager getModifierLocalManager()
+com.buddyhug.couchside.core.karaoke.SpotifySong$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.foundation.internal.InlineClassHelperKt: void throwIllegalArgumentException(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.graphics.Insets getMandatorySystemGestureInsets()
+androidx.compose.ui.graphics.layer.ViewLayer: android.view.View getOwnerView()
+kotlinx.coroutines.CoroutineStart: kotlinx.coroutines.CoroutineStart valueOf(java.lang.String)
+androidx.media3.ui.PlayerView: void setEnableComposeSurfaceSyncWorkaround(boolean)
+androidx.graphics.path.PathIteratorPreApi34Impl: int internalPathIteratorPeek(long)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setAttributionBehavior(int)
+androidx.media3.ui.PlayerControlView: void setShowPreviousButton(boolean)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean didCommit()
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.graphics.Insets getInsetsIgnoringVisibility(int)
+com.buddyhug.couchside.core.karaoke.KaraokeWords: com.buddyhug.couchside.core.karaoke.KaraokeWords valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setAudioMuted(boolean)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertSafeBrowsingResponse(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.window.PopupLayout: kotlin.jvm.functions.Function2 getContent()
+androidx.recyclerview.widget.RecyclerView: boolean getPreserveFocusAfterLayout()
+androidx.compose.ui.platform.AndroidComposeView: void getTextInputService$annotations()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void prefetchUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler)
+androidx.recyclerview.widget.RecyclerView$Adapter$StateRestorationPolicy: androidx.recyclerview.widget.RecyclerView$Adapter$StateRestorationPolicy valueOf(java.lang.String)
+androidx.compose.foundation.MutatePriority: androidx.compose.foundation.MutatePriority[] values()
+androidx.core.view.WindowInsetsCompat$BuilderImpl: WindowInsetsCompat$BuilderImpl()
+androidx.media3.ui.PlayerControlView: androidx.media3.common.Player getPlayer()
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void postMessage(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.window.Api30Impl: int getMaxDialogHeightExcludingSystemBarInsets(android.view.Window)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setIncludeCookiesOnIntercept(boolean)
+androidx.window.layout.adapter.sidecar.DistinctElementSidecarCallback: void onDeviceStateChanged(androidx.window.sidecar.SidecarDeviceState)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.AndroidComposeView getOutOfFrameExecutor()
+androidx.core.view.WindowInsetsCompat$BuilderImpl20: WindowInsetsCompat$BuilderImpl20()
+androidx.compose.ui.graphics.InlineClassHelperKt: void throwIllegalArgumentException(java.lang.String)
+androidx.media3.ui.PlayerControlView: void setTimeBarMinUpdateInterval(int)
+androidx.compose.ui.window.PopupLayout: androidx.compose.ui.window.PopupPositionProvider getPositionProvider()
+androidx.core.view.ViewCompat$Api21Impl$1: ViewCompat$Api21Impl$1(android.view.View,androidx.core.view.OnApplyWindowInsetsListener)
+androidx.window.area.reflectionguard.ExtensionWindowAreaStatusRequirements: int getWindowAreaStatus()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getStatics()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.autofill.Autofill getAutofill()
+androidx.graphics.path.PathIteratorPreApi34Impl: long createInternalPathIterator(android.graphics.Path,int,float)
+androidx.profileinstaller.ProfileInstallReceiver: ProfileInstallReceiver()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.layout.Placeable$PlacementScope getPlacementScope()
+androidx.compose.ui.window.DialogApi31Impl: void setBlurBehindRadius(android.view.Window,int)
+kotlinx.coroutines.CoroutineStart: kotlinx.coroutines.CoroutineStart[] values()
+androidx.media3.ui.PlayerView: void setControllerAutoShow(boolean)
+androidx.media3.ui.PlayerView: void setControllerAnimationEnabled(boolean)
+androidx.media3.ui.SubtitleView: void setApplyEmbeddedStyles(boolean)
+org.chromium.support_lib_boundary.WebViewStartUpCallbackBoundaryInterface: void onSuccess(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AbstractComposeView: void setParentContext(androidx.compose.runtime.CompositionContext)
+org.chromium.support_lib_boundary.WebContentBoundaryInterface: void destroy()
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface: java.util.Set getRules()
+androidx.compose.ui.autofill.AutofillType: androidx.compose.ui.autofill.AutofillType[] values()
+androidx.core.view.ViewCompat$Api28Impl: boolean isAccessibilityHeading(android.view.View)
+org.chromium.support_lib_boundary.WebMessageListenerBoundaryInterface: void onPostMessage(android.webkit.WebView,java.lang.reflect.InvocationHandler,android.net.Uri,boolean,java.lang.reflect.InvocationHandler)
+androidx.recyclerview.widget.RecyclerView: int getMaxFlingVelocity()
+androidx.core.view.WindowInsetsCompat$Impl20: WindowInsetsCompat$Impl20(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+androidx.compose.foundation.text.Handle: androidx.compose.foundation.text.Handle[] values()
+androidx.graphics.path.PathIteratorPreApi34Impl: int internalPathIteratorSize(long)
+androidx.compose.ui.platform.Api35Impl: void setRequestedFrameRate(android.view.View,float)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void prefetchUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler,java.lang.reflect.InvocationHandler)
+androidx.core.view.WindowInsetsCompat$Impl20: void loadReflectionField()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.text.input.TextInputService getTextInputService()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isHistory()
+com.google.common.base.Function: boolean equals(java.lang.Object)
+androidx.compose.ui.window.PopupApi31Impl: void setBlurBehindRadius(android.view.WindowManager$LayoutParams,int)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.util.List getOriginMatchedHeaders(java.lang.String,java.lang.String)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettings(java.lang.reflect.InvocationHandler)
+com.buddyhug.couchside.core.karaoke.NoteLine$Companion: kotlinx.serialization.KSerializer serializer()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertWebResourceError(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrerenders(java.lang.Integer)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.geometry.Rect getEmbeddedViewFocusRect()
+androidx.core.view.ViewCompat$Api21Impl: void setOnApplyWindowInsetsListener(android.view.View,androidx.core.view.OnApplyWindowInsetsListener)
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setSavedStateRegistryOwner(androidx.savedstate.SavedStateRegistryOwner)
+com.buddyhug.couchside.ui.TextKind: com.buddyhug.couchside.ui.TextKind[] values()
+androidx.compose.ui.text.internal.InlineClassHelperKt: java.lang.Void throwIllegalStateExceptionForNullCheck(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl29: WindowInsetsCompat$Impl29(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+androidx.core.view.WindowInsetsCompat$Impl28: WindowInsetsCompat$Impl28(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+androidx.core.view.WindowInsetsCompat$BuilderImpl: androidx.core.view.WindowInsetsCompat build()
+androidx.media3.ui.PlayerControlView: void setPlayer(androidx.media3.common.Player)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setWillSuppressErrorPage(boolean)
+androidx.compose.ui.platform.AbstractComposeView: void getShowLayoutBounds$annotations()
+androidx.core.view.WindowInsetsCompat$Impl20: void setTypeBoundingRectsMap(android.graphics.Rect[][])
+androidx.core.view.WindowInsetsCompat$Impl: java.util.List getBoundingRects(int)
+androidx.recyclerview.widget.RecyclerView: int getBaseline()
+androidx.compose.foundation.text.input.internal.selection.TextFieldSelectionState$InputType: androidx.compose.foundation.text.input.internal.selection.TextFieldSelectionState$InputType valueOf(java.lang.String)
+androidx.lifecycle.ProcessLifecycleInitializer: ProcessLifecycleInitializer()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: int getMaxPrerenders()
+androidx.compose.ui.unit.LayoutDirection: androidx.compose.ui.unit.LayoutDirection valueOf(java.lang.String)
+androidx.recyclerview.widget.LinearLayoutManager: LinearLayoutManager(android.content.Context,android.util.AttributeSet,int,int)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler buildWebContent(java.util.function.Consumer)
+androidx.core.view.WindowInsetsCompat$Impl34: androidx.core.graphics.Insets getInsets(int)
+androidx.media3.ui.PlayerControlView: boolean getShowSubtitleButton()
+androidx.tracing.TraceApi29Impl: boolean isEnabled()
+androidx.media3.ui.PlayerControlView: void setRepeatToggleModes(int)
+com.buddyhug.couchside.core.karaoke.KaraokeVideoList$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.recyclerview.widget.RecyclerView: void setChildDrawingOrderCallback(androidx.recyclerview.widget.RecyclerView$ChildDrawingOrderCallback)
+androidx.core.view.WindowInsetsCompat$Impl20: void copyWindowDataInto(androidx.core.view.WindowInsetsCompat)
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.graphics.Insets getInsets(int)
+com.google.zxing.BarcodeFormat: com.google.zxing.BarcodeFormat valueOf(java.lang.String)
+com.google.zxing.qrcode.decoder.Mode: com.google.zxing.qrcode.decoder.Mode[] values()
+androidx.compose.ui.platform.Api29Impl: void calculateMatrixToWindow-V2T6pWw(android.view.View,float[],android.graphics.Matrix,int[])
+androidx.media3.exoplayer.ExoPlayer: void setScrubbingModeEnabled(boolean)
+com.google.zxing.qrcode.decoder.ErrorCorrectionLevel: com.google.zxing.qrcode.decoder.ErrorCorrectionLevel[] values()
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: boolean isUsingDefaultQuota()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setBlockNetworkLoads(boolean)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isSameDocument()
+androidx.compose.ui.graphics.layer.view.ViewLayerContainer: void dispatchGetDisplayList()
+com.buddyhug.couchside.karaoke.DelayTest: com.buddyhug.couchside.karaoke.DelayTest valueOf(java.lang.String)
+com.google.zxing.qrcode.decoder.ErrorCorrectionLevel: com.google.zxing.qrcode.decoder.ErrorCorrectionLevel valueOf(java.lang.String)
+androidx.media3.ui.PlayerControlView: void setShowRewindButton(boolean)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.graphics.Insets getInsets(int)
+androidx.compose.foundation.gestures.Orientation: androidx.compose.foundation.gestures.Orientation[] values()
+kotlinx.coroutines.android.AndroidDispatcherFactory: AndroidDispatcherFactory()
+androidx.compose.ui.text.style.ResolvedTextDirection: androidx.compose.ui.text.style.ResolvedTextDirection valueOf(java.lang.String)
+androidx.media3.ui.DefaultTimeBar: void setKeyTimeIncrement(long)
+androidx.media3.ui.DefaultTimeBar: long getScrubberPosition()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertServiceWorkerSettings(java.lang.Object)
+androidx.compose.foundation.text.selection.DownResolution: androidx.compose.foundation.text.selection.DownResolution valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl28: WindowInsetsCompat$Impl28(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl28)
+androidx.core.view.WindowInsetsCompat$Impl20: java.util.List getBoundingRects(int)
+androidx.exifinterface.media.ExifInterfaceUtils$Api23Impl: void setDataSource(android.media.MediaMetadataRetriever,android.media.MediaDataSource)
+androidx.core.view.WindowInsetsCompat$Impl20: boolean isVisible(int)
+com.buddyhug.couchside.core.karaoke.KaraokeVideo$Companion: kotlinx.serialization.KSerializer serializer()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheEnabled(boolean)
+androidx.recyclerview.widget.RecyclerView: void setHasFixedSize(boolean)
+androidx.compose.ui.viewinterop.ViewFactoryHolder: android.view.View getViewRoot()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.ViewTreeHostDefaultProvider getHostDefaultProvider()
+androidx.media3.ui.PlayerControlView: int getRepeatToggleModes()
+androidx.compose.ui.util.ListUtilsKt: void throwUnsupportedOperationException(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isBack()
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: WindowInsetsCompat$BuilderImpl29()
+com.buddyhug.couchside.core.karaoke.KaraokeNotes$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.media3.ui.PlayerControlView: void setShowSubtitleButton(boolean)
+androidx.compose.foundation.text.selection.SelectedTextType: androidx.compose.foundation.text.selection.SelectedTextType[] values()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setEnterpriseAuthenticationAppLinkPolicyEnabled(boolean)
+androidx.media3.ui.PlayerControlView: void setShowTimeoutMs(int)
+com.google.zxing.common.CharacterSetECI: com.google.zxing.common.CharacterSetECI[] values()
+androidx.compose.ui.viewinterop.AndroidViewHolder: androidx.compose.ui.unit.Density getDensity()
+com.buddyhug.couchside.core.karaoke.KaraokeLyricWord$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: androidx.window.extensions.area.ExtensionWindowAreaPresentation getRearDisplayPresentation()
+androidx.lifecycle.ProcessLifecycleOwner$attach$1$onActivityPreCreated$1: void onActivityPostStarted(android.app.Activity)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setWebViewRendererClient(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.SoundEffect getSoundEffect()
+androidx.compose.ui.graphics.layer.ViewLayer: boolean getCanUseCompositingLayer$androidx_compose_ui_ui_graphics()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getBlockNetworkLoads()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onFirstContentfulPaint(java.lang.reflect.InvocationHandler,long)
+kotlin.LazyThreadSafetyMode: kotlin.LazyThreadSafetyMode[] values()
+androidx.compose.ui.node.LayoutNode$LayoutState: androidx.compose.ui.node.LayoutNode$LayoutState[] values()
+androidx.compose.runtime.collection.MutableVectorKt: void throwReversedIndicesException(int,int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getDownloadFaviconsEnabled()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.DisposableSaveableStateRegistry getSavedStateRegistry()
+androidx.compose.runtime.collection.MutableVectorKt: void throwListIndexOutOfBoundsException(int,int)
+androidx.media3.ui.PlayerView: void setShowPlayButtonIfPlaybackIsSuppressed(boolean)
+androidx.media3.ui.PlayerControlView: void setShowPlayButtonIfPlaybackIsSuppressed(boolean)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: int getJavaScriptWorld(java.lang.String)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityPostStarted(android.app.Activity)
+androidx.lifecycle.ProcessLifecycleOwner$attach$1: void onActivityPreCreated(android.app.Activity,android.os.Bundle)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis getPrimaryDirectionalMotionAxisOverride-dqNNBbU$androidx_compose_ui_ui()
+androidx.media3.ui.PlayerView: void setAspectRatioListener(androidx.media3.ui.AspectRatioFrameLayout$AspectRatioListener)
+androidx.recyclerview.widget.RecyclerView: void setLayoutTransition(android.animation.LayoutTransition)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getForceDarkBehavior()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getProfile()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.semantics.SemanticsOwner getSemanticsOwner()
+androidx.core.view.WindowInsetsCompat$Impl35: java.util.List getBoundingRectsIgnoringVisibility(int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettingsTimeout(long)
+androidx.media3.ui.PlayerView: boolean getControllerAutoShow()
+androidx.media3.ui.PlayerControlView: boolean getShowShuffleButton()
+androidx.compose.foundation.text.selection.SelectionHandleAnchor: androidx.compose.foundation.text.selection.SelectionHandleAnchor valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface: java.util.Set getProfileNamesToLoad()
+androidx.media3.ui.PlayerView: void setFullscreenButtonClickListener(androidx.media3.ui.PlayerView$FullscreenButtonClickListener)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.LifecycleRetainedValuesStoreOwner$FrameEndScheduler getFrameEndScheduler$androidx_compose_ui_ui()
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: void onDragEnd(boolean)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: android.net.Uri getSafeBrowsingPrivacyPolicyUrl()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setUserAgentMetadataFromMap(java.util.Map)
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: long getQuotaBytes()
+androidx.compose.foundation.layout.IntrinsicSize: androidx.compose.foundation.layout.IntrinsicSize[] values()
+androidx.compose.animation.core.RepeatMode: androidx.compose.animation.core.RepeatMode[] values()
+com.buddyhug.couchside.core.karaoke.SungNote$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.media3.ui.PlayerView: void setMediaRouteButtonViewProvider(androidx.media3.common.ViewProvider)
+androidx.lifecycle.LegacySavedStateHandleController$OnRecreation: LegacySavedStateHandleController$OnRecreation()
+androidx.recyclerview.widget.RecyclerView: int getItemDecorationCount()
+androidx.lifecycle.ReportFragment: ReportFragment()
+androidx.core.view.ViewCompat$Api26Impl: int getImportantForAutofill(android.view.View)
+androidx.window.area.reflectionguard.ExtensionWindowAreaPresentationRequirements: void setPresentationView(android.view.View)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.focus.FocusOwner getFocusOwner()
+kotlinx.serialization.json.JsonObject$Companion: kotlinx.serialization.KSerializer serializer()
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface: void start(int,java.util.Collection,int)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.view.WindowInsetsCompat consumeSystemWindowInsets()
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface: void postMessage(java.lang.String)
+androidx.compose.ui.viewinterop.AndroidViewHolder: kotlin.jvm.functions.Function1 getOnRequestDisallowInterceptTouchEvent$androidx_compose_ui_ui()
+androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicMinMax: androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicMinMax[] values()
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: java.lang.String getVariationsHeader()
+org.chromium.support_lib_boundary.WebViewPageBoundaryInterface: java.lang.String getUrl()
+androidx.media3.ui.PlayerView: void setShowMultiWindowTimeBar(boolean)
+kotlinx.serialization.json.internal.LexerMode: kotlinx.serialization.json.internal.LexerMode[] values()
+androidx.compose.ui.viewinterop.AndroidViewHolder: int getNestedScrollAxes()
+androidx.media3.ui.PlayerView: void setShowNextButton(boolean)
+com.google.common.base.Predicates$ObjectPredicate: com.google.common.base.Predicates$ObjectPredicate valueOf(java.lang.String)
+androidx.compose.ui.viewinterop.AndroidViewHolder: kotlin.jvm.functions.Function1 getOnModifierChanged$androidx_compose_ui_ui()
+com.google.zxing.qrcode.decoder.Mode: com.google.zxing.qrcode.decoder.Mode valueOf(java.lang.String)
+androidx.compose.foundation.text.input.internal.IndexTransformationType: androidx.compose.foundation.text.input.internal.IndexTransformationType[] values()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setOriginMatchedHeader(java.lang.String,java.lang.String,java.util.Set)
+androidx.compose.ui.platform.AndroidComposeView: void setAccessibilityEventBatchIntervalMillis(long)
+com.buddyhug.couchside.core.karaoke.KaraokeHandover$Companion: kotlinx.serialization.KSerializer serializer()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getBackForwardCacheSettingsMaxPagesInCache()
+kotlinx.coroutines.scheduling.CoroutineScheduler$WorkerState: kotlinx.coroutines.scheduling.CoroutineScheduler$WorkerState[] values()
+androidx.compose.ui.platform.AndroidComposeView: boolean getDerivedIsAttached()
+androidx.recyclerview.widget.RecyclerView: void setViewCacheExtension(androidx.recyclerview.widget.RecyclerView$ViewCacheExtension)
+androidx.media3.ui.PlayerControlView: boolean getShowVrButton()
+okhttp3.Protocol: okhttp3.Protocol valueOf(java.lang.String)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.os.Bundle call(java.lang.String,java.lang.String,android.os.Bundle)
+kotlinx.serialization.json.ClassDiscriminatorMode: kotlinx.serialization.json.ClassDiscriminatorMode[] values()
+androidx.compose.foundation.internal.InlineClassHelperKt: java.lang.Void throwIllegalStateExceptionForNullCheck(java.lang.String)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityPaused(android.app.Activity)
+androidx.compose.ui.platform.Api31Impl: void clearViewTranslationCallback(android.view.View)
+com.buddyhug.couchside.karaoke.Demo: com.buddyhug.couchside.karaoke.Demo[] values()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void addQuicHints(java.util.Set)
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface: java.util.concurrent.Executor getBackgroundExecutor()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.ComposeViewContext getComposeViewContext()
+com.google.common.base.AbstractIterator$State: com.google.common.base.AbstractIterator$State valueOf(java.lang.String)
+androidx.core.view.ViewCompat$Api28Impl: boolean isScreenReaderFocusable(android.view.View)
+androidx.recyclerview.widget.RecyclerView: androidx.recyclerview.widget.RecyclerView$OnFlingListener getOnFlingListener()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertServiceWorkerSettings(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: android.view.View findViewByAccessibilityIdTraversal(int)
+androidx.compose.ui.platform.AndroidComposeView: boolean getShowLayoutBounds()
+org.chromium.support_lib_boundary.WebResourceRequestBoundaryInterface: boolean isRedirect()
+androidx.lifecycle.EmptyActivityLifecycleCallbacks: void onActivityDestroyed(android.app.Activity)
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void setWebMessageCallback(java.lang.reflect.InvocationHandler,android.os.Handler)
+androidx.media3.ui.PlayerView: int getArtworkDisplayMode()
+androidx.compose.ui.platform.AbstractComposeView: boolean getHasComposition()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.contentcapture.AndroidContentCaptureManager getContentCaptureManager$androidx_compose_ui_ui()
+androidx.recyclerview.widget.RecyclerView: void setAccessibilityDelegateCompat(androidx.recyclerview.widget.RecyclerViewAccessibilityDelegate)
+kotlin.text.RegexOption: kotlin.text.RegexOption valueOf(java.lang.String)
+androidx.compose.ui.internal.InlineClassHelperKt: void throwIllegalArgumentException(java.lang.String)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: int getPrefetchTtlSeconds()
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void setMandatorySystemGestureInsets(androidx.core.graphics.Insets)
+androidx.core.view.WindowInsetsCompat$Impl28: androidx.core.view.DisplayCutoutCompat getDisplayCutout()
+androidx.compose.animation.core.PreconditionsKt: void throwIllegalArgumentException(java.lang.String)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setSafeBrowsingWhitelist(java.util.List,android.webkit.ValueCallback)
+androidx.media3.ui.PlayerView: int getControllerShowTimeoutMs()
+androidx.recyclerview.widget.RecyclerView: void setScrollState(int)
+androidx.compose.runtime.ComposerKt: void composeImmediateRuntimeError(java.lang.String)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearMaxPrerenders()
+androidx.compose.ui.viewinterop.ViewFactoryHolder: void setResetBlock(kotlin.jvm.functions.Function1)
+androidx.core.view.WindowInsetsCompat$BuilderImpl34: void setInsets(int,androidx.core.graphics.Insets)
+androidx.window.layout.adapter.sidecar.SidecarCompat$TranslatingCallback: void onDeviceStateChanged(androidx.window.sidecar.SidecarDeviceState)
+androidx.recyclerview.widget.RecyclerView: androidx.recyclerview.widget.RecyclerView$ItemAnimator getItemAnimator()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.unit.LayoutDirection getLayoutDirection()
+androidx.core.view.WindowInsetsCompat$Impl20: boolean isRound()
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: long getDefaultQuotaBytes()
+androidx.compose.foundation.text.selection.SelectionHandleAnchor: androidx.compose.foundation.text.selection.SelectionHandleAnchor[] values()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrefetches(int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getAttributionBehavior()
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface: void clearProxyOverride(java.lang.Runnable,java.util.concurrent.Executor)
+androidx.compose.ui.viewinterop.AndroidViewHolder: androidx.compose.ui.Modifier getModifier()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getSafeBrowsingEnabled()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.autofill.AndroidAutofill getAutofill()
+androidx.core.view.WindowInsetsCompat$Impl20: boolean systemBarVisibilityEquals(int,int)
+androidx.compose.ui.node.TraversableNode$Companion$TraverseDescendantsAction: androidx.compose.ui.node.TraversableNode$Companion$TraverseDescendantsAction valueOf(java.lang.String)
+androidx.compose.foundation.internal.InlineClassHelperKt: void throwIllegalStateException(java.lang.String)
+com.buddyhug.couchside.karaoke.KaraokeHow: com.buddyhug.couchside.karaoke.KaraokeHow valueOf(java.lang.String)
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: java.util.List getIgnoredQueryParameters()
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: java.util.List getAllProfileNames()
+androidx.exifinterface.media.ExifInterfaceUtils$Api21Impl: java.io.FileDescriptor dup(java.io.FileDescriptor)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getSpeculativeLoadingStatus()
+androidx.media3.ui.PlayerView: void setUseArtwork(boolean)
+androidx.compose.ui.unit.InlineClassHelperKt: void throwIllegalStateException(java.lang.String)
+androidx.compose.ui.input.pointer.PointerClassification: androidx.compose.ui.input.pointer.PointerClassification[] values()
+androidx.core.view.WindowInsetsCompat$Impl34: androidx.core.graphics.Insets getInsetsIgnoringVisibility(int)
+androidx.media3.ui.PlayerControlView: int getShowTimeoutMs()
+androidx.media3.exoplayer.image.ImageOutput: void onDisabled()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettingsKeepForwardEntries(boolean)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: java.lang.reflect.InvocationHandler getBackForwardCacheSettings()
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface: void onSuccess()
+androidx.media3.ui.PlayerView: java.util.List getAdOverlayInfos()
+androidx.media3.ui.PlayerView: void setShowFastForwardButton(boolean)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationVisible(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: boolean shouldOverrideUrlLoading(android.webkit.WebView,android.webkit.WebResourceRequest)
+androidx.core.view.WindowInsetsCompat$BuilderImpl36: WindowInsetsCompat$BuilderImpl36(androidx.core.view.WindowInsetsCompat)
+androidx.media3.ui.PlayerControlView: void setProgressUpdateListener(androidx.media3.ui.PlayerControlView$ProgressUpdateListener)
+androidx.lifecycle.ProcessLifecycleOwner$attach$1: void onActivityCreated(android.app.Activity,android.os.Bundle)
+okhttp3.TlsVersion: okhttp3.TlsVersion[] values()
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.graphics.Insets getRootStableInsets()
+androidx.core.view.ViewCompat$Api21Impl$1: android.view.WindowInsets onApplyWindowInsets(android.view.View,android.view.WindowInsets)
+androidx.media3.ui.PlayerView: android.widget.FrameLayout getOverlayFrameLayout()
+androidx.media3.ui.PlayerView: android.view.ViewGroup getAdViewGroup()
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setOnDensityChanged$androidx_compose_ui_ui(kotlin.jvm.functions.Function1)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearPrefetch(java.lang.String,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler)
+androidx.compose.ui.node.Invalidation: androidx.compose.ui.node.Invalidation valueOf(java.lang.String)
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface: void onResult(int)
+androidx.compose.ui.platform.AbstractComposeView: void setTransitionGroup(boolean)
+org.chromium.support_lib_boundary.ServiceWorkerClientBoundaryInterface: android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebResourceRequest)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler addJavaScriptOnEvent(java.lang.String,java.lang.String[],int,java.lang.String)
+androidx.media3.ui.PlayerView: void setShowShuffleButton(boolean)
+androidx.compose.runtime.composer.linkbuffer.changelist.ComposerChangeListWriterAddressMode: androidx.compose.runtime.composer.linkbuffer.changelist.ComposerChangeListWriterAddressMode[] values()
+androidx.core.view.WindowInsetsCompat$Impl: void setRootViewData(androidx.core.graphics.Insets)
+androidx.core.view.WindowInsetsCompat$Impl20: WindowInsetsCompat$Impl20(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl20)
+androidx.compose.runtime.composer.linkbuffer.SlotTableKt: void throwConcurrentModificationException()
+androidx.media3.ui.PlayerView: PlayerView(android.content.Context,android.util.AttributeSet)
+androidx.compose.ui.platform.Api31Impl: void setViewTranslationCallback(android.view.View)
+androidx.core.view.WindowInsetsCompat$Impl30: androidx.core.graphics.Insets getInsets(int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getForceDark()
+androidx.compose.ui.viewinterop.AndroidViewHolder: android.view.View getView()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebResourceRequest(android.webkit.WebResourceRequest)
+androidx.core.graphics.drawable.IconCompatParcelizer: void write(androidx.core.graphics.drawable.IconCompat,androidx.versionedparcelable.VersionedParcel)
+androidx.window.layout.adapter.sidecar.SidecarCompat$TranslatingCallback: void onWindowLayoutChanged(android.os.IBinder,androidx.window.sidecar.SidecarWindowLayoutInfo)
+androidx.compose.ui.platform.AbstractComposeView: void setParentCompositionContext(androidx.compose.runtime.CompositionContext)
+androidx.compose.ui.input.pointer.PointerEventPass: androidx.compose.ui.input.pointer.PointerEventPass valueOf(java.lang.String)
+androidx.media3.ui.SubtitleView: void setStyle(androidx.media3.ui.CaptionStyleCompat)
+androidx.emoji2.text.EmojiCompatInitializer: EmojiCompatInitializer()
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: void setTappableElementInsets(androidx.core.graphics.Insets)
+androidx.compose.ui.internal.InlineClassHelperKt: void throwIllegalStateException(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: void getLastMatrixRecalculationAnimationTime$androidx_compose_ui_ui$annotations()
+kotlinx.coroutines.android.AndroidExceptionPreHandler: AndroidExceptionPreHandler()
+androidx.compose.foundation.text.input.internal.WedgeAffinity: androidx.compose.foundation.text.input.internal.WedgeAffinity[] values()
+androidx.compose.ui.input.pointer.PointerInputEventHandler: java.lang.Object invoke(androidx.compose.ui.input.pointer.PointerInputScope,kotlin.coroutines.Continuation)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.node.RootForTest$UncaughtExceptionHandler getUncaughtExceptionHandler$androidx_compose_ui_ui()
+androidx.media3.ui.PlayerView: void setPlayer(androidx.media3.common.Player)
+androidx.compose.ui.viewinterop.AndroidViewHolder: kotlin.jvm.functions.Function0 getUpdate()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: android.webkit.WebChromeClient getWebChromeClient()
+androidx.recyclerview.widget.RecyclerView: void setOnScrollListener(androidx.recyclerview.widget.RecyclerView$OnScrollListener)
+androidx.core.view.WindowInsetsCompat$BuilderImpl20: void setStableInsets(androidx.core.graphics.Insets)
+androidx.media3.ui.PlayerView: android.view.View getVideoSurfaceView()
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onNavigationStarted(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: java.lang.String[] getStreamTypes(android.net.Uri,java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.node.OutOfFrameExecutor getOutOfFrameExecutor()
+androidx.compose.ui.platform.AndroidComposeView: void setOnReadyForComposition(kotlin.jvm.functions.Function1)
+androidx.compose.ui.window.PopupLayout: void setPositionProvider(androidx.compose.ui.window.PopupPositionProvider)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.AndroidViewsHandler getAndroidViewsHandler$androidx_compose_ui_ui()
+androidx.recyclerview.widget.StaggeredGridLayoutManager: StaggeredGridLayoutManager(android.content.Context,android.util.AttributeSet,int,int)
+androidx.compose.foundation.gestures.DragDetectionState$AwaitDown$AwaitTouchSlop: androidx.compose.foundation.gestures.DragDetectionState$AwaitDown$AwaitTouchSlop valueOf(java.lang.String)
+androidx.compose.ui.window.PopupLayout: void setParentLayoutDirection(androidx.compose.ui.unit.LayoutDirection)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.adaptive.UiMediaScopeImpl getUiMediaScope()
+kotlinx.coroutines.flow.SharingCommand: kotlinx.coroutines.flow.SharingCommand[] values()
+androidx.media3.exoplayer.video.spherical.SphericalGLSurfaceView: SphericalGLSurfaceView(android.content.Context)
+androidx.lifecycle.EmptyActivityLifecycleCallbacks: void onActivitySaveInstanceState(android.app.Activity,android.os.Bundle)
+androidx.compose.ui.platform.AbstractComposeView: androidx.compose.ui.platform.ComposeViewContext getComposeViewContext$androidx_compose_ui_ui()
+androidx.compose.foundation.text.input.internal.selection.TextToolbarState: androidx.compose.foundation.text.input.internal.selection.TextToolbarState[] values()
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void setSystemWindowInsets(androidx.core.graphics.Insets)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setIncludeCookiesOnIntercept(boolean)
+androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicWidthHeight: androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicWidthHeight[] values()
+androidx.compose.ui.platform.AndroidComposeView: void setComposeViewContext(androidx.compose.ui.platform.ComposeViewContext)
+androidx.compose.ui.window.Api30Impl: void setFitInsetsTypes(android.view.WindowManager$LayoutParams,int)
+androidx.core.view.WindowInsetsCompat$Impl35: void initTypeBoundingRectsMaps()
+androidx.activity.ComponentActivity: void setContentView(android.view.View)
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: void accept(java.util.function.BiConsumer)
+androidx.window.layout.adapter.sidecar.DistinctElementSidecarCallback: void onWindowLayoutChanged(android.os.IBinder,androidx.window.sidecar.SidecarWindowLayoutInfo)
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface: boolean shouldRunUiThreadStartUpTasks()
+androidx.compose.ui.text.input.TextInputServiceAndroid$TextInputCommand: androidx.compose.ui.text.input.TextInputServiceAndroid$TextInputCommand valueOf(java.lang.String)
+com.buddyhug.couchside.core.karaoke.KaraokeSong$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.adaptive.UiMediaScopeImpl get_uiMediaScope$androidx_compose_ui_ui()
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setDensity(androidx.compose.ui.unit.Density)
+androidx.window.reflection.Predicate2: boolean test(java.lang.Object)
+org.chromium.support_lib_boundary.ServiceWorkerControllerBoundaryInterface: void setServiceWorkerClient(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: kotlin.jvm.functions.Function2 getPlayNavigationSoundEffect$androidx_compose_ui_ui()
+androidx.recyclerview.widget.RecyclerView: void setEdgeEffectFactory(androidx.recyclerview.widget.RecyclerView$EdgeEffectFactory)
+androidx.compose.ui.platform.AndroidComposeView: android.content.res.Configuration getConfiguration()
+androidx.compose.ui.platform.AndroidComposeView: kotlin.coroutines.CoroutineContext getCoroutineContext()
+androidx.media3.ui.SubtitleView: androidx.media3.ui.CaptionStyleCompat getUserCaptionStyle()
+org.chromium.support_lib_boundary.WebContentBoundaryInterface: android.webkit.WebView executeViewFactory(android.content.Context,java.util.function.Function)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getAllowContentAccess()
+androidx.recyclerview.widget.RecyclerView: androidx.recyclerview.widget.RecyclerView$RecycledViewPool getRecycledViewPool()
+com.buddyhug.couchside.core.karaoke.SpotifyPlaylists$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.input.pointer.util.VelocityTracker1D$Strategy: androidx.compose.ui.input.pointer.util.VelocityTracker1D$Strategy valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.lang.reflect.InvocationHandler getWebResourceError()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean isAlgorithmicDarkeningAllowed()
+androidx.core.view.WindowInsetsCompat$Impl20: void initTypeBoundingRectsMaps()
+org.chromium.support_lib_boundary.WebViewCookieManagerBoundaryInterface: java.util.List getCookieInfo(java.lang.String)
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void close()
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityPostCreated(android.app.Activity,android.os.Bundle)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrefetches(java.lang.Integer)
+com.buddyhug.couchside.karaoke.KaraokeAsk: com.buddyhug.couchside.karaoke.KaraokeAsk valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl20: void setRootWindowInsets(androidx.core.view.WindowInsetsCompat)
+androidx.core.app.RemoteActionCompatParcelizer: androidx.core.app.RemoteActionCompat read(androidx.versionedparcelable.VersionedParcel)
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.lang.Long getTotalTimeInUiThreadMillis()
+androidx.compose.ui.platform.AndroidComposeView: void setPlayNavigationSoundEffect$androidx_compose_ui_ui(kotlin.jvm.functions.Function2)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void prerenderUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler,android.webkit.ValueCallback,android.webkit.ValueCallback)
+androidx.window.core.VerificationMode: androidx.window.core.VerificationMode[] values()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setPaymentRequestEnabled(boolean)
+androidx.compose.ui.graphics.layer.ViewLayer: void setInvalidated(boolean)
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void setInsets(int,androidx.core.graphics.Insets)
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.view.WindowInsetsCompat inset(int,int,int,int)
+org.chromium.support_lib_boundary.ServiceWorkerControllerBoundaryInterface: java.lang.reflect.InvocationHandler getServiceWorkerWebSettings()
+androidx.media3.ui.SubtitleView: void setBottomPaddingFraction(float)
+androidx.lifecycle.EmptyActivityLifecycleCallbacks: void onActivityCreated(android.app.Activity,android.os.Bundle)
+androidx.compose.runtime.collection.MutableVectorKt: void throwNegativeIndexException(int)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewRenderer()
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setDefaultTrafficStatsUid(int)
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void endRearDisplaySession()
+androidx.compose.ui.text.style.ResolvedTextDirection: androidx.compose.ui.text.style.ResolvedTextDirection[] values()
+androidx.compose.ui.input.pointer.PointerClassification: androidx.compose.ui.input.pointer.PointerClassification valueOf(java.lang.String)
+androidx.compose.ui.unit.InlineClassHelperKt: void throwIllegalArgumentException(java.lang.String)
+androidx.media3.ui.PlayerControlView: void setShowMultiWindowTimeBar(boolean)
+androidx.lifecycle.EmptyActivityLifecycleCallbacks: void onActivityStarted(android.app.Activity)
+androidx.compose.ui.viewinterop.AndroidViewHolder: kotlin.jvm.functions.Function0 getReset()
+androidx.core.view.WindowInsetsCompat$Impl29: androidx.core.graphics.Insets getTappableElementInsets()
+androidx.compose.ui.platform.Api36_1Impl: void dispatchOnScrollChanged(android.view.ViewTreeObserver)
+androidx.compose.runtime.PausedCompositionState: androidx.compose.runtime.PausedCompositionState[] values()
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setReset(kotlin.jvm.functions.Function0)
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface: void postMessageWithPayload(java.lang.reflect.InvocationHandler)
+androidx.recyclerview.widget.RecyclerView: void setScrollingTouchSlop(int)
+androidx.core.view.WindowInsetsCompat$Impl20: void setRootViewData(androidx.core.graphics.Insets)
+androidx.media3.ui.PlayerView: void setDefaultArtwork(android.graphics.drawable.Drawable)
+androidx.compose.ui.viewinterop.AndroidViewHolder: kotlin.jvm.functions.Function0 getRelease()
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface: java.lang.String getValue()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean wasInitiatedByPage()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setAllowContentAccess(boolean)
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface: void onSuccess(java.lang.String)
+androidx.media3.ui.PlayerView: void setVisibility(int)
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void initTypeBoundingRects(androidx.core.view.WindowInsetsCompat)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.draganddrop.AndroidDragAndDropManager getDragAndDropManager()
+androidx.core.view.WindowInsetsCompat$Impl20: java.util.List getBoundingRects(android.graphics.Rect[][],int)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.graphics.Insets getStableInsets()
+androidx.compose.ui.platform.LifecycleRetainedValuesStoreOwner: LifecycleRetainedValuesStoreOwner()
+androidx.compose.ui.graphics.AndroidPath_androidKt: void throwIllegalStateException(java.lang.String)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getIncludeCookiesOnIntercept()
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.lang.Long getMaxTimePerTaskInUiThreadMillis()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebMessagePort(java.lang.Object)
+androidx.graphics.path.ConicConverter: int internalConicToQuadratics(float[],int,float[],float,float)
+androidx.compose.ui.platform.AndroidViewsHandler: java.util.HashMap getLayoutNodeToHolder()
+androidx.compose.ui.viewinterop.ViewFactoryHolder: void setUpdateBlock(kotlin.jvm.functions.Function1)
+kotlin.time.DurationUnit: kotlin.time.DurationUnit valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationRedirected(java.lang.reflect.InvocationHandler)
+androidx.compose.runtime.PreconditionsKt: void throwIllegalStateException(java.lang.String)
+androidx.media3.exoplayer.ExoPlayer: void setImageOutput(androidx.media3.exoplayer.image.ImageOutput)
+androidx.media3.ui.DefaultTimeBar: void setPosition(long)
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setModifier(androidx.compose.ui.Modifier)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isForward()
+org.chromium.support_lib_boundary.ScriptHandlerBoundaryInterface: void remove()
+androidx.window.layout.adapter.extensions.MulticastConsumer: void accept(androidx.window.extensions.layout.WindowLayoutInfo)
+androidx.compose.foundation.text.TextContextMenuItems: androidx.compose.foundation.text.TextContextMenuItems[] values()
+androidx.compose.runtime.ComposerKt: java.lang.Void composeRuntimeError(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.text.input.TextInputServiceAndroid getLegacyTextInputServiceAndroid()
+androidx.compose.ui.platform.AndroidComposeView: void setShowLayoutBounds(boolean)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.text.font.FontFamily$Resolver getFontFamilyResolver()
+androidx.compose.ui.autofill.AutofillType: androidx.compose.ui.autofill.AutofillType valueOf(java.lang.String)
+androidx.compose.ui.window.PopupLayout: void setLayoutDirection(int)
+androidx.graphics.path.PathIteratorPreApi34Impl: int internalPathIteratorRawSize(long)
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setRelease(kotlin.jvm.functions.Function0)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearOriginMatchedHeader(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationCompleted(java.lang.reflect.InvocationHandler)
+androidx.core.view.WindowInsetsCompat$BuilderImpl: WindowInsetsCompat$BuilderImpl(androidx.core.view.WindowInsetsCompat)
+androidx.profileinstaller.FileSectionType: androidx.profileinstaller.FileSectionType valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewBackForwardCacheSettingsBoundaryInterface: int getTimeoutInSeconds()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebStorage(java.lang.Object)
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface: void backToSafety(boolean)
+com.buddyhug.couchside.core.karaoke.KaraokeRoom$Companion: kotlinx.serialization.KSerializer serializer()
+com.buddyhug.couchside.karaoke.MainActivity: MainActivity()
+androidx.media3.ui.PlayerView: void setControllerOnFullScreenModeChangedListener(androidx.media3.ui.PlayerControlView$OnFullScreenModeChangedListener)
+androidx.compose.ui.platform.Api26Impl: void focusable(android.view.View,int,boolean)
+androidx.media3.ui.SubtitleView: void setFractionalTextSize(float)
+org.chromium.support_lib_boundary.WebViewRendererClientBoundaryInterface: void onRendererUnresponsive(android.webkit.WebView,java.lang.reflect.InvocationHandler)
+androidx.core.view.WindowInsetsCompat$BuilderImpl20: void setSystemWindowInsets(androidx.core.graphics.Insets)
+androidx.core.view.WindowInsetsCompat$Impl: boolean equals(java.lang.Object)
+androidx.core.view.WindowInsetsCompat$Impl35: java.util.List getBoundingRects(int)
+androidx.compose.ui.window.SecureFlagPolicy: androidx.compose.ui.window.SecureFlagPolicy valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void setStableInsets(androidx.core.graphics.Insets)
+androidx.compose.foundation.text.input.internal.undo.TextDeleteType: androidx.compose.foundation.text.input.internal.undo.TextDeleteType[] values()
+androidx.compose.ui.platform.Api31Impl: int getConstantForFocusDirection(int,boolean)
+androidx.media3.ui.PlayerView: void setImage(android.graphics.drawable.Drawable)
+okhttp3.internal.http2.ErrorCode: okhttp3.internal.http2.ErrorCode valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$TypeImpl30: int toPlatformType(int)
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onReceivedHttpError(android.webkit.WebView,android.webkit.WebResourceRequest,android.webkit.WebResourceResponse)
+androidx.compose.runtime.InvalidationResult: androidx.compose.runtime.InvalidationResult valueOf(java.lang.String)
+com.buddyhug.couchside.core.profile.ViewerProfiles$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.recyclerview.widget.RecyclerView: RecyclerView(android.content.Context)
+androidx.media3.ui.DefaultTimeBar: void setBufferedColor(int)
+androidx.media3.ui.PlayerView: int getResizeMode()
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.view.WindowInsetsCompat inset(int,int,int,int)
+androidx.compose.ui.viewinterop.ViewFactoryHolder: void setSavableRegistryEntry(androidx.compose.runtime.saveable.SaveableStateRegistry$Entry)
+org.chromium.support_lib_boundary.NavigationParametersBoundaryInterface: boolean getShouldReplaceCurrentEntry()
+kotlinx.serialization.json.internal.LexerMode: kotlinx.serialization.json.internal.LexerMode valueOf(java.lang.String)
+androidx.media3.ui.PlayerView: void setArtworkDisplayMode(int)
+androidx.media3.exoplayer.video.spherical.SphericalGLSurfaceView: android.view.Surface getVideoSurface()
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.graphics.Insets getSystemWindowInsets()
+androidx.compose.animation.core.MutatePriority: androidx.compose.animation.core.MutatePriority[] values()
+androidx.compose.foundation.text.selection.DownResolution: androidx.compose.foundation.text.selection.DownResolution[] values()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void insertVisualStateCallback(long,java.lang.reflect.InvocationHandler)
+androidx.compose.ui.text.internal.InlineClassHelperKt: void throwIllegalArgumentException(java.lang.String)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getWebauthnSupport()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setOffscreenPreRaster(boolean)
+androidx.recyclerview.widget.RecyclerView: void setItemAnimator(androidx.recyclerview.widget.RecyclerView$ItemAnimator)
+androidx.lifecycle.LifecycleDispatcher$DispatcherActivityCallback: void onActivityCreated(android.app.Activity,android.os.Bundle)
+androidx.graphics.path.PathIteratorPreApi34Impl: int internalPathIteratorNext(long,float[],int)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: void setClearCachedDataIntervalMs(int)
+androidx.compose.ui.window.SecureFlagPolicy: androidx.compose.ui.window.SecureFlagPolicy[] values()
+androidx.compose.ui.platform.AndroidComposeView: void getPlayNavigationSoundEffect$androidx_compose_ui_ui$annotations()
+kotlinx.coroutines.selects.TrySelectDetailedResult: kotlinx.coroutines.selects.TrySelectDetailedResult[] values()
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface: boolean isTracing()
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setSafeBrowsingAllowlist(java.util.Set,android.webkit.ValueCallback)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setHyperlinkContextMenuItems(int)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: ReportFragment$LifecycleCallbacks()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler addDocumentStartJavaScript(java.lang.String,java.lang.String[])
+androidx.compose.ui.platform.AndroidComposeView: void getFontLoader$annotations()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.spatial.RectManager getRectManager()
+androidx.compose.foundation.text.selection.SelectedTextType: androidx.compose.foundation.text.selection.SelectedTextType valueOf(java.lang.String)
+org.chromium.support_lib_boundary.IsomorphicObjectBoundaryInterface: java.lang.Object getOrCreatePeer(java.util.concurrent.Callable)
+org.chromium.support_lib_boundary.WebMessageCallbackBoundaryInterface: void onMessage(java.lang.reflect.InvocationHandler,java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: void setCoroutineContext(kotlin.coroutines.CoroutineContext)
+androidx.core.view.WindowInsetsCompat$Impl20: void copyRootViewBounds(android.view.View)
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: java.lang.reflect.InvocationHandler getNoVarySearchData()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void prerenderUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,android.webkit.ValueCallback,android.webkit.ValueCallback)
+com.google.zxing.EncodeHintType: com.google.zxing.EncodeHintType[] values()
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: void setQuotaBytes(long)
+androidx.core.view.ViewCompat$Api28Impl: java.lang.CharSequence getAccessibilityPaneTitle(android.view.View)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setPrefetchTtlSeconds(int)
+androidx.core.view.WindowInsetsCompat$Impl20: void setOverriddenInsets(androidx.core.graphics.Insets[])
+com.google.zxing.qrcode.encoder.MinimalEncoder$VersionSize: com.google.zxing.qrcode.encoder.MinimalEncoder$VersionSize[] values()
+androidx.compose.ui.window.Api28Impl: void setLayoutInDisplayCutout(android.view.WindowManager$LayoutParams)
+androidx.media3.ui.PlayerView: void setFullscreenButtonState(boolean)
+androidx.compose.ui.viewinterop.ViewFactoryHolder: kotlin.jvm.functions.Function1 getResetBlock()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.unit.Density getDensity()
+androidx.compose.ui.viewinterop.ViewFactoryHolder: kotlin.jvm.functions.Function1 getUpdateBlock()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.UiMediaScope getUiMediaScope()
+kotlinx.serialization.json.JsonPrimitive$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.foundation.internal.InlineClassHelperKt: java.lang.Void throwIllegalArgumentExceptionForNullCheck(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl20: void setDisplayShape(androidx.core.view.DisplayShapeCompat)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: long getBackForwardCacheSettingsTimeout()
+androidx.compose.ui.contentcapture.AndroidContentCaptureManager$TranslateStatus: androidx.compose.ui.contentcapture.AndroidContentCaptureManager$TranslateStatus[] values()
+androidx.media3.ui.PlayerView: void setControllerVisibilityListener(androidx.media3.ui.PlayerControlView$VisibilityListener)
+androidx.media3.exoplayer.video.spherical.SphericalGLSurfaceView: androidx.media3.exoplayer.video.VideoFrameMetadataListener getVideoFrameMetadataListener()
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void setSystemGestureInsets(androidx.core.graphics.Insets)
+androidx.media3.ui.PlayerControlView: void setAnimationEnabled(boolean)
+androidx.core.view.WindowInsetsCompat$Impl29: androidx.core.view.WindowInsetsCompat inset(int,int,int,int)
+com.buddyhug.couchside.core.karaoke.SpotifyLink$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.graphics.path.PathIteratorPreApi34Impl: boolean internalPathIteratorHasNext(long)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void enqueuePreconnect(java.lang.String)
+androidx.compose.ui.platform.Api29Impl: boolean isValidMotionEvent(android.view.MotionEvent,int)
+androidx.media3.ui.DefaultTimeBar: void setDuration(long)
+androidx.media3.ui.DefaultTimeBar: void setAdMarkerColor(int)
+androidx.compose.foundation.text.contextmenu.modifier.ToolbarHandlerState: androidx.compose.foundation.text.contextmenu.modifier.ToolbarHandlerState[] values()
+androidx.media3.ui.PlayerView: void setImageOutput(androidx.media3.common.Player)
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setOnModifierChanged$androidx_compose_ui_ui(kotlin.jvm.functions.Function1)
+androidx.compose.ui.graphics.GradientColorLongVerifier: android.graphics.RadialGradient createRadialGradientColorLong-8uybcMk(long,float,long[],float[],int)
+androidx.compose.ui.platform.AndroidComposeView: void setUncaughtExceptionHandler(androidx.compose.ui.node.RootForTest$UncaughtExceptionHandler)
+androidx.compose.foundation.layout.IntrinsicSize: androidx.compose.foundation.layout.IntrinsicSize valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewRendererBoundaryInterface: boolean terminate()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void addWebViewNavigationListener(java.util.concurrent.Executor,java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.graphics.GraphicsContext getGraphicsContext()
+androidx.compose.ui.platform.AbstractComposeView: void setAutoClearFocusBehavior-17tfJxM(int)
+androidx.core.view.WindowInsetsCompat$Impl31: WindowInsetsCompat$Impl31(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+androidx.core.view.WindowInsetsCompat$Impl20: void initDisplayShape(android.view.View)
+androidx.core.view.WindowInsetsCompat$Impl20: android.graphics.Rect[] getBoundingRectsFromInsets(androidx.core.graphics.Insets)
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface: boolean stop(java.io.OutputStream,java.util.concurrent.Executor)
+androidx.graphics.path.PathIteratorPreApi34Impl: void destroyInternalPathIterator(long)
+com.buddyhug.couchside.core.profile.BannerTeam$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.platform.TextToolbarStatus: androidx.compose.ui.platform.TextToolbarStatus valueOf(java.lang.String)
+androidx.recyclerview.widget.RecyclerView: void setNestedScrollingEnabled(boolean)
+com.google.zxing.qrcode.encoder.MinimalEncoder$VersionSize: com.google.zxing.qrcode.encoder.MinimalEncoder$VersionSize valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$BuilderImpl34: WindowInsetsCompat$BuilderImpl34()
+androidx.compose.ui.text.AnnotationType: androidx.compose.ui.text.AnnotationType[] values()
+androidx.compose.foundation.text.selection.CrossStatus: androidx.compose.foundation.text.selection.CrossStatus valueOf(java.lang.String)
+androidx.compose.ui.viewinterop.ViewFactoryHolder: androidx.compose.ui.platform.AbstractComposeView getSubCompositionView()
+androidx.profileinstaller.FileSectionType: androidx.profileinstaller.FileSectionType[] values()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void warmUpRendererProcess()
+androidx.compose.ui.platform.Api37_1Impl: int getFocusTraversalThreshold(android.view.ViewConfiguration,int,int,int)
+com.buddyhug.couchside.karaoke.KaraokeAsk: com.buddyhug.couchside.karaoke.KaraokeAsk[] values()
+androidx.compose.ui.platform.AndroidComposeView: void setLocaleList(androidx.compose.ui.text.intl.LocaleList)
+androidx.compose.ui.window.PopupLayout: android.view.View getViewRoot()
+androidx.compose.ui.window.PopupLayout: android.view.View getComposeView$androidx_compose_ui_ui()
+okhttp3.internal.platform.PlatformInitializer: PlatformInitializer()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getEnterpriseAuthenticationAppLinkPolicyEnabled()
+androidx.compose.ui.platform.AbstractComposeView: void getDisposeViewCompositionStrategy$annotations()
+androidx.compose.ui.node.LookaheadPassDelegate$PlacedState: androidx.compose.ui.node.LookaheadPassDelegate$PlacedState valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl34: WindowInsetsCompat$Impl34(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl34)
+androidx.media3.ui.PlayerView: void setControllerHideOnTouch(boolean)
+android.support.v4.app.RemoteActionCompatParcelizer: androidx.core.app.RemoteActionCompat read(androidx.versionedparcelable.VersionedParcel)
+androidx.compose.ui.text.font.FontWeightAdjustmentHelperApi31: int fontWeightAdjustment(android.content.Context)
+androidx.recyclerview.widget.RecyclerView: void setRecyclerListener(androidx.recyclerview.widget.RecyclerView$RecyclerListener)
+androidx.media3.ui.DefaultTimeBar: void setKeyCountIncrement(int)
+androidx.compose.ui.window.Api21Impl: int getMaxDialogHeightExcludingSystemBarInsets(android.view.Window)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: java.util.Map getWebViewMediaIntegrityApiOverrideRules()
+androidx.compose.ui.platform.AndroidComposeView: void setContentCaptureManager$androidx_compose_ui_ui(androidx.compose.ui.contentcapture.AndroidContentCaptureManager)
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void startRearDisplayPresentationSession(android.app.Activity,androidx.window.extensions.core.util.function.Consumer)
+androidx.media3.ui.PlayerView: int getImageDisplayMode()
+androidx.compose.ui.platform.CrossWindowBlur$Api31Impl: androidx.compose.ui.platform.CrossWindowBlur$Api31Impl$Registration registerListener(android.content.Context,kotlin.jvm.functions.Function1)
+androidx.compose.ui.window.PopupLayout: androidx.compose.ui.layout.LayoutCoordinates getParentLayoutCoordinates()
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.util.List getAsyncStartUpLocations()
+androidx.compose.ui.viewinterop.AndroidViewHolder: androidx.savedstate.SavedStateRegistryOwner getSavedStateRegistryOwner()
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: boolean deleteProfile(java.lang.String)
+androidx.recyclerview.widget.RecyclerView: void setPreserveFocusAfterLayout(boolean)
+androidx.recyclerview.widget.GridLayoutManager: GridLayoutManager(android.content.Context,android.util.AttributeSet,int,int)
+androidx.compose.foundation.gestures.IndirectPointerInputDragCycleDetector$DragDetectionState$AwaitDown$AwaitTouchSlop: androidx.compose.foundation.gestures.IndirectPointerInputDragCycleDetector$DragDetectionState$AwaitDown$AwaitTouchSlop valueOf(java.lang.String)
+androidx.compose.ui.graphics.WrapperVerificationHelperMethods: long getColor-vNxB06k(android.graphics.Paint)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void initSafeBrowsing(android.content.Context,android.webkit.ValueCallback)
+androidx.lifecycle.EmptyActivityLifecycleCallbacks: void onActivityStopped(android.app.Activity)
+androidx.compose.foundation.gestures.IndirectPointerInputDragCycleDetector$DragDetectionState$AwaitDown$AwaitTouchSlop: androidx.compose.foundation.gestures.IndirectPointerInputDragCycleDetector$DragDetectionState$AwaitDown$AwaitTouchSlop[] values()
+androidx.recyclerview.widget.RecyclerView: java.lang.CharSequence getAccessibilityClassName()
+androidx.media3.exoplayer.image.ImageOutput: void onImageAvailable(long,android.graphics.Bitmap)
+androidx.compose.ui.platform.actionmodecallback.MenuItemOption: androidx.compose.ui.platform.actionmodecallback.MenuItemOption[] values()
+androidx.media3.ui.PlayerView: androidx.media3.common.Player getPlayer()
+androidx.core.view.WindowInsetsCompat$Impl34: void initDisplayShape(android.view.View)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.graphics.Insets getInsetsIgnoringVisibility(int)
+androidx.core.view.ViewCompat$Api29Impl: void saveAttributeDataForStyleable(android.view.View,android.content.Context,int[],android.util.AttributeSet,android.content.res.TypedArray,int,int)
+androidx.media3.exoplayer.video.spherical.SphericalGLSurfaceView: void setUseSensorRotation(boolean)
+kotlin.DeprecationLevel: kotlin.DeprecationLevel valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl21: androidx.core.view.WindowInsetsCompat consumeStableInsets()
+androidx.core.view.WindowInsetsCompat$Impl28: boolean equals(java.lang.Object)
+androidx.core.view.WindowInsetsCompat$Impl29: void setStableInsets(androidx.core.graphics.Insets)
+androidx.recyclerview.widget.RecyclerView: void setRecycledViewPool(androidx.recyclerview.widget.RecyclerView$RecycledViewPool)
+androidx.media3.datasource.RawResourceDataSource: android.net.Uri buildRawResourceUri(int)
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void removeRearDisplayStatusListener(androidx.window.extensions.core.util.function.Consumer)
+androidx.compose.ui.platform.AndroidComposeView: androidx.collection.IntObjectMap getLayoutNodes()
+androidx.compose.ui.layout.IntrinsicMinMax: androidx.compose.ui.layout.IntrinsicMinMax valueOf(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: void setLayoutDirection(androidx.compose.ui.unit.LayoutDirection)
+androidx.media3.ui.DefaultTimeBar: void setEnabled(boolean)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: int getStatusCode()
+androidx.compose.foundation.text.input.internal.selection.TextToolbarState: androidx.compose.foundation.text.input.internal.selection.TextToolbarState valueOf(java.lang.String)
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$BuilderImpl31: WindowInsetsCompat$BuilderImpl31(androidx.core.view.WindowInsetsCompat)
+androidx.compose.ui.graphics.layer.ViewLayer: androidx.compose.ui.graphics.CanvasHolder getCanvasHolder()
+androidx.compose.ui.focus.FocusStateImpl: androidx.compose.ui.focus.FocusStateImpl[] values()
+androidx.media3.ui.PlayerView: void setUseController(boolean)
+androidx.core.view.WindowInsetsCompat$Impl: void setStableInsets(androidx.core.graphics.Insets)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setWebViewMediaIntegrityApiStatus(int,java.util.Map)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: boolean hasOriginMatchedHeader(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl21: WindowInsetsCompat$Impl21(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl21)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void addOriginMatchedHeader(java.lang.String,java.lang.String,java.util.Set)
+androidx.compose.ui.platform.AndroidComposeView: void getWindowInfo$annotations()
+androidx.core.view.WindowInsetsCompat$BuilderImpl30: WindowInsetsCompat$BuilderImpl30()
+androidx.media3.ui.PlayerView: void setErrorMessageProvider(androidx.media3.common.ErrorMessageProvider)
+androidx.profileinstaller.ProfileInstallerInitializer: ProfileInstallerInitializer()
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onReceivedError(android.webkit.WebView,android.webkit.WebResourceRequest,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getTracingController()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setWebViewNavigationClient(java.lang.reflect.InvocationHandler)
+androidx.core.view.WindowInsetsCompat$Impl: void setOverriddenInsets(androidx.core.graphics.Insets[])
+com.buddyhug.couchside.core.profile.ViewerProfile$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.text.internal.InlineClassHelperKt: void throwIllegalStateException(java.lang.String)
+androidx.compose.ui.graphics.layer.view.DrawChildContainer: int getChildCount()
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onNavigationCompleted(java.lang.reflect.InvocationHandler)
+androidx.core.graphics.drawable.IconCompatParcelizer: androidx.core.graphics.drawable.IconCompat read(androidx.versionedparcelable.VersionedParcel)
+androidx.compose.ui.platform.AndroidComposeView: boolean getScrollCaptureInProgress()
+android.support.v4.app.RemoteActionCompatParcelizer: RemoteActionCompatParcelizer()
+androidx.lifecycle.ProcessLifecycleOwner$attach$1$onActivityPreCreated$1: void onActivityPostResumed(android.app.Activity)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setForceDarkBehavior(int)
+androidx.core.view.WindowInsetsCompat$Impl30: androidx.core.graphics.Insets getInsetsIgnoringVisibility(int)
+androidx.core.view.WindowInsetsCompat$Impl21: boolean isConsumed()
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.view.DisplayCutoutCompat getDisplayCutout()
+androidx.media3.ui.PlayerView: void setShowRewindButton(boolean)
+androidx.compose.foundation.text.input.internal.undo.TextFieldEditUndoBehavior: androidx.compose.foundation.text.input.internal.undo.TextFieldEditUndoBehavior[] values()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.input.pointer.PointerIconService getPointerIconService()
+androidx.compose.ui.state.ToggleableState: androidx.compose.ui.state.ToggleableState[] values()
+androidx.compose.ui.window.PopupLayout: void setTestTag(java.lang.String)
+androidx.compose.foundation.text.input.internal.IndexTransformationType: androidx.compose.foundation.text.input.internal.IndexTransformationType valueOf(java.lang.String)
+androidx.compose.ui.platform.AbstractComposeView: int getAutoClearFocusBehavior-4UtRPd4()
+com.buddyhug.couchside.core.karaoke.KaraokeSongList$Companion: kotlinx.serialization.KSerializer serializer()
+android.support.v4.app.RemoteActionCompatParcelizer: void write(androidx.core.app.RemoteActionCompat,androidx.versionedparcelable.VersionedParcel)
+androidx.compose.ui.viewinterop.ViewFactoryHolder: void setReleaseBlock(kotlin.jvm.functions.Function1)
+androidx.compose.ui.platform.Api23Impl: void setClassName(android.view.ViewStructure,android.view.View)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.graphics.Insets getSystemWindowInsets()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.lang.String getName()
+androidx.core.view.WindowInsetsCompat$Impl20: boolean isTypeVisible(int)
+androidx.recyclerview.widget.RecyclerView: void setOnFlingListener(androidx.recyclerview.widget.RecyclerView$OnFlingListener)
+androidx.compose.ui.platform.AndroidComposeView: void getPrimaryDirectionalMotionAxisOverride-dqNNBbU$androidx_compose_ui_ui$annotations()
+androidx.core.view.WindowInsetsCompat$BuilderImpl20: android.view.WindowInsets createWindowInsetsInstance()
+androidx.media3.ui.PlayerView: void setKeepContentOnPlayerReset(boolean)
+androidx.compose.ui.node.LookaheadPassDelegate$PlacedState: androidx.compose.ui.node.LookaheadPassDelegate$PlacedState[] values()
+com.buddyhug.couchside.core.karaoke.KaraokeLyricLine$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.exifinterface.media.ExifInterfaceUtils$Api21Impl: void close(java.io.FileDescriptor)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isReload()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: android.webkit.WebViewClient getWebViewClient()
+androidx.core.view.WindowInsetsCompat$Impl: void setTypeMaxBoundingRectsMap(android.graphics.Rect[][])
+com.buddyhug.couchside.karaoke.DelayTest: com.buddyhug.couchside.karaoke.DelayTest[] values()
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: androidx.core.view.WindowInsetsCompat build()
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void applyInsetTypes()
+android.support.v4.graphics.drawable.IconCompatParcelizer: IconCompatParcelizer()
+androidx.media3.ui.PlayerView: void setTimeBarScrubbingEnabled(boolean)
+androidx.media3.ui.PlayerView: void setResizeMode(int)
+androidx.core.view.WindowInsetsCompat$Impl21: void setStableInsets(androidx.core.graphics.Insets)
+androidx.compose.ui.focus.FocusStateImpl: androidx.compose.ui.focus.FocusStateImpl valueOf(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.TaskDispatchers getTaskDispatchers()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.SoftwareKeyboardController getSoftwareKeyboardController()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettingsMaxPagesInCache(int)
+androidx.compose.foundation.gestures.Orientation: androidx.compose.foundation.gestures.Orientation valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertCookieManager(java.lang.Object)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityCreated(android.app.Activity,android.os.Bundle)
+kotlinx.serialization.json.JsonArray$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.lifecycle.Lifecycle$State: androidx.lifecycle.Lifecycle$State valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$BuilderImpl20: WindowInsetsCompat$BuilderImpl20(androidx.core.view.WindowInsetsCompat)
+androidx.compose.ui.viewinterop.ViewFactoryHolder: kotlin.jvm.functions.Function1 getReleaseBlock()
+androidx.core.view.WindowInsetsCompat$BuilderImpl30: void setInsets(int,androidx.core.graphics.Insets)
+androidx.core.view.WindowInsetsCompat$BuilderImpl20: androidx.core.view.WindowInsetsCompat build()
+androidx.core.view.WindowInsetsCompat$Impl: void setDisplayShape(androidx.core.view.DisplayShapeCompat)
+androidx.compose.ui.node.Invalidation: androidx.compose.ui.node.Invalidation[] values()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setDisabledActionModeMenuItems(int)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.database.Cursor query(android.net.Uri,java.lang.String[],java.lang.String,java.lang.String[],java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.view.DisplayShapeCompat createDisplayShape(android.view.View)
+androidx.compose.ui.focus.CustomDestinationResult: androidx.compose.ui.focus.CustomDestinationResult valueOf(java.lang.String)
+com.buddyhug.couchside.core.karaoke.VoiceTune: com.buddyhug.couchside.core.karaoke.VoiceTune[] values()
+org.chromium.support_lib_boundary.VisualStateCallbackBoundaryInterface: void onComplete(long)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.net.Uri cache(byte[],java.lang.String,java.lang.String)
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface: void executeJavaScript(java.lang.String,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getOffscreenPreRaster()
+androidx.compose.runtime.PausedCompositionState: androidx.compose.runtime.PausedCompositionState valueOf(java.lang.String)
+androidx.compose.foundation.layout.internal.InlineClassHelperKt: void throwIllegalArgumentException(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void postMessageToMainFrame(java.lang.reflect.InvocationHandler,android.net.Uri)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPageLoadEventFired(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: java.util.Map getAdditionalHeaders()
+androidx.core.view.WindowInsetsCompat$Impl28: androidx.core.view.WindowInsetsCompat consumeDisplayCutout()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setAllowFileAccess(boolean)
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface: java.lang.CharSequence getDescription()
+androidx.recyclerview.widget.RecyclerView: void setAdapter(androidx.recyclerview.widget.RecyclerView$Adapter)
+androidx.media3.ui.PlayerControlView: void setOnFullScreenModeChangedListener(androidx.media3.ui.PlayerControlView$OnFullScreenModeChangedListener)
+androidx.compose.ui.graphics.WrapperVerificationHelperMethods: void setColor-4WTKRHQ(android.graphics.Paint,long)
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void addRearDisplayStatusListener(androidx.window.extensions.core.util.function.Consumer)
+kotlinx.coroutines.selects.TrySelectDetailedResult: kotlinx.coroutines.selects.TrySelectDetailedResult valueOf(java.lang.String)
+androidx.compose.ui.graphics.WrapperVerificationHelperMethods: void setBlendMode-GB0RdKg(android.graphics.Paint,int)
+androidx.compose.ui.graphics.GradientColorLongVerifier: android.graphics.SweepGradient createSweepGradientColorLong-9KIMszo(long,long[],float[])
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.layout.WindowInsetsWatcher getInsetsWatcher()
+androidx.lifecycle.ProcessLifecycleOwner$attach$1$onActivityPreCreated$1: ProcessLifecycleOwner$attach$1$onActivityPreCreated$1(androidx.lifecycle.ProcessLifecycleOwner)
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: boolean isJavaScriptEnabled()
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface: java.lang.String getName()
+androidx.media3.ui.PlayerControlView: void setTimeBarScrubbingEnabled(boolean)
+okhttp3.Protocol: okhttp3.Protocol[] values()
+androidx.compose.ui.window.PopupLayout: void getParams$androidx_compose_ui_ui$annotations()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getHasEnrolledInstrumentEnabled()
+androidx.compose.ui.node.LayoutNode: java.lang.String exceptionMessageForParentingOrOwnership(androidx.compose.ui.node.LayoutNode)
+androidx.media3.ui.PlayerView: void setRepeatToggleModes(int)
+androidx.compose.ui.window.PopupLayout: androidx.compose.ui.platform.AbstractComposeView getSubCompositionView()
+androidx.compose.ui.platform.ComposeView: boolean getShouldCreateCompositionOnAttachedToWindow()
+androidx.compose.ui.node.LayoutNode$UsageByParent: androidx.compose.ui.node.LayoutNode$UsageByParent[] values()
+com.buddyhug.couchside.core.karaoke.SpotifyStatus$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.platform.AndroidComposeView: boolean getComposeViewContextIncrementedDuringInit$androidx_compose_ui_ui()
+androidx.media3.ui.SubtitleView: SubtitleView(android.content.Context)
+androidx.compose.ui.graphics.Path$Direction: androidx.compose.ui.graphics.Path$Direction[] values()
+androidx.recyclerview.widget.RecyclerView: int getMinFlingVelocity()
+kotlin.text.RegexOption: kotlin.text.RegexOption[] values()
+androidx.recyclerview.widget.RecyclerView: androidx.recyclerview.widget.RecyclerView$LayoutManager getLayoutManager()
+androidx.compose.ui.viewinterop.AndroidViewHolder: kotlin.jvm.functions.Function1 getOnDensityChanged$androidx_compose_ui_ui()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrerenders(int)
+androidx.compose.foundation.text.KeyCommand: androidx.compose.foundation.text.KeyCommand valueOf(java.lang.String)
+androidx.compose.animation.core.AnimationEndReason: androidx.compose.animation.core.AnimationEndReason[] values()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPageDeleted(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.node.OwnerSnapshotObserver getSnapshotObserver()
+com.google.zxing.EncodeHintType: com.google.zxing.EncodeHintType valueOf(java.lang.String)
+androidx.media3.ui.PlayerView: PlayerView(android.content.Context)
+org.chromium.support_lib_boundary.WebStorageBoundaryInterface: java.lang.String deleteBrowsingDataForSite(java.lang.String,java.util.concurrent.Executor,java.lang.Runnable)
+com.google.common.collect.Maps$EntryFunction: com.google.common.collect.Maps$EntryFunction valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.String[] getSupportedFeatures()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler createWebView(android.webkit.WebView)
+com.buddyhug.couchside.core.profile.CustomPage$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.core.view.WindowInsetsCompat$Impl: void copyWindowDataInto(androidx.core.view.WindowInsetsCompat)
+androidx.compose.foundation.layout.Direction: androidx.compose.foundation.layout.Direction valueOf(java.lang.String)
+androidx.recyclerview.widget.RecyclerView: long getNanoTime()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.GraphicsResourceCache getGraphicsResourceCache()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertWebMessagePort(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.lang.reflect.InvocationHandler getPage()
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void setWebMessageCallback(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onPageLoadEventFired(java.lang.reflect.InvocationHandler)
+androidx.core.view.WindowInsetsCompat$Impl: void initTypeBoundingRectsMaps()
+androidx.media3.ui.PlayerView: void setShowVrButton(boolean)
+com.buddyhug.couchside.karaoke.KaraokeHow: com.buddyhug.couchside.karaoke.KaraokeHow[] values()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getIncludeCookiesOnIntercept()
+androidx.compose.ui.platform.ComposeView: void getShouldCreateCompositionOnAttachedToWindow$annotations()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.graphics.CanvasHolder getCanvasHolder()
+androidx.compose.ui.node.LayoutNode$UsageByParent: androidx.compose.ui.node.LayoutNode$UsageByParent valueOf(java.lang.String)
+com.buddyhug.couchside.core.karaoke.KaraokeEntry$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.text.internal.InlineClassHelperKt: java.lang.Void throwIllegalArgumentExceptionForNullCheck(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationStarted(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.Api29Impl: void disallowForceDark(android.view.View)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void saveState(android.os.Bundle,int,boolean)
+androidx.compose.ui.input.pointer.PointerEventPass: androidx.compose.ui.input.pointer.PointerEventPass[] values()
+androidx.core.view.ViewCompat$Api30Impl: java.lang.CharSequence getStateDescription(android.view.View)
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onPageCommitVisible(android.webkit.WebView,java.lang.String)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setForceDark(int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getWillSuppressErrorPage()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void removeWebViewNavigationListener(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.node.LayoutNode$LayoutState: androidx.compose.ui.node.LayoutNode$LayoutState valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$BuilderImpl35: WindowInsetsCompat$BuilderImpl35(androidx.core.view.WindowInsetsCompat)
+androidx.media3.ui.SubtitleView: void setView(android.view.View)
+androidx.compose.ui.viewinterop.AndroidViewHolder: android.view.View getInteropView()
+com.google.common.util.concurrent.DirectExecutor: com.google.common.util.concurrent.DirectExecutor valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebResourceError(java.lang.Object)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityStarted(android.app.Activity)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void removeWebMessageListener(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.text.font.Font$ResourceLoader getFontLoader()
+androidx.core.view.WindowInsetsCompat$BuilderImpl36: WindowInsetsCompat$BuilderImpl36()
+androidx.core.view.WindowInsetsCompat$BuilderImpl34: WindowInsetsCompat$BuilderImpl34(androidx.core.view.WindowInsetsCompat)
+com.buddyhug.couchside.core.karaoke.SpotifyPlaylist$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.platform.AndroidComposeView: boolean getHasPendingMeasureOrLayout()
+androidx.media3.ui.PlayerControlView: void setShowVrButton(boolean)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.AccessibilityManager getAccessibilityManager()
+androidx.compose.ui.text.input.TextInputServiceAndroid$TextInputCommand: androidx.compose.ui.text.input.TextInputServiceAndroid$TextInputCommand[] values()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setWebauthnSupport(int)
+androidx.compose.runtime.PreconditionsKt: void throwIllegalArgumentException(java.lang.String)
+androidx.media3.ui.PlayerControlView: void setVrButtonListener(android.view.View$OnClickListener)
+androidx.compose.ui.layout.IntrinsicMinMax: androidx.compose.ui.layout.IntrinsicMinMax[] values()
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface: int getMaxPrerenders()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearPrefetchTtl()
+com.buddyhug.couchside.core.karaoke.VoiceTune: com.buddyhug.couchside.core.karaoke.VoiceTune valueOf(java.lang.String)
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityPreDestroyed(android.app.Activity)
+com.buddyhug.couchside.karaoke.KaraokeApplication: KaraokeApplication()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onLargestContentfulPaintMillis(java.lang.reflect.InvocationHandler,long)
+androidx.compose.animation.core.RepeatMode: androidx.compose.animation.core.RepeatMode valueOf(java.lang.String)
+androidx.media3.ui.PlayerView: void setCustomErrorMessage(java.lang.CharSequence)
+androidx.compose.ui.platform.ComposeView: java.lang.CharSequence getAccessibilityClassName()
+androidx.media3.ui.PlayerView: void setControllerVisibilityListener(androidx.media3.ui.PlayerView$ControllerVisibilityListener)
+androidx.compose.ui.viewinterop.AndroidViewHolder: androidx.lifecycle.LifecycleOwner getLifecycleOwner()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void preconnect(java.lang.String)
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface: void proceed(boolean)
+androidx.compose.ui.viewinterop.ViewFactoryHolder: androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher getDispatcher()
+androidx.compose.ui.window.PopupLayout: boolean getShouldCreateCompositionOnAttachedToWindow()
+com.buddyhug.couchside.core.karaoke.KaraokeScore$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.ClipboardManager getClipboardManager()
+androidx.compose.ui.unit.LayoutDirection: androidx.compose.ui.unit.LayoutDirection[] values()
+androidx.media3.exoplayer.video.VideoDecoderGLSurfaceView: androidx.media3.exoplayer.video.VideoDecoderOutputBufferRenderer getVideoDecoderOutputBufferRenderer()
+androidx.media3.ui.PlayerControlView: void setShowNextButton(boolean)
+androidx.compose.ui.contentcapture.AndroidContentCaptureManager$TranslateStatus: androidx.compose.ui.contentcapture.AndroidContentCaptureManager$TranslateStatus valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPageDOMContentLoadedEventFired(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.CookieManager getCookieManager()
+kotlin.LazyThreadSafetyMode: kotlin.LazyThreadSafetyMode valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl20: void setSystemUiVisibility(int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setSafeBrowsingEnabled(boolean)
+androidx.core.view.WindowInsetsCompat$Impl: void initDisplayShape(android.view.View)
+androidx.compose.ui.graphics.Path$Direction: androidx.compose.ui.graphics.Path$Direction valueOf(java.lang.String)
+androidx.compose.ui.platform.AbstractComposeView: void setShowLayoutBounds(boolean)
+androidx.core.view.WindowInsetsCompat$Impl20: java.util.List getBoundingRectsIgnoringVisibility(int)
+com.google.common.collect.Iterators$EmptyModifiableIterator: com.google.common.collect.Iterators$EmptyModifiableIterator[] values()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setPrefetchTtlSeconds(java.lang.Integer)
+androidx.media3.ui.PlayerControlView: void setMediaRouteButtonViewProvider(androidx.media3.common.ViewProvider)
+androidx.compose.ui.platform.Api21Impl: void calculateMatrixToWindow-qGEkDyk(android.view.View,float[],float[],int[])
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.view.WindowInsetsCompat consumeStableInsets()
+androidx.compose.ui.window.PopupLayout: androidx.navigationevent.NavigationEventDispatcher getNavigationEventDispatcher()
+androidx.compose.ui.platform.Api35Impl: void setContentSensitivity(android.view.View,boolean)
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setUpdate(kotlin.jvm.functions.Function0)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onFirstContentfulPaint(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.UriHandler getUriHandler()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getBackForwardCacheEnabled()
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityDestroyed(android.app.Activity)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.node.LayoutNode getRoot()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.node.RootForTest getRootForTest()
+androidx.core.view.WindowInsetsCompat$Impl20: boolean equals(java.lang.Object)
+com.buddyhug.couchside.ui.TextKind: com.buddyhug.couchside.ui.TextKind valueOf(java.lang.String)
+androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicMinMax: androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicMinMax valueOf(java.lang.String)
+androidx.media3.ui.AspectRatioFrameLayout: int getResizeMode()
+kotlinx.coroutines.channels.BufferOverflow: kotlinx.coroutines.channels.BufferOverflow valueOf(java.lang.String)
+androidx.compose.ui.window.PopupLayout: androidx.compose.ui.unit.LayoutDirection getParentLayoutDirection()
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface: byte[] getAsArrayBuffer()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.TextToolbar getTextToolbar()
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.graphics.Insets getInsetsForType(int,boolean)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler[] createWebMessageChannel()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler navigate(java.lang.String,java.lang.reflect.InvocationHandler)
+androidx.core.view.WindowInsetsCompat$Impl30: boolean isVisible(int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getWebViewMediaIntegrityApiDefaultStatus()
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: WindowInsetsCompat$BuilderImpl29(androidx.core.view.WindowInsetsCompat)
+androidx.media3.ui.SubtitleView: float getUserCaptionFontScale()
+com.google.common.collect.Maps$EntryFunction: com.google.common.collect.Maps$EntryFunction[] values()
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: void setStableInsets(androidx.core.graphics.Insets)
+androidx.recyclerview.widget.RecyclerView: androidx.recyclerview.widget.RecyclerViewAccessibilityDelegate getCompatAccessibilityDelegate()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearOriginMatchedHeader(java.lang.String,java.lang.String)
+androidx.media3.ui.AspectRatioFrameLayout: void setResizeMode(int)
+com.google.common.base.Function: java.lang.Object apply(java.lang.Object)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getServiceWorkerController()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.WindowInfo getWindowInfo()
+androidx.media3.ui.AspectRatioFrameLayout: void setAspectRatio(float)
+androidx.compose.runtime.composer.linkbuffer.changelist.ComposerChangeListWriterAddressMode: androidx.compose.runtime.composer.linkbuffer.changelist.ComposerChangeListWriterAddressMode valueOf(java.lang.String)
+androidx.media3.ui.DefaultTimeBar: void setScrubberColor(int)
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface: java.lang.reflect.InvocationHandler getMessagePayload()
+androidx.media3.ui.SubtitleView: java.util.List getCuesWithStylingPreferencesApplied()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void addWebMessageListener(java.lang.String,java.lang.String[],java.lang.reflect.InvocationHandler,java.lang.String)
+androidx.compose.ui.window.Api30Impl: void setFitInsetsSides(android.view.WindowManager$LayoutParams,int)
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: android.util.DisplayMetrics getRearDisplayMetrics()
+androidx.compose.ui.platform.AndroidComposeView: void setAttached(boolean)
+androidx.window.reflection.JFunction2: java.lang.Object apply(java.lang.Object)
+com.buddyhug.couchside.core.karaoke.DemoVoice$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.platform.AndroidComposeView: void getRoot$annotations()
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: java.lang.Integer getVariationsId()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearMaxPrefetches()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: void accept(java.lang.Object)
+androidx.compose.ui.platform.AndroidComposeView: void getUiMediaScope$annotations()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setHasEnrolledInstrumentEnabled(boolean)
+androidx.compose.ui.contentcapture.ContentCaptureEventType: androidx.compose.ui.contentcapture.ContentCaptureEventType[] values()
+androidx.compose.animation.core.MutatePriority: androidx.compose.animation.core.MutatePriority valueOf(java.lang.String)
+androidx.compose.foundation.text.selection.CrossStatus: androidx.compose.foundation.text.selection.CrossStatus[] values()
+org.chromium.support_lib_boundary.WebViewBackForwardCacheSettingsBoundaryInterface: int getMaxPagesInCache()
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityPostResumed(android.app.Activity)
+androidx.compose.animation.core.AnimationEndReason: androidx.compose.animation.core.AnimationEndReason valueOf(java.lang.String)
+androidx.lifecycle.ProcessLifecycleOwner$attach$1: void onActivityPaused(android.app.Activity)
+androidx.compose.ui.viewinterop.AndroidViewHolder: androidx.compose.ui.node.LayoutNode getLayoutNode()
+androidx.media3.ui.PlayerView: void setShowSubtitleButton(boolean)
+com.buddyhug.couchside.core.karaoke.KaraokeLyrics$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.core.app.CoreComponentFactory: CoreComponentFactory()
+androidx.compose.foundation.text.contextmenu.modifier.ToolbarHandlerState: androidx.compose.foundation.text.contextmenu.modifier.ToolbarHandlerState valueOf(java.lang.String)
+com.buddyhug.couchside.karaoke.Demo: com.buddyhug.couchside.karaoke.Demo valueOf(java.lang.String)
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: void useDefaultQuota()
+androidx.compose.ui.platform.AndroidComposeView: void setLastMatrixRecalculationAnimationTime$androidx_compose_ui_ui(long)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: boolean onCreate()
+androidx.core.view.WindowInsetsCompat$Impl34: boolean isVisible(int)
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event[] values()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getDropDataProvider()
+org.chromium.support_lib_boundary.FeatureFlagHolderBoundaryInterface: java.lang.String[] getSupportedFeatures()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.GeolocationPermissions getGeoLocationPermissions()
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface: java.lang.reflect.InvocationHandler[] getPorts()
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface: void setProxyOverride(java.lang.String[][],java.lang.String[],java.lang.Runnable,java.util.concurrent.Executor,boolean)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onFirstContentfulPaintMillis(java.lang.reflect.InvocationHandler,long)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setSpeculativeLoadingStatus(int)
+okhttp3.TlsVersion: okhttp3.TlsVersion valueOf(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.platform.ViewConfiguration getViewConfiguration()
+androidx.core.view.ViewCompat$Api29Impl: android.view.View$AccessibilityDelegate getAccessibilityDelegate(android.view.View)
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: java.lang.reflect.InvocationHandler getOrCreateProfile(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: void get_uiMediaScope$androidx_compose_ui_ui$annotations()
+androidx.recyclerview.widget.RecyclerView: void setLayoutManager(androidx.recyclerview.widget.RecyclerView$LayoutManager)
+org.chromium.support_lib_boundary.WebStorageBoundaryInterface: void deleteBrowsingData(java.util.concurrent.Executor,java.lang.Runnable)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.view.WindowInsetsCompat consumeDisplayCutout()
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivityPreStopped(android.app.Activity)
+androidx.core.view.WindowInsetsCompat$Impl20: androidx.core.graphics.Insets getInsets(int,boolean)
+androidx.media3.ui.PlayerView: boolean getUseArtwork()
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setDefaultTrafficStatsTag(int)
+android.support.v4.graphics.drawable.IconCompatParcelizer: androidx.core.graphics.drawable.IconCompat read(androidx.versionedparcelable.VersionedParcel)
+kotlinx.coroutines.channels.BufferOverflow: kotlinx.coroutines.channels.BufferOverflow[] values()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: int getCacheMode()
+androidx.recyclerview.widget.RecyclerView: void setItemViewCacheSize(int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: java.util.Map getUserAgentMetadataMap()
+androidx.compose.ui.node.TraversableNode$Companion$TraverseDescendantsAction: androidx.compose.ui.node.TraversableNode$Companion$TraverseDescendantsAction[] values()
+androidx.core.view.WindowInsetsCompat$BuilderImpl: void setTappableElementInsets(androidx.core.graphics.Insets)
+androidx.media3.ui.PlayerView: void setControllerHideDuringAds(boolean)
+androidx.compose.ui.platform.AndroidComposeView: android.view.View getView()
+androidx.compose.runtime.InvalidationResult: androidx.compose.runtime.InvalidationResult[] values()
+androidx.startup.InitializationProvider: InitializationProvider()
+androidx.core.view.WindowInsetsCompat$Impl: java.util.List getBoundingRectsIgnoringVisibility(int)
+androidx.compose.ui.window.PopupLayout: android.view.WindowManager$LayoutParams getParams$androidx_compose_ui_ui()
+androidx.compose.ui.platform.AbstractComposeView: void setComposeViewContext$androidx_compose_ui_ui(androidx.compose.ui.platform.ComposeViewContext)
+androidx.media3.ui.DefaultTimeBar: void setPlayedColor(int)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getWebkitToCompatConverter()
+androidx.window.area.reflectionguard.ExtensionWindowAreaPresentationRequirements: android.content.Context getPresentationContext()
+kotlin.time.DurationUnit: kotlin.time.DurationUnit[] values()
+androidx.media3.ui.PlayerView: boolean getControllerHideOnTouch()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearAllOriginMatchedHeaders()
+androidx.window.core.VerificationMode: androidx.window.core.VerificationMode valueOf(java.lang.String)
+androidx.compose.ui.platform.AbstractComposeView: boolean getShowLayoutBounds()
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface: int getErrorCode()
+androidx.recyclerview.widget.RecyclerView: void suppressLayout(boolean)
+androidx.media3.exoplayer.video.VideoDecoderGLSurfaceView: VideoDecoderGLSurfaceView(android.content.Context)
+androidx.compose.ui.platform.AndroidViewsHandler: java.util.HashMap getHolderToLayoutNode()
+androidx.compose.ui.platform.AbstractComposeView: boolean getShouldCreateCompositionOnAttachedToWindow()
+androidx.compose.ui.unit.ConstraintsKt: java.lang.Void throwInvalidConstraintsSizeException(int)
+androidx.core.view.WindowInsetsCompat$Impl21: androidx.core.graphics.Insets getStableInsets()
+androidx.compose.ui.window.PopupLayout: java.lang.String getTestTag()
+androidx.media3.ui.AspectRatioFrameLayout: AspectRatioFrameLayout(android.content.Context)
+androidx.exifinterface.media.ExifInterfaceUtils$Api21Impl: long lseek(java.io.FileDescriptor,long,int)
+androidx.compose.runtime.Recomposer$State: androidx.compose.runtime.Recomposer$State[] values()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface: android.webkit.WebView build(android.content.Context,java.util.function.Consumer)
+androidx.compose.foundation.text.TextContextMenuItems: androidx.compose.foundation.text.TextContextMenuItems valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl: void setTypeBoundingRectsMap(android.graphics.Rect[][])
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean didCommitErrorPage()
+androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicWidthHeight: androidx.compose.ui.node.NodeMeasuringIntrinsics$IntrinsicWidthHeight valueOf(java.lang.String)
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface: int getMaxPrefetches()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.node.LayoutNodeDrawScope getSharedDrawScope()
+androidx.compose.ui.state.ToggleableState: androidx.compose.ui.state.ToggleableState valueOf(java.lang.String)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.hapticfeedback.HapticFeedback getHapticFeedBack()
+androidx.core.view.WindowInsetsCompat$Impl29: WindowInsetsCompat$Impl29(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl29)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.layout.InsetsListener getInsetsListener()
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onPageDOMContentLoadedEventFired(java.lang.reflect.InvocationHandler)
+com.buddyhug.couchside.core.karaoke.KaraokeWords: com.buddyhug.couchside.core.karaoke.KaraokeWords[] values()
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface: int getDebugCode()
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: java.lang.reflect.InvocationHandler getProfile(java.lang.String)
+androidx.media3.ui.PlayerView: android.graphics.drawable.Drawable getDefaultArtwork()
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface: java.lang.String getAsString()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setDownloadFaviconsEnabled(boolean)
+androidx.compose.ui.platform.AndroidComposeView: void getAndroidViewsHandler$androidx_compose_ui_ui$annotations()
+androidx.compose.ui.internal.InlineClassHelperKt: java.lang.Void throwIllegalStateExceptionForNullCheck(java.lang.String)
+androidx.compose.ui.platform.Api30Impl: boolean isShowingLayoutBounds(android.view.View)
+androidx.compose.ui.platform.AndroidComposeView: void setFrameEndScheduler$androidx_compose_ui_ui(androidx.compose.ui.platform.LifecycleRetainedValuesStoreOwner$FrameEndScheduler)
+androidx.core.view.WindowInsetsCompat$Impl30: void copyRootViewBounds(android.view.View)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.input.InputModeManagerImpl getInputModeManager()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.lang.reflect.InvocationHandler getHttpCache()
+kotlinx.serialization.json.JsonNull: kotlinx.serialization.KSerializer serializer()
+com.buddyhug.couchside.core.karaoke.KaraokeBackdrop$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.foundation.layout.internal.InlineClassHelperKt: void throwIllegalStateException(java.lang.String)
+androidx.media3.ui.DefaultTimeBar: long getPositionIncrement()
+androidx.compose.runtime.Recomposer$State: androidx.compose.runtime.Recomposer$State valueOf(java.lang.String)
+androidx.compose.ui.internal.InlineClassHelperKt: void throwIndexOutOfBoundsException(java.lang.String)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setAlgorithmicDarkeningAllowed(boolean)
+com.google.common.collect.AbstractIterator$State: com.google.common.collect.AbstractIterator$State[] values()
+androidx.compose.ui.window.PopupLayout: void setPopupContentSize-fhxjrPA(androidx.compose.ui.unit.IntSize)
+androidx.compose.ui.layout.IntrinsicWidthHeight: androidx.compose.ui.layout.IntrinsicWidthHeight[] values()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setSpeculativeLoadingConfig(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setCrossOriginIsolatedAllowList(java.util.Set)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: boolean isAudioMuted()
+androidx.compose.ui.platform.Api34Impl: android.view.MotionEvent obtainMotionEventWithClassification(long,long,int,int,android.view.MotionEvent$PointerProperties[],android.view.MotionEvent$PointerCoords[],int,int,float,float,int,int,int,int,int)
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface: void setProxyOverride(java.lang.String[][],java.lang.String[],java.lang.Runnable,java.util.concurrent.Executor)
+androidx.media3.ui.PlayerControlView: void setShowShuffleButton(boolean)
+androidx.recyclerview.widget.RecyclerView$Adapter$StateRestorationPolicy: androidx.recyclerview.widget.RecyclerView$Adapter$StateRestorationPolicy[] values()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getPaymentRequestEnabled()
+android.support.v4.graphics.drawable.IconCompatParcelizer: void write(androidx.core.graphics.drawable.IconCompat,androidx.versionedparcelable.VersionedParcel)
+com.buddyhug.couchside.core.karaoke.KaraokeLibrarySong$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.input.pointer.util.VelocityTracker1D$Strategy: androidx.compose.ui.input.pointer.util.VelocityTracker1D$Strategy[] values()
+androidx.compose.runtime.collection.MutableVectorKt: void throwOutOfRangeException(int,int)
+androidx.compose.ui.viewinterop.AndroidViewHolder: java.lang.CharSequence getAccessibilityClassName()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getAllowFileAccess()
+androidx.lifecycle.EmptyActivityLifecycleCallbacks: void onActivityResumed(android.app.Activity)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onPageDeleted(java.lang.reflect.InvocationHandler)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.draganddrop.DragAndDropManager getDragAndDropManager()
+androidx.compose.ui.window.PopupLayout: void setContent(kotlin.jvm.functions.Function2)
+androidx.compose.ui.viewinterop.AndroidViewHolder: android.view.ViewGroup$LayoutParams getLayoutParams()
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onNavigationRedirected(java.lang.reflect.InvocationHandler)
+androidx.core.view.WindowInsetsCompat$Impl35: WindowInsetsCompat$Impl35(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+androidx.core.view.WindowInsetsCompat$Impl21: WindowInsetsCompat$Impl21(androidx.core.view.WindowInsetsCompat,android.view.WindowInsets)
+com.google.common.collect.AbstractIterator$State: com.google.common.collect.AbstractIterator$State valueOf(java.lang.String)
+androidx.compose.runtime.retain.impl.PreconditionsKt: void throwIllegalStateException(java.lang.String)
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: boolean getIgnoreDifferencesInParameters()
+androidx.compose.ui.viewinterop.AndroidViewHolder: androidx.compose.ui.node.OwnerSnapshotObserver getSnapshotObserver()
+com.google.zxing.common.CharacterSetECI: com.google.zxing.common.CharacterSetECI valueOf(java.lang.String)
+androidx.window.area.reflectionguard.ExtensionWindowAreaStatusRequirements: android.util.DisplayMetrics getWindowAreaDisplayMetrics()
+androidx.core.app.RemoteActionCompatParcelizer: RemoteActionCompatParcelizer()
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface: void onFailure(int,java.lang.String,int)
+androidx.core.view.WindowInsetsCompat$Impl: WindowInsetsCompat$Impl(androidx.core.view.WindowInsetsCompat)
+org.chromium.support_lib_boundary.WebViewRendererClientBoundaryInterface: void onRendererResponsive(android.webkit.WebView,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewBuilder()
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.autofill.AutofillManager getAutofillManager()
+androidx.media3.ui.DefaultTimeBar: java.lang.String getProgressText()
+androidx.media3.ui.DefaultTimeBar: void setPlayedAdMarkerColor(int)
+androidx.compose.ui.input.pointer.PointerInteropFilter$DispatchToViewState: androidx.compose.ui.input.pointer.PointerInteropFilter$DispatchToViewState valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getProxyController()
+androidx.compose.foundation.text.input.internal.undo.TextEditType: androidx.compose.foundation.text.input.internal.undo.TextEditType[] values()
+androidx.compose.runtime.composer.gapbuffer.SlotTableKt: void throwConcurrentModificationException()
+androidx.media3.ui.PlayerView: androidx.media3.ui.SubtitleView getSubtitleView()
+com.google.common.util.concurrent.DirectExecutor: com.google.common.util.concurrent.DirectExecutor[] values()
+androidx.compose.foundation.text.input.internal.selection.TextFieldSelectionState$InputType: androidx.compose.foundation.text.input.internal.selection.TextFieldSelectionState$InputType[] values()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void addWebMessageListener(java.lang.String,java.lang.String[],java.lang.reflect.InvocationHandler)
+androidx.compose.ui.graphics.layer.ViewLayer: void setCanUseCompositingLayer$androidx_compose_ui_ui_graphics(boolean)
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onSafeBrowsingHit(android.webkit.WebView,android.webkit.WebResourceRequest,int,java.lang.reflect.InvocationHandler)
+androidx.media3.ui.PlayerControlView: void setShowFastForwardButton(boolean)
+androidx.compose.ui.platform.actionmodecallback.MenuItemOption: androidx.compose.ui.platform.actionmodecallback.MenuItemOption valueOf(java.lang.String)
+androidx.compose.ui.platform.Api24Impl: void setPointerIcon(android.view.View,androidx.compose.ui.input.pointer.PointerIcon)
+androidx.core.view.WindowInsetsCompat$Impl29: androidx.core.graphics.Insets getSystemGestureInsets()
+androidx.recyclerview.widget.RecyclerView: void setClipToPadding(boolean)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertSettings(android.webkit.WebSettings)
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: WebViewBuilderBoundaryInterface$Config()
+androidx.core.view.WindowInsetsCompat$Impl: boolean isConsumed()
+androidx.compose.foundation.MutatePriority: androidx.compose.foundation.MutatePriority valueOf(java.lang.String)
+androidx.compose.ui.viewinterop.AndroidViewHolder: void setLifecycleOwner(androidx.lifecycle.LifecycleOwner)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.util.Map getResponseHeaders()
+androidx.core.view.WindowInsetsCompat$Impl: boolean isVisible(int)
+androidx.lifecycle.Lifecycle$State: androidx.lifecycle.Lifecycle$State[] values()
+androidx.core.view.WindowInsetsCompat$Impl: boolean isRound()
+androidx.core.view.WindowInsetsCompat$BuilderImpl30: WindowInsetsCompat$BuilderImpl30(androidx.core.view.WindowInsetsCompat)
+androidx.compose.ui.platform.CrossWindowBlur$Api31Impl: boolean isCrossWindowBlurEnabled(android.content.Context)
+androidx.media3.ui.PlayerControlView: void setPlaybackSpeed(float)
+androidx.compose.ui.window.PopupLayout: boolean getCanCalculatePosition()
+androidx.compose.ui.contentcapture.ContentCaptureEventType: androidx.compose.ui.contentcapture.ContentCaptureEventType valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: void startUpWebView(java.lang.reflect.InvocationHandler,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.lang.String getUrl()
+androidx.core.view.WindowInsetsCompat$Impl28: int hashCode()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void removeWebMessageListener(java.lang.String,java.lang.String)
+androidx.media3.ui.SubtitleView: void setViewType(int)
+com.buddyhug.couchside.core.karaoke.YouTubeStatus$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.compose.ui.input.pointer.PointerInteropFilter$DispatchToViewState: androidx.compose.ui.input.pointer.PointerInteropFilter$DispatchToViewState[] values()
+org.chromium.support_lib_boundary.NavigationParametersBoundaryInterface: java.util.Map getAdditionalHeaders()
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.util.List getBlockingStartUpLocations()
+androidx.compose.ui.platform.AbstractComposeView: void setPreviousAttachedWindowToken(android.os.IBinder)
+androidx.core.view.WindowInsetsCompat$Impl: androidx.core.graphics.Insets getTappableElementInsets()
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface: int getType()
+androidx.lifecycle.ReportFragment$LifecycleCallbacks: void onActivitySaveInstanceState(android.app.Activity,android.os.Bundle)
+androidx.compose.foundation.text.KeyCommand: androidx.compose.foundation.text.KeyCommand[] values()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.util.Set getCrossOriginIsolatedAllowList()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: void addJavascriptInterface(java.lang.Object,java.lang.String,java.util.List)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.ServiceWorkerController getServiceWorkerController()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.WebStorage getWebStorage()
+androidx.compose.ui.platform.ComposeView: void setContent(kotlin.jvm.functions.Function2)
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void startRearDisplaySession(android.app.Activity,androidx.window.extensions.core.util.function.Consumer)
+com.buddyhug.couchside.core.karaoke.KaraokeVocals$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.media3.ui.PlayerView: boolean getUseController()
+androidx.compose.ui.platform.TextToolbarStatus: androidx.compose.ui.platform.TextToolbarStatus[] values()
+kotlinx.serialization.json.JsonElement$Companion: kotlinx.serialization.KSerializer serializer()
+androidx.core.view.WindowInsetsCompat$BuilderImpl29: void setMandatorySystemGestureInsets(androidx.core.graphics.Insets)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: boolean isMultiProcessEnabled()
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface: java.lang.String getData()
+androidx.lifecycle.EmptyActivityLifecycleCallbacks: void onActivityPaused(android.app.Activity)
+androidx.compose.ui.platform.Api24Impl: boolean startDragAndDrop(android.view.View,androidx.compose.ui.draganddrop.DragAndDropTransferData,androidx.compose.ui.draganddrop.ComposeDragShadowBuilder)
+androidx.core.view.ViewCompat$Api23Impl: androidx.core.view.WindowInsetsCompat getRootWindowInsets(android.view.View)
+androidx.compose.foundation.layout.Direction: androidx.compose.foundation.layout.Direction[] values()
+androidx.compose.foundation.text.input.internal.WedgeAffinity: androidx.compose.foundation.text.input.internal.WedgeAffinity valueOf(java.lang.String)
+androidx.core.view.ViewCompat$Api26Impl: void setImportantForAutofill(android.view.View,int)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: void startUpWebView(java.util.function.Consumer,java.util.function.Consumer,java.util.function.Consumer)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewNavigationClient()
+com.google.common.collect.Iterators$EmptyModifiableIterator: com.google.common.collect.Iterators$EmptyModifiableIterator valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertSafeBrowsingResponse(java.lang.Object)
+androidx.compose.ui.platform.AndroidComposeView: void set_uiMediaScope$androidx_compose_ui_ui(androidx.compose.ui.adaptive.UiMediaScopeImpl)
+androidx.media3.ui.PlayerView: void setShowBuffering(int)
+androidx.window.area.reflectionguard.WindowAreaComponentApi3Requirements: void endRearDisplayPresentationSession()
+androidx.core.app.RemoteActionCompatParcelizer: void write(androidx.core.app.RemoteActionCompat,androidx.versionedparcelable.VersionedParcel)
+androidx.core.view.WindowInsetsCompat$Impl29: androidx.core.graphics.Insets getMandatorySystemGestureInsets()
+androidx.compose.foundation.text.input.internal.undo.TextFieldEditUndoBehavior: androidx.compose.foundation.text.input.internal.undo.TextFieldEditUndoBehavior valueOf(java.lang.String)
+androidx.core.view.WindowInsetsCompat$Impl30: WindowInsetsCompat$Impl30(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl30)
+com.buddyhug.couchside.core.karaoke.SpotifySongs$Companion: kotlinx.serialization.KSerializer serializer()
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface: void showInterstitial(boolean)
+androidx.compose.ui.platform.AndroidComposeView: androidx.compose.ui.autofill.AndroidAutofillManager getAutofillManager()
+androidx.recyclerview.widget.RecyclerView: int getScrollState()
+androidx.recyclerview.widget.RecyclerView: RecyclerView(android.content.Context,android.util.AttributeSet)
+androidx.compose.animation.core.PreconditionsKt: void throwIllegalStateException(java.lang.String)
+androidx.compose.ui.unit.ConstraintsKt: void throwInvalidConstraintException(int,int)
+androidx.core.view.WindowInsetsCompat$Impl31: WindowInsetsCompat$Impl31(androidx.core.view.WindowInsetsCompat,androidx.core.view.WindowInsetsCompat$Impl31)
+androidx.core.view.WindowInsetsCompat$BuilderImpl35: void initTypeBoundingRects(androidx.core.view.WindowInsetsCompat)
+androidx.media3.ui.PlayerView: void setImageDisplayMode(int)
+androidx.media3.exoplayer.video.spherical.SphericalGLSurfaceView: void setDefaultStereoMode(int)
+androidx.compose.foundation.gestures.DragDetectionState$AwaitDown$AwaitTouchSlop: androidx.compose.foundation.gestures.DragDetectionState$AwaitDown$AwaitTouchSlop[] values()
+com.google.common.base.AbstractIterator$State: com.google.common.base.AbstractIterator$State[] values()
+androidx.recyclerview.widget.RecyclerView: boolean isLayoutSuppressed()
+androidx.core.view.WindowInsetsCompat$TypeImpl34: int toPlatformType(int)
+okhttp3.internal.http2.ErrorCode: okhttp3.internal.http2.ErrorCode[] values()
+androidx.media3.exoplayer.video.spherical.SphericalGLSurfaceView: androidx.media3.exoplayer.video.spherical.CameraMotionListener getCameraMotionListener()
+androidx.compose.ui.window.PopupLayout: androidx.compose.ui.unit.IntSize getPopupContentSize-bOM6tXw()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getBackForwardCacheSettingsKeepForwardEntries()
+androidx.media3.ui.PlayerView: void setShutterBackgroundColor(int)
+androidx.recyclerview.widget.RecyclerView: androidx.core.view.NestedScrollingChildHelper getScrollingChildHelper()

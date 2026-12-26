@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SignalCheckTests" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.678Z" hostname="vm" time="0.007">
+  <properties/>
+  <testcase name="window forgets old events()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.001"/>
+  <testcase name="starving wins over drops()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.001"/>
+  <testcase name="a low buffer is the stream starving()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.0"/>
+  <testcase name="labels()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.001"/>
+  <testcase name="a recent rebuffer is the stream starving()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.0"/>
+  <testcase name="a full buffer and no drops is healthy()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.0"/>
+  <testcase name="measured bandwidth under the stream bitrate is starving()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.0"/>
+  <testcase name="dropped frames with a full buffer is the Shield struggling()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.001"/>
+  <testcase name="nothing playing yet is waiting()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.0"/>
+  <testcase name="a few dropped frames are shrugged off()" classname="com.buddyhug.couchside.core.SignalCheckTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

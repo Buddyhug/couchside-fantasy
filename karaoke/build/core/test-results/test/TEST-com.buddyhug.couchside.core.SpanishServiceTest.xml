@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SpanishServiceTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.694Z" hostname="vm" time="0.005">
+  <properties/>
+  <testcase name="a general service with a few Latin folders isn't one, nor is one that gave no names()" classname="com.buddyhug.couchside.core.SpanishServiceTest" time="0.003"/>
+  <testcase name="its folders come Colombia first, then what the page finds, then the rest, with no adult ones()" classname="com.buddyhug.couchside.core.SpanishServiceTest" time="0.001"/>
+  <testcase name="the service with mostly Spanish names is the Spanish one, whichever was added first()" classname="com.buddyhug.couchside.core.SpanishServiceTest" time="0.0"/>
+  <testcase name="the picked service is kept with the profile, and an older save has none()" classname="com.buddyhug.couchside.core.SpanishServiceTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

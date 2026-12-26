@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SportsDrivesTests" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.391Z" hostname="vm" time="0.007">
+  <properties/>
+  <testcase name="draws each team from its own end, newest first()" classname="com.buddyhug.couchside.core.SportsDrivesTests" time="0.003"/>
+  <testcase name="puts the ball where the live drive is()" classname="com.buddyhug.couchside.core.SportsDrivesTests" time="0.001"/>
+  <testcase name="keeps only the latest and skips a team it doesn't know()" classname="com.buddyhug.couchside.core.SportsDrivesTests" time="0.0"/>
+  <testcase name="reads the bridge's drives()" classname="com.buddyhug.couchside.core.SportsDrivesTests" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
