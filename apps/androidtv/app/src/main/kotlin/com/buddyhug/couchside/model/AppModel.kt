@@ -643,58 +643,6 @@ class AppModel(
         keepProfiles(profiles.settingSpanish(profiles.activeId, on))
     }
 
-    /** Where Sing mode shows the words for the profile watching now. */
-    fun setKaraokeWords(words: com.buddyhug.couchside.core.karaoke.KaraokeWords) {
-        keepProfiles(profiles.settingKaraokeWords(profiles.activeId, words))
-    }
-
-    /** How loud the original singer is on split karaoke songs, for the profile watching now. */
-    fun setKaraokeVocals(percent: Int) {
-        keepProfiles(profiles.settingKaraokeVocals(profiles.activeId, percent))
-    }
-
-    /** How far behind this TV's speakers are, in ms: karaoke's words, notes and score wait that long. */
-    var karaokeDelayMs: Int by mutableIntStateOf(viewingPrefs?.karaokeDelayMs ?: 0)
-        private set
-
-    fun setKaraokeDelay(ms: Int) {
-        karaokeDelayMs = com.buddyhug.couchside.core.karaoke.BeatTest.clamp(ms)
-        viewingPrefs?.karaokeDelayMs = karaokeDelayMs
-    }
-
-    /** How long the mic's sound takes to reach the TV, in ms: the score allows for it. */
-    var karaokeMicDelayMs: Int by mutableIntStateOf(viewingPrefs?.karaokeMicDelayMs ?: 0)
-        private set
-
-    fun setKaraokeMicDelay(ms: Int) {
-        karaokeMicDelayMs = com.buddyhug.couchside.core.karaoke.BeatTest.clamp(ms)
-        viewingPrefs?.karaokeMicDelayMs = karaokeMicDelayMs
-    }
-
-    /** How much later than timed a YouTube video's words show, in ms, as last set beside it on this TV. */
-    fun karaokeWordShift(videoId: String): Int = viewingPrefs?.karaokeWordShift(videoId) ?: 0
-
-    fun setKaraokeWordShift(videoId: String, ms: Int) {
-        viewingPrefs?.setKaraokeWordShift(videoId, ms)
-    }
-
-    /** How the mic sounds in the TV's speakers, for the profile watching now. */
-    fun setKaraokeMix(mix: com.buddyhug.couchside.core.karaoke.VoiceMix, scored: Boolean) {
-        keepProfiles(profiles.settingKaraokeMix(profiles.activeId, mix, scored))
-    }
-
-    /** Puts a song on the singer's scoreboard. True when it's their best at that song. */
-    fun addKaraokeScore(score: com.buddyhug.couchside.core.karaoke.KaraokeScore): Boolean {
-        val after = profiles.addingKaraokeScore(score)
-        if (after === profiles) return false
-        keepProfiles(after)
-        return true
-    }
-
-    fun clearKaraokeScores(profileId: String) {
-        keepProfiles(profiles.clearingKaraokeScores(profileId))
-    }
-
     /** Adds the ready-made Colombia page to the profile watching now. */
     fun addColombiaPage() {
         keepProfiles(profiles.addingColombia(profiles.activeId))
