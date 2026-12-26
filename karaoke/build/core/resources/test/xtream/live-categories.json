@@ -1,5 +1,0 @@
-[
-  { "category_id": "1", "category_name": "Sports", "parent_id": 0 },
-  { "category_id": 2, "category_name": "News", "parent_id": 0 },
-  { "category_name": "No id, so it's skipped", "parent_id": 0 }
-]

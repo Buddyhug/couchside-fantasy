@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.buddyhug.couchside.core.SleeperAccountTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.685Z" hostname="vm" time="0.002">
-  <properties/>
-  <testcase name="says what the bridge would refuse, before asking()" classname="com.buddyhug.couchside.core.SleeperAccountTest" time="0.0"/>
-  <testcase name="sends the username trimmed()" classname="com.buddyhug.couchside.core.SleeperAccountTest" time="0.0"/>
-  <testcase name="reads each kind of answer()" classname="com.buddyhug.couchside.core.SleeperAccountTest" time="0.001"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

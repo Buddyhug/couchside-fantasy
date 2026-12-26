@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.buddyhug.couchside.core.PlayerKeyTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.600Z" hostname="vm" time="0.002">
-  <properties/>
-  <testcase name="matches by the bridge's crosswalk id when both have one, even if the names differ()" classname="com.buddyhug.couchside.core.PlayerKeyTest" time="0.001"/>
-  <testcase name="falls back to name and team without one()" classname="com.buddyhug.couchside.core.PlayerKeyTest" time="0.001"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

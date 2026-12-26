@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.buddyhug.couchside.core.TeamSpoilerShieldTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.489Z" hostname="vm" time="0.002">
-  <properties/>
-  <testcase name="holds another team's score back by the stream delay too()" classname="com.buddyhug.couchside.core.TeamSpoilerShieldTest" time="0.002"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
