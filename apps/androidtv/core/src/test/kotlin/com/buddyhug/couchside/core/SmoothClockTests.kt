@@ -23,6 +23,18 @@ class SmoothClockTests {
     }
 
     @Test
+    fun `a player that is suddenly somewhere else is caught up with, not jumped to`() {
+        val clock = SmoothClock()
+        val shown = (0..400).map { i ->
+            val real = i * frame / 1_000_000
+            clock.at(i * frame, if (i < 100) real else real + 150, playing = true) to real
+        }
+        val steps = shown.zipWithNext { a, b -> b.first - a.first }
+        assertTrue(steps.all { it in 15..19 }, "steps ${steps.min()} to ${steps.max()}")
+        assertTrue(abs(shown.last().first - shown.last().second - 150) < 5)
+    }
+
+    @Test
     fun `it goes where the song goes when it's paused or started over`() {
         val clock = SmoothClock()
         assertEquals(5_000, clock.at(0, 5_000, playing = true))

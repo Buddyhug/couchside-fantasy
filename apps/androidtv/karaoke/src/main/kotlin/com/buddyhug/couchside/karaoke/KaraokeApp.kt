@@ -23,6 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -165,7 +167,9 @@ internal fun KaraokeApp(model: KaraokeModel, bridge: KaraokeBridge, couchside: C
     )
     val onDemo = { demoMenu = true }
 
-    Box(Modifier.fillMaxSize().colorWash()) {
+    Box(Modifier.fillMaxSize()) {
+        // Its four washes of color are kept as one picture: a song moves over most of them, so they'd be mixed again 60 times a second.
+        Box(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).colorWash())
         val now = answer
         // The demo song needs no bridge, so it can be open over a page that does.
         val open = navigator.canGoBack || (now as? CouchsideLink.Answer.Has)?.handover?.paired == true
