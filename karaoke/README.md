@@ -3,6 +3,7 @@
 A karaoke app for Android TV (the NVIDIA Shield), beside Couchside. It opens on its own in Android Studio.
 
 - `app/`: the app (`com.buddyhug.couchside.karaoke`), with its demo song in `app/src/main/assets/demo/`.
+- **Singing coach** (`CoachScreens.kt`, logic in `core/karaoke/Coach.kt`): range check, then short pitch exercises. It needs only a mic: no songs, no bridge. What it keeps about a profile (range, levels, results, no sound) stays in this app on the TV.
 - It uses two of Couchside's modules from where they are: `../apps/androidtv/core` (its scoring, words and mic logic is in `core/karaoke`, with the tests) and `../apps/androidtv/shared` (the look, and moving through it with a remote). A change there reaches both apps.
 - The room, the phone page, the songs folder and the words and notes come from the bridge: `../bridge/src/karaoke`.
 - It gets the bridge's address and this TV's token from Couchside, which only answers an app signed with the same key. Build both apps on the same PC.

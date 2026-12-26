@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.buddyhug.couchside.core.karaoke.DrillKind
 import com.buddyhug.couchside.core.karaoke.KaraokeEntry
 import com.buddyhug.couchside.ui.ActionButton
 import com.buddyhug.couchside.ui.ActionMenu
@@ -96,6 +97,19 @@ sealed interface Screen {
 
     /** Finds how far behind the TV's speakers are. */
     data object KaraokeDelay : Screen
+
+    /** The singing coach's own page. */
+    data object Coach : Screen
+
+    /** Practice with the coach. */
+    class CoachPractice(
+        /** The exercises, in turn. */
+        val kinds: List<DrillKind>,
+        /** A whole session, kept to compare with. */
+        val session: Boolean,
+        /** Looks for the singer's range first. */
+        val findRange: Boolean,
+    ) : Screen
 
     /** A karaoke video in YouTube's own player, with the singer and a party score beside it. */
     class KaraokeVideo(
@@ -166,6 +180,7 @@ internal fun KaraokeApp(model: KaraokeModel, bridge: KaraokeBridge, couchside: C
         onDismiss = { demoMenu = false },
     )
     val onDemo = { demoMenu = true }
+    val onCoach = { navigator.push(Screen.Coach) }
 
     Box(Modifier.fillMaxSize()) {
         val now = answer
@@ -179,27 +194,29 @@ internal fun KaraokeApp(model: KaraokeModel, bridge: KaraokeBridge, couchside: C
         if (open) {
             val entry = navigator.current
             key(entry.id) {
-                states.SaveableStateProvider(entry.id) { ScreenContent(entry.screen, model, bridge, http, navigator, onDemo) }
+                states.SaveableStateProvider(entry.id) { ScreenContent(entry.screen, model, bridge, http, navigator, onDemo, onCoach) }
             }
         } else when (now) {
             null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Loading("Opening the karaoke room…") }
-            is CouchsideLink.Answer.Has -> NeedsCouchside("Pair Couchside first", KaraokeBridge.UNPAIRED, onDemo) { asked++ }
+            is CouchsideLink.Answer.Has -> NeedsCouchside("Pair Couchside first", KaraokeBridge.UNPAIRED, onDemo, onCoach) { asked++ }
             CouchsideLink.Answer.NoCouchside -> NeedsCouchside(
                 "Couchside isn't ready",
                 "Karaoke uses Couchside's connection to your PC. Install the newest Couchside on this TV and pair it with your bridge, then come back.",
                 onDemo,
+                onCoach,
             ) { asked++ }
             CouchsideLink.Answer.Refused -> NeedsCouchside(
                 "Couchside didn't answer",
                 "Both apps have to be built on the same PC to talk to each other. Install both again from there, then come back.",
                 onDemo,
+                onCoach,
             ) { asked++ }
         }
     }
 }
 
 @Composable
-private fun NeedsCouchside(title: String, text: String, onDemo: () -> Unit, onAgain: () -> Unit) {
+private fun NeedsCouchside(title: String, text: String, onDemo: () -> Unit, onCoach: () -> Unit, onAgain: () -> Unit) {
     val button = remember { FocusRequester() }
     LaunchedEffect(Unit) { button.requestFocus() }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -210,12 +227,14 @@ private fun NeedsCouchside(title: String, text: String, onDemo: () -> Unit, onAg
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionButton("Try again", onClick = onAgain, primary = true, modifier = Modifier.focusRequester(button))
             ActionButton("Demo song", onClick = onDemo)
+            // The coach needs only the mic.
+            ActionButton("Singing coach", onClick = onCoach)
         }
     }
 }
 
 @Composable
-private fun ScreenContent(screen: Screen, model: KaraokeModel, bridge: KaraokeBridge, http: OkHttpClient, navigator: Navigator, onDemo: () -> Unit) {
+private fun ScreenContent(screen: Screen, model: KaraokeModel, bridge: KaraokeBridge, http: OkHttpClient, navigator: Navigator, onDemo: () -> Unit, onCoach: () -> Unit) {
     when (screen) {
         Screen.Room -> RoomScreen(
             model,
@@ -226,6 +245,7 @@ private fun ScreenContent(screen: Screen, model: KaraokeModel, bridge: KaraokeBr
             onScores = { navigator.push(Screen.KaraokeScores) },
             onDelay = { navigator.push(Screen.KaraokeDelay) },
             onDemo = onDemo,
+            onCoach = onCoach,
         )
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
         is Screen.KaraokeSongs -> KaraokeSongsScreen(screen, bridge, model.profiles.active.name, navigator)
@@ -233,6 +253,8 @@ private fun ScreenContent(screen: Screen, model: KaraokeModel, bridge: KaraokeBr
         is Screen.KaraokePartner -> KaraokePartnerScreen(screen, navigator)
         Screen.KaraokeScores -> KaraokeScoresScreen(model)
         Screen.KaraokeDelay -> KaraokeDelayScreen(model)
+        Screen.Coach -> CoachScreen(model, navigator)
+        is Screen.CoachPractice -> CoachPracticeScreen(screen, model, onClose = { navigator.pop() })
         is Screen.KaraokeSpotify -> SpotifyPlaylistsScreen(screen, bridge, navigator)
         is Screen.KaraokeSpotifySongs -> SpotifySongsScreen(screen, bridge, navigator)
         is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, model, bridge, onClose = { navigator.pop() })

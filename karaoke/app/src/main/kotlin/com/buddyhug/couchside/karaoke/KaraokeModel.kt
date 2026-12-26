@@ -5,12 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.buddyhug.couchside.core.fantasy.BridgeProtocol
 import com.buddyhug.couchside.core.karaoke.BeatTest
+import com.buddyhug.couchside.core.karaoke.CoachProgress
 import com.buddyhug.couchside.core.karaoke.KaraokeHandover
 import com.buddyhug.couchside.core.karaoke.KaraokeScore
 import com.buddyhug.couchside.core.karaoke.KaraokeWords
 import com.buddyhug.couchside.core.karaoke.VoiceMix
 import com.buddyhug.couchside.core.profile.ViewerProfiles
+import kotlinx.serialization.SerializationException
 
 /**
  * Who sings on this TV, with their voice settings and scoreboards, and how late its speakers and mic are.
@@ -28,6 +31,10 @@ class KaraokeModel(context: Context) {
 
     /** How long the mic's sound takes to reach the TV, in ms: the score allows for it. */
     var karaokeMicDelayMs: Int by mutableIntStateOf(prefs.getInt(KEY_MIC_DELAY, 0))
+        private set
+
+    /** What the singing coach keeps about the profile in use. */
+    var coach: CoachProgress by mutableStateOf(readCoach())
         private set
 
     /** Takes Couchside's profiles as they are now, and the first time its karaoke settings and scores too. */
@@ -79,9 +86,22 @@ class KaraokeModel(context: Context) {
 
     fun clearKaraokeScores(profileId: String) = keep(profiles.clearingKaraokeScores(profileId))
 
+    fun keepCoach(progress: CoachProgress) {
+        coach = progress
+        prefs.edit().putString(KEY_COACH + profiles.activeId, BridgeProtocol.json.encodeToString(CoachProgress.serializer(), progress)).apply()
+    }
+
+    private fun readCoach(): CoachProgress = try {
+        prefs.getString(KEY_COACH + profiles.activeId, null)?.let { BridgeProtocol.json.decodeFromString(CoachProgress.serializer(), it) }
+    } catch (_: SerializationException) {
+        null
+    } ?: CoachProgress()
+
     private fun keep(book: ViewerProfiles) {
+        val switched = book.activeId != profiles.activeId
         profiles = book
         prefs.edit().putString(KEY_PROFILES, book.toJson()).apply()
+        if (switched) coach = readCoach()
     }
 
     private companion object {
@@ -89,5 +109,6 @@ class KaraokeModel(context: Context) {
         const val KEY_DELAY = "delay_ms"
         const val KEY_MIC_DELAY = "mic_delay_ms"
         const val KEY_WORDS = "words_"
+        const val KEY_COACH = "coach_"
     }
 }
