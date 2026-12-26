@@ -96,7 +96,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -1148,40 +1147,11 @@ private fun NoteLane(
             if (scorer == null) return@Canvas
             val heard = trail.lastOrNull()
             dot.move(positionMs, heard?.first, heard?.second)
-            fun y(pitch: Float) = lane.y(pitch.coerceIn(lane.low, lane.high))
-            var before: VoiceDot.Spot? = null
-            dot.tail.forEach { spot ->
-                val last = before
-                // About 25 pieces: one a picture would be too short to see.
-                if (last != null && spot.ms - last.ms < TAIL_STEP_MS && spot !== dot.now) return@forEach
-                if (last != null && last.ms >= lane.from && abs(spot.pitch - last.pitch) < VoiceDot.LEAP) {
-                    // Wider and brighter toward the dot.
-                    val near = 1 - (positionMs - spot.ms).toFloat() / VoiceDot.TAIL_MS
-                    drawLine(VOICE.copy(alpha = near * near * spot.glow), Offset(lane.x(last.ms), y(last.pitch)), Offset(lane.x(spot.ms), y(spot.pitch)), (2 + 7 * near).dp.toPx())
-                }
-                before = spot
-            }
-            // At rest it's smaller and dimmer, in the middle until they've sung.
-            val glow = dot.now?.glow ?: 0f
-            val here = Offset(now, y(dot.now?.pitch ?: ((lane.low + lane.high) / 2)))
-            drawCircle(VOICE.copy(alpha = 0.28f * glow), 12.dp.toPx(), here)
-            drawCircle(lerp(VOICE_PAST, VOICE, glow), (5 + 2 * glow).dp.toPx(), here)
-            drawCircle(Color.White.copy(alpha = 0.9f * glow), 2.5.dp.toPx(), here)
+            // In the middle until they've sung.
+            drawVoiceDot(dot, now, lane.y((lane.low + lane.high) / 2), lane.from, lane::x) { lane.y(it.coerceIn(lane.low, lane.high)) }
         }
     }
 }
-
-/** The singer's voice on the lane. */
-private val VOICE = Color(0xFF7FE7FF)
-
-/** Where their voice has been on this line, and their dot at rest: fainter, so the dot and its tail stand out. */
-private val VOICE_PAST = Color(0xFF4A8A9C)
-
-/** How much of the song each piece of the dot's tail covers, in ms. */
-private const val TAIL_STEP_MS = 28L
-
-/** Drawn, but not to be seen: with no color at all it wouldn't be drawn. */
-private val UNSEEN = VOICE.copy(alpha = 0.008f)
 
 /** Sounds heard no further apart than this, in ms, are one going on. */
 private const val HEARD_MS = 120L
