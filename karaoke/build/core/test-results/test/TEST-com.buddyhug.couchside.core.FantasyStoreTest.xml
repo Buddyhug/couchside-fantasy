@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.FantasyStoreTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.345Z" hostname="vm" time="0.034">
+  <properties/>
+  <testcase name="points that move make the feed, newest first and mine first()" classname="com.buddyhug.couchside.core.FantasyStoreTest" time="0.002"/>
+  <testcase name="a reconnect keeps the feed, and another matchup starts it over()" classname="com.buddyhug.couchside.core.FantasyStoreTest" time="0.003"/>
+  <testcase name="the store applies messages and keeps the link()" classname="com.buddyhug.couchside.core.FantasyStoreTest" time="0.008"/>
+  <testcase name="a game replaces the one with its id, or joins the week()" classname="com.buddyhug.couchside.core.FantasyStoreTest" time="0.008"/>
+  <testcase name="a snapshot replaces everything()" classname="com.buddyhug.couchside.core.FantasyStoreTest" time="0.004"/>
+  <testcase name="scores show as delayed until the feed is back or a snapshot comes()" classname="com.buddyhug.couchside.core.FantasyStoreTest" time="0.004"/>
+  <testcase name="an error shows until a matchup comes()" classname="com.buddyhug.couchside.core.FantasyStoreTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

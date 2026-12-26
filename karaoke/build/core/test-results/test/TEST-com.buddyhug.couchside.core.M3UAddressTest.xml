@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.M3UAddressTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.838Z" hostname="vm" time="0.049">
+  <properties/>
+  <testcase name="saves and reads back as JSON()" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.001"/>
+  <testcase name="shows only hosts in descriptions, never the addresses()" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.001"/>
+  <testcase name="knows where Channels DVR keeps the guide for its playlist()" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.001"/>
+  <testcase name="keeps a format Channels DVR was already asked for()" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.0"/>
+  <testcase name="leaves other playlists' addresses as they are()" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.001"/>
+  <testcase name="an empty guide means none, and a guide that isn't http(s) is turned down()" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.001"/>
+  <testcase name="[1] &quot;&quot;" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.005"/>
+  <testcase name="[2] &quot;   &quot;" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.001"/>
+  <testcase name="[3] &quot;rtmp://a.example.com/live&quot;" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.0"/>
+  <testcase name="[4] &quot;http://&quot;" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.001"/>
+  <testcase name="adds http when there's no scheme, and leaves Channels DVR's playlist as it is()" classname="com.buddyhug.couchside.core.M3UAddressTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SportsDayTests" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.385Z" hostname="vm" time="0.005">
+  <properties/>
+  <testcase name="a day lists games on now, then to come, then over, each once()" classname="com.buddyhug.couchside.core.SportsDayTests" time="0.004"/>
+  <testcase name="yesterday and tomorrow follow the TV's own date()" classname="com.buddyhug.couchside.core.SportsDayTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

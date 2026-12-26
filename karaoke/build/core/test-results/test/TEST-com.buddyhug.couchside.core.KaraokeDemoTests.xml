@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.KaraokeDemoTests" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:31.723Z" hostname="vm" time="0.174">
+  <properties/>
+  <testcase name="there's a tip for every moment, and no voice outside the song()" classname="com.buddyhug.couchside.core.KaraokeDemoTests" time="0.043"/>
+  <testcase name="music on the left and singer on the right come out of both speakers()" classname="com.buddyhug.couchside.core.KaraokeDemoTests" time="0.005"/>
+  <testcase name="a duet gives each singer lines of their own, and both the chorus()" classname="com.buddyhug.couchside.core.KaraokeDemoTests" time="0.003"/>
+  <testcase name="the demo's own singer sings it well, but not perfectly()" classname="com.buddyhug.couchside.core.KaraokeDemoTests" time="0.009"/>
+  <testcase name="its words are its notes' words()" classname="com.buddyhug.couchside.core.KaraokeDemoTests" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

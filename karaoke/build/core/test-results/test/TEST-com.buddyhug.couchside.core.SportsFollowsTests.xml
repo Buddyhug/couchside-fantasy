@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SportsFollowsTests" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.398Z" hostname="vm" time="0.021">
+  <properties/>
+  <testcase name="a followed team's game starting gives one toast with its channels()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.002"/>
+  <testcase name="a followed team's game comes first and takes the spotlight when nothing is on()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.001"/>
+  <testcase name="a hidden team's finished game gives nothing away on its page()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.003"/>
+  <testcase name="hidden teams lose their score everywhere, other games keep theirs()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.001"/>
+  <testcase name="a game's page before the start has season leaders, and the line only when lines are on()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.001"/>
+  <testcase name="a game's page while it's on has each quarter and the top performers()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.001"/>
+  <testcase name="the same abbreviation in another league isn't followed()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.001"/>
+  <testcase name="names extra periods the way each sport does()" classname="com.buddyhug.couchside.core.SportsFollowsTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

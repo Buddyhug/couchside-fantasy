@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.MovieCollectionsTests" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.996Z" hostname="vm" time="0.01">
+  <properties/>
+  <testcase name="of several copies, the one that isn't dubbed and has its year wins()" classname="com.buddyhug.couchside.core.MovieCollectionsTests" time="0.002"/>
+  <testcase name="names are compared by what providers and TMDB agree on()" classname="com.buddyhug.couchside.core.MovieCollectionsTests" time="0.001"/>
+  <testcase name="the year tells movies of one name apart()" classname="com.buddyhug.couchside.core.MovieCollectionsTests" time="0.001"/>
+  <testcase name="a movie can be in two series, and one movie isn't a series()" classname="com.buddyhug.couchside.core.MovieCollectionsTests" time="0.001"/>
+  <testcase name="finds a series under the names a provider gives it, in the order the movies came out()" classname="com.buddyhug.couchside.core.MovieCollectionsTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

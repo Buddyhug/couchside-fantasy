@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.TeamSwitcherTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.494Z" hostname="vm" time="0.011">
+  <properties/>
+  <testcase name="an older bridge's snapshot, without teams, follows its one team()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.001"/>
+  <testcase name="reads every followed team from the bridge's snapshot()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.001"/>
+  <testcase name="chat from another followed league counts on the switcher until the TV switches to it()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.001"/>
+  <testcase name="the active team's matchup updates the panel and its card()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.001"/>
+  <testcase name="reads teamKey on matchup, play, team and error messages()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.002"/>
+  <testcase name="hello says the app reads teamKey, and team select names the team()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.0"/>
+  <testcase name="another team's problem leaves the panel alone()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.0"/>
+  <testcase name="another team's matchup updates the switcher, not the panel()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.0"/>
+  <testcase name="switching shows the other team at once, and the bridge's answer brings its chat()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.001"/>
+  <testcase name="the switcher's cards, steps and alert labels()" classname="com.buddyhug.couchside.core.TeamSwitcherTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

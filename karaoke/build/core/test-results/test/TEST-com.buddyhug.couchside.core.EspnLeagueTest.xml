@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.EspnLeagueTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.293Z" hostname="vm" time="0.012">
+  <properties/>
+  <testcase name="says what's wrong before asking()" classname="com.buddyhug.couchside.core.EspnLeagueTest" time="0.001"/>
+  <testcase name="reads a league number or ESPN's links()" classname="com.buddyhug.couchside.core.EspnLeagueTest" time="0.001"/>
+  <testcase name="sends the league and team()" classname="com.buddyhug.couchside.core.EspnLeagueTest" time="0.001"/>
+  <testcase name="reads the saved leagues, names as text()" classname="com.buddyhug.couchside.core.EspnLeagueTest" time="0.004"/>
+  <testcase name="reads a league's teams and starts on the right one()" classname="com.buddyhug.couchside.core.EspnLeagueTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

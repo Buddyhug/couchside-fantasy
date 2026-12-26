@@ -1,0 +1,5 @@
+R_DEF: Internal format may change without notice
+local
+font quicksand
+layout video_view
+layout video_view_parts

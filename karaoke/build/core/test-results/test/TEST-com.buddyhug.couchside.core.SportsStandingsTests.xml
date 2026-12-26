@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.SportsStandingsTests" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.450Z" hostname="vm" time="0.007">
+  <properties/>
+  <testcase name="reads the bridge's standings()" classname="com.buddyhug.couchside.core.SportsStandingsTests" time="0.001"/>
+  <testcase name="a followed team's table comes first, and a hidden team's record is blank()" classname="com.buddyhug.couchside.core.SportsStandingsTests" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.ArtworkTests" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:32.005Z" hostname="vm" time="0.009">
+  <properties/>
+  <testcase name="a poster too small for its place comes larger()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.001"/>
+  <testcase name="a team logo comes in a size of ESPN's own pages()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.003"/>
+  <testcase name="a poster comes in the smallest size that fills its place()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.0"/>
+  <testcase name="a wide picture comes in the smallest size that fills its place()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.0"/>
+  <testcase name="a picture that already fits is asked for as it is()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.001"/>
+  <testcase name="an address it can't read stays as it is()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.0"/>
+  <testcase name="it knows the hosts that send many at once()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.001"/>
+  <testcase name="a picture keeps its own shape in a place of another()" classname="com.buddyhug.couchside.core.ArtworkTests" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

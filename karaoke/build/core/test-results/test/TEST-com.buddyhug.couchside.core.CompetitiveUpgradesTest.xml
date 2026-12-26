@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.CompetitiveUpgradesTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.236Z" hostname="vm" time="0.019">
+  <properties/>
+  <testcase name="Universal SpoilerBuffer holds matchup scores, games, and plain GroupMe chat until delay elapses()" classname="com.buddyhug.couchside.core.CompetitiveUpgradesTest" time="0.008"/>
+  <testcase name="SpoilerBuffer hands back the same view while nothing new is released, so the overlay isn't redrawn every second()" classname="com.buddyhug.couchside.core.CompetitiveUpgradesTest" time="0.003"/>
+  <testcase name="StreamGuardian detects rebuffer spikes and picks a healthy backup feed()" classname="com.buddyhug.couchside.core.CompetitiveUpgradesTest" time="0.002"/>
+  <testcase name="decodes phone remote commands, builds mid-Sunday LiveRecap, translates need stats, and detects RedZone channels()" classname="com.buddyhug.couchside.core.CompetitiveUpgradesTest" time="0.002"/>
+  <testcase name="RootingRadar spots same-team QB vs opponent WR conflicts and defense matchups()" classname="com.buddyhug.couchside.core.CompetitiveUpgradesTest" time="0.001"/>
+  <testcase name="Smart Director ranks goal-to-go ahead of 1st-and-10 at the 19, supports opponent threats, and enforces cooldown()" classname="com.buddyhug.couchside.core.CompetitiveUpgradesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

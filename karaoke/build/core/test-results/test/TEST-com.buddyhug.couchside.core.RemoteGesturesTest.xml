@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.RemoteGesturesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:34.634Z" hostname="vm" time="0.004">
+  <properties/>
+  <testcase name="a run through the channels opens the one it stops on()" classname="com.buddyhug.couchside.core.RemoteGesturesTest" time="0.0"/>
+  <testcase name="recall swaps between the last two channels()" classname="com.buddyhug.couchside.core.RemoteGesturesTest" time="0.0"/>
+  <testcase name="holding up or down jumps ten channels every sixth repeat, after the first step()" classname="com.buddyhug.couchside.core.RemoteGesturesTest" time="0.001"/>
+  <testcase name="two presses inside the window are a double, a third starts over()" classname="com.buddyhug.couchside.core.RemoteGesturesTest" time="0.0"/>
+  <testcase name="presses further apart than the window are two singles()" classname="com.buddyhug.couchside.core.RemoteGesturesTest" time="0.001"/>
+  <testcase name="one channel up or down opens at once()" classname="com.buddyhug.couchside.core.RemoteGesturesTest" time="0.0"/>
+  <testcase name="different keys never make a double()" classname="com.buddyhug.couchside.core.RemoteGesturesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.VoiceMixTests" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:35.861Z" hostname="vm" time="0.14">
+  <properties/>
+  <testcase name="tuning doesn't click()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.051"/>
+  <testcase name="light tuning goes halfway()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.01"/>
+  <testcase name="leaves the voice alone with everything off()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.007"/>
+  <testcase name="strong tuning lands on the note, from above and below, high and low()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.049"/>
+  <testcase name="echo comes back after the voice stops, and dies away()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.011"/>
+  <testcase name="shouting is rounded off and never wraps()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.001"/>
+  <testcase name="the mic's level goes from silence to twice as loud()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.006"/>
+  <testcase name="reads one mic of two()" classname="com.buddyhug.couchside.core.VoiceMixTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

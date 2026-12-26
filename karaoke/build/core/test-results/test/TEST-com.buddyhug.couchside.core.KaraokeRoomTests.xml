@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.buddyhug.couchside.core.KaraokeRoomTests" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-26T18:05:33.654Z" hostname="vm" time="0.006">
+  <properties/>
+  <testcase name="a song a guest only typed can't play until it's found, and says what to search for()" classname="com.buddyhug.couchside.core.KaraokeRoomTests" time="0.004"/>
+  <testcase name="gives nothing for an answer that is not a room()" classname="com.buddyhug.couchside.core.KaraokeRoomTests" time="0.001"/>
+  <testcase name="reads the room, who sings now and who is next()" classname="com.buddyhug.couchside.core.KaraokeRoomTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
