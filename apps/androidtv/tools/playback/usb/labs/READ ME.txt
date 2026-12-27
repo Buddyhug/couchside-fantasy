@@ -1,23 +1,77 @@
-COUCHSIDE LABS   /   BUILD F   /   SHIELD TV PRO
+COUCHSIDE LABS IPTV   /   BUILD G   /   SHIELD TV PRO
 
-Build F renames the development app. It has the same package ID, signing
-certificate and playback settings as Couchside 2.0 Test E. Regular Couchside
-has its own package and remains installed.
+Keep your regular Couchside installed. G updates the separate 2.0 Test or
+Labs tile, including F, and keeps its saved sources. Save open reports first.
+You can leave the Fantasy bridge off throughout. No provider account needed.
 
-1. On your Windows PC, choose Extract All. Open the extracted folder.
-2. Keep only your Shield TV Pro connected by USB. Enable USB debugging
-   and approve this PC on the Shield if asked. Network debugging is optional.
-3. Save any open playback reports. Double-click Install Couchside Labs.cmd.
-   Read the confirmation and press Enter to install. Leave the cable attached.
-4. After verification, open Couchside Labs on the TV. Look for the blue couch
-   with a white play symbol. An existing test profile skips the welcome screen.
+INSTALL
+1. In Windows, choose Extract All on the ZIP. Open the new folder.
+2. Connect just the Shield TV Pro by USB. Enable USB debugging and approve
+   the PC on TV if asked. This uses Android Studio's platform-tools.
+3. Double-click Install Couchside Labs.cmd. Confirm with Enter. Leave USB
+   attached while Android optimizes the player. Wait for verification.
+4. On TV, open Couchside Labs IPTV. Look for the blue couch and LABS IPTV.
+   An existing profile may skip the welcome screen. Settings shows Build G.
 
-For the earlier A through E benchmark scripts, first run Restore Test E.cmd
-from this folder. That replaces Labs F with the original test build E.
-Your development app data stays in place. Run Install Couchside Labs.cmd
-again to return to F. Save your comparison files between runs.
+1 - Playback.cmd    /    Run this first
+Keep the PC awake, the window open and the USB cable connected. Close any
+other playback. Use the same decoder, display and Balanced buffer throughout.
+Use Shield Lab if already set up. Otherwise add an M3U playlist in Labs IPTV.
+   Name      Shield Lab
+   Playlist  http://127.0.0.1:18787/quick.m3u
+   Guide     leave empty
+The playlist is local to this test. The PC serves it over USB while running.
 
-This installer uses the Android Studio platform-tools in your Windows user
-profile. It recognizes the original test APKs and Labs F. It stops on a
-different or unreadable development APK. Never uninstall regular Couchside
-to resolve an update error. The installer does not collect or upload data.
+First turn Record Playback OFF in Settings > Playback > Playback Diagnostics.
+Play A Blue US in full screen. Wait 10 seconds. Take the BEFORE reading as
+prompted. Hold Space in the PC timer as you tap Down once. Release Space at
+the first new picture. After five seconds, repeat with Up. Do ten pairs.
+Take the AFTER reading. Keep the timer tab open and download the results.
+
+Repeat with a fresh recording ON and select G - IPTV, recording on in the
+same timer tab. Start on A Blue US again. Take both readings when prompted.
+Afterwards save the playback report on TV and follow the PC prompts to
+collect it. Turn recording off. Download the timer file with both passes.
+Send the newest Shield-Times.json and Shield-Device-G-HLS-....zip in chat.
+The timer compares the two passes after all 40 attempts. It withholds the
+difference if settings differ or an attempt failed.
+The timing file measures visible changes. The device report measures first
+frames inside the player. These times can differ.
+
+2 - Recovery.cmd    /    Separate test
+Use the two synthetic Xtream sources printed in the window. Reuse existing
+US Lab and CA Lab entries. Start a fresh recording before trying the faults.
+1. Choose 1 on the PC. From CA Lab, select US Lab's Discovery channel.
+   Expect a refusal. An automatic switch back to Canada is a failure.
+   Choose 0 on the PC to free the slot. Press OK once on the Shield.
+   Look for the blue US picture. Note any extra OK presses or wrong feeds.
+
+2. Open Movies in US Lab and select Fixture clock. Fast-forward with Right
+   until close to 20 minutes. Note the visible clock and playback speed.
+   Choose 2 to interrupt media requests. Buffered frames may keep playing.
+   If the clip has loaded completely, try Home and return while offline.
+   Choose 0, then OK if an error is showing. Check the recovered time against
+   the last visible time. The goal is within two seconds. Repeat while paused.
+   A green clock movie with silent audio is intentional. The movie ends at
+   21 minutes. If it ends without stalling, report that the test was inconclusive.
+
+3. For a slow account response choose 3. Try another selection or Back while
+   the US check is pending. The old channel should not reopen by itself.
+   Choose 4 or 5 before opening US live for a login refusal or a rate limit.
+   Restore normal service with 0. Use S for device snapshots with Labs IPTV in front.
+
+4. Finish with F. Save the report on the TV and follow the PC prompts.
+   Send Shield-Device-G-Recovery-....zip and note any incorrect channel,
+   extra OK presses, lost position or stalled playback.
+
+3 - Guide Lab.cmd    /    After the timed tests
+Keep recording OFF. Follow the PC steps to sample playback with 2,000
+synthetic channels and 48,000 listings. Note any stutter during scrolling
+or search. Send Shield-Device-G-Guide-....zip. Remove the optional Guide
+Lab source after testing, so subsequent playback runs stay comparable.
+
+The three tests never replace the app. Nothing is uploaded automatically.
+Turn off USB debugging when finished if you turned it on for this test.
+Only use Restore Test E.cmd to go back to the original A through E kit.
+It changes the development APK in place. It does not undo settings changes.
+Never uninstall regular Couchside to resolve an update or signing error.

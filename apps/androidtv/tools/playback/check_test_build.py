@@ -20,18 +20,30 @@ def require(condition, message):
 def check_identity(badging, manifest, *, allow_legacy=False):
     require("package: name='" + PACKAGE + "'" in badging and 'package="' + PACKAGE + '"' in manifest,
             'Expected the separate benchmark package.')
-    labels = {"Couchside Labs"}
+    labels = {"Couchside Labs IPTV"}
     if allow_legacy:
-        labels.add("Couchside 2.0 Test")
+        labels.update(("Couchside 2.0 Test", "Couchside Labs"))
     require(any(f"application-label:'{label}'" in badging for label in labels) and
             "leanback-launchable-activity: name='com.buddyhug.couchside.MainActivity'" in badging,
             'Unexpected development app label or Android TV launcher.')
     require('E: profileable' in manifest, 'Expected an optimized, profileable build.')
     forbidden = ('android:sharedUserId', 'android:debuggable', 'android:testOnly', 'KaraokeHandoverProvider',
                  'permission.WRITE_EPG_DATA', 'com.buddyhug.couchside.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION')
+    if not allow_legacy:
+        forbidden += ('FloatingIslandService', 'permission.SYSTEM_ALERT_WINDOW', 'permission.RECORD_AUDIO',
+                      'permission.FOREGROUND_SERVICE')
     require(not any(text in manifest for text in forbidden), 'Unexpected shared or development-only manifest entry.')
     authorities = re.findall(r'android:authorities(?:\([^)]*\))?="([^"]+)"', manifest)
     require(authorities == [PACKAGE + '.androidx-startup'], 'Check Test content provider isolation.')
+
+
+def check_player(dex):
+    """Check the optimized artifact, including accidentally retained connected entry points."""
+    for marker in (b'Playback Diagnostics', b'playback-baseline.json', b'Record Playback'):
+        require(marker in dex, 'Missing IPTV measurement controls.')
+    for marker in (b'bridge.bin', b'couchside.bridge', b'Bridge & Pairing', b'Set up fantasy', b'Test Bridge Connection', b'Tune NFL RedZone',
+                   b'Pair This TV', b'Add Karaoke Page', b'/device/espn', b'/device/sleeper'):
+        require(marker not in dex, 'Connected feature retained in the standalone APK: ' + marker.decode('ascii'))
 
 
 def check_profile(apk_path, dm_path):
@@ -77,6 +89,8 @@ def inspect(tools, apk, dm, previous=None):
         require(check_apk(previous, allow_legacy=True) == signer, 'Signing certificate changed. Preserve the installed copy.')
     run('zipalign', '-c', '-P', '16', '4', apk)
     check_profile(apk, dm)
+    with zipfile.ZipFile(apk) as archive:
+        check_player(archive.read('classes.dex'))
     return signer
 
 

@@ -1,4 +1,4 @@
-"""Package a signed Labs F update and the original Test E return build for Windows."""
+"""Package the standalone IPTV G Shield benchmarks and the original Test E return build."""
 import argparse
 import hashlib
 import json
@@ -11,7 +11,31 @@ from check_test_build import PACKAGE, check_profile, inspect, require
 ROOT = Path(__file__).resolve().parent
 ORIGINAL = '617cc059b1e58d2eebb5b0b0fa030f9ebf90c9b9b7daddf75d3f6b3cf7678e76'
 PREVIOUS = 'E/Couchside-Test-E'
-LABS = 'F/Couchside-Labs-F'
+LABS = 'G/Couchside-Labs-IPTV-G'
+# Recognize the previous installer without shipping a third APK.
+F_APK = {'bytes': 29059666, 'sha256': '568f9505c14dc0b1c97d8bf4d49c190b60c06ed8956493e3c9bac4be9642b211'}
+PASSES = {'1 - Playback': '', '2 - Recovery': ' --recovery', '3 - Guide Lab': ' --catalog'}
+
+
+def iptv_timer():
+    template = (ROOT / 'usb/kit/Shield-Timer.html').read_text(encoding='utf-8')
+    before, _, rest = template.partition('<select id="mode">')
+    _, end, after = rest.partition('</select>')
+    require(end, 'Review the timer controls.')
+    html = (before + '<select id="mode"><option value="iptv-off">G - IPTV, recording off</option>'
+            '<option value="iptv-on">G - IPTV, recording on</option></select>' + after)
+    return (html.replace('COUCHSIDE 2.0 TEST', 'COUCHSIDE LABS IPTV G')
+            .replace('Couchside 2.0 Test', 'Couchside Labs IPTV')
+            .replace('Test Home screen', 'Home screen')
+            .replace('Use A, B and C in this same tab.', 'Time both G passes in this same tab.'))
+
+
+def launcher(name, args):
+    template = (ROOT / 'usb/labs/Install Couchside Labs.cmd').read_text(encoding='ascii')
+    cmd = template.replace('Install Couchside Labs', name).replace('"labs.py"', '"guide.py"' + args)
+    require('"guide.py"' in cmd, 'Review the USB launcher.')
+    return cmd.replace('\n', '\r\n').encode('ascii')
+
 
 
 def digest(path):
@@ -31,11 +55,13 @@ def pack(tools, old, apk, dm, destination):
         check_profile(old_apk, old_dm)
         signer = inspect(tools, apk, dm, previous=old_apk)
         require(signer == manifest['E']['signingCertificateSha256'], 'Unexpected signing certificate.')
-        manifest['apkLabel'] = 'Couchside Labs'
+        manifest['apkLabel'] = 'Couchside Labs IPTV'
         manifest['F'] = {'signingCertificateSha256': signer, 'diagnostics': True}
+        manifest['G'] = {'signingCertificateSha256': signer, 'diagnostics': True, 'iptvOnly': True}
+        manifest['files']['F/Couchside-Labs-F.apk'] = F_APK
         # The earlier APK hashes identify installed builds without redistributing each one.
         manifest['files'] = {name: pin for name, pin in manifest['files'].items()
-                             if name.endswith('.apk') or name == PREVIOUS + '.dm'}
+                             if name.endswith('.apk') or name == PREVIOUS + '.dm' or name.startswith('cards/')}
         files = {PREVIOUS + '.apk': old_apk, PREVIOUS + '.dm': old_dm, LABS + '.apk': apk, LABS + '.dm': dm}
         for name, path in files.items():
             pin = {'bytes': path.stat().st_size, 'sha256': digest(path)}
@@ -49,6 +75,14 @@ def pack(tools, old, apk, dm, destination):
             for name in source.namelist():
                 if name.startswith('runtime/'):
                     out.writestr(name, source.read(name))
+            for name, pin in manifest['files'].items():
+                if name.startswith('cards/'):
+                    media = source.read(name)
+                    require(hashlib.sha256(media).hexdigest() == pin['sha256'], 'Test media changed.')
+                    out.writestr(name, media)
+            out.writestr('Shield-Timer.html', iptv_timer())
+            for name, args in PASSES.items():
+                out.writestr(name + '.cmd', launcher(name, args))
             for name in ('Install Couchside Labs.cmd', 'Restore Test E.cmd', 'labs.py', 'READ ME.txt'):
                 out.write(ROOT / 'usb/labs' / name, name)
             out.write(ROOT / 'usb/kit/guide.py', 'guide.py')

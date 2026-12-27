@@ -23,6 +23,11 @@
 <div id="tiles"></div>
 <small>* A stall after the new picture. Failed attempts are counted separately.</small>
 </section></div>
+<section id="paired" class="card" hidden>
+<strong>Visible picture with recording off and on</strong>
+<p id="pairedStatus" aria-live="polite"></p>
+<div id="offStats"></div><div id="onStats"></div>
+</section>
 <footer><div class="bar"><div id="status" aria-live="polite"></div><button id="export">Download results</button></div>
 <details><summary>Timing tips and optional cold launch</summary><ul class="note">
 <li>Use the same two channels and settings in all passes. Tap Down then Up ten times. Let each picture settle for at least five seconds. If a channel fails, release the timer, mark it failed, and get back to the expected channel before continuing. Undo only an accidental measurement.</li>
@@ -44,17 +49,40 @@ function visual(){
  pad.className=left>0&&!done?'wait':'';
  $('prompt').textContent=done?'Pass complete':left>0?'Let the picture settle · '+left+' s':'Hold to start';
 }
+function summarizePass(switches){
+ const times=switches.filter(s=>!s.failed).map(s=>s.visibleMs).sort((a,b)=>a-b);
+ const count=times.length;
+ return {median:count?times[Math.ceil(count*.5)-1]:null, p95:count?times[Math.ceil(count*.95)-1]:null,
+         failed:switches.length-count, stalls:switches.filter(s=>s.stall).length};
+}
+function pairedResults(){
+ const off=runs['iptv-off'], on=runs['iptv-on'];
+ const complete=off?.switches.length===20 && on?.switches.length===20;
+ $('paired').hidden=!complete;
+ if(!complete)return;
+ const a=summarizePass(off.switches), b=summarizePass(on.switches);
+ const line=(label,r)=>label+' · Median '+(r.median===null?'—':r.median+' ms')+
+    ' · p95 '+(r.p95===null?'—':r.p95+' ms')+' · Failed '+r.failed+' · Stalls '+r.stalls;
+ $('offStats').textContent=line('Off',a);
+ $('onStats').textContent=line('On',b);
+ const delta=ms=>(ms>0?'+':'')+ms+' ms';
+ $('pairedStatus').textContent=off.source!==on.source || off.network!==on.network
+    ?'The feed or network differs. Repeat with the same settings before comparing.'
+    :a.failed || b.failed?'Some attempts failed. Compare successful picture counts before timing.'
+    :'Recording on minus off · Median '+delta(b.median-a.median)+' · p95 '+delta(b.p95-a.p95);
+}
 function render(){
- const a=list(), n=a.length, done=n>=20, values=a.filter(t=>!t.failed).map(t=>t.visibleMs).sort((a,b)=>a-b);
+ const a=list(), n=a.length, done=n>=20, stats=summarizePass(a);
  $('next').textContent=done?'20 / 20 complete':'Switch '+(n+1)+' / 20';
  $('key').textContent=done?'Check results':n%2?'Tap Up ↑':'Tap Down ↓';
  $('read').textContent=!n?'0.00 s':last().failed?'Failed':secs(last().visibleMs)+' s';
  $('hint').textContent=done?'Download your results or select the next run above.':n?'Use the controls above to correct the last attempt.':'Tap the remote once. Holding a direction can skip channels.';
  $('fail').disabled=!n||last().failed; $('stall').disabled=!n||last().failed;
  $('stall').textContent=last()?.stall?'Unflag stall':'Flag stall'; $('undo').disabled=!n;
- $('median').textContent=values.length?secs(values[Math.ceil(values.length*.5)-1]):'—';
- $('tail').textContent=values.length?secs(values[Math.ceil(values.length*.95)-1]):'—';
- $('miss').textContent=n-values.length;
+ $('median').textContent=stats.median===null?'—':secs(stats.median);
+ $('tail').textContent=stats.p95===null?'—':secs(stats.p95);
+ $('miss').textContent=stats.failed;
+ pairedResults();
  $('tiles').replaceChildren();
  for(let i=0;i<20;i++){const e=document.createElement('span'),x=a[i]; e.textContent=x?x.failed?'Fail':secs(x.visibleMs)+(x.stall?'*':''):i+1;e.className=x?(x.failed?'err':'hit'):'';$('tiles').append(e)}
  $('source').disabled=$('net').disabled=n>0;
