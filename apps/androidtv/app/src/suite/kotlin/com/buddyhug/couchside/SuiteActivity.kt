@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
-import android.util.AtomicFile
+import android.util.Base64
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.TextView
@@ -22,9 +22,10 @@ import com.buddyhug.couchside.ui.Navigator
 import com.buddyhug.couchside.ui.PlayKeyHook
 import com.buddyhug.couchside.ui.Screen
 import com.buddyhug.couchside.ui.openSearchFor
-import java.io.File
+import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
+import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -226,21 +227,17 @@ class SuiteControl : BroadcastReceiver() {
         val seq = intent.getIntExtra("seq", -1)
         if (seq < 0) return
         val report = PlaybackCapture.snapshot() ?: return
-        val folder = context.getExternalFilesDir(null) ?: return
         val ticket = intent.getStringExtra("ticket") ?: return
         val reply = goAsync()
         writer.execute {
             try {
                 val json = """{"ticket":"$ticket","seq":$seq,"capture":${report.json()}}"""
-                val file = AtomicFile(File(folder, "suite-last.json"))
-                val stream = file.startWrite()
-                try {
-                    stream.write(json.toByteArray())
-                    file.finishWrite(stream)
-                } catch (error: Exception) {
-                    file.failWrite(stream)
-                    throw error
-                }
+                // Android 11 can deny shell access even to an exported app-specific file.
+                // Only the DUMP-authorized caller gets this explicit ordered broadcast's result.
+                val bytes = ByteArrayOutputStream()
+                GZIPOutputStream(bytes).use { it.write(json.toByteArray()) }
+                require(bytes.size() <= 150_000)
+                reply.resultData = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
                 reply.resultCode = OK
             } catch (_: Exception) {
                 reply.resultCode = 13

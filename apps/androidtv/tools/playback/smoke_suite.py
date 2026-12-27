@@ -10,10 +10,26 @@ from bench2 import control, engine, results
 from suite import feeds
 
 
+class Emulator(control.Lab):
+    def command(self, op, *extra, **options):
+        result = super().command(op, *extra, **options)
+        if op == 'save' and not control.capture(result, self.ticket, self.seq):
+            print('Invalid emulator capture bytes', len(result))
+            if result:
+                import traceback
+                try:
+                    data = control.verify.decode(result)
+                    print('Session match', data['ticket'] == self.ticket, data['seq'] == self.seq)
+                    control.verify.verify(data['capture'])
+                except (ValueError, KeyError, TypeError):
+                    traceback.print_exc(limit=4)
+        return result
+
+
 def test():
     if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
         raise SystemExit('This smoke test requires the dedicated hosted emulator.')
-    device = control.Lab('adb')
+    device = Emulator('adb')
     device.serial = 'emulator-5554'
     device.sdk = device.shell('getprop', 'ro.build.version.sdk')
     if device.sdk != '30' or device.shell('getprop', 'ro.kernel.qemu') != '1':

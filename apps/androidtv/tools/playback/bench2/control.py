@@ -1,10 +1,12 @@
 """Suite-only ADB adapter. Fixed component, fixed verbs, no global input outside the Remote pass."""
+import base64
 import hashlib
 import json
 from pathlib import Path
 import re
 import secrets
 import time
+import zlib
 
 from suite.device import Shield, Stop
 import verify
@@ -12,7 +14,6 @@ import verify
 PACKAGE = 'com.buddyhug.couchside.suite'
 ACTIVITY = PACKAGE + '/com.buddyhug.couchside.SuiteActivity'
 RECEIVER = PACKAGE + '/com.buddyhug.couchside.SuiteControl'
-CAPTURE = '/sdcard/Android/data/' + PACKAGE + '/files/suite-last.json'
 ERROR = {
     2: 'Session changed. Leave the USB test open on the TV.',
     4: 'Playlist setup failed. Check the USB tunnel and local feed on port 18787.',
@@ -23,7 +24,7 @@ ERROR = {
     9: 'Unexpected player, channel or guide screen. Leave the remote idle.',
     11: 'The player did not accept the step. Check focus and the player menu.',
     12: 'Live return was unavailable after search.',
-    13: 'The Shield could not save diagnostics. Check storage.',
+    13: 'The Shield could not encode the recording. Restart this stage.',
 }
 
 
@@ -40,6 +41,22 @@ def identity(root):
         if digest(root / 'device' / ('app-suite.' + ext)) != data[ext]:
             raise Stop('APK or install profile changed. Extract the complete kit again.')
     return data
+
+
+def unpack(response):
+    """Bound both sides of the compressed, explicit ADB broadcast reply."""
+    match = re.search(r'Broadcast completed: result=1,\s*data="([A-Za-z0-9+/=]{1,200000})"', response)
+    if not match:
+        return b''
+    try:
+        payload = base64.b64decode(match[1], validate=True)
+        decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        raw = decoder.decompress(payload, 2_000_001)
+        if decoder.eof and not decoder.unused_data and len(raw) <= 2_000_000:
+            return raw
+    except (ValueError, zlib.error):
+        pass
+    return b''
 
 
 def capture(raw, ticket, seq):
@@ -109,7 +126,7 @@ class Lab(Shield):
             raise Stop(ERROR[value])
         if (value < 10 if op in ('state', 'frames') else value != 1):
             raise Stop('The Shield did not confirm the requested test operation.')
-        return value
+        return unpack(response) if op == 'save' else value
 
     def expect(self, code):
         if self.command('state') != code:
@@ -136,8 +153,7 @@ class Lab(Shield):
     def save(self):
         for _ in range(3):
             self.seq += 1
-            self.command('save', '--ei', 'seq', str(self.seq))
-            raw = self.call('exec-out', 'cat', CAPTURE, optional=True)
+            raw = self.command('save', '--ei', 'seq', str(self.seq))
             doc = capture(raw, self.ticket, self.seq)
             if doc is not None:
                 return doc

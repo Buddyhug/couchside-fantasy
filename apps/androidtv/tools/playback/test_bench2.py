@@ -1,5 +1,7 @@
 """No attached TV. Exercise the real schedules and archive logic with a virtual clock."""
+import base64
 import contextlib
+import gzip
 import json
 from pathlib import Path
 import tempfile
@@ -180,6 +182,26 @@ class Suite2Test(unittest.TestCase):
                 phase.endurance()
                 self.assertEqual(len(phase.row['commands']), (hours-2)*12)
                 self.assertTrue(all(t >= 7200000 for t in self.device.times[1:]))
+
+    def test_recording_replies_work_without_external_storage(self):
+        device = control.Lab('dummy')
+        device.ticket = '1'*24
+        device.seq = 0
+        device.guard = Mock()
+        doc = recording([('FULL', 'HLS', 'FIRST_FRAME')], 2000)
+        data = json.dumps(dict(ticket=device.ticket, seq=1, capture=doc)).encode()
+
+        def response(compressed):
+            return 'Broadcast completed: result=1, data="' + base64.b64encode(compressed).decode() + '"'
+
+        device.shell = Mock(return_value=response(gzip.compress(data)))
+        device.call = Mock(side_effect=AssertionError('Tried to read shared storage'))
+        self.assertEqual(device.save(), doc)
+        device.shell.assert_called_once()
+        self.assertEqual(device.seq, 1)
+        for invalid in (b'', b'wrong', gzip.compress(data)[:-1], gzip.compress(data) + b'x',
+                        gzip.compress(b'a' * 2_000_001)):
+            self.assertFalse(control.unpack(response(invalid)))
 
     def test_fresh_numeric_capture_only(self):
         doc = recording([('FULL', 'HLS', 'FIRST_FRAME')], 2000)
