@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ private fun savedKey(item: WatchlistItem) = "home:saved:${item.key}"
 @Composable
 internal fun HomePage(
     model: AppModel,
-    fantasy: FantasyModel,
+    fantasy: FantasyModel?,
     navigator: Navigator,
     focus: FocusMemory,
     tabKeys: Set<String>,
@@ -74,12 +75,13 @@ internal fun HomePage(
     onLiveTv: () -> Unit,
     onMovies: () -> Unit,
 ) {
-    val fantasyState by fantasy.store.state.collectAsState()
-    val matchup = if (fantasy.paired) fantasyState.matchup else null
-    val today = rememberTodaysGames(model, fantasy)
-    readScoresUnpaired(fantasy)
-    val games = remember(today.view) { today.view.rightNow(GAMES) }
-    val finding = findChannels(model, remember(games) { games.map { it.game } }, after = FIND_AFTER_MS)
+    val matchup = if (!IPTV_ONLY && fantasy != null && fantasy.paired) fantasy.store.state.collectAsState().value.matchup else null
+    val games = if (!IPTV_ONLY && fantasy != null) {
+        val today = rememberTodaysGames(model, fantasy)
+        readScoresUnpaired(fantasy)
+        remember(today.view) { today.view.rightNow(GAMES) }
+    } else emptyList()
+    val finding = !IPTV_ONLY && findChannels(model, remember(games) { games.map { it.game } }, after = FIND_AFTER_MS)
     val recent = rememberRecent(model)
     val clock = rememberMinuteClock()
     val zone = remember { ZoneId.systemDefault() }
@@ -107,7 +109,8 @@ internal fun HomePage(
         recent.rows.forEach { add(it.key) }
         saved.forEach { add(savedKey(it.first)) }
         add(seeAllKey(WATCHLIST))
-        addAll(listOf(START_LIVE, START_MOVIES, START_FANTASY))
+        addAll(listOf(START_LIVE, START_MOVIES))
+        if (!IPTV_ONLY && fantasy?.paired == false) add(START_FANTASY)
     }
     FocusFallback(focus, keys, tabKey, settled = recent.settled && spotlight != null)
 
@@ -177,7 +180,7 @@ internal fun HomePage(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PillButton("Live TV", onLiveTv, Modifier.remembersFocus(focus, START_LIVE))
                         PillButton("Movies", onMovies, Modifier.remembersFocus(focus, START_MOVIES))
-                        if (!fantasy.paired) PillButton("Set up fantasy", onFantasy, Modifier.remembersFocus(focus, START_FANTASY))
+                        if (!IPTV_ONLY && fantasy?.paired == false) PillButton("Set up fantasy", onFantasy, Modifier.remembersFocus(focus, START_FANTASY))
                     }
                 }
             }

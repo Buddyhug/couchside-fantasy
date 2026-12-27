@@ -32,6 +32,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("boolean", "IPTV_ONLY", "false")
     }
 
     buildTypes {
@@ -55,6 +56,8 @@ android {
         // Same optimized player and install profile, with a separate Android sandbox and TV tile.
         create("benchmark") {
             initWith(getByName("release"))
+            // No bridge, sports feeds or overlays in the standalone Shield benchmarks.
+            buildConfigField("boolean", "IPTV_ONLY", "true")
             applicationIdSuffix = ".benchmark"
             matchingFallbacks += "release"
         }

@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -114,7 +115,7 @@ private class ChannelsCategory(val source: SourceConfig, val content: ChannelLis
 @Composable
 internal fun LiveTvHub(
     model: AppModel,
-    fantasyState: FantasyState,
+    fantasyState: FantasyState?,
     navigator: Navigator,
     http: OkHttpClient,
     focus: FocusMemory,
@@ -181,14 +182,14 @@ internal fun LiveTvHub(
     }
     val allCategories = remember(categories) { categories.values.flatten() }
 
-    val cards = rememberGameCards(fantasyState)
+    val cards = if (IPTV_ONLY || fantasyState == null) emptyList() else rememberGameCards(fantasyState)
     val quickTune = remember(cards) {
         cards.filter { it.matches.isNotEmpty() && it.game.status != GameStatus.Final }
             .sortedWith(compareByDescending<FantasyGuideCard> { it.game.redZone }.thenByDescending { it.game.isOn })
             .take(12)
     }
     val cardsByGame = remember(cards) { cards.associateBy { it.game.id } }
-    val stakes = rememberChannelStakes(cards, fantasyState)
+    val stakes = if (IPTV_ONLY || fantasyState == null) ChannelStakes.Empty else rememberChannelStakes(cards, fantasyState)
 
     val showsRecent = recent.rows.isNotEmpty()
     val showsNfl = quickTune.isNotEmpty()

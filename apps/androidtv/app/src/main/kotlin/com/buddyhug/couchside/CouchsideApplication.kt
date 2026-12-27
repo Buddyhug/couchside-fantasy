@@ -1,5 +1,6 @@
 package com.buddyhug.couchside
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import android.app.ActivityManager
 import android.app.Application
 import android.os.Build
@@ -59,7 +60,7 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
         val lists = FutureTask { FirstLists.read(files, saved, viewingPrefs.channelFilter) }
         firstLists = lists
         thread(name = "opening-saved") {
-            pairing
+            session?.value?.pairing
             saved
             lists.run()
             inTime(lists)?.picture?.let(::readPicture)
@@ -204,13 +205,15 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
         null
     }
 
-    private val bridge by lazy { BridgeStore(this) }
-    private val pairing by lazy { bridge.load() }
-
-    /** The fantasy bridge: pairing, the matchup over its WebSocket, and the overlay's settings. */
-    val fantasy: FantasyModel by lazy {
-        FantasyModel(bridge, pairing, http, BuildConfig.VERSION_NAME, MainScope())
+    /** Keep even the pairing store and its Keystore alias out of the standalone build. */
+    private class ConnectedSession(app: CouchsideApplication) {
+        private val bridge = BridgeStore(app)
+        val pairing by lazy { bridge.load() }
+        val model by lazy { FantasyModel(bridge, pairing, app.http, BuildConfig.VERSION_NAME, MainScope()) }
     }
+
+    private val session = if (IPTV_ONLY) null else lazy { ConnectedSession(this) }
+    val fantasy: FantasyModel get() = checkNotNull(session) { "The IPTV player has no bridge" }.value.model
 
     /** Has the hero's first picture in memory by the time it shows, if it's on the Shield. */
     private fun readPicture(url: String) {

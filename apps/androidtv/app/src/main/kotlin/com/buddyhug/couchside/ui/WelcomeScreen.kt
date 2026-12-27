@@ -25,7 +25,7 @@ import com.buddyhug.couchside.model.AppModel
 /** The first screen, before any source is set up. Couchside ships empty: people add their own sources. */
 @Composable
 fun WelcomeScreen(model: AppModel, onAddXtream: () -> Unit, onAddM3U: () -> Unit) {
-    val labs = BuildConfig.BUILD_TYPE == "benchmark"
+    val labs = BuildConfig.IPTV_ONLY
     val focus = rememberFocusMemory("welcome:xtream")
     Column(
         Modifier.fillMaxSize().then(ScreenPadding),
@@ -67,6 +67,6 @@ fun WelcomeScreen(model: AppModel, onAddXtream: () -> Unit, onAddM3U: () -> Unit
         )
         Spacer(Modifier.height(36.dp))
         val version = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-        Text(if (labs) "Build F  ·  $version" else version, color = Palette.dim, fontSize = 12.sp)
+        Text(if (labs) "Build G  ·  $version" else version, color = Palette.dim, fontSize = 12.sp)
     }
 }

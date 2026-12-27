@@ -1,5 +1,6 @@
 package com.buddyhug.couchside
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import android.app.SearchManager
 import android.content.Intent
 import android.os.Bundle
@@ -48,10 +49,11 @@ class MainActivity : ComponentActivity() {
         val app = application as CouchsideApplication
         takeSearch(intent)
         RefreshJob.keepPlanned(this, app.refreshEvery)
+        val fantasy = if (IPTV_ONLY) null else app.fantasy
         setContent {
-            CouchsideTheme(teamCode = app.fantasy.settings.nflTeamTheme) {
+            CouchsideTheme(teamCode = fantasy?.settings?.nflTeamTheme) {
                 CompositionLocalProvider(LocalVoiceInput provides voice, com.buddyhug.couchside.ui.LocalPlayKeyHook provides playKey) {
-                    CouchsideApp(app.model, app.fantasy, app.streamHttp)
+                    CouchsideApp(app.model, fantasy, app.streamHttp)
                 }
             }
         }
@@ -73,18 +75,23 @@ class MainActivity : ComponentActivity() {
     // The bridge's socket is open while Couchside is on screen or its floating overlay is active.
     override fun onStart() {
         super.onStart()
-        FloatingIslandService.stop(this)
-        (application as CouchsideApplication).onScreen = true
-        (application as CouchsideApplication).fantasy.start()
+        val app = application as CouchsideApplication
+        app.onScreen = true
+        if (!IPTV_ONLY) {
+            FloatingIslandService.stop(this)
+            app.fantasy.start()
+        }
     }
 
     override fun onStop() {
         (application as CouchsideApplication).onScreen = false
-        val fantasy = (application as CouchsideApplication).fantasy
-        if (fantasy.paired && fantasy.settings.floatingIslandOverApps && FloatingIslandService.canDrawOverlays(this)) {
-            FloatingIslandService.start(this)
+        if (!IPTV_ONLY) {
+            val fantasy = (application as CouchsideApplication).fantasy
+            if (fantasy.paired && fantasy.settings.floatingIslandOverApps && FloatingIslandService.canDrawOverlays(this)) {
+                FloatingIslandService.start(this)
+            }
+            fantasy.stop()
         }
-        fantasy.stop()
         super.onStop()
     }
 }

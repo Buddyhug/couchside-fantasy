@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.model
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +62,7 @@ import com.buddyhug.couchside.core.xtream.XtreamFileKind
 import com.buddyhug.couchside.core.xtream.XtreamFiles
 import com.buddyhug.couchside.core.xtream.XtreamLiveStream
 import com.buddyhug.couchside.core.xtream.XtreamStreamFormat
+import com.buddyhug.couchside.core.profile.HomePages
 import com.buddyhug.couchside.core.profile.BannerTeam
 import com.buddyhug.couchside.core.profile.CustomPage
 import com.buddyhug.couchside.core.profile.TeamList
@@ -395,6 +397,7 @@ class AppModel(
 
     /** True unless the profile watching now hid the top-bar tab [name] ([com.buddyhug.couchside.ui.HomeTab] names). */
     fun tabShown(name: String): Boolean {
+        if (!tabAvailable(name)) return false
         if (name.startsWith("CUSTOM_")) {
             val page = profiles.active.pages.firstOrNull { it.tabName == name } ?: return false
             return page.tabName !in profiles.active.hiddenTabs
@@ -402,8 +405,13 @@ class AppModel(
         return name !in profiles.active.hiddenTabs
     }
 
+    /** Edition filtering never rewrites the saved profile, even on an upgrade. */
+    fun tabAvailable(name: String): Boolean =
+        !IPTV_ONLY || HomePages.playerTab(name, profiles.active.pages)
+
     /** The page the watching profile has in the bar place [tabName], or null. */
     fun pageFor(tabName: String): CustomPage? = profiles.active.pages.firstOrNull { it.tabName == tabName }
+        ?.let { if (IPTV_ONLY) it.copy(banners = emptyList()) else it }
 
     /** Shows or hides a tab for the profile watching now. */
     fun setTabHidden(name: String, hidden: Boolean) {

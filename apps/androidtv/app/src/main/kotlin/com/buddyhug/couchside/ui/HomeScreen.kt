@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,7 @@ import okhttp3.OkHttpClient
 /** Home, Live TV, Movies, Shows, Sports, Fantasy and Settings, as tabs along the top. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, http: OkHttpClient) {
+fun HomeScreen(model: AppModel, fantasy: FantasyModel?, navigator: Navigator, http: OkHttpClient) {
     val context = LocalContext.current
     val initialStartup = remember { StartupDestination.load(context) }
     var tab by rememberSaveable {
@@ -64,7 +65,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
     }
     // A tab picked from the guide's top bar, or by the starter-out card.
     fun openAskedTab() {
-        navigator.takeTab()?.let {
+        navigator.takeTab()?.takeIf { model.tabShown(it.name) }?.let {
             tab = it
             focus.moveTo(it.key)
         }
@@ -147,7 +148,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 )
                 HomeTab.MOVIES -> VodTab(VodKind.MOVIES, model, navigator, focus, HomeTab.KEYS, HomeTab.MOVIES.key)
                 HomeTab.SHOWS -> VodTab(VodKind.SHOWS, model, navigator, focus, HomeTab.KEYS, HomeTab.SHOWS.key)
-                HomeTab.SPORTS -> SportsScreen(
+                HomeTab.SPORTS -> if (!IPTV_ONLY && fantasy != null) SportsScreen(
                     model,
                     fantasy,
                     navigator,
@@ -157,10 +158,12 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                     openGame = openGame,
                     onGameOpened = { openGame = null },
                 )
+                HomeTab.LIVE_TV, HomeTab.GUIDE -> Unit
                 HomeTab.SETTINGS -> SettingsScreen(fantasy, navigator, focus)
                 HomeTab.CUSTOM_1, HomeTab.CUSTOM_2, HomeTab.CUSTOM_3 ->
                     model.pageFor(tab.name)?.let {
                         if (it.isKaraoke) {
+                            if (IPTV_ONLY || fantasy == null) return@let
                             KaraokeTab(
                                 it,
                                 fantasy,
@@ -194,7 +197,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                             CustomPageTab(it, model, navigator, focus, HomeTab.KEYS, tab.key)
                         }
                     }
-                else -> FantasyHubScreen(
+                HomeTab.FANTASY -> if (!IPTV_ONLY && fantasy != null) FantasyHubScreen(
                     model,
                     fantasy,
                     focus,
@@ -242,8 +245,8 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
  * showing, and nothing at all under another tab.
  */
 @Composable
-private fun LiveTvTab(model: AppModel, fantasy: FantasyModel, navigator: Navigator, http: OkHttpClient, focus: FocusMemory) {
-    val fantasyState by fantasy.store.state.collectAsState()
+private fun LiveTvTab(model: AppModel, fantasy: FantasyModel?, navigator: Navigator, http: OkHttpClient, focus: FocusMemory) {
+    val fantasyState = if (IPTV_ONLY) null else fantasy?.store?.state?.collectAsState()?.value
     LiveTvHub(model, fantasyState, navigator, http, focus, tabKeys = HomeTab.KEYS, fallbackKey = HomeTab.LIVE_TV.key)
 }
 

@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import android.os.SystemClock
 
 import android.app.Activity
@@ -323,22 +324,24 @@ class Navigator(private val states: SaveableStateHolder) {
 }
 
 @Composable
-fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
+fun CouchsideApp(model: AppModel, fantasy: FantasyModel?, http: OkHttpClient) {
     val states = rememberSaveableStateHolder()
     val navigator = remember(states) { Navigator(states) }
     val activity = LocalContext.current as? Activity
     var confirmExitApp by remember { mutableStateOf(false) }
 
     // TMDB's Spanish-language titles come through the bridge.
-    SideEffect {
-        model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
-        model.collectionsSource = { fantasy.movieCollections() }
-        model.askSource = { text -> fantasy.askTitles(text) }
-        model.themes.source = { spanish -> fantasy.vodThemes(spanish) }
-        model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
-        model.teamGamesSource = { team, kind, id -> fantasy.teamGames(team, kind, id) }
-        model.teamFeedSource = { about -> fantasy.teamFeed(about) }
-        model.teamListSource = { league -> fantasy.teamList(league) }
+    if (!IPTV_ONLY && fantasy != null) {
+        SideEffect {
+            model.spanishSource = { tv -> fantasy.spanishTitles(tv) }
+            model.collectionsSource = { fantasy.movieCollections() }
+            model.askSource = { text -> fantasy.askTitles(text) }
+            model.themes.source = { spanish -> fantasy.vodThemes(spanish) }
+            model.spanishRealitySource = { fantasy.spanishTitles(tv = true, reality = true) }
+            model.teamGamesSource = { team, kind, id -> fantasy.teamGames(team, kind, id) }
+            model.teamFeedSource = { about -> fantasy.teamFeed(about) }
+            model.teamListSource = { league -> fantasy.teamList(league) }
+        }
     }
     LaunchedEffect(model.sources, model.wantsSpanish, model.profiles.active.spanishSourceId) { if (model.wantsSpanish) model.findSpanishHome() }
     val background = rememberBackgroundPlayer(model, http)
@@ -437,25 +440,27 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
             navigator.popToRoot()
             navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
         }
-        // Outside the player (it has its own toast) and not while typing or editing.
-        val quiet = when (entry.screen) {
-            is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.KaraokeVideo, Screen.KaraokeDelay, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
-            is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
-            is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
-            // "Who's watching?" at start-up.
-            Screen.Home -> !model.profileChosen
-            else -> false
-        }
-        var scoreCardUp by remember { mutableStateOf(false) }
-        var redZoneCardUp by remember { mutableStateOf(false) }
-        RedZoneWatch(model, fantasy, active = !quiet && !confirmExitApp, giveWay = scoreCardUp, onShowing = { redZoneCardUp = it }) { source, channel ->
-            navigator.popToRoot()
-            navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
-        }
-        PairRequestWatch(fantasy)
-        ScoreReplayWatch(model, fantasy, active = !quiet && !confirmExitApp, onShowing = { scoreCardUp = it }) { navigator.push(it) }
-        StarterOutCard(fantasy, active = !quiet && !confirmExitApp && !scoreCardUp && !redZoneCardUp) {
-            navigator.openTab(HomeTab.FANTASY)
+        if (!IPTV_ONLY && fantasy != null) {
+            // Outside the player (it has its own toast) and not while typing or editing.
+            val quiet = when (entry.screen) {
+                is Screen.Player, is Screen.VodPlayer, is Screen.KaraokeStage, is Screen.KaraokeVideo, Screen.KaraokeDelay, is Screen.EnterText, is Screen.AddXtream, is Screen.AddM3U,
+                is Screen.SourceEditor, is Screen.FolderEditor, is Screen.ChannelEditor, is Screen.FolderPicker,
+                is Screen.GuidePicker, Screen.Pair, Screen.Profiles -> true
+                // "Who's watching?" at start-up.
+                Screen.Home -> !model.profileChosen
+                else -> false
+            }
+            var scoreCardUp by remember { mutableStateOf(false) }
+            var redZoneCardUp by remember { mutableStateOf(false) }
+            RedZoneWatch(model, fantasy, active = !quiet && !confirmExitApp, giveWay = scoreCardUp, onShowing = { redZoneCardUp = it }) { source, channel ->
+                navigator.popToRoot()
+                navigator.push(Screen.Player(source.id, listOf(channel), 0, onChannel = {}))
+            }
+            PairRequestWatch(fantasy)
+            ScoreReplayWatch(model, fantasy, active = !quiet && !confirmExitApp, onShowing = { scoreCardUp = it }) { navigator.push(it) }
+            StarterOutCard(fantasy, active = !quiet && !confirmExitApp && !scoreCardUp && !redZoneCardUp) {
+                navigator.openTab(HomeTab.FANTASY)
+            }
         }
         SleepTimerWatch(model) {
             confirmExitApp = false
@@ -482,7 +487,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
 }
 
 @Composable
-private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel, http: OkHttpClient, navigator: Navigator) {
+private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel?, http: OkHttpClient, navigator: Navigator) {
     when (screen) {
         Screen.Home ->
             if (!model.profileChosen) {
@@ -562,10 +567,10 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.ChannelEditor -> ChannelEditorScreen(screen, model, navigator)
         is Screen.FolderPicker -> FolderPickerScreen(screen, model, onClose = { navigator.pop() })
         is Screen.GuidePicker -> GuidePickerScreen(screen, model, navigator)
-        Screen.Pair -> PairScreen(fantasy, onClose = { navigator.pop() })
-        Screen.Leagues -> LeaguesScreen(fantasy, onClose = { navigator.pop() })
+        Screen.Pair -> if (!IPTV_ONLY && fantasy != null) PairScreen(fantasy, onClose = { navigator.pop() }) else UnavailableScreen(navigator)
+        Screen.Leagues -> if (!IPTV_ONLY && fantasy != null) LeaguesScreen(fantasy, onClose = { navigator.pop() }) else UnavailableScreen(navigator)
         is Screen.Settings -> SettingsPageScreen(screen.category, model, fantasy, navigator)
-        Screen.NflThemes -> NflThemePickerScreen(fantasy, onBack = { navigator.pop() })
+        Screen.NflThemes -> if (!IPTV_ONLY && fantasy != null) NflThemePickerScreen(fantasy, onBack = { navigator.pop() }) else UnavailableScreen(navigator)
         Screen.Profiles -> ProfilesScreen(
             model,
             navigator,
@@ -576,20 +581,20 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             },
         )
         Screen.TabsEditor -> TabsEditorScreen(model, navigator)
-        is Screen.Story -> StoryScreen(screen.item)
-        is Screen.BannerTeams -> BannerTeamsScreen(screen.slot, model, navigator)
-        is Screen.PickTeam -> PickTeamScreen(screen, model)
+        is Screen.Story -> if (!IPTV_ONLY && fantasy != null) StoryScreen(screen.item) else UnavailableScreen(navigator)
+        is Screen.BannerTeams -> if (!IPTV_ONLY && fantasy != null) BannerTeamsScreen(screen.slot, model, navigator) else UnavailableScreen(navigator)
+        is Screen.PickTeam -> if (!IPTV_ONLY && fantasy != null) PickTeamScreen(screen, model) else UnavailableScreen(navigator)
         is Screen.ProfileSources -> ProfileSourcesScreen(screen.profileId, model, onClose = { navigator.pop() })
         Screen.Backup -> BackupScreen(onClose = { navigator.pop() })
-        Screen.CommissionerRoom -> CommissionerRoomScreen(fantasy, onBack = { navigator.pop() })
-        is Screen.KaraokeSongs -> KaraokeSongsScreen(screen, fantasy, model.profiles.active.name, navigator)
-        is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() })
-        is Screen.KaraokePartner -> KaraokePartnerScreen(screen, navigator)
-        Screen.KaraokeScores -> KaraokeScoresScreen(model)
-        Screen.KaraokeDelay -> KaraokeDelayScreen(model)
-        is Screen.KaraokeSpotify -> SpotifyPlaylistsScreen(screen, fantasy, navigator)
-        is Screen.KaraokeSpotifySongs -> SpotifySongsScreen(screen, fantasy, navigator)
-        is Screen.KaraokeVideo -> KaraokeVideoScreen(screen, model, fantasy, onClose = { navigator.pop() })
+        Screen.CommissionerRoom -> if (!IPTV_ONLY && fantasy != null) CommissionerRoomScreen(fantasy, onBack = { navigator.pop() }) else UnavailableScreen(navigator)
+        is Screen.KaraokeSongs -> if (!IPTV_ONLY && fantasy != null) KaraokeSongsScreen(screen, fantasy, model.profiles.active.name, navigator) else UnavailableScreen(navigator)
+        is Screen.KaraokeStage -> if (!IPTV_ONLY && fantasy != null) KaraokeStageScreen(screen, model, fantasy, http, onClose = { navigator.pop() }) else UnavailableScreen(navigator)
+        is Screen.KaraokePartner -> if (!IPTV_ONLY && fantasy != null) KaraokePartnerScreen(screen, navigator) else UnavailableScreen(navigator)
+        Screen.KaraokeScores -> if (!IPTV_ONLY && fantasy != null) KaraokeScoresScreen(model) else UnavailableScreen(navigator)
+        Screen.KaraokeDelay -> if (!IPTV_ONLY && fantasy != null) KaraokeDelayScreen(model) else UnavailableScreen(navigator)
+        is Screen.KaraokeSpotify -> if (!IPTV_ONLY && fantasy != null) SpotifyPlaylistsScreen(screen, fantasy, navigator) else UnavailableScreen(navigator)
+        is Screen.KaraokeSpotifySongs -> if (!IPTV_ONLY && fantasy != null) SpotifySongsScreen(screen, fantasy, navigator) else UnavailableScreen(navigator)
+        is Screen.KaraokeVideo -> if (!IPTV_ONLY && fantasy != null) KaraokeVideoScreen(screen, model, fantasy, onClose = { navigator.pop() }) else UnavailableScreen(navigator)
         is Screen.Browse -> BrowseScreen(screen, model, navigator)
         is Screen.Posters -> PostersScreen(screen, navigator)
         is Screen.Collections -> CollectionsScreen(screen, navigator)
@@ -599,6 +604,12 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
         is Screen.Actor -> ActorScreen(screen, model, navigator)
         is Screen.VodPlayer -> VodPlayerScreen(screen, model, http, navigator, onClose = { navigator.pop() })
     }
+}
+
+/** A stale route should return to the last usable screen, never leave a blank TV. */
+@Composable
+internal fun UnavailableScreen(navigator: Navigator) {
+    LaunchedEffect(navigator) { navigator.pop() }
 }
 
 /** A fresh copy of a player screen, to open again where it was left. */

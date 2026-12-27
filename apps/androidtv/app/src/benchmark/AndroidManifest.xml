@@ -3,7 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Only the everyday app publishes fantasy cards and owns the Karaoke handover authority. -->
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" tools:node="remove" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <application>
+        <service android:name=".overlay.FloatingIslandService" tools:node="remove" />
         <provider android:name=".data.KaraokeHandoverProvider" tools:node="remove" />
     </application>
 </manifest>

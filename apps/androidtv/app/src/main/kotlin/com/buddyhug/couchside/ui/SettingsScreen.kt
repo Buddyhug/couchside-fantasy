@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import android.content.Context
 import android.util.AtomicFile
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +80,7 @@ enum class SettingsCategory(val label: String, val summary: String, val icon: St
         "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
     ),
     SOURCES("Sources & Channels", "Playlists, channel filters and PIN lock", "M3 6h18v12H3zM8 21h8M8 2l4 4 4-4"),
-    PLAYBACK("Playback", "Video, the small window and game streams", "M7 4l13 8-13 8z"),
+    PLAYBACK("Playback", if (IPTV_ONLY) "Video, audio and the small window" else "Video, the small window and game streams", "M7 4l13 8-13 8z"),
     FANTASY(
         "Fantasy",
         "Leagues, pairing and the bridge",
@@ -91,7 +92,7 @@ enum class SettingsCategory(val label: String, val summary: String, val icon: St
         "Leagues shown, followed teams and reminders",
         "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
     ),
-    APPEARANCE("Appearance", "Team colors and poster titles", "M14 3l7 7-6 6-7-7zM8 9l-5 8a3 3 0 0 0 4 4l8-5"),
+    APPEARANCE("Appearance", if (IPTV_ONLY) "Poster titles" else "Team colors and poster titles", "M14 3l7 7-6 6-7-7zM8 9l-5 8a3 3 0 0 0 4 4l8-5"),
     APP(
         "App & Backup",
         "Backup, updates and troubleshooting",
@@ -100,6 +101,13 @@ enum class SettingsCategory(val label: String, val summary: String, val icon: St
 
     /** Opened from the Sports page, so it isn't listed on the first one. */
     LEAGUES("Leagues Shown", "", "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"),
+    ;
+
+    val available: Boolean
+        get() = when (this) {
+            FANTASY, GAME_DAY, SPORTS, LEAGUES -> !IPTV_ONLY
+            else -> true
+        }
 }
 
 internal const val SETTINGS_ICON =
@@ -121,7 +129,8 @@ enum class StartupDestination(val key: String, val label: String) {
 
         fun load(context: Context): StartupDestination {
             val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STARTUP, null)
-            return entries.firstOrNull { it.key == saved } ?: HOME
+            val destination = entries.firstOrNull { it.key == saved } ?: HOME
+            return if (IPTV_ONLY && destination == FANTASY) LIVE_TV else destination
         }
 
         fun save(context: Context, dest: StartupDestination) {
@@ -135,21 +144,21 @@ enum class StartupDestination(val key: String, val label: String) {
  * and the categories to open on the right, as on Chillio's TV settings.
  */
 @Composable
-fun SettingsScreen(fantasy: FantasyModel, navigator: Navigator, focus: FocusMemory) {
-    val state by fantasy.store.state.collectAsState()
+fun SettingsScreen(fantasy: FantasyModel?, navigator: Navigator, focus: FocusMemory) {
+    val link = if (IPTV_ONLY) null else fantasy?.store?.state?.collectAsState()?.value?.link
     SettingsLayout(
         icon = SETTINGS_ICON,
         title = "Settings",
-        note = when (state.link) {
+        note = if (IPTV_ONLY) "Couchside Labs IPTV · Build G" else when (link) {
             BridgeLink.Live -> "Bridge connected"
             BridgeLink.Connecting -> "Connecting to the bridge…"
-            is BridgeLink.Retrying -> (state.link as BridgeLink.Retrying).reason
+            is BridgeLink.Retrying -> link.reason
             else -> "Bridge not paired"
         },
         topSpace = 96.dp,
         barSpace = 76.dp,
     ) {
-        SettingsCategory.entries.filter { it != SettingsCategory.LEAGUES }.forEach { category ->
+        SettingsCategory.entries.filter { it.available && it != SettingsCategory.LEAGUES }.forEach { category ->
             SettingsRow(
                 title = category.label,
                 subtitle = category.summary,
@@ -163,16 +172,17 @@ fun SettingsScreen(fantasy: FantasyModel, navigator: Navigator, focus: FocusMemo
 
 /** One category's settings. Back returns to where it was opened from. */
 @Composable
-fun SettingsPageScreen(category: SettingsCategory, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
+fun SettingsPageScreen(category: SettingsCategory, model: AppModel, fantasy: FantasyModel?, navigator: Navigator) {
     var notice by remember { mutableStateOf<String?>(null) }
+    if (!category.available) return UnavailableScreen(navigator)
     val first = when (category) {
         SettingsCategory.PROFILE -> "profile"
         SettingsCategory.SOURCES -> model.savedSources.firstOrNull()?.let { "source:${it.id}" } ?: "add:xtream"
         SettingsCategory.PLAYBACK -> "hardware"
-        SettingsCategory.FANTASY -> if (fantasy.paired) "leagues" else "address"
+        SettingsCategory.FANTASY -> if (fantasy?.paired == true) "leagues" else "address"
         SettingsCategory.GAME_DAY -> "game-day"
         SettingsCategory.SPORTS -> "leagues-shown"
-        SettingsCategory.APPEARANCE -> "team-colors"
+        SettingsCategory.APPEARANCE -> if (IPTV_ONLY) "poster-titles" else "team-colors"
         SettingsCategory.APP -> "tv-backup"
         SettingsCategory.LEAGUES -> "league:${SportsLeagueChoices.all.first().id}"
     }
@@ -183,12 +193,12 @@ fun SettingsPageScreen(category: SettingsCategory, model: AppModel, fantasy: Fan
             SettingsCategory.PROFILE -> ProfileSettings(model, navigator, focus)
             SettingsCategory.SOURCES -> SourceSettings(model, navigator, focus, say)
             SettingsCategory.PLAYBACK -> PlaybackSettings(model, fantasy, focus, say)
-            SettingsCategory.FANTASY -> FantasySettings(fantasy, navigator, focus, say)
-            SettingsCategory.GAME_DAY -> GameDaySettings(fantasy, focus, say)
-            SettingsCategory.SPORTS -> SportsSettings(fantasy, navigator, focus)
+            SettingsCategory.FANTASY -> if (!IPTV_ONLY && fantasy != null) FantasySettings(fantasy, navigator, focus, say)
+            SettingsCategory.GAME_DAY -> if (!IPTV_ONLY && fantasy != null) GameDaySettings(fantasy, focus, say)
+            SettingsCategory.SPORTS -> if (!IPTV_ONLY && fantasy != null) SportsSettings(fantasy, navigator, focus)
             SettingsCategory.APPEARANCE -> AppearanceSettings(model, fantasy, navigator, focus)
             SettingsCategory.APP -> AppSettings(model, navigator, focus, say)
-            SettingsCategory.LEAGUES -> LeagueSettings(fantasy, focus)
+            SettingsCategory.LEAGUES -> if (!IPTV_ONLY && fantasy != null) LeagueSettings(fantasy, focus)
         }
     }
 }
@@ -228,7 +238,7 @@ private fun ProfileSettings(model: AppModel, navigator: Navigator, focus: FocusM
             navigator.push(Screen.TabsEditor)
         }
         row("startup", "Startup Screen", "Opens when Couchside starts", startup.label) {
-            val all = StartupDestination.entries
+            val all = StartupDestination.entries.filter { !IPTV_ONLY || it != StartupDestination.FANTASY }
             startup = all[(all.indexOf(startup) + 1) % all.size]
             StartupDestination.save(context, startup)
         }
@@ -543,7 +553,7 @@ private fun refreshSummary(context: Context, every: RefreshEvery): String {
 }
 
 @Composable
-private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: FocusMemory, say: (String) -> Unit) {
+private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel?, focus: FocusMemory, say: (String) -> Unit) {
     var preferHls by remember { mutableStateOf(model.trackPreferences.preferHls) }
     var preferSoftware by remember { mutableStateOf(model.trackPreferences.preferSoftwareDecoders) }
 
@@ -590,8 +600,10 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
     }
     PlaybackDiagnostics(focus, say)
     SettingsSection("Game Streams") {
-        row("guardian", "Stream Guardian", "Suggest another channel if a game stream stalls", fantasy.settings.streamGuardian.label) {
-            fantasy.setStreamGuardian(fantasy.settings.streamGuardian.toggled())
+        if (!IPTV_ONLY && fantasy != null) {
+            row("guardian", "Stream Guardian", "Suggest another channel if a game stream stalls", fantasy.settings.streamGuardian.label) {
+                fantasy.setStreamGuardian(fantasy.settings.streamGuardian.toggled())
+            }
         }
     }
 }
@@ -666,16 +678,18 @@ private fun PlaybackDiagnostics(focus: FocusMemory, say: (String) -> Unit) {
 }
 
 @Composable
-private fun AppearanceSettings(model: AppModel, fantasy: FantasyModel, navigator: Navigator, focus: FocusMemory) {
+private fun AppearanceSettings(model: AppModel, fantasy: FantasyModel?, navigator: Navigator, focus: FocusMemory) {
     @Composable
     fun row(key: String, title: String, subtitle: String? = null, value: String? = null, onClick: () -> Unit) =
         KeyedRow(focus, key, title, subtitle, value, onClick)
 
-    SettingsSection("Colors") {
-        val team = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
-        row("team-colors", "Team Colors", value = team?.name ?: "Couchside Neon") { navigator.push(Screen.NflThemes) }
-        row("league-colors", "Doo Doo & Chuckles Colors", "Gold and brown league look", onOff(fantasy.settings.leagueTheme)) {
-            fantasy.setLeagueTheme(!fantasy.settings.leagueTheme)
+    if (!IPTV_ONLY && fantasy != null) {
+        SettingsSection("Colors") {
+            val team = NflTeamThemes.byCode(fantasy.settings.nflTeamTheme)
+            row("team-colors", "Team Colors", value = team?.name ?: "Couchside Neon") { navigator.push(Screen.NflThemes) }
+            row("league-colors", "Doo Doo & Chuckles Colors", "Gold and brown league look", onOff(fantasy.settings.leagueTheme)) {
+                fantasy.setLeagueTheme(!fantasy.settings.leagueTheme)
+            }
         }
     }
     SettingsSection("Posters") {
@@ -909,8 +923,8 @@ internal fun SettingsRow(
 }
 
 private fun tabSummary(model: AppModel): String {
-    val hidden = HomePages.TABS.count { !model.tabShown(it) }
-    val pages = model.profiles.active.pages.size
+    val hidden = HomePages.TABS.count { model.tabAvailable(it) && !model.tabShown(it) }
+    val pages = model.profiles.active.pages.count { model.tabAvailable(it.tabName) }
     return listOfNotNull(
         if (hidden > 0) "$hidden hidden" else null,
         if (pages > 0) "$pages page${if (pages == 1) "" else "s"}" else null,

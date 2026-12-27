@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,7 @@ enum class HomeTab(val label: String) {
 internal fun TopBar(
     selected: HomeTab,
     model: AppModel,
-    fantasy: FantasyModel,
+    fantasy: FantasyModel?,
     focus: FocusMemory,
     onSearch: () -> Unit,
     onTab: (HomeTab) -> Unit,
@@ -95,7 +96,7 @@ internal fun TopBar(
     /** Each pill's focus handle, for a screen that puts focus on the bar itself (Back). */
     requesters: Map<HomeTab, FocusRequester> = remember { HomeTab.entries.associateWith { FocusRequester() } },
 ) {
-    val tabs = HomeTab.entries.filter { model.tabShown(it.name) || it == selected }
+    val tabs = HomeTab.entries.filter { model.tabShown(it.name) || (it == selected && model.tabAvailable(it.name)) }
     val profile = remember { FocusRequester() }
     BarLayout(
         modifier
@@ -171,7 +172,7 @@ internal fun TopBar(
                 }
             }
         }
-        TimeAndMatchup(fantasy)
+        if (!IPTV_ONLY && fantasy != null) TimeAndMatchup(fantasy) else TimeAndScore(null)
     }
 }
 

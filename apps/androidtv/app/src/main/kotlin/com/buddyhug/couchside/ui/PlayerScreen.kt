@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import com.buddyhug.couchside.core.playback.StartKind
 import com.buddyhug.couchside.playback.PlaybackCapture
 
@@ -173,7 +174,7 @@ private const val WATCHED_AFTER_MS = 5_000L
 fun PlayerScreen(
     screen: Screen.Player,
     model: AppModel,
-    fantasy: FantasyModel,
+    fantasy: FantasyModel?,
     http: OkHttpClient,
     onOpenActor: (com.buddyhug.couchside.data.ActorSummary) -> Unit = {},
     /** Double-press Back: all the way out, to Live TV. */
@@ -253,7 +254,7 @@ fun PlayerScreen(
         multiviewMenu = false
     }
     // A multiview's tiles play their own streams, so this one stops before they start.
-    val tiled = multiviewOpen || liveMultiviewOpen
+    val tiled = liveMultiviewOpen || (!IPTV_ONLY && multiviewOpen)
     DisposableEffect(live, tiled) {
         if (tiled) live.pause(true)
         onDispose { }
@@ -326,47 +327,41 @@ fun PlayerScreen(
         }
     }
 
-    // The fantasy overlay, when the bridge has a matchup for this TV.
-    val rawFantasyState by fantasy.store.state.collectAsState()
-    val settings = fantasy.settings
-    val rawMatchup = rawFantasyState.matchup
-    val overlay = fantasy.paired && rawMatchup != null
-    // Ticks each second while the overlay shows, so the Spoiler Shield lets held plays through
-    // on time. Read only inside the derived states below, never directly in this screen: a read
-    // here would recompose the whole player screen and every overlay piece each second, over
-    // the video, even when nothing on them changed.
-    val clock = rememberSecondClock(overlay)
-    // The time to the minute, for what shows the time of day or a game's kickoff.
+    // The guide still needs a clock on IPTV, but no bridge, game state or panel lists.
+    val rawFantasyState = if (IPTV_ONLY) null else fantasy?.store?.state?.collectAsState()?.value
+    val settings = if (IPTV_ONLY) null else fantasy?.settings
+    val paired = !IPTV_ONLY && fantasy?.paired == true && rawFantasyState?.matchup != null
+    val clock = rememberSecondClock(paired)
     val minute by remember(clock) { derivedStateOf { clock.value.truncatedTo(ChronoUnit.MINUTES) } }
-    val spoilerBuffer = remember { SpoilerBuffer() }
-    LaunchedEffect(rawFantasyState) {
-        spoilerBuffer.record(rawFantasyState, Instant.now())
-    }
-    val effectiveDelaySec = SpoilerShield.effectiveDelaySec(
+    val tools = if (IPTV_ONLY || fantasy == null) null else remember(fantasy) { OverlayTools() }
+    val effectiveDelaySec = if (settings == null) 0 else SpoilerShield.effectiveDelaySec(
         enabled = settings.spoilerShield,
         overrideSec = settings.delayOverrideSec,
         measuredSec = playback.measuredDelaySec,
         kind = source.kind,
     )
-    // The spoiler-shielded view. SpoilerBuffer.displayed hands back the same object while nothing
-    // new is released, so with the referential policy the screen recomposes when a held play or
-    // score comes through, not on each tick.
-    val fantasyState = remember(rawFantasyState, effectiveDelaySec, settings.spoilerShield) {
-        derivedStateOf(referentialEqualityPolicy()) {
-            // Paused or skipped back, the picture is behind live by that much more: scores wait for it too.
-            val behindSec = if (settings.spoilerShield) playback.timeShift.behindSec(SystemClock.elapsedRealtime()) else 0
-            spoilerBuffer.displayed(rawFantasyState, effectiveDelaySec, clock.value, pauseExtraSec = behindSec)
-        }
-    }.value
-    val matchup = fantasyState.matchup
+    val fantasyState = if (tools == null || rawFantasyState == null || settings == null) null else {
+        LaunchedEffect(rawFantasyState) { tools.buffer.record(rawFantasyState, Instant.now()) }
+        // Only recompose the player when a held play or score is actually released.
+        remember(rawFantasyState, effectiveDelaySec, settings.spoilerShield) {
+            derivedStateOf(referentialEqualityPolicy()) {
+                val behindSec = if (settings.spoilerShield) playback.timeShift.behindSec(SystemClock.elapsedRealtime()) else 0
+                tools.buffer.displayed(rawFantasyState, effectiveDelaySec, clock.value, pauseExtraSec = behindSec)
+            }
+        }.value
+    }
+    val connected = !IPTV_ONLY && fantasy != null && settings != null && tools != null &&
+        rawFantasyState != null && fantasyState != null
+    val overlay = connected && paired
+    val matchup = fantasyState?.matchup
     val guide = rememberGuide(model, source, channel)
     val program = remember(guide, clock) { derivedStateOf { guide.value?.nowNext(clock.value)?.now } }.value
-    val gameOnScreen = remember(source.id, source.kind, channel, program, fantasyState.games, fantasyState.matches) {
+    val gameOnScreen = if (!connected) null else remember(source.id, source.kind, channel, program, fantasyState.games, fantasyState.matches) {
         fantasyState.matches.firstOrNull {
             FantasyGuide.sourceMatches(it.sourceId, source.kind, source.id) && channel.matchesBridge(it)
         }?.gameId ?: program?.let { GameMatch.gameFor(it.title, it.summary, fantasyState.games.values)?.id }
     }
-    val guideCards = remember(fantasyState.games, matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey) {
+    val guideCards = if (!connected) emptyList() else remember(fantasyState.games, matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey) {
         FantasyGuide.cards(fantasyState.games.values, matchup, fantasyState.matches, fantasyState.teams, fantasyState.activeTeamKey)
     }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
@@ -378,16 +373,13 @@ fun PlayerScreen(
     var guideSelected by rememberSaveable { mutableIntStateOf(0) }
     var guideNotice by remember { mutableStateOf<String?>(null) }
     var activeAlert by remember { mutableStateOf<OverlayAlert?>(null) }
-    LaunchedEffect(target) {
+    if (!IPTV_ONLY) LaunchedEffect(target) {
         if (activeAlert?.watchGameId?.startsWith("backup:") == true) activeAlert = null
     }
     var pendingBackupMatch by remember(target) { mutableStateOf<ChannelMatch?>(null) }
     var lastAutoTuneAt by remember { mutableStateOf<Instant?>(null) }
-    // Each followed team's recent points per player, so one play's alert can show every side of it (HANDOFF 4.10).
-    val stakes = remember { Stakes() }
-    var lastSeenChatId by remember { mutableStateOf(fantasyState.chat.lastOrNull()?.id) }
+    var lastSeenChatId by remember { mutableStateOf(fantasyState?.chat?.lastOrNull()?.id) }
     var previousFantasy by remember { mutableStateOf<FantasyState?>(null) }
-    val streamGuardian = remember { StreamGuardian() }
     var overrideCard by remember { mutableStateOf<FantasyGuideCard?>(null) }
     var leaguePicker by remember { mutableStateOf<List<LeagueInfo>?>(null) }
     var teamPicker by remember { mutableStateOf(false) }
@@ -415,9 +407,6 @@ fun PlayerScreen(
     val pendingPress = remember { HashMap<Int, Job>() }
     val recall = remember { ChannelRecall<Pair<String, String>>() }
     var lastBackMs by remember { mutableLongStateOf(0L) }
-    val lists = remember { List(3) { LazyListState() } }
-    val chatList = remember { LazyListState() }
-    val guideList = remember { LazyListState() }
     val scope = rememberCoroutineScope()
     // Opens the archive at a play, or rewinds the live picture when the archive hasn't got it yet.
     fun startReplay(at: Instant, label: String) {
@@ -438,107 +427,113 @@ fun PlayerScreen(
         }
     }
     val side = overlay && settings.layout == OverlayLayout.SideBySide
-    val visibleChat = remember(fantasyState.chat, settings.swearFilter, settings.chatThreadOnly, gameOnScreen) {
+    val visibleChat = if (!connected) emptyList() else remember(fantasyState.chat, settings.swearFilter, settings.chatThreadOnly, gameOnScreen) {
         SwearFilter.clean(ChatThreads.view(fantasyState.chat, gameOnScreen, settings.chatThreadOnly), settings.swearFilter)
     }
-    LaunchedEffect(overlay, gameOnScreen, channel.name, effectiveDelaySec) {
-        if (overlay) fantasy.sendWatching(gameOnScreen, channel.name, effectiveDelaySec)
-    }
-    LaunchedEffect(chatOpen, visibleChat.size) {
-        if (chatOpen) {
-            fantasy.store.markChatRead()
-            lastSeenChatId = visibleChat.lastOrNull()?.id
-            if (visibleChat.isNotEmpty()) chatList.animateScrollToItem(visibleChat.lastIndex)
-        } else {
-            val newest = visibleChat.lastOrNull()
-            if (newest != null && newest.id != lastSeenChatId) {
-                lastSeenChatId = newest.id
-                activeAlert = OverlayAlert(
-                    id = "chat-${newest.id}",
-                    badge = "💬",
-                    title = newest.teamName.ifBlank { newest.userName },
-                    subtitle = newest.text,
-                    createdAt = Instant.now(),
-                    durationMs = 5_500L,
-                )
+    if (!IPTV_ONLY && connected) {
+        LaunchedEffect(overlay, gameOnScreen, channel.name, effectiveDelaySec) {
+            if (overlay) fantasy.sendWatching(gameOnScreen, channel.name, effectiveDelaySec)
+        }
+        LaunchedEffect(chatOpen, visibleChat.size) {
+            if (chatOpen) {
+                fantasy.store.markChatRead()
+                lastSeenChatId = visibleChat.lastOrNull()?.id
+                if (visibleChat.isNotEmpty()) tools.chatList.animateScrollToItem(visibleChat.lastIndex)
+            } else {
+                val newest = visibleChat.lastOrNull()
+                if (newest != null && newest.id != lastSeenChatId) {
+                    lastSeenChatId = newest.id
+                    activeAlert = OverlayAlert(
+                        id = "chat-${newest.id}",
+                        badge = "💬",
+                        title = newest.teamName.ifBlank { newest.userName },
+                        subtitle = newest.text,
+                        createdAt = Instant.now(),
+                        durationMs = 5_500L,
+                    )
+                }
             }
         }
-    }
-    LaunchedEffect(guideOpen) {
-        if (guideOpen) {
-            model.prefetchWholeLists()
-            val onScreenIdx = guideCards.indexOfFirst { it.game.id == gameOnScreen }
-            guideSelected = when {
-                onScreenIdx >= 0 -> onScreenIdx
-                guideCards.isEmpty() -> 0
-                else -> guideSelected.coerceIn(guideCards.indices)
+        LaunchedEffect(guideOpen) {
+            if (guideOpen) {
+                model.prefetchWholeLists()
+                val onScreenIdx = guideCards.indexOfFirst { it.game.id == gameOnScreen }
+                guideSelected = when {
+                    onScreenIdx >= 0 -> onScreenIdx
+                    guideCards.isEmpty() -> 0
+                    else -> guideSelected.coerceIn(guideCards.indices)
+                }
+                if (guideCards.isNotEmpty()) tools.guideList.scrollToItem(guideSelected)
+            } else {
+                guideNotice = null
             }
-            if (guideCards.isNotEmpty()) guideList.scrollToItem(guideSelected)
-        } else {
-            guideNotice = null
         }
-    }
-    LaunchedEffect(guideCards.size) {
-        if (guideCards.isEmpty()) guideSelected = 0
-        else if (guideSelected > guideCards.lastIndex) guideSelected = guideCards.lastIndex
-    }
-    LaunchedEffect(guideNotice) {
-        if (guideNotice != null) {
-            delay(3_500)
-            guideNotice = null
+        LaunchedEffect(guideCards.size) {
+            if (guideCards.isEmpty()) guideSelected = 0
+            else if (guideSelected > guideCards.lastIndex) guideSelected = guideCards.lastIndex
         }
-    }
-    LaunchedEffect(activeAlert?.id) {
-        val current = activeAlert ?: return@LaunchedEffect
-        delay(current.durationMs)
-        if (activeAlert?.id == current.id) activeAlert = null
+        LaunchedEffect(guideNotice) {
+            if (guideNotice != null) {
+                delay(3_500)
+                guideNotice = null
+            }
+        }
+        LaunchedEffect(activeAlert?.id) {
+            val current = activeAlert ?: return@LaunchedEffect
+            delay(current.durationMs)
+            if (activeAlert?.id == current.id) activeAlert = null
+        }
     }
     // A followed team's game starting, in any league. The Sports tab's own store, so it works
     // without a fantasy matchup; then the NFL's kickoff reminders come this way too.
     // Collected rather than read here, so other games' scores don't recompose the player.
     var sportsKickoff by remember { mutableStateOf<SportsKickoff?>(null) }
-    val overlayNow by rememberUpdatedState(overlay)
-    LaunchedEffect(fantasy) {
-        var previous: SportsState? = null
-        fantasy.sports.state.collect { state ->
-            val reminders = SportsFollows.nfl(fantasy.settings.remindTeams)
-            val followed = if (overlayNow) fantasy.settings.followedTeams - reminders else fantasy.settings.followedTeams + reminders
-            SportsFollows.kickoff(previous, state, followed, fantasy.store.state.value.matches, Instant.now())?.let { sportsKickoff = it }
-            previous = state
-        }
-    }
-    // A TV that isn't paired has no socket: read the scores here as the Sports tab does, for the toast and the score bar.
-    val wantsScores = !fantasy.paired && fantasy.bridge != null && (settings.scoreBar != ScoreBarMode.Off || settings.followedTeams.isNotEmpty())
-    LaunchedEffect(wantsScores) {
-        while (wantsScores) {
-            fantasy.refreshSportsWithoutPairing()
-            delay(UNPAIRED_REFRESH_MS)
-        }
-    }
-    LaunchedEffect(sportsKickoff?.alert?.id) {
-        val current = sportsKickoff ?: return@LaunchedEffect
-        delay(current.alert.durationMs)
-        if (sportsKickoff?.alert?.id == current.alert.id) sportsKickoff = null
-    }
-    val streamCap = remember(model.sources) { Multiview.streamLimit(model.sources) }
-    val multiviewTiles = remember(fantasyState.games, matchup, fantasyState.matches, streamCap) {
-        Multiview.tiles(fantasyState.games.values, matchup, fantasyState.matches, streamCap)
-    }
-    LaunchedEffect(multiviewOpen) {
-        if (multiviewOpen) {
-            model.prefetchWholeLists()
-        }
-    }
-    LaunchedEffect(multiviewOpen, multiviewTiles) {
-        if (multiviewOpen) {
-            snapshotFlow { clock.value }.collect { now ->
-                multiviewAudio = Multiview.pickAudio(multiviewAudio, multiviewTiles, now)
+    if (!IPTV_ONLY && connected) {
+        val overlayNow by rememberUpdatedState(overlay)
+        LaunchedEffect(fantasy) {
+            var previous: SportsState? = null
+            fantasy.sports.state.collect { state ->
+                val reminders = SportsFollows.nfl(fantasy.settings.remindTeams)
+                val followed = if (overlayNow) fantasy.settings.followedTeams - reminders else fantasy.settings.followedTeams + reminders
+                SportsFollows.kickoff(previous, state, followed, fantasy.store.state.value.matches, Instant.now())?.let { sportsKickoff = it }
+                previous = state
             }
         }
+        // A TV that isn't paired has no socket: read the scores here as the Sports tab does, for the toast and the score bar.
+        val wantsScores = !fantasy.paired && fantasy.bridge != null && (settings.scoreBar != ScoreBarMode.Off || settings.followedTeams.isNotEmpty())
+        LaunchedEffect(wantsScores) {
+            while (wantsScores) {
+                fantasy.refreshSportsWithoutPairing()
+                delay(UNPAIRED_REFRESH_MS)
+            }
+        }
+        LaunchedEffect(sportsKickoff?.alert?.id) {
+            val current = sportsKickoff ?: return@LaunchedEffect
+            delay(current.alert.durationMs)
+            if (sportsKickoff?.alert?.id == current.alert.id) sportsKickoff = null
+        }
     }
-    LaunchedEffect(matchup) {
-        val current = matchup ?: return@LaunchedEffect
-        withContext(Dispatchers.IO) { MatchupHomeChannel.publish(context, current) }
+    val streamCap = if (IPTV_ONLY) 0 else remember(model.sources) { Multiview.streamLimit(model.sources) }
+    val multiviewTiles = if (!connected) emptyList() else remember(fantasyState.games, matchup, fantasyState.matches, streamCap) {
+        Multiview.tiles(fantasyState.games.values, matchup, fantasyState.matches, streamCap)
+    }
+    if (!IPTV_ONLY) {
+        LaunchedEffect(multiviewOpen) {
+            if (multiviewOpen) {
+                model.prefetchWholeLists()
+            }
+        }
+        LaunchedEffect(multiviewOpen, multiviewTiles) {
+            if (multiviewOpen) {
+                snapshotFlow { clock.value }.collect { now ->
+                    multiviewAudio = Multiview.pickAudio(multiviewAudio, multiviewTiles, now)
+                }
+            }
+        }
+        LaunchedEffect(matchup) {
+            val current = matchup ?: return@LaunchedEffect
+            withContext(Dispatchers.IO) { MatchupHomeChannel.publish(context, current) }
+        }
     }
     BackHandler(enabled = true) {
         // Back twice, quickly, leaves the player whatever is open.
@@ -577,7 +572,7 @@ fun PlayerScreen(
         }
     }
     // Found once per list: it reads every channel's name, and this screen is redrawn with each score.
-    val redZoneIdx = remember(channels) { channels.indexOfFirst { FantasyGuide.isRedZoneChannel(it.name) } }
+    val redZoneIdx = if (IPTV_ONLY) -1 else remember(channels) { channels.indexOfFirst { FantasyGuide.isRedZoneChannel(it.name) } }
     fun showLiveMultiview(next: LiveMultiview) {
         multiviewMode = MultiviewMode.Browse
         multiviewFlip = null
@@ -651,7 +646,7 @@ fun PlayerScreen(
                 },
             )
         }
-        if (channel.archiveDays > 0 && gameOnScreen != null && fantasyState.plays.any { it.gameId == gameOnScreen }) {
+        if (connected && channel.archiveDays > 0 && gameOnScreen != null && fantasyState.plays.any { it.gameId == gameOnScreen }) {
             add(
                 MenuAction("Instant replay of a play…") {
                     menus = emptyList()
@@ -736,10 +731,10 @@ fun PlayerScreen(
         }
     }
 
-    val fantasyActions = streamActions + if (!overlay) {
-        emptyList()
+    val playerActions = if (IPTV_ONLY || !overlay) {
+        streamActions
     } else {
-        listOf(
+        streamActions + listOf(
             MenuAction("Tune NFL RedZone") {
                 menus = emptyList()
                 tuneRedZone()
@@ -892,7 +887,7 @@ fun PlayerScreen(
         )
     }
     // The menu has something in it: more than one sound, captions, or the overlay's layout and look.
-    val hasOptions = playback.audioTracks.size > 1 || playback.captionTracks.isNotEmpty() || fantasyActions.isNotEmpty()
+    val hasOptions = playback.audioTracks.size > 1 || playback.captionTracks.isNotEmpty() || playerActions.isNotEmpty()
 
     val barButtons = buildList {
         val paused = playback.timeShift.isPaused
@@ -1031,36 +1026,40 @@ fun PlayerScreen(
     }
 
     fun tuneGuideCard(card: FantasyGuideCard) {
-        val ranked = streamGuardian.rankByHealth(card.matches, Instant.now())
+        if (!connected) return
+        val ranked = tools.streamGuardian.rankByHealth(card.matches, Instant.now())
         tuneMatchList(ranked, "${card.game.away.abbr} vs ${card.game.home.abbr}", closeGuide = true)
     }
 
     fun tuneGameById(gameId: String) {
-        val matches = streamGuardian.rankByHealth(fantasyState.matchesFor(gameId), Instant.now())
+        if (!connected) return
+        val matches = tools.streamGuardian.rankByHealth(fantasyState.matchesFor(gameId), Instant.now())
         val g = fantasyState.game(gameId)
         val label = g?.let { "${it.away.abbr} vs ${it.home.abbr}" } ?: "that game"
         tuneMatchList(matches, label, closeGuide = false)
     }
 
     // Stream Guardian can suggest another game feed only while this channel is active.
-    LaunchedEffect(playback.diagnostics.rebuffers, source.id, channel.id) {
-        if (live.tuned?.key != target.key || playback.state is LivePlayback.State.Failed ||
-            playback.diagnostics.rebuffers <= 0 || settings.streamGuardian == StreamGuardianMode.Off
-        ) return@LaunchedEffect
-        val nowInstant = Instant.now()
-        if (!streamGuardian.recordRebuffer(source.id, channel.id, nowInstant)) return@LaunchedEffect
-        val gid = gameOnScreen ?: return@LaunchedEffect
-        val backup = streamGuardian.pickBackup(source.id, source.kind, channel.id, fantasyState.matchesFor(gid), nowInstant) ?: return@LaunchedEffect
-        pendingBackupMatch = backup
-        activeAlert = OverlayAlert(
-            id = "guardian-prompt-${backup.channelId}-${nowInstant.toEpochMilli()}",
-            badge = "🛡️",
-            title = "Stream buffering · backup available",
-            subtitle = "Switch to ${backup.channelName} (${FantasyGuide.sourceBadge(backup)})",
-            watchGameId = "backup:${backup.channelId}",
-            createdAt = nowInstant,
-            durationMs = 9_000L,
-        )
+    if (!IPTV_ONLY && connected) {
+        LaunchedEffect(playback.diagnostics.rebuffers, source.id, channel.id) {
+            if (live.tuned?.key != target.key || playback.state is LivePlayback.State.Failed ||
+                playback.diagnostics.rebuffers <= 0 || settings.streamGuardian == StreamGuardianMode.Off
+            ) return@LaunchedEffect
+            val nowInstant = Instant.now()
+            if (!tools.streamGuardian.recordRebuffer(source.id, channel.id, nowInstant)) return@LaunchedEffect
+            val gid = gameOnScreen ?: return@LaunchedEffect
+            val backup = tools.streamGuardian.pickBackup(source.id, source.kind, channel.id, fantasyState.matchesFor(gid), nowInstant) ?: return@LaunchedEffect
+            pendingBackupMatch = backup
+            activeAlert = OverlayAlert(
+                id = "guardian-prompt-${backup.channelId}-${nowInstant.toEpochMilli()}",
+                badge = "🛡️",
+                title = "Stream buffering · backup available",
+                subtitle = "Switch to ${backup.channelName} (${FantasyGuide.sourceBadge(backup)})",
+                watchGameId = "backup:${backup.channelId}",
+                createdAt = nowInstant,
+                durationMs = 9_000L,
+            )
+        }
     }
     // OK on the failure panel is always Retry. The guide still offers manual alternatives.
     LaunchedEffect(playback.state, target) {
@@ -1068,128 +1067,135 @@ fun PlayerScreen(
         barAt = null
         if (activeAlert?.watchGameId?.startsWith("backup:") == true) activeAlert = null
         pendingBackupMatch = null
-        if (settings.streamGuardian != StreamGuardianMode.Off && live.tuned?.key == target.key) {
-            streamGuardian.recordFailure(source.id, channel.id, Instant.now())
+        if (connected && settings.streamGuardian != StreamGuardianMode.Off && live.tuned?.key == target.key) {
+            tools.streamGuardian.recordFailure(source.id, channel.id, Instant.now())
         }
     }
 
-    // Phone Remote commands from the bridge's web companion (GET /chat -> TV Remote tab).
-    // The handler is this composition's: the collector below outlives compositions, and
-    // with the one from the first it saw the overlay, layout and delay as they were then.
-    val onRemoteCommand by rememberUpdatedState<(ServerMessage.RemoteCommand) -> Unit> { cmd ->
-        when (cmd.action) {
-            "tune_game" -> cmd.gameId?.let(::tuneGameById)
-            "tune_redzone" -> tuneRedZone()
-            "toggle_panel" -> if (overlay) panelOpen = !panelOpen
-            "toggle_chat" -> if (overlay) chatOpen = !chatOpen
-            "toggle_guide" -> if (overlay) guideOpen = !guideOpen
-            "toggle_multiview" -> if (overlay) {
-                multiviewOpen = !multiviewOpen
-                if (multiviewOpen) {
-                    guideOpen = false
-                    panelOpen = false
-                    chatOpen = false
+    if (!IPTV_ONLY && connected) {
+        // Phone Remote commands from the bridge's web companion (GET /chat -> TV Remote tab).
+        // The handler is this composition's: the collector below outlives compositions, and
+        // with the one from the first it saw the overlay, layout and delay as they were then.
+        val onRemoteCommand by rememberUpdatedState<(ServerMessage.RemoteCommand) -> Unit> { cmd ->
+            when (cmd.action) {
+                "tune_game" -> cmd.gameId?.let(::tuneGameById)
+                "tune_redzone" -> tuneRedZone()
+                "toggle_panel" -> if (overlay) panelOpen = !panelOpen
+                "toggle_chat" -> if (overlay) chatOpen = !chatOpen
+                "toggle_guide" -> if (overlay) guideOpen = !guideOpen
+                "toggle_multiview" -> if (overlay) {
+                    multiviewOpen = !multiviewOpen
+                    if (multiviewOpen) {
+                        guideOpen = false
+                        panelOpen = false
+                        chatOpen = false
+                    }
+                }
+                "toggle_layout" -> if (overlay) {
+                    fantasy.setLayout(if (settings.layout == OverlayLayout.SideBySide) OverlayLayout.Overlay else OverlayLayout.SideBySide)
+                }
+                "toggle_island" -> if (overlay) fantasy.setIsland(open = !settings.islandOpen)
+                "adjust_delay" -> {
+                    val delta = cmd.delayDeltaSec ?: 0
+                    val base = if (settings.delayOverrideSec > 0) settings.delayOverrideSec else effectiveDelaySec
+                    val next = (base + delta).coerceIn(0, 180)
+                    fantasy.setSpoilerShield(next > 0)
+                    fantasy.setDelayOverrideSec(next)
+                }
+                "set_delay" -> {
+                    val next = (cmd.delaySec ?: 0).coerceIn(0, 180)
+                    fantasy.setSpoilerShield(next > 0)
+                    fantasy.setDelayOverrideSec(next)
                 }
             }
-            "toggle_layout" -> if (overlay) {
-                fantasy.setLayout(if (settings.layout == OverlayLayout.SideBySide) OverlayLayout.Overlay else OverlayLayout.SideBySide)
-            }
-            "toggle_island" -> if (overlay) fantasy.setIsland(open = !settings.islandOpen)
-            "adjust_delay" -> {
-                val delta = cmd.delayDeltaSec ?: 0
-                val base = if (settings.delayOverrideSec > 0) settings.delayOverrideSec else effectiveDelaySec
-                val next = (base + delta).coerceIn(0, 180)
-                fantasy.setSpoilerShield(next > 0)
-                fantasy.setDelayOverrideSec(next)
-            }
-            "set_delay" -> {
-                val next = (cmd.delaySec ?: 0).coerceIn(0, 180)
-                fantasy.setSpoilerShield(next > 0)
-                fantasy.setDelayOverrideSec(next)
-            }
         }
-    }
-    LaunchedEffect(fantasy) {
-        fantasy.remoteCommands.collect { onRemoteCommand(it) }
-    }
+        LaunchedEffect(fantasy) {
+            fantasy.remoteCommands.collect { onRemoteCommand(it) }
+        }
 
-    // Tuned to a game that's already on: say what has happened (the Game stats sheet has the rest).
-    var lastCatchUpGame by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(gameOnScreen, overlay, settings.catchUp) {
-        val id = gameOnScreen
-        if (!overlay || !settings.catchUp || id == null || id == lastCatchUpGame) return@LaunchedEffect
-        lastCatchUpGame = id
-        GameSheet.build(fantasyState, id, Instant.now(), ZoneId.systemDefault())
-            ?.let { CatchUp.alert(it, Instant.now()) }
-            ?.let { if (activeAlert == null) activeAlert = it }
-    }
+        // Tuned to a game that's already on: say what has happened (the Game stats sheet has the rest).
+        var lastCatchUpGame by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(gameOnScreen, overlay, settings.catchUp) {
+            val id = gameOnScreen
+            if (!overlay || !settings.catchUp || id == null || id == lastCatchUpGame) return@LaunchedEffect
+            lastCatchUpGame = id
+            GameSheet.build(fantasyState, id, Instant.now(), ZoneId.systemDefault())
+                ?.let { CatchUp.alert(it, Instant.now()) }
+                ?.let { if (activeAlert == null) activeAlert = it }
+        }
 
-    LaunchedEffect(fantasyState, overlay) {
-        if (!overlay) {
-            previousFantasy = null
-            activeAlert = null
-            return@LaunchedEffect
+        // Recent points per player, so a play can show every side of it (HANDOFF 4.10).
+        val stakes = remember { Stakes() }
+        LaunchedEffect(fantasyState, overlay) {
+            if (!overlay) {
+                previousFantasy = null
+                activeAlert = null
+                return@LaunchedEffect
+            }
+            val nowInstant = Instant.now()
+            stakes.record(previousFantasy, fantasyState, nowInstant)
+            val decision = AlertCenter.evaluate(
+                before = previousFantasy,
+                after = fantasyState,
+                gameOnScreen = gameOnScreen,
+                autoFollow = settings.autoFollow,
+                now = nowInstant,
+                includeOpponents = settings.autoFollowOpponents,
+                lastAutoTuneAt = lastAutoTuneAt,
+                stakes = stakes,
+            )
+            val kickoff = if (decision.alert == null) GameReminders.kickoff(previousFantasy, fantasyState, settings.remindTeams, nowInstant) else null
+            val otherTeam = if (decision.alert == null && kickoff == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant, stakes) else null
+            previousFantasy = fantasyState
+            (decision.alert ?: kickoff ?: otherTeam)?.let { alert ->
+                // A score on the game you're watching, on a channel with an archive: Rewind replays it.
+                val offer = alert.replayAt != null && alert.replayGameId == gameOnScreen && channel.archiveDays > 0
+                activeAlert = if (offer) alert.copy(subtitle = "${alert.subtitle} · Rewind = replay".trimStart(' ', '·'), durationMs = 10_000L) else alert
+            }
+            decision.autoTuneGameId?.let { target ->
+                lastAutoTuneAt = nowInstant
+                tuneGameById(target)
+            }
         }
-        val nowInstant = Instant.now()
-        stakes.record(previousFantasy, fantasyState, nowInstant)
-        val decision = AlertCenter.evaluate(
-            before = previousFantasy,
-            after = fantasyState,
-            gameOnScreen = gameOnScreen,
-            autoFollow = settings.autoFollow,
-            now = nowInstant,
-            includeOpponents = settings.autoFollowOpponents,
-            lastAutoTuneAt = lastAutoTuneAt,
-            stakes = stakes,
-        )
-        val kickoff = if (decision.alert == null) GameReminders.kickoff(previousFantasy, fantasyState, settings.remindTeams, nowInstant) else null
-        val otherTeam = if (decision.alert == null && kickoff == null) AlertCenter.otherTeams(previousFantasy, fantasyState, nowInstant, stakes) else null
-        previousFantasy = fantasyState
-        (decision.alert ?: kickoff ?: otherTeam)?.let { alert ->
-            // A score on the game you're watching, on a channel with an archive: Rewind replays it.
-            val offer = alert.replayAt != null && alert.replayGameId == gameOnScreen && channel.archiveDays > 0
-            activeAlert = if (offer) alert.copy(subtitle = "${alert.subtitle} · Rewind = replay".trimStart(' ', '·'), durationMs = 10_000L) else alert
-        }
-        decision.autoTuneGameId?.let { target ->
-            lastAutoTuneAt = nowInstant
-            tuneGameById(target)
-        }
-    }
 
-    // A starter listed out, on any followed team: once the toast's place is free. Not behind the
-    // spoiler shield, since it's news to act on before kickoff and gives no score away.
-    LaunchedEffect(rawFantasyState, activeAlert == null, overlay, settings.starterOutAlerts) {
-        if (!overlay || !settings.starterOutAlerts || activeAlert != null) return@LaunchedEffect
-        val notice = fantasy.starterOut.next(rawFantasyState, Instant.now(), ZoneId.systemDefault()) ?: return@LaunchedEffect
-        fantasy.starterOut.shown(notice)
-        activeAlert = notice.alert
+        // A starter listed out, on any followed team: once the toast's place is free. Not behind the
+        // spoiler shield, since it's news to act on before kickoff and gives no score away.
+        LaunchedEffect(rawFantasyState, activeAlert == null, overlay, settings.starterOutAlerts) {
+            if (!overlay || !settings.starterOutAlerts || activeAlert != null) return@LaunchedEffect
+            val notice = fantasy.starterOut.next(rawFantasyState, Instant.now(), ZoneId.systemDefault()) ?: return@LaunchedEffect
+            fantasy.starterOut.shown(notice)
+            activeAlert = notice.alert
+        }
     }
 
     /** Typing a public ESPN league; its teams to pick from follow (EspnTeamPicker). */
     fun findEspn(): TextEntry = espnLeagueEntry { typed ->
-        fantasy.findEspnLeague(typed) { activeAlert = teamsNotice("espn", "Couldn't read that league", it) }
+        fantasy?.findEspnLeague(typed) { activeAlert = teamsNotice("espn", "Couldn't read that league", it) }
     }
 
     /** Says which team is now active: the island shows its name for a moment, as the mockup's does. */
     fun announceTeam(teamKey: String) {
         // The spoiler-shielded view, so nothing here is further on than the stream.
-        val team = fantasyState.team(teamKey) ?: return
+        val team = fantasyState?.team(teamKey) ?: return
         teamFlash = TeamSwitcher.name(team) to Instant.now().plusMillis(TeamSwitcher.NAME_FLASH_MS)
     }
 
-    // Cycle teams (HANDOFF 4.10): every 10 seconds, the next followed team that's playing.
-    // Off by default; it never touches the stream, and waits while a menu or the chat is open.
-    LaunchedEffect(settings.cycleTeams, overlay) {
-        if (!settings.cycleTeams || !overlay) return@LaunchedEffect
-        while (true) {
-            delay(TeamSwitcher.CYCLE_MS)
-            if (menus.isNotEmpty() || teamPicker || sleeperEntry != null || espnEntry != null || espnManage != null || fantasy.espnPick != null || chatOpen || guideOpen || moving) continue
-            val next = TeamSwitcher.nextLive(fantasy.store.state.value) ?: continue
-            if (fantasy.selectTeam(next)) announceTeam(next)
+    if (!IPTV_ONLY && connected) {
+        // Cycle teams (HANDOFF 4.10): every 10 seconds, the next followed team that's playing.
+        // Off by default; it never touches the stream, and waits while a menu or the chat is open.
+        LaunchedEffect(settings.cycleTeams, overlay) {
+            if (!settings.cycleTeams || !overlay) return@LaunchedEffect
+            while (true) {
+                delay(TeamSwitcher.CYCLE_MS)
+                if (menus.isNotEmpty() || teamPicker || sleeperEntry != null || espnEntry != null || espnManage != null || fantasy.espnPick != null || chatOpen || guideOpen || moving) continue
+                val next = TeamSwitcher.nextLive(fantasy.store.state.value) ?: continue
+                if (fantasy.selectTeam(next)) announceTeam(next)
+            }
         }
     }
 
     fun moveIsland(move: Move) {
+        if (!connected) return
         if (side) {
             when (move) {
                 Move.Left -> fantasy.setIsland(column = IslandColumn.Left)
@@ -1202,11 +1208,11 @@ fun PlayerScreen(
     }
 
     val density = LocalDensity.current
-    val fantasyColors = FantasyColors.forSettings(settings)
+    val fantasyColors = if (connected) FantasyColors.forSettings(settings) else null
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(if (side) fantasyColors.backdrop else Color.Black)
+            .background(if (side && fantasyColors != null) fantasyColors.backdrop else Color.Black)
             .focusRequester(focus)
             .onKeyEvent { event ->
                 val code = event.nativeKeyEvent.keyCode
@@ -1392,11 +1398,11 @@ fun PlayerScreen(
                     when (code) {
                         KeyEvent.KEYCODE_DPAD_LEFT -> if (guideSelected > 0) {
                             guideSelected -= 1
-                            scope.launch { guideList.animateScrollToItem(guideSelected) }
+                            scope.launch { tools.guideList.animateScrollToItem(guideSelected) }
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> if (guideSelected < guideCards.lastIndex) {
                             guideSelected += 1
-                            scope.launch { guideList.animateScrollToItem(guideSelected) }
+                            scope.launch { tools.guideList.animateScrollToItem(guideSelected) }
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_GUIDE -> guideOpen = false
                         KeyEvent.KEYCODE_MENU -> guideCards.getOrNull(guideSelected)?.takeIf { it.matches.isNotEmpty() }?.let { overrideCard = it }
@@ -1408,8 +1414,8 @@ fun PlayerScreen(
                 if (overlay && chatOpen) {
                     val rows = with(density) { 104.dp.toPx() }
                     when (code) {
-                        KeyEvent.KEYCODE_DPAD_UP -> scope.launch { chatList.animateScrollBy(-rows) }
-                        KeyEvent.KEYCODE_DPAD_DOWN -> scope.launch { chatList.animateScrollBy(rows) }
+                        KeyEvent.KEYCODE_DPAD_UP -> scope.launch { tools.chatList.animateScrollBy(-rows) }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> scope.launch { tools.chatList.animateScrollBy(rows) }
                         KeyEvent.KEYCODE_DPAD_LEFT -> if (selectedTaunt > 0) selectedTaunt -= 1
                         KeyEvent.KEYCODE_DPAD_RIGHT -> if (selectedTaunt < QUICK_TAUNTS.lastIndex) selectedTaunt += 1 else chatOpen = false
                         else -> Unit
@@ -1419,8 +1425,8 @@ fun PlayerScreen(
                 if (overlay && panelOpen) {
                     val rows = with(density) { 104.dp.toPx() }
                     when (code) {
-                        KeyEvent.KEYCODE_DPAD_UP -> scope.launch { lists[tab].animateScrollBy(-rows) }
-                        KeyEvent.KEYCODE_DPAD_DOWN -> scope.launch { lists[tab].animateScrollBy(rows) }
+                        KeyEvent.KEYCODE_DPAD_UP -> scope.launch { tools.lists[tab].animateScrollBy(-rows) }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> scope.launch { tools.lists[tab].animateScrollBy(rows) }
                         KeyEvent.KEYCODE_DPAD_LEFT -> if (tab > 0) tab -= 1 else panelOpen = false
                         KeyEvent.KEYCODE_DPAD_RIGHT -> if (tab < 2) tab += 1
                         else -> Unit
@@ -1486,9 +1492,11 @@ fun PlayerScreen(
                     }
                     KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK ->
                         if (playback.audioTracks.size > 1) menus = listOf(PlayerMenu.AUDIO) else bannerShows += 1
-                    // Guide: press is the Fantasy Guide strip, double press the full TV guide.
+                    // Guide opens the full TV guide directly in IPTV. A paired overlay also has a guide strip.
                     KeyEvent.KEYCODE_GUIDE -> if (event.nativeKeyEvent.repeatCount > 0) {
                         Unit
+                    } else if (IPTV_ONLY) {
+                        onFullGuide(activeSourceId)
                     } else if (overlay) {
                         singleOrDouble(
                             code,
@@ -1554,108 +1562,93 @@ fun PlayerScreen(
             }
             .focusable(),
     ) {
-        val units = OverlayUnits(maxWidth.value / FantasyLayout.WIDTH)
-        val bug = if (overlay) fantasyState.game(gameOnScreen) else null
-        val frame = if (side) {
-            val under = (if (bug != null) FantasyLayout.UNDER_ISLAND + SCOREBUG_HEIGHT else 0f) +
-                (if (guideOpen) FantasyLayout.UNDER_ISLAND + FantasyLayout.GUIDE_HEIGHT else 0f)
-            FantasyLayout.picture(
-                leftOpen = chatOpen || settings.islandColumn == IslandColumn.Left,
-                rightOpen = panelOpen || settings.islandColumn == IslandColumn.Right,
-                under = under,
-            )
+        if (IPTV_ONLY || !connected || fantasyColors == null) {
+            LivePicture(playback, model, channel, capacityNotice, Modifier.fillMaxSize())
         } else {
-            FantasyLayout.fullScreen
-        }
-        val moveSpec = tween<Float>(350)
-        val x by animateFloatAsState(frame.x, moveSpec, label = "x")
-        val y by animateFloatAsState(frame.y, moveSpec, label = "y")
-        val w by animateFloatAsState(frame.width, moveSpec, label = "w")
-        val h by animateFloatAsState(frame.height, moveSpec, label = "h")
-        // Read while laying out, not composing, so the frame's animation doesn't recompose the screen.
-        val videoShape = RoundedCornerShape(units.dp(if (side) 14f else 0f))
-        val picture = Modifier
-            .offset { IntOffset(units.dp(x).roundToPx(), units.dp(y).roundToPx()) }
-            .layout { measurable, _ ->
-                val width = units.dp(w).roundToPx()
-                val height = units.dp(h).roundToPx()
-                val placeable = measurable.measure(Constraints.fixed(width, height))
-                layout(width, height) { placeable.place(0, 0) }
+            val units = OverlayUnits(maxWidth.value / FantasyLayout.WIDTH)
+            val bug = if (overlay) fantasyState.game(gameOnScreen) else null
+            val frame = if (side) {
+                val under = (if (bug != null) FantasyLayout.UNDER_ISLAND + SCOREBUG_HEIGHT else 0f) +
+                    (if (guideOpen) FantasyLayout.UNDER_ISLAND + FantasyLayout.GUIDE_HEIGHT else 0f)
+                FantasyLayout.picture(
+                    leftOpen = chatOpen || settings.islandColumn == IslandColumn.Left,
+                    rightOpen = panelOpen || settings.islandColumn == IslandColumn.Right,
+                    under = under,
+                )
+            } else {
+                FantasyLayout.fullScreen
             }
-            .then(
-                if (side) Modifier.clip(videoShape).border(1.dp, fantasyColors.line, videoShape)
-                else Modifier,
-            )
-        AndroidView(
-            factory = { viewContext -> videoView(viewContext, playback.player).apply { playback.attached(); keepScreenOn = true } },
-            update = {
-                if (it.player !== playback.player) {
-                    it.player = playback.player
-                    playback.attached()
+            val moveSpec = tween<Float>(350)
+            val x by animateFloatAsState(frame.x, moveSpec, label = "x")
+            val y by animateFloatAsState(frame.y, moveSpec, label = "y")
+            val w by animateFloatAsState(frame.width, moveSpec, label = "w")
+            val h by animateFloatAsState(frame.height, moveSpec, label = "h")
+            // Read while laying out, not composing, so the frame's animation doesn't recompose the screen.
+            val videoShape = RoundedCornerShape(units.dp(if (side) 14f else 0f))
+            val picture = Modifier
+                .offset { IntOffset(units.dp(x).roundToPx(), units.dp(y).roundToPx()) }
+                .layout { measurable, _ ->
+                    val width = units.dp(w).roundToPx()
+                    val height = units.dp(h).roundToPx()
+                    val placeable = measurable.measure(Constraints.fixed(width, height))
+                    layout(width, height) { placeable.place(0, 0) }
                 }
-                it.resizeMode = model.pictureSize.resizeMode
-            },
-            onRelease = { it.player = null },
-            modifier = picture,
-        )
-        Box(picture) {
-            when (val state = playback.state) {
-                LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
-                is LivePlayback.State.Failed -> FailedPanel(channel, state.message, Modifier.align(Alignment.Center))
-                LivePlayback.State.Playing -> Unit
-            }
-            capacityNotice?.let { CapacityNotice(it, Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) }
-        }
-        if (overlay && matchup != null) {
-            CompositionLocalProvider(
-                LocalFantasyColors provides fantasyColors,
-                LocalOverlayUnits provides units,
-                // The theme's 24 sp line height is far too tall for the overlay's small
-                // type, and showed when a line wrapped: space lines by their own size.
-                LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
-            ) {
-                if (multiviewOpen) {
-                    MultiviewView(
-                        tiles = multiviewTiles,
-                        activeAudioGameId = multiviewAudio.activeGameId,
-                        focusedIndex = multiviewFocus,
-                        streamCap = streamCap,
-                        model = model,
-                        http = http,
-                        now = minute,
-                    )
-                } else {
-                    FantasyLayer(
-                        fantasyState,
-                        matchup,
-                        side = side,
-                        panelOpen = panelOpen,
-                        chatOpen = chatOpen,
-                        chatMessages = visibleChat,
-                        chatList = chatList,
-                        selectedTaunt = selectedTaunt,
-                        myDelaySec = effectiveDelaySec,
-                        guideOpen = guideOpen,
-                        guideCards = guideCards,
-                        guideSelected = guideSelected,
-                        guideList = guideList,
-                        guideNotice = guideNotice,
-                        activeAlert = activeAlert,
-                        tab = tab,
-                        lists = lists,
-                        moving = moving,
-                        bannerVisible = bannerVisible,
-                        gameOnScreen = gameOnScreen,
-                        bug = bug,
-                        pictureBottom = { y + h },
-                        pictureX = { x },
-                        channel = channel,
-                        now = minute,
-                        clock = clock,
-                        island = settings,
-                        islandFocused = islandFocused,
-                        teamFlash = teamFlashName,
-                    )
+                .then(
+                    if (side) Modifier.clip(videoShape).border(1.dp, fantasyColors.line, videoShape)
+                    else Modifier,
+                )
+            LivePicture(playback, model, channel, capacityNotice, picture)
+            if (overlay && matchup != null) {
+                CompositionLocalProvider(
+                    LocalFantasyColors provides fantasyColors,
+                    LocalOverlayUnits provides units,
+                    // The theme's 24 sp line height is far too tall for the overlay's small
+                    // type, and showed when a line wrapped: space lines by their own size.
+                    LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
+                ) {
+                    if (multiviewOpen) {
+                        MultiviewView(
+                            tiles = multiviewTiles,
+                            activeAudioGameId = multiviewAudio.activeGameId,
+                            focusedIndex = multiviewFocus,
+                            streamCap = streamCap,
+                            model = model,
+                            http = http,
+                            now = minute,
+                        )
+                    } else {
+                        FantasyLayer(
+                            fantasyState,
+                            matchup,
+                            side = side,
+                            panelOpen = panelOpen,
+                            chatOpen = chatOpen,
+                            chatMessages = visibleChat,
+                            chatList = tools.chatList,
+                            selectedTaunt = selectedTaunt,
+                            myDelaySec = effectiveDelaySec,
+                            guideOpen = guideOpen,
+                            guideCards = guideCards,
+                            guideSelected = guideSelected,
+                            guideList = tools.guideList,
+                            guideNotice = guideNotice,
+                            activeAlert = activeAlert,
+                            tab = tab,
+                            lists = tools.lists,
+                            moving = moving,
+                            bannerVisible = bannerVisible,
+                            gameOnScreen = gameOnScreen,
+                            bug = bug,
+                            pictureBottom = { y + h },
+                            pictureX = { x },
+                            channel = channel,
+                            now = minute,
+                            clock = clock,
+                            island = settings,
+                            islandFocused = islandFocused,
+                            teamFlash = teamFlashName,
+                        )
+                    }
                 }
             }
         }
@@ -1676,22 +1669,26 @@ fun PlayerScreen(
                 http = http,
             )
         }
-        // The fantasy overlay's own scorebug, for the NFL, takes this bar's place.
-        if (settings.scoreBar != ScoreBarMode.Off) {
-            CompositionLocalProvider(LocalFantasyColors provides fantasyColors, LocalOverlayUnits provides units) {
-                SportsScoreBar(
-                    fantasy, channel, source.id, source.kind, program,
-                    delaySec = effectiveDelaySec,
-                    covered = bug != null || bannerVisible || guideOpen || liveMultiviewOpen || multiviewOpen,
-                    isBehind = { settings.spoilerShield && playback.timeShift.isBehind(it) },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = units.dp(SCOREBUG_BOTTOM)),
-                )
+        if (!IPTV_ONLY && connected && fantasyColors != null) {
+            val units = OverlayUnits(maxWidth.value / FantasyLayout.WIDTH)
+            val bug = if (overlay) fantasyState.game(gameOnScreen) else null
+            // The fantasy overlay's own scorebug, for the NFL, takes this bar's place.
+            if (settings.scoreBar != ScoreBarMode.Off) {
+                CompositionLocalProvider(LocalFantasyColors provides fantasyColors, LocalOverlayUnits provides units) {
+                    SportsScoreBar(
+                        fantasy, channel, source.id, source.kind, program,
+                        delaySec = effectiveDelaySec,
+                        covered = bug != null || bannerVisible || guideOpen || liveMultiviewOpen || multiviewOpen,
+                        isBehind = { settings.spoilerShield && playback.timeShift.isBehind(it) },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = units.dp(SCOREBUG_BOTTOM)),
+                    )
+                }
             }
-        }
-        val sportsToast = sportsKickoff?.alert
-        if (sportsToast != null && activeAlert == null && !liveMultiviewOpen && !multiviewOpen) {
-            CompositionLocalProvider(LocalFantasyColors provides fantasyColors, LocalOverlayUnits provides units) {
-                AlertToast(sportsToast, Modifier.align(Alignment.TopCenter).padding(top = units.dp(FantasyLayout.MARGIN)))
+            val sportsToast = sportsKickoff?.alert
+            if (sportsToast != null && activeAlert == null && !liveMultiviewOpen && !multiviewOpen) {
+                CompositionLocalProvider(LocalFantasyColors provides fantasyColors, LocalOverlayUnits provides units) {
+                    AlertToast(sportsToast, Modifier.align(Alignment.TopCenter).padding(top = units.dp(FantasyLayout.MARGIN)))
+                }
             }
         }
         if (signalCheck && !liveMultiviewOpen) {
@@ -1717,9 +1714,9 @@ fun PlayerScreen(
         }
     }
 
-    PlayerMenus(menus, channel, playback, fantasyActions, onMenus = { menus = it })
+    PlayerMenus(menus, channel, playback, playerActions, onMenus = { menus = it })
     if (sleepMenu) SleepMenu(model, onDismiss = { sleepMenu = false })
-    if (replayMenu) {
+    if (connected && replayMenu) {
         val game = gameOnScreen
         val recent = fantasyState.plays
             .filter { it.gameId == game }
@@ -1767,221 +1764,223 @@ fun PlayerScreen(
         }
     }
 
-    overrideCard?.let { card ->
-        val actions = buildList {
-            for (m in card.matches) {
-                val label = buildString {
-                    if (m.isManual) append("★ ")
-                    append(FantasyGuide.sourceBadge(m))
-                    if (FantasyGuide.channelNumber(m.channelNumber) != null && m.channelName.isNotBlank()) {
-                        append(" · ")
-                        append(m.channelName)
+    if (!IPTV_ONLY && connected) {
+        overrideCard?.let { card ->
+            val actions = buildList {
+                for (m in card.matches) {
+                    val label = buildString {
+                        if (m.isManual) append("★ ")
+                        append(FantasyGuide.sourceBadge(m))
+                        if (FantasyGuide.channelNumber(m.channelNumber) != null && m.channelName.isNotBlank()) {
+                            append(" · ")
+                            append(m.channelName)
+                        }
                     }
-                }
-                add(MenuAction(label) {
-                    fantasy.sendMatchOverride(card.game.id, m.sourceId, m.channelId)
-                    overrideCard = null
-                    tuneMatchList(listOf(m), "${card.game.away.abbr} vs ${card.game.home.abbr}", closeGuide = true)
-                })
-            }
-            if (card.bestMatch?.isManual == true) {
-                add(MenuAction("Reset to automatic match") {
-                    fantasy.sendMatchOverride(card.game.id, null, null)
-                    overrideCard = null
-                    guideNotice = "Reset ${card.game.away.abbr} vs ${card.game.home.abbr} to automatic match"
-                })
-            }
-        }
-        ActionMenu(
-            title = "Pick channel · ${card.game.away.abbr} vs ${card.game.home.abbr}",
-            actions = actions,
-            onDismiss = { overrideCard = null },
-        )
-    }
-
-    if (teamPicker) {
-        val teams = fantasyState.teams
-        val active = fantasyState.activeTeamKey
-        ActionMenu(
-            title = "Your teams",
-            actions = buildList {
-                for (team in teams) {
-                    val unread = TeamSwitcher.unread(fantasyState, team)
-                    val label = TeamSwitcher.menuLabel(team) + if (unread > 0) "  ·  $unread unread" else ""
-                    add(MenuAction(picked(label, team.teamKey == active)) {
-                        teamPicker = false
-                        if (fantasy.selectTeam(team.teamKey)) announceTeam(team.teamKey)
+                    add(MenuAction(label) {
+                        fantasy.sendMatchOverride(card.game.id, m.sourceId, m.channelId)
+                        overrideCard = null
+                        tuneMatchList(listOf(m), "${card.game.away.abbr} vs ${card.game.home.abbr}", closeGuide = true)
                     })
                 }
-                if (teams.size < TeamSwitcher.MAX_TEAMS) {
-                    add(MenuAction("+ Follow another team") {
+                if (card.bestMatch?.isManual == true) {
+                    add(MenuAction("Reset to automatic match") {
+                        fantasy.sendMatchOverride(card.game.id, null, null)
+                        overrideCard = null
+                        guideNotice = "Reset ${card.game.away.abbr} vs ${card.game.home.abbr} to automatic match"
+                    })
+                }
+            }
+            ActionMenu(
+                title = "Pick channel · ${card.game.away.abbr} vs ${card.game.home.abbr}",
+                actions = actions,
+                onDismiss = { overrideCard = null },
+            )
+        }
+
+        if (teamPicker) {
+            val teams = fantasyState.teams
+            val active = fantasyState.activeTeamKey
+            ActionMenu(
+                title = "Your teams",
+                actions = buildList {
+                    for (team in teams) {
+                        val unread = TeamSwitcher.unread(fantasyState, team)
+                        val label = TeamSwitcher.menuLabel(team) + if (unread > 0) "  ·  $unread unread" else ""
+                        add(MenuAction(picked(label, team.teamKey == active)) {
+                            teamPicker = false
+                            if (fantasy.selectTeam(team.teamKey)) announceTeam(team.teamKey)
+                        })
+                    }
+                    if (teams.size < TeamSwitcher.MAX_TEAMS) {
+                        add(MenuAction("+ Follow another team") {
+                            teamPicker = false
+                            scope.launch {
+                                val found = (
+                                    try {
+                                        fantasy.leagues()
+                                    } catch (_: Exception) {
+                                        emptyList<LeagueInfo>()
+                                    }
+                                    ).filter { lg -> teams.none { it.teamKey == lg.myTeamId } }
+                                if (found.isNotEmpty()) {
+                                    leaguePicker = found
+                                } else {
+                                    activeAlert = OverlayAlert(
+                                        id = "no-leagues-${System.currentTimeMillis()}",
+                                        badge = "ℹ",
+                                        title = "No other teams found",
+                                        subtitle = "You follow every team your Yahoo or Sleeper account has",
+                                        createdAt = Instant.now(),
+                                        durationMs = 4_000L,
+                                    )
+                                }
+                            }
+                        })
+                    }
+                    if (teams.size > 1) {
+                        add(MenuAction("− Stop following a team") {
+                            teamPicker = false
+                            removeTeamPicker = true
+                        })
+                    }
+                    add(MenuAction("Sleeper username…") {
                         teamPicker = false
                         scope.launch {
-                            val found = (
-                                try {
-                                    fantasy.leagues()
-                                } catch (_: Exception) {
-                                    emptyList<LeagueInfo>()
+                            val account = try {
+                                fantasy.sleeperAccount()
+                            } catch (e: Exception) {
+                                activeAlert = teamsNotice("sleeper", "Couldn't ask the bridge", e.message ?: "Try again in a moment")
+                                return@launch
+                            }
+                            sleeperEntry = sleeperUsernameEntry(account) { typed ->
+                                fantasy.saveSleeperUsername(typed) { result ->
+                                    activeAlert = result.fold(
+                                        { teamsNotice("sleeper", "Sleeper username saved", sleeperSaved(it)) },
+                                        { teamsNotice("sleeper", "Sleeper username not saved", it.message ?: "Try again in a moment") },
+                                    )
                                 }
-                                ).filter { lg -> teams.none { it.teamKey == lg.myTeamId } }
-                            if (found.isNotEmpty()) {
-                                leaguePicker = found
-                            } else {
+                            }
+                        }
+                    })
+                    add(MenuAction("ESPN league…") {
+                        teamPicker = false
+                        scope.launch {
+                            val added = try {
+                                fantasy.espnLeagues()
+                            } catch (e: Exception) {
+                                activeAlert = teamsNotice("espn", "Couldn't ask the bridge", e.message ?: "Try again in a moment")
+                                return@launch
+                            }
+                            if (added.leagues.isEmpty()) espnEntry = findEspn() else espnManage = added
+                        }
+                    })
+                },
+                onDismiss = { teamPicker = false },
+                focused = teams.indexOfFirst { it.teamKey == active }.coerceAtLeast(0),
+            )
+        }
+
+        sleeperEntry?.let { entry -> TextEntryDialog(entry, onClose = { sleeperEntry = null }) }
+
+        espnManage?.let { added ->
+            ActionMenu(
+                title = "ESPN leagues",
+                actions = buildList {
+                    if (added.leagues.size < added.max) {
+                        add(MenuAction("+ Add a public ESPN league") { espnEntry = findEspn() })
+                    }
+                    for (league in added.leagues) {
+                        add(MenuAction("Change team · ${league.label}") { fantasy.findEspnLeague(league.espnId) { activeAlert = teamsNotice("espn", "Couldn't read that league", it) } })
+                    }
+                    for (league in added.leagues) {
+                        add(
+                            MenuAction("− Remove ${league.label}", color = Palette.hot) {
+                                fantasy.removeEspnLeague(league) { result ->
+                                    activeAlert = result.fold(
+                                        { teamsNotice("espn", "ESPN league removed", league.label) },
+                                        { teamsNotice("espn", "ESPN league not removed", it.message ?: "Try again in a moment") },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                },
+                onDismiss = { espnManage = null },
+            )
+        }
+        espnEntry?.let { entry -> TextEntryDialog(entry, onClose = { espnEntry = null }) }
+        EspnTeamPicker(fantasy) { title, subtitle -> activeAlert = teamsNotice("espn", title, subtitle) }
+
+        if (removeTeamPicker) {
+            ActionMenu(
+                title = "Stop following",
+                actions = fantasyState.teams.map { team ->
+                    MenuAction(TeamSwitcher.menuLabel(team)) {
+                        removeTeamPicker = false
+                        scope.launch {
+                            try {
+                                fantasy.removeTeam(team.teamKey)
+                            } catch (_: Exception) {
+                                // The bridge keeps the team; the menu shows it again next time.
+                            }
+                        }
+                    }
+                },
+                onDismiss = { removeTeamPicker = false },
+            )
+        }
+
+        leaguePicker?.let { leagues ->
+            ActionMenu(
+                title = "Follow another team",
+                actions = leagues.map { lg ->
+                    MenuAction(HomeChannelText.leagueLabel(lg)) {
+                        leaguePicker = null
+                        scope.launch {
+                            try {
+                                // The first team becomes the active one; after that the active team stays.
+                                fantasy.addTeam(lg)
+                            } catch (e: Exception) {
                                 activeAlert = OverlayAlert(
-                                    id = "no-leagues-${System.currentTimeMillis()}",
+                                    id = "add-team-${System.currentTimeMillis()}",
                                     badge = "ℹ",
-                                    title = "No other teams found",
-                                    subtitle = "You follow every team your Yahoo or Sleeper account has",
+                                    title = "Couldn't follow that team",
+                                    subtitle = e.message ?: "Try again in a moment",
                                     createdAt = Instant.now(),
                                     durationMs = 4_000L,
                                 )
                             }
                         }
-                    })
-                }
-                if (teams.size > 1) {
-                    add(MenuAction("− Stop following a team") {
-                        teamPicker = false
-                        removeTeamPicker = true
-                    })
-                }
-                add(MenuAction("Sleeper username…") {
-                    teamPicker = false
-                    scope.launch {
-                        val account = try {
-                            fantasy.sleeperAccount()
-                        } catch (e: Exception) {
-                            activeAlert = teamsNotice("sleeper", "Couldn't ask the bridge", e.message ?: "Try again in a moment")
-                            return@launch
-                        }
-                        sleeperEntry = sleeperUsernameEntry(account) { typed ->
-                            fantasy.saveSleeperUsername(typed) { result ->
-                                activeAlert = result.fold(
-                                    { teamsNotice("sleeper", "Sleeper username saved", sleeperSaved(it)) },
-                                    { teamsNotice("sleeper", "Sleeper username not saved", it.message ?: "Try again in a moment") },
-                                )
-                            }
-                        }
                     }
-                })
-                add(MenuAction("ESPN league…") {
-                    teamPicker = false
-                    scope.launch {
-                        val added = try {
-                            fantasy.espnLeagues()
-                        } catch (e: Exception) {
-                            activeAlert = teamsNotice("espn", "Couldn't ask the bridge", e.message ?: "Try again in a moment")
-                            return@launch
-                        }
-                        if (added.leagues.isEmpty()) espnEntry = findEspn() else espnManage = added
+                },
+                onDismiss = { leaguePicker = null },
+            )
+        }
+
+        if (toastSpotPicker) {
+            ActionMenu(
+                title = "Chat & alert bubble position",
+                actions = ToastSpot.entries.map { spot ->
+                    MenuAction(picked(spot.label, spot == settings.toastSpot)) {
+                        fantasy.setToastSpot(spot)
+                        toastSpotPicker = false
+                        activeAlert = OverlayAlert(
+                            id = "toast-spot-${spot.name}-${System.currentTimeMillis()}",
+                            badge = "💬",
+                            title = "Chat bubbles moved",
+                            subtitle = "Now appearing at ${spot.label.lowercase()}",
+                            createdAt = Instant.now(),
+                            durationMs = 3_500L,
+                        )
                     }
-                })
-            },
-            onDismiss = { teamPicker = false },
-            focused = teams.indexOfFirst { it.teamKey == active }.coerceAtLeast(0),
-        )
+                },
+                onDismiss = { toastSpotPicker = false },
+                focused = ToastSpot.entries.indexOf(settings.toastSpot).coerceAtLeast(0),
+            )
+        }
     }
 
-    sleeperEntry?.let { entry -> TextEntryDialog(entry, onClose = { sleeperEntry = null }) }
-
-    espnManage?.let { added ->
-        ActionMenu(
-            title = "ESPN leagues",
-            actions = buildList {
-                if (added.leagues.size < added.max) {
-                    add(MenuAction("+ Add a public ESPN league") { espnEntry = findEspn() })
-                }
-                for (league in added.leagues) {
-                    add(MenuAction("Change team · ${league.label}") { fantasy.findEspnLeague(league.espnId) { activeAlert = teamsNotice("espn", "Couldn't read that league", it) } })
-                }
-                for (league in added.leagues) {
-                    add(
-                        MenuAction("− Remove ${league.label}", color = Palette.hot) {
-                            fantasy.removeEspnLeague(league) { result ->
-                                activeAlert = result.fold(
-                                    { teamsNotice("espn", "ESPN league removed", league.label) },
-                                    { teamsNotice("espn", "ESPN league not removed", it.message ?: "Try again in a moment") },
-                                )
-                            }
-                        },
-                    )
-                }
-            },
-            onDismiss = { espnManage = null },
-        )
-    }
-    espnEntry?.let { entry -> TextEntryDialog(entry, onClose = { espnEntry = null }) }
-    EspnTeamPicker(fantasy) { title, subtitle -> activeAlert = teamsNotice("espn", title, subtitle) }
-
-    if (removeTeamPicker) {
-        ActionMenu(
-            title = "Stop following",
-            actions = fantasyState.teams.map { team ->
-                MenuAction(TeamSwitcher.menuLabel(team)) {
-                    removeTeamPicker = false
-                    scope.launch {
-                        try {
-                            fantasy.removeTeam(team.teamKey)
-                        } catch (_: Exception) {
-                            // The bridge keeps the team; the menu shows it again next time.
-                        }
-                    }
-                }
-            },
-            onDismiss = { removeTeamPicker = false },
-        )
-    }
-
-    leaguePicker?.let { leagues ->
-        ActionMenu(
-            title = "Follow another team",
-            actions = leagues.map { lg ->
-                MenuAction(HomeChannelText.leagueLabel(lg)) {
-                    leaguePicker = null
-                    scope.launch {
-                        try {
-                            // The first team becomes the active one; after that the active team stays.
-                            fantasy.addTeam(lg)
-                        } catch (e: Exception) {
-                            activeAlert = OverlayAlert(
-                                id = "add-team-${System.currentTimeMillis()}",
-                                badge = "ℹ",
-                                title = "Couldn't follow that team",
-                                subtitle = e.message ?: "Try again in a moment",
-                                createdAt = Instant.now(),
-                                durationMs = 4_000L,
-                            )
-                        }
-                    }
-                }
-            },
-            onDismiss = { leaguePicker = null },
-        )
-    }
-
-    if (toastSpotPicker) {
-        ActionMenu(
-            title = "Chat & alert bubble position",
-            actions = ToastSpot.entries.map { spot ->
-                MenuAction(picked(spot.label, spot == settings.toastSpot)) {
-                    fantasy.setToastSpot(spot)
-                    toastSpotPicker = false
-                    activeAlert = OverlayAlert(
-                        id = "toast-spot-${spot.name}-${System.currentTimeMillis()}",
-                        badge = "💬",
-                        title = "Chat bubbles moved",
-                        subtitle = "Now appearing at ${spot.label.lowercase()}",
-                        createdAt = Instant.now(),
-                        durationMs = 3_500L,
-                    )
-                }
-            },
-            onDismiss = { toastSpotPicker = false },
-            focused = ToastSpot.entries.indexOf(settings.toastSpot).coerceAtLeast(0),
-        )
-    }
-
-    if (gameSheetOpen) {
+    if (connected && gameSheetOpen) {
         val sheet = gameOnScreen?.let { GameSheet.build(fantasyState, it, minute, ZoneId.systemDefault(), settings.showLines) }
         if (sheet == null) {
             LaunchedEffect(Unit) { gameSheetOpen = false }
@@ -2001,6 +2000,46 @@ fun PlayerScreen(
             },
             onDismiss = { insightsOpen = false },
         )
+    }
+}
+
+/** Created only when the connected edition supplies a bridge. */
+private class OverlayTools {
+    val buffer = SpoilerBuffer()
+    val streamGuardian = StreamGuardian()
+    val lists = List(3) { LazyListState() }
+    val guideList = LazyListState()
+    val chatList = LazyListState()
+}
+
+/** The same surface and error handling in both editions, without layout animations in IPTV. */
+@Composable
+private fun LivePicture(
+    playback: LivePlayback,
+    model: AppModel,
+    channel: LiveChannel,
+    capacityNotice: String?,
+    picture: Modifier,
+) {
+    AndroidView(
+        factory = { viewContext -> videoView(viewContext, playback.player).apply { playback.attached(); keepScreenOn = true } },
+        update = {
+            if (it.player !== playback.player) {
+                it.player = playback.player
+                playback.attached()
+            }
+            it.resizeMode = model.pictureSize.resizeMode
+        },
+        onRelease = { it.player = null },
+        modifier = picture,
+    )
+    Box(picture) {
+        when (val state = playback.state) {
+            LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
+            is LivePlayback.State.Failed -> FailedPanel(channel, state.message, Modifier.align(Alignment.Center))
+            LivePlayback.State.Playing -> Unit
+        }
+        capacityNotice?.let { CapacityNotice(it, Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) }
     }
 }
 

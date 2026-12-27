@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -148,7 +149,7 @@ private sealed interface GuideCategory {
 fun GuideScreen(
     screen: Screen.Guide,
     model: AppModel,
-    fantasy: FantasyModel,
+    fantasy: FantasyModel?,
     onPlay: (List<LiveChannel>, Int) -> Unit,
     onSearch: () -> Unit,
     onTab: (HomeTab) -> Unit,
@@ -157,7 +158,7 @@ fun GuideScreen(
     /** A channel's past shows. */
     onCatchup: (sourceId: String, channel: LiveChannel) -> Unit = { _, _ -> },
 ) {
-    val fantasyState by fantasy.store.state.collectAsState()
+    val fantasyState = if (IPTV_ONLY) null else fantasy?.store?.state?.collectAsState()?.value
     val background = LocalBackground.current
     PreviewHost(background)
     val watching = LocalWatching.current
@@ -453,7 +454,7 @@ private fun GuideCategoriesDrawer(
 private fun GuideGridView(
     screen: Screen.Guide,
     model: AppModel,
-    fantasyState: FantasyState,
+    fantasyState: FantasyState?,
     source: SourceConfig,
     channels: List<LiveChannel>,
     /** The category and source, at the right over the grid. */
@@ -570,7 +571,7 @@ private fun GuideGridView(
         snapshotFlow { place.focus.row }.collect { listState.scrollToItem((it - 2).coerceAtLeast(0)) }
     }
 
-    val stakes = rememberChannelStakes(rememberGameCards(fantasyState), fantasyState)
+    val stakes = if (IPTV_ONLY || fantasyState == null) ChannelStakes.Empty else rememberChannelStakes(rememberGameCards(fantasyState), fantasyState)
 
     menuFor?.let { (channel, program) ->
         ProgramMenu(
@@ -703,7 +704,7 @@ private fun FocusedProgram(
     val channel = place.channels[place.focus.row]
     val cell = place.focusedCell
     val here = remember(cell, channel, stakes) {
-        cell?.program?.let { GuideStakes.gameFor(it, stakes.games) }?.let { stakes.byGame[it.id] } ?: stakes.on(source, channel)
+        if (IPTV_ONLY) null else cell?.program?.let { GuideStakes.gameFor(it, stakes.games) }?.let { stakes.byGame[it.id] } ?: stakes.on(source, channel)
     }
     ProgramDetails(channel, cell, title, now, times, place.zone, here, modifier)
 }
@@ -825,7 +826,7 @@ private fun GuideRow(
     val channelStakes = remember(stakes, channel) { stakes.on(source, channel) }
     // Which cells are a game that matters, by the guide's words and the game's kickoff: worked out
     // again when the games change, not each time one of them scores.
-    val cellGames = remember(rowCells, stakes.slots) {
+    val cellGames = if (IPTV_ONLY) emptyList() else remember(rowCells, stakes.slots) {
         rowCells.map { cell -> cell.program?.let { GuideStakes.gameFor(it, stakes.games) }?.id }
     }
     val rowFocused = focusedTime != null

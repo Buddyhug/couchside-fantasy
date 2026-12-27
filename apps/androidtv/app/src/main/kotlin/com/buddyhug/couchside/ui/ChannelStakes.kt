@@ -24,6 +24,10 @@ internal fun rememberGameCards(state: FantasyState): List<FantasyGuideCard> =
 /** The games on now or later that matter to the followed teams, and which of a source's channels show them. */
 @Immutable
 internal class ChannelStakes(cards: List<FantasyGuideCard>, matches: List<ChannelMatch>) {
+    companion object {
+        val Empty = ChannelStakes(emptyList(), emptyList())
+    }
+
     val byGame: Map<String, GameStakes> =
         GuideStakes.byGame(cards).filterValues { it.matters && it.game.status != GameStatus.Final }
 

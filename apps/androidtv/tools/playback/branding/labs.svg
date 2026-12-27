@@ -33,7 +33,7 @@
     <path fill="#347aff" d="M33 74H39V76Q39 78 37 78H35Q33 78 33 76ZM69 74H75V76Q75 78 73 78H71Q69 78 69 76Z"/>
   </g>
   <text x="159" y="127" text-anchor="middle" font-family="Open Sans" font-size="45" font-weight="700" letter-spacing="-2.1" fill="#f8fbff">Couchside</text>
-  <rect x="68" y="148" width="40" height="1.5" fill="url(#line)"/>
-  <rect x="68" y="148" width="40" height="1.5" fill="url(#line)" transform="translate(320 0) scale(-1 1)"/>
-  <text x="163.5" y="156" text-anchor="middle" font-family="Open Sans" font-size="19" font-weight="700" letter-spacing="7" fill="#63caff">LABS</text>
+  <rect x="43" y="148" width="33" height="1.5" fill="url(#line)"/>
+  <rect x="43" y="148" width="33" height="1.5" fill="url(#line)" transform="translate(320 0) scale(-1 1)"/>
+  <text x="162" y="156" text-anchor="middle" font-family="Open Sans" font-size="19" font-weight="700" letter-spacing="4" fill="#63caff">LABS · IPTV</text>
 </svg>

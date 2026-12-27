@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -127,9 +128,9 @@ private enum class SearchScope(val label: String) {
 
 /** Typing what to search for. */
 private fun searchEntry(screen: Screen.Search) = TextEntry(
-    "Search Live TV, Movies, Shows, Actors & Fantasy",
+    if (IPTV_ONLY) "Search Live TV, Movies, Shows & Actors" else "Search Live TV, Movies, Shows, Actors & Fantasy",
     screen.query.value,
-    hint = "Channel, movie, show, actor, or fantasy player (e.g. espn, batman, tom hanks), or what you feel like watching",
+    hint = if (IPTV_ONLY) "Channel, movie, show or actor" else "Channel, movie, show, actor, or fantasy player (e.g. espn, batman, tom hanks), or what you feel like watching",
 ) {
     screen.query.value = it.trim()
     screen.focusKey.value = FIRST_RESULT
@@ -169,10 +170,10 @@ internal class SearchResults(
  * it. Holding OK on a channel offers to favorite it or go to its folder.
  */
 @Composable
-fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
+fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel?, navigator: Navigator) {
     val query by screen.query
     val sources = model.searchSources
-    val fantasyState by fantasy.store.state.collectAsState()
+    val fantasyState = if (IPTV_ONLY) null else fantasy?.store?.state?.collectAsState()?.value
     val uiScope = rememberCoroutineScope()
     var scopeFilter by rememberSaveable { mutableStateOf(SearchScope.ALL) }
     var vodVersion by remember { mutableIntStateOf(0) }
@@ -232,7 +233,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
     // is also more for a search to find.
     var findingCollections by remember { mutableStateOf(false) }
     LaunchedEffect(sources, query.isEmpty(), model.profiles.active.spanishOnly, model.spanishHome?.id, model.channelFilter, model.vod.changes) {
-        if (query.isNotEmpty()) return@LaunchedEffect
+        if (IPTV_ONLY || query.isNotEmpty()) return@LaunchedEffect
         findingCollections = true
         model.themes.load()
         findingCollections = false
@@ -317,7 +318,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
 
     // AI search: titles that fit a request in plain words. It's billed, so it asks by itself only for a few words
     // that nothing has in its name, once they've been looked for everywhere. Otherwise there's a button for it.
-    val asksAi = model.profiles.active.asksAi
+    val asksAi = !IPTV_ONLY && model.profiles.active.asksAi
     var askFor by remember { mutableStateOf<String?>(null) }
     var justAsked by remember { mutableStateOf(false) }
     val found = screen.asked.value?.takeIf { asksAi && it.text == query }
@@ -390,7 +391,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
         delay(320)
         actorMatches = MediaInsights.searchActors(query)
     }
-    val fantasyMatches: List<Pair<Boolean, FantasyPlayer>> = remember(query, fantasyState.matchup) {
+    val fantasyMatches: List<Pair<Boolean, FantasyPlayer>> = if (IPTV_ONLY || fantasyState == null) emptyList() else remember(query, fantasyState.matchup) {
         val m = fantasyState.matchup
         if (query.length < 2 || m == null) emptyList()
         else (m.me.roster.map { true to it } + m.opp.roster.map { false to it })
@@ -438,7 +439,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 }
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SearchScope.entries, key = { it.name }) { sc ->
+                items(SearchScope.entries.filter { !IPTV_ONLY || it != SearchScope.FANTASY }, key = { it.name }) { sc ->
                     Pill(sc.label, onClick = { scopeFilter = sc }, selected = scopeFilter == sc)
                 }
                 // Only for a profile that has sources off (Settings, Sources & Channels).
@@ -452,7 +453,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                         )
                     }
                 }
-                item(key = "ai") {
+                if (!IPTV_ONLY) item(key = "ai") {
                     Pill(
                         if (asksAi) "AI search: on" else "AI search: off",
                         onClick = { model.setAsksAi(model.profiles.activeId, !asksAi) },
@@ -495,7 +496,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                 query.isEmpty() && collections.isNotEmpty() -> Unit
                 query.isEmpty() && findingCollections && foundCollections == null && sources.any { it.kind == SourceKind.XTREAM } ->
                     Loading("Looking for collections in your library…")
-                query.isEmpty() -> Message("Type a channel, movie, show, or fantasy player to search everywhere at once.")
+                query.isEmpty() -> Message(if (IPTV_ONLY) "Type a channel, movie, show or actor to search." else "Type a channel, movie, show, or fantasy player to search everywhere at once.")
                 loading.isNotEmpty() && !hasAnyResults -> Loading("Loading channels from ${loading.joinToString { it.label }}…")
                 !upToDate && !hasAnyResults -> Loading("Searching…")
                 !hasAnyResults && !asking && found == null -> when {
@@ -604,7 +605,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel, 
                         }
                         if (searchingGuide) item(key = "programs:loading") { Loading("Reading the guide…") }
                     }
-                    if (showFantasy && fantasyMatches.isNotEmpty()) {
+                    if (!IPTV_ONLY && fantasyState != null && showFantasy && fantasyMatches.isNotEmpty()) {
                         item(key = "hdr:fantasy") { ShelfLabel("Fantasy players") }
                         items(fantasyMatches, key = { (mine, p) -> "fp:$mine:${p.id}" }) { (mine, p) ->
                             val canWatch = p.gameId != null && fantasyState.matchesFor(p.gameId!!).isNotEmpty()

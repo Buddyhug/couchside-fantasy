@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +34,7 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
 
     SettingsLayout(icon = SEARCH_ICON, title = "Tabs & Pages for ${profile.name}", note = note) {
         SettingsSection("Tabs") {
-            for (name in HomePages.TABS) {
+            for (name in HomePages.TABS.filter(model::tabAvailable)) {
                 val shown = model.tabShown(name)
                 row("tab:$name", TAB_LABELS.getValue(name), value = if (shown) "Shown" else "Hidden") {
                     model.setTabHidden(name, shown)
@@ -60,7 +61,7 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
             }
         }
         SettingsSection("Pages") {
-            for (page in profile.pages) {
+            for (page in profile.pages.filter { model.tabAvailable(it.tabName) }) {
                 val shown = model.tabShown(page.tabName)
                 row("page:${page.slot}", page.title, if (page.isKaraoke) "Song queue, guests add songs from their phones" else "Finds: " + page.words.take(5).joinToString(", "), if (shown) "Shown" else "Hidden") {
                     model.setTabHidden(page.tabName, shown)
@@ -75,12 +76,12 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
                         ),
                     )
                 }
-                if (page.topics.isNotEmpty()) {
+                if (!IPTV_ONLY && page.topics.isNotEmpty()) {
                     row("teams:${page.slot}", "Teams on ${page.title}", "Whose games the banners at the top show", page.banners.joinToString(", ") { it.title(page.club) }.ifEmpty { "None" }) {
                         navigator.push(Screen.BannerTeams(page.slot))
                     }
                 }
-                if (page.topics.isNotEmpty() && page.banners.any { it.kind == BannerTeam.RIOS }) {
+                if (!IPTV_ONLY && page.topics.isNotEmpty() && page.banners.any { it.kind == BannerTeam.RIOS }) {
                     row("club:${page.slot}", "Richard Ríos's Club", "His banner shows this club's games. Change it when he moves", page.club) {
                         navigator.push(Screen.EnterText(TextEntry("His club", page.club) { model.setPageClub(page.slot, it) }))
                     }
@@ -97,10 +98,10 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
                 if (profile.pages.none { it.title == "Colombia" }) {
                     row("add:colombia", "Add Colombia Page", "Colombian and Latin movies, shows and live TV from your source") {
                         model.addColombiaPage()
-                        note = "Colombia added. It shows next to Fantasy in the top bar."
+                        note = "Colombia added to the top bar."
                     }
                 }
-                if (profile.pages.none { it.isKaraoke }) {
+                if (!IPTV_ONLY && profile.pages.none { it.isKaraoke }) {
                     row("add:karaoke", "Add Karaoke Page", "A song queue guests fill from their phones, with turns for each singer") {
                         model.addKaraokePage()
                         note = "Karaoke added. It shows next to Fantasy in the top bar."

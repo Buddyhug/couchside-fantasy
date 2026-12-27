@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import android.os.SystemClock
 
 import androidx.compose.ui.platform.LocalContext
@@ -153,9 +154,9 @@ internal fun VodTab(kind: VodKind, model: AppModel, navigator: Navigator, focus:
     }
 
     // The series the source has two or more movies of. It takes its whole library, so the page's own shelves go first.
-    var collections by remember(source.id, kind) { mutableStateOf(if (kind == VodKind.MOVIES) model.cachedCollections(source) else emptyList()) }
+    var collections by remember(source.id, kind) { mutableStateOf(if (!IPTV_ONLY && kind == VodKind.MOVIES) model.cachedCollections(source) else emptyList()) }
     val shelvesIn = categories?.take(SHELVES)?.all { shelves.containsKey(it.id) } == true
-    if (kind == VodKind.MOVIES && shelvesIn) {
+    if (!IPTV_ONLY && kind == VodKind.MOVIES && shelvesIn) {
         LaunchedEffect(source.id, model.vod.changes) {
             // The bridge makes its list once, over a few minutes, and gives what it has so far.
             for (go in 1..COLLECTION_LOOKS) {
@@ -439,7 +440,7 @@ private const val TRAILER = "trailer"
 
 /** A movie: what it's about, Play, and its cast. */
 @Composable
-fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
+fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: FantasyModel?, navigator: Navigator) {
     val source = model.savedSource(screen.sourceId) ?: return
     val movie = screen.movie
     var info by remember(movie.id) { mutableStateOf(model.vod.cachedMovie(source, movie.id)) }
@@ -544,7 +545,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
 /** A show: what it's about, the episode to go on with, and each season's episodes side by side. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: FantasyModel, navigator: Navigator) {
+fun SeriesDetailScreen(screen: Screen.SeriesDetail, model: AppModel, fantasy: FantasyModel?, navigator: Navigator) {
     val source = model.savedSource(screen.sourceId) ?: return
     val series = screen.series
     var info by remember(series.id) { mutableStateOf(model.vod.cachedShow(source, series.id)) }
@@ -820,7 +821,8 @@ private fun ScoresRow(extras: VodExtras?, providerRating: String?) {
 
 /** TMDB's extras for a page: null until they arrive, and for good when the bridge has none (no token, no match, unpaired). */
 @Composable
-private fun rememberVodExtras(fantasy: FantasyModel, tv: Boolean, title: String, year: String?, ready: Boolean): VodExtras? {
+private fun rememberVodExtras(fantasy: FantasyModel?, tv: Boolean, title: String, year: String?, ready: Boolean): VodExtras? {
+    if (IPTV_ONLY || fantasy == null) return null
     val extras by produceState<VodExtras?>(null, title, year, ready) {
         value = if (ready && title.length >= 2) fantasy.vodExtras(tv, title, year) else null
     }
