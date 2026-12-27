@@ -16,6 +16,12 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Couchside Labs IPTV · Build I on `couchside-2.0`
+
+- Live TV provider headings take focus. OK toggles a section. Left from a folder, Favorites or Edit folders returns to its heading. Only the sidebar folds. The selected channel list, Recent, playback and Guide remain available.
+- Android TV stores folded source IDs per viewer in `ViewerProfile.collapsedLiveSources`. Old profiles start expanded. Removing a source clears its saved fold from all profiles. No Apple or bridge changes.
+- On the Shield, preview a channel, go several screens down a provider, press Left, fold it, navigate to another provider and reopen the first. Check focus, picture and audio, then relaunch and check per-profile persistence. Also check an empty Recent list with all sections closed. Physical verification is pending.
+
 ## Build H automated Shield suite on `couchside-2.0`
 
 - [Suite instructions](../apps/androidtv/tools/playback/suite/README.md) and [packaging](../apps/androidtv/tools/playback/README.md#automated-runs-on-the-installed-build-h). Existing H stays installed. The Windows runner uses a separate four-channel Bench H source, validates the exact APK and checks the foreground activity and window before each remote action. Do not weaken those checks for a different APK.

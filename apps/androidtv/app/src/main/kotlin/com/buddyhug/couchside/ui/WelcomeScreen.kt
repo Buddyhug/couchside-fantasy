@@ -67,6 +67,6 @@ fun WelcomeScreen(model: AppModel, onAddXtream: () -> Unit, onAddM3U: () -> Unit
         )
         Spacer(Modifier.height(36.dp))
         val version = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-        Text(if (labs) "Build H  ·  $version" else version, color = Palette.dim, fontSize = 12.sp)
+        Text(if (labs) "Build I  ·  $version" else version, color = Palette.dim, fontSize = 12.sp)
     }
 }

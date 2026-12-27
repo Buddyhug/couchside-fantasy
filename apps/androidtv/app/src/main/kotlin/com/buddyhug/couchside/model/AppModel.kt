@@ -413,6 +413,11 @@ class AppModel(
     fun pageFor(tabName: String): CustomPage? = profiles.active.pages.firstOrNull { it.tabName == tabName }
         ?.let { if (IPTV_ONLY) it.copy(banners = emptyList()) else it }
 
+    /** Only the Live TV sidebar changes. Keep the channel selection and player intact. */
+    fun toggleLiveSource(sourceId: String) {
+        keepProfiles(profiles.togglingLiveSource(sourceId))
+    }
+
     /** Shows or hides a tab for the profile watching now. */
     fun setTabHidden(name: String, hidden: Boolean) {
         keepProfiles(profiles.settingHidden(profiles.activeId, name, hidden))

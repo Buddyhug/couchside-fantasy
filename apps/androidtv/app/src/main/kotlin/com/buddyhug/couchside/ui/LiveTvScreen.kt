@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +47,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,6 +97,8 @@ private fun channelsKey(source: SourceConfig, content: ChannelListContent): Stri
     ChannelListContent.Favorites -> "fav:${source.id}"
     is ChannelListContent.Folder -> "folder:${source.id}:${content.folder.id}"
 }
+
+private fun headerKey(source: SourceConfig) = "rail-header:${source.id}"
 
 private fun editRailKey(source: SourceConfig) = "rail:edit:${source.id}"
 
@@ -200,8 +207,15 @@ internal fun LiveTvHub(
             allCategories.forEach { add(it.key) }
         }
     }
+    val collapsed = model.profiles.active.collapsedLiveSources
+    val railState = rememberLazyListState()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val shownCategory = selected?.takeIf { it in railCategoryKeys } ?: railCategoryKeys.firstOrNull()
+    // A fold affects the sidebar only. Keep the chosen channel list, even while its folder is folded away.
+    val shownCategory = selected?.takeIf { it in railCategoryKeys } ?: when {
+        showsRecent -> RAIL_RECENT
+        showsNfl -> RAIL_NFL
+        else -> allCategories.firstOrNull { it.source.id !in collapsed }?.key
+    }
     var preview by remember { mutableStateOf<Tuned?>(null) }
     var menuFor by remember { mutableStateOf<Pair<ChannelsCategory, LiveChannel>?>(null) }
     var folderMenuFor by remember { mutableStateOf<ChannelsCategory?>(null) }
@@ -224,11 +238,23 @@ internal fun LiveTvHub(
     val load = channelsCategory?.let { rememberCategoryChannels(model, it.source, it.content, attempt) }
 
     val settled = recent.settled && model.sources.all { folders.containsKey(it.id) || problems.containsKey(it.id) }
-    FocusFallback(focus, railCategoryKeys.firstOrNull()?.let(::railKey) ?: fallbackKey, settled) { key ->
+    val firstRailKey = when {
+        showsRecent -> railKey(RAIL_RECENT)
+        showsNfl -> railKey(RAIL_NFL)
+        else -> model.sources.firstOrNull()?.let(::headerKey) ?: fallbackKey
+    }
+    FocusFallback(focus, firstRailKey, settled) { key ->
         key in tabKeys ||
-            railCategoryKeys.any { railKey(it) == key } ||
-            model.sources.any {
-                key == editRailKey(it) && !folders[it.id].isNullOrEmpty() || key == retryRailKey(it) && problems.containsKey(it.id)
+            (showsRecent && key == railKey(RAIL_RECENT)) ||
+            (showsNfl && key == railKey(RAIL_NFL)) ||
+            model.sources.any { source ->
+                when {
+                    key == headerKey(source) -> true
+                    source.id in collapsed -> false
+                    key == editRailKey(source) -> !folders[source.id].isNullOrEmpty()
+                    key == retryRailKey(source) -> problems.containsKey(source.id)
+                    else -> categories[source.id].orEmpty().any { railKey(it.key) == key }
+                }
             } ||
             when (shownCategory) {
                 RAIL_RECENT -> recent.rows.any { rowKey(RAIL_RECENT, it.key) == key }
@@ -254,6 +280,7 @@ internal fun LiveTvHub(
     ) {
         // Categories.
         LazyColumn(
+            state = railState,
             modifier = Modifier.width(RAIL_WIDTH).fillMaxHeight().focusRestorer(),
             contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -284,7 +311,14 @@ internal fun LiveTvHub(
                 }
             }
             for (source in model.sources) {
-                item(key = "rail-header:${source.id}") { RailHeader(source.label) }
+                val header = headerKey(source)
+                val folded = source.id in collapsed
+                item(key = header) {
+                    RailHeader(source.label, folded, Modifier.remembersFocus(focus, header)) {
+                        model.toggleLiveSource(source.id)
+                    }
+                }
+                if (folded) continue
                 val problem = problems[source.id]
                 val list = folders[source.id]
                 when {
@@ -313,7 +347,8 @@ internal fun LiveTvHub(
                     }
                     else -> {
                         val sourceCategories = categories[source.id].orEmpty()
-                        items(sourceCategories, key = { railKey(it.key) }) { category ->
+                        itemsIndexed(sourceCategories, key = { _, item -> railKey(item.key) }) { index, category ->
+                            val key = railKey(category.key)
                             RailItem(
                                 category.title,
                                 if (category.content == ChannelListContent.Favorites) STAR_ICON else FOLDER_ICON,
@@ -321,7 +356,7 @@ internal fun LiveTvHub(
                                 onFocused = { selected = category.key },
                                 onClick = { selected = category.key },
                                 onLongClick = (category.content as? ChannelListContent.Folder)?.let { { folderMenuFor = category } },
-                                modifier = Modifier.remembersFocus(focus, railKey(category.key)),
+                                modifier = Modifier.railChild(focus, railState, header, key, index),
                             )
                         }
                         item(key = editRailKey(source)) {
@@ -331,7 +366,7 @@ internal fun LiveTvHub(
                                 selected = false,
                                 dim = true,
                                 onClick = { navigator.push(Screen.SourceEditor(source.id)) },
-                                modifier = Modifier.remembersFocus(focus, editRailKey(source)),
+                                modifier = Modifier.railChild(focus, railState, header, editRailKey(source), sourceCategories.size),
                             )
                         }
                     }
@@ -347,7 +382,11 @@ internal fun LiveTvHub(
                 // Channels.
                 Box(Modifier.width(LIST_WIDTH).fillMaxHeight()) {
                     when (shownCategory) {
-                        null -> if (settled) Message("Add a source on the Sources tab to watch live TV.") else Loading()
+                        null -> when {
+                            model.sources.all { it.id in collapsed } -> Message("Press OK on a provider to show its folders.")
+                            !settled -> Loading()
+                            else -> Message("No live folders available. Check your sources or edit folders.")
+                        }
                         RAIL_RECENT -> RecentList(
                             recent.rows,
                             model,
@@ -540,6 +579,25 @@ private fun rememberCategoryChannels(
     return CategoryChannels(loaded, list, load.problem)
 }
 
+/** Left jumps to the provider even when its header is hundreds of rows above the composed window. */
+@Composable
+private fun Modifier.railChild(
+    focus: FocusMemory,
+    state: LazyListState,
+    header: String,
+    key: String,
+    childIndex: Int,
+): Modifier = remembersFocus(focus, key).onPreviewKeyEvent { event ->
+    if (event.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+    if (event.type == KeyEventType.KeyDown) {
+        val row = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return@onPreviewKeyEvent false
+        val headerIndex = row.index - childIndex - 1
+        if (headerIndex < state.firstVisibleItemIndex) state.requestScrollToItem(headerIndex.coerceAtLeast(0))
+        focus.moveTo(header)
+    }
+    true
+}
+
 /** A category, or an action, in the rail. */
 @Composable
 private fun RailItem(
@@ -584,16 +642,28 @@ private const val PENCIL_ICON = "M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"
 private const val FOOTBALL_ICON = "M4 20C3 11 11 3 20 4c1 9-7 17-16 16zM9 15l6-6M10.5 11l2.5 2.5"
 
 @Composable
-private fun RailHeader(text: String) {
-    Text(
-        text,
-        color = Palette.mute,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 11.dp, top = 12.dp, bottom = 3.dp),
-    )
+private fun RailHeader(text: String, folded: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().semantics {
+            role = Role.Button
+            stateDescription = if (folded) "Collapsed" else "Expanded"
+        },
+        shape = CircleShape,
+        color = Color.Transparent,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text, color = RowInk.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            LineIcon(if (folded) "M9 5l7 7-7 7" else "M5 9l7 7 7-7", 15.dp, RowInk.text)
+        }
+    }
 }
 
 @kotlin.OptIn(ExperimentalComposeUiApi::class)

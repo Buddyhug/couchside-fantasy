@@ -81,7 +81,9 @@ gh run view --log-failed
 
 ## Installing Couchside Labs IPTV alongside Couchside
 
-**Build H** is the standalone Android TV player. The benchmark build type sets `BuildConfig.IPTV_ONLY` at compile time. Only this variant uses the blue **LABS · IPTV** tile and the separate `com.buddyhug.couchside.benchmark` data directory. It updates the same signed slot as Test A–E, Labs F and IPTV G. Regular Couchside keeps its own package and saved data.
+**Build I** is the standalone Android TV player. The benchmark build type sets `BuildConfig.IPTV_ONLY` at compile time. Only this variant uses the blue **LABS · IPTV** tile and the separate `com.buddyhug.couchside.benchmark` data directory. It updates the same signed slot as Test A–E, Labs F and IPTV G–H. Regular Couchside keeps its own package and saved data.
+
+In **Live TV**, highlight any provider name and press **OK** to fold or reopen its folders. **Left** from a folder, Favorites or Edit folders jumps to the provider name. The chevron points down when open and right when closed. Recent stays above the providers. Each viewer starts with every list open. Android TV saves folded sections by source ID in that viewer's profile. Folding leaves the provider enabled for playback, search and the guide. This sidebar preference is specific to Android TV.
 
 IPTV uses the same live and VOD players, provider sign-in, EPG, search, replay controls, manual multiview and diagnostics. It bypasses bridge startup, remote commands, sports polling, pairing and overlay work. This also disables bridge-dependent Karaoke, AI search, extra metadata and team banners. A saved Fantasy startup choice opens Live TV subject to profile visibility. Filtering does not erase the old preferences. Android TV alone uses the player tab policy. No protocol or Apple client changes are needed.
 

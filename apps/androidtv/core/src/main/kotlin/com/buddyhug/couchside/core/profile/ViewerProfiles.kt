@@ -43,6 +43,8 @@ data class ViewerProfile(
     val searchesHidden: Boolean = false,
     /** Whether Search asks the bridge's AI for titles that fit a request in plain words. */
     val asksAi: Boolean = true,
+    /** Folded provider sections in Live TV. These sources still play and appear in search and the guide. */
+    val collapsedLiveSources: Set<String> = emptySet(),
 ) {
     /** Their voice in the TV's speakers, for a song with a score ([scored]) or without. */
     fun karaokeMix(scored: Boolean) = VoiceMix(if (scored) karaokeSingMic else karaokeMic, karaokeEcho, VoiceTune.of(karaokeTune))
@@ -273,9 +275,15 @@ data class ViewerProfiles(
     /** Turns AI search on or off for [id]. */
     fun settingAsksAi(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(asksAi = on) }
 
+    fun togglingLiveSource(sourceId: String): ViewerProfiles = changing(activeId) {
+        val folded = it.collapsedLiveSources
+        it.copy(collapsedLiveSources = if (sourceId in folded) folded - sourceId else folded + sourceId)
+    }
+
     /** Forgets a source that was removed from the TV, in every profile. */
-    fun withoutSource(sourceId: String): ViewerProfiles =
-        copy(profiles = profiles.map { it.copy(hiddenSources = it.hiddenSources - sourceId) })
+    fun withoutSource(sourceId: String): ViewerProfiles = copy(profiles = profiles.map {
+        it.copy(hiddenSources = it.hiddenSources - sourceId, collapsedLiveSources = it.collapsedLiveSources - sourceId)
+    })
 
     /** Turns "Spanish only" for Movies and Shows on or off for [id]. */
     fun settingSpanish(id: String, on: Boolean): ViewerProfiles = changing(id) { it.copy(spanishOnly = on) }

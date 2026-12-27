@@ -92,6 +92,31 @@ class ViewerProfilesTest {
     }
 
     @Test
+    fun `each provider folds independently without disabling even the last source`() {
+        val old = ViewerProfiles.fromJson("""{"profiles":[{"id":"main","name":"A"}],"activeId":"main"}""")!!
+        assertTrue(old.active.collapsedLiveSources.isEmpty())
+        val all = old.togglingLiveSource("one").togglingLiveSource("two")
+        assertEquals(setOf("one", "two"), all.active.collapsedLiveSources)
+        assertTrue(all.active.showsSource("one") && all.active.showsSource("two"))
+        val one = all.togglingLiveSource("two")
+        assertEquals(setOf("one"), one.active.collapsedLiveSources)
+        assertEquals(old, one.togglingLiveSource("one"))
+    }
+
+    @Test
+    fun `live folds survive a reload and belong to one viewer and source ID`() {
+        val book = ViewerProfiles.starting("A").togglingLiveSource("one").adding("B").switchedTo("p2")
+        assertTrue(book.active.collapsedLiveSources.isEmpty())
+        val saved = book.togglingLiveSource("two").togglingLiveSource("one")
+        val loaded = ViewerProfiles.fromJson(saved.toJson())!!
+        assertEquals(saved, loaded)
+        assertEquals(setOf("one"), loaded.switchedTo("main").active.collapsedLiveSources)
+        val left = loaded.withoutSource("one")
+        assertTrue(left.switchedTo("main").active.collapsedLiveSources.isEmpty())
+        assertEquals(setOf("two"), left.active.collapsedLiveSources)
+    }
+
+    @Test
     fun `a removed source is forgotten in every profile`() {
         val saved = listOf("us", "es")
         val book = ViewerProfiles.starting("A").adding("B")
