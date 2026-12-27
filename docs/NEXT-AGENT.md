@@ -16,6 +16,10 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Couchside 2.0 · Phase 1A work on the diagnostics branch
+
+- Playback baseline reference is `70868cb`. Scope is Android TV diagnostics. Do not change buffer defaults or repair the recovery paths when recording the reference. The core timeline borrows SundayRoom’s approach (`498898e`), with numeric IDs, typed events, 120 recent events and 1,024 completed commands. Synthetic tests cover callback ordering, cancellation, format fallback and long runs.
+
 ## State of main (see "Recently merged" for the latest PR)
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).

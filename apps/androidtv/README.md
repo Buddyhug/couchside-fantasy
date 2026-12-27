@@ -48,6 +48,10 @@ The Sports tab (`ui/SportsScreen.kt`, design/ Sports tab mockup) sits between Sh
 
 The Fantasy tab (`ui/FantasyHubScreen.kt`, the mockup's Fantasy page) is about this week's matchup: the score, projections, win chance and margin on top; then Games that matter now (live games with players from the matchup, most at stake first, up to 3; OK watches the best channel, and Multiview these opens them in the 2×2 Live Multiview), Your starters with a tag each (Live, Red zone, Halftime, Final, the kickoff time, Out, On bye; OK on a live one watches it), Heads up for starters who are out, doubtful or on bye (it says to change the lineup in your league's app: Couchside only reads it), and Still to play with whose players are in each game, plus All games in Sports. The League row below opens Standings, Around the league, Recaps, League chat, Rosters with bench and IR (you vs opponent, your lineup, or theirs), or the NFL scoreboard under it, and has the Commissioner's Room, Switch leagues, Team colors and Fantasy settings. OK on the matchup switches leagues too. Its logic is in the core (`FantasyPage.kt`), with tests.
 
+## Playback diagnostics
+
+The Android-only `core/playback` recorder adapts SundayRoom's bounded playback timeline and health counters. It has no CouchsideKit counterpart. Core tests use a fake monotonic clock. Keep capture code independent of player decisions and user data.
+
 ## Building
 
 On David's PC, open `apps/androidtv` in Android Studio, or build from PowerShell:
