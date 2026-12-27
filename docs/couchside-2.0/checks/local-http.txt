@@ -1,0 +1,6 @@
+PASS   Kotlin Xtream client with local HTTP streams and synthetic account responses
+PASS   Deliberate US/CA name collision reproduced in suggestion matcher
+PASS   Full US slot, CA free: one refusal, zero alternate opens
+PASS   Freed slot and one retry: one US manifest fetched, one prepare marker
+PASS   Reselect while healthy: no extra opens or prepares
+Host-only selection and HTTP test. No Media3 decoder or device timing.

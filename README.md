@@ -2,6 +2,10 @@
 
 A fantasy-football-first upgrade to **Couchside**, David's live-TV player for the NVIDIA Shield and Apple TV. While you watch, it shows your fantasy matchup, a floating score island, a Guide ranked by your players, red-zone alerts, league trash talk, Red Zone multiview and an iPhone Live Activity.
 
+## Couchside 2.0
+
+The [development overview](docs/couchside-2.0/README.md) links the TV prototype, playback work, Shield benchmark and test results. The physical Shield comparison is pending.
+
 ## What's in this folder
 
 | Path | What it is |

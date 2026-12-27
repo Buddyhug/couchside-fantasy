@@ -18,6 +18,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Couchside 2.0 · Phase 1B development branch
 
+Start with the [2.0 index](couchside-2.0/README.md) for the original plan, design work, local evidence and published commit identifiers.
+
 The [USB guide sources](../apps/androidtv/tools/playback/usb/README.md) include both Windows launchers, the timer, the install manifest and the host checks. Keep generated test builds and device reports outside Git.
 
 Keep the comparison at `70868cb` plus the benchmark overlay for A and `3200c15` for B/C. The working branch `couchside-2.0` is separate. No Shield measurements or deployment are implied. Leave the original benchmark kit intact.

@@ -1,0 +1,4 @@
+preset,ts_realtime_ms,hls_1x_ms,hls_2x_ms,hls_4x_ms,refill_1x_ms
+BALANCED,3000,3000,500,250,6000
+STEADY,5000,5000,2500,1250,10000
+LOW_LATENCY,1500,1500,500,250,3000
