@@ -2,6 +2,21 @@
 
 The first comparison point is Couchside `70868cb`. Use exactly the same configuration on the instrumented build. Keep Balanced, the same decoder preference and the same display mode. Turning recording on must never change buffering or fallback decisions. The recorder is Android-only and adapts SundayRoom’s `PlaybackTimeline` and `PlaybackHealth` concepts from `498898e`.
 
+## Automated runs on the installed Build H
+
+The [Windows Benchmark Suite](suite/README.md) checks the signed H APK and starts a USB-only loopback fixture. Run **Run Couchside Benchmarks.cmd** from the extracted suite. Use the four-channel **Bench H** group. Quick measures 40 HLS switches. Full includes a 20-switch recording-off control, 250 HLS and 250 MPEG-TS switches, separate format transitions and controlled failures, then Guide and optional provider checks. Endurance holds a steady channel for two hours and switches every five minutes for the remaining time up to 24 hours.
+
+The user starts and exports the recording on the TV. The runner verifies the app foreground before each input, checks for the expected local media requests and periodically saves one ZIP under Results. Use its per-format player statistics for the measured steps. Full contains deliberate failures and transitions. Keep these runs separate from the original 20-step recordings used by compare.py. PC request latency cannot replace the original visible-picture timer.
+
+Build a separate distributable from the verified original H archive with Python 3.11 or newer. From `apps/androidtv` run
+
+```sh
+python3 -B tools/playback/pack_suite.py Couchside-Labs-IPTV-H.zip Couchside-Benchmark-Suite-H.zip
+python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
+```
+
+The packer reuses the Windows runtime and test cards. It omits all APKs, installers and signing material. The automated tests simulate Android responses and time. Keep physical Shield results outside Git.
+
 ## Current Shield target · Couchside Labs IPTV H
 
 Start with the [Build H USB instructions](usb/labs/READ%20ME.txt). The original comparison builds A–E, Labs F and IPTV G share H's test package. The older instructions below refer to the original kit. Only **Install Couchside Labs.cmd** and **Restore Test E.cmd** change versions in the new kit.

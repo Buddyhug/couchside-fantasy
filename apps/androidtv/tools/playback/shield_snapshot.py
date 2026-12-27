@@ -39,6 +39,13 @@ def snapshot(package=PACKAGE):
     frames = shell("dumpsys", "gfxinfo", package)
     if not foreground(package):
         raise RuntimeError()
+    result = metrics(sdk, info, mem, frames)
+    if result["total_pss_kb"] is None or result["ui_frames"] is None:
+        raise RuntimeError()
+    return result
+
+
+def metrics(sdk, info, mem, frames):
     # Use only the application summary. Do not include raw diagnostics, paths,
     # activity names, hardware identifiers, stream details or provider data.
     summary = mem.partition("App Summary")[2]
@@ -53,8 +60,6 @@ def snapshot(package=PACKAGE):
         "ui_janky_frames": number(frames, r"Janky frames:\s+(\d+)"),
         "ui_p95_ms": number(frames, r"95th percentile:\s+(\d+)ms"),
     }
-    if result["total_pss_kb"] is None or result["ui_frames"] is None:
-        raise RuntimeError()
     return result
 
 
