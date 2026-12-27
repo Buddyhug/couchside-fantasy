@@ -51,6 +51,7 @@ import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.playback.MediaKind
 import com.buddyhug.couchside.core.playback.StartKind
 import com.buddyhug.couchside.core.playback.StreamKind
+import com.buddyhug.couchside.core.playback.VodProgress
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -340,7 +341,35 @@ class LivePlayback(
     private var hasPlayedCurrentStream = false
     private var started = false
     private var released = false
-    private var pendingVodSeekMs = 0L
+    private var vod = VodProgress()
+    var resumeUnavailable by mutableStateOf(false)
+        private set
+
+    val canPersistVod: Boolean get() = vod.canPersist
+    val vodIntent: Boolean get() = vod.playWhenReady
+
+    /** Read while playing and before stop. A source being replaced cannot supply a new bookmark. */
+    fun vodPosition(): Long {
+        if (isVod && started && hasPlayedCurrentStream && !released && state !is State.Failed) {
+            vod.sample(player.currentPosition)
+        }
+        return vod.positionMs
+    }
+
+    fun vodBookmark(): Long {
+        vodPosition()
+        return vod.resumeMs
+    }
+
+    fun seekVod(positionMs: Long) {
+        if (isVod && !released && vod.seek(positionMs)) player.seekTo(vod.positionMs)
+    }
+
+    fun setVodPlaying(playing: Boolean) {
+        if (!isVod || released) return
+        vod.playWhenReady = playing
+        if (started) player.playWhenReady = playing
+    }
 
     /** When the stream was opened again after it dropped, to give up when it keeps dropping. */
     private val reconnects = ArrayDeque<Long>()
@@ -349,6 +378,10 @@ class LivePlayback(
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
                 Player.STATE_READY -> {
+                    if (isVod) {
+                        vod.ready(player.isCurrentMediaItemSeekable)
+                        resumeUnavailable = !vod.canPersist
+                    }
                     if (!hasPlayedCurrentStream) {
                         hasPlayedCurrentStream = true
                         onFirstPlayed?.invoke(usedFallbackUrl)
@@ -393,10 +426,14 @@ class LivePlayback(
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (isVod && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY) {
+                vod.playWhenReady = false
+            }
             if (!playWhenReady) probe.pause()
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (isVod) vodPosition()
             probe.error(error.errorCode)
             val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
             val causeName = error.cause?.javaClass?.simpleName ?: "none"
@@ -407,7 +444,7 @@ class LivePlayback(
             )
             when {
                 // Fell too far behind live: jump back to now.
-                error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
+                !isVod && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
                     state = State.Loading
                     player.seekToDefaultPosition()
                     probe.reconnect()
@@ -417,7 +454,7 @@ class LivePlayback(
                 // Server returned an HLS playlist at a .ts or extensionless address.
                 !triedForceHls && error.findCause<UnrecognizedInputFormatException>() != null -> {
                     triedForceHls = true
-                    url?.let { load(it, forceHls = true) }
+                    url?.let { if (isVod) loadVod(it, forceHls = true) else load(it, forceHls = true) }
                 }
                 // Initial load failed on one format (e.g. HLS 404/parse error): try alternate format (MPEG-TS).
                 !hasPlayedCurrentStream && !usedFallbackUrl && fallbackUrl != null && status != 401 && status != 403 -> {
@@ -635,12 +672,18 @@ class LivePlayback(
         usedFallbackUrl = false
         triedForceHls = false
         hasPlayedCurrentStream = false
-        pendingVodSeekMs = startPositionMs.coerceAtLeast(0L)
+        vod = VodProgress(startPositionMs)
+        resumeUnavailable = false
         reconnects.clear()
+        loadVod(url, forceHls = false)
+    }
+
+    /** Keep movie speed, track selection and play intent on the same ExoPlayer. */
+    private fun loadVod(url: String, forceHls: Boolean) {
         state = State.Loading
         measuredDelaySec = null
         val uri = url.toUri()
-        val isHls = inferIsHls(uri)
+        val isHls = forceHls || inferIsHls(uri)
         signal.reset()
         loadControl.opening(fillsUp = true)
         diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "VOD")
@@ -654,30 +697,22 @@ class LivePlayback(
         } else {
             progressiveSourceFactory.createMediaSource(item)
         }
-        player.setMediaSource(source)
-        if (pendingVodSeekMs > 0L) {
-            player.seekTo(pendingVodSeekMs)
-        }
+        val resumeMs = vod.resumeMs
+        if (resumeMs > 0L) player.setMediaSource(source, resumeMs) else player.setMediaSource(source)
         if (started) {
+            player.playWhenReady = vod.playWhenReady
             prepare()
-            player.playWhenReady = true
         }
     }
 
-    /** Opens the channel or VOD stream again, such as after a problem. */
-    fun retry() {
-        val selectedAt = SystemClock.elapsedRealtime()
-        val current = asked ?: run {
-            probe.select(StartKind.RETRY, selectedAt)
-            probe.fail()
-            return
-        }
-        if (isVod) {
-            val resumeAt = player.currentPosition.takeIf { it > 0L } ?: pendingVodSeekMs
-            playVod(current, userAgent, resumeAt, StartKind.RETRY, selectedAt)
-        } else {
-            play(current, userAgent, fallbackUrl, StartKind.RETRY, selectedAt)
-        }
+    /** Live Retry goes through BackgroundPlayer, which can also retry a refused request. */
+    fun retryVod() {
+        if (!isVod || released || state !is State.Failed) return
+        val current = asked ?: return
+        probe.select(StartKind.RETRY, SystemClock.elapsedRealtime())
+        reconnects.clear()
+        hasPlayedCurrentStream = false
+        loadVod(current, forceHls = triedForceHls)
     }
 
     /** Whether it's playing what [url] would, or about to: it was asked for it, or it's on it after the other format failed. */
@@ -709,29 +744,27 @@ class LivePlayback(
     fun start() {
         if (released) return
         started = true
+        if (state is State.Failed) return
         if (url != null && player.playbackState == Player.STATE_IDLE) {
             probe.resuming()
             state = State.Loading
             if (isVod) {
-                if (pendingVodSeekMs > 0L) player.seekTo(pendingVodSeekMs)
+                if (vod.seekable != false) player.seekTo(vod.resumeMs)
             } else {
                 player.seekToDefaultPosition()
                 timeShift = timeShift.live()
             }
             prepare()
         }
-        player.playWhenReady = true
+        player.playWhenReady = !isVod || vod.playWhenReady
     }
 
     /** The app left the screen: let go of the stream, so it doesn't hold a connection in the background. */
     fun stop() {
         if (released) return
+        if (isVod) vodPosition()
         started = false
         probe.stop()
-        if (isVod) {
-            val pos = player.currentPosition
-            if (pos > 0L) pendingVodSeekMs = pos
-        }
         player.stop()
     }
 
@@ -838,9 +871,14 @@ class LivePlayback(
         probe.reconnect()
         Log.i(TAG, "Reconnecting (${reconnects.size}/$MAX_RECONNECTS)")
         state = State.Loading
-        player.seekToDefaultPosition()
+        if (isVod) {
+            if (vod.seekable != false) player.seekTo(vod.resumeMs)
+            player.playWhenReady = vod.playWhenReady
+        } else {
+            player.seekToDefaultPosition()
+            player.playWhenReady = true
+        }
         prepare()
-        player.playWhenReady = true
         return true
     }
 

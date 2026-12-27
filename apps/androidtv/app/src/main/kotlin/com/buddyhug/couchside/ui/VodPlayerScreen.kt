@@ -48,6 +48,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.buddyhug.couchside.core.fantasy.InstantReplay
+import com.buddyhug.couchside.core.playback.EpisodeCursor
 import com.buddyhug.couchside.core.xtream.TitleText
 import com.buddyhug.couchside.data.WatchProgress
 import com.buddyhug.couchside.model.AppModel
@@ -104,6 +105,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         }
     }
     var queueIndex by remember { mutableStateOf(0) }
+    val opened = remember(screen) { EpisodeCursor() }
     val nextEpisode = queue.getOrNull(queueIndex)
 
     var currentUrl by remember { mutableStateOf(screen.streamUrl) }
@@ -116,8 +118,8 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
 
     fun persistProgress() {
         // A past show isn't kept in Continue watching: it leaves the archive in a few days.
-        if (screen.kind == CATCHUP_KIND) return
-        val pos = player.currentPosition.coerceAtLeast(0L)
+        if (screen.kind == CATCHUP_KIND || !opened.owns(queueIndex) || !playback.canPersistVod) return
+        val pos = playback.vodBookmark()
         val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: durationMs
         model.saveWatchProgress(
             WatchProgress(
@@ -136,6 +138,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     }
 
     fun playNextEpisode() {
+        if (!opened.owns(queueIndex)) return
         val next = queue.getOrNull(queueIndex) ?: return
         screen.selectedAt = SystemClock.elapsedRealtime()
         persistProgress()
@@ -152,12 +155,12 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
 
     DisposableEffect(playback) {
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                isPlaying = playWhenReady
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED && queue.getOrNull(queueIndex) != null && !upNextDismissed) {
+                if (state == Player.STATE_ENDED && player.playbackState == Player.STATE_ENDED && queue.getOrNull(queueIndex) != null && !upNextDismissed) {
                     playNextEpisode()
                 }
             }
@@ -170,7 +173,8 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                 watching?.watchedVod(
                     Screen.VodPlayer(
                         screen.sourceId, currentKey, screen.kind, currentItemId, screen.title, currentSubtitle,
-                        screen.imageUrl, currentExt, currentUrl, player.currentPosition.coerceAtLeast(0L),
+                        screen.imageUrl, currentExt, currentUrl,
+                        if (opened.owns(queueIndex)) playback.vodBookmark() else positionMs,
                         upNextQueue = queue.drop(queueIndex), cast = screen.cast, director = screen.director,
                     ),
                 )
@@ -186,19 +190,22 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             playback.stop()
         }
     }
-    LaunchedEffect(currentUrl) {
-        val startAt = if (currentUrl == screen.streamUrl) screen.startPositionMs else 0L
+    LaunchedEffect(currentUrl, queueIndex) {
+        val startAt = if (queueIndex == 0) screen.startPositionMs else 0L
         val selectedAt = screen.selectedAt.takeIf { it > 0L } ?: SystemClock.elapsedRealtime()
         screen.selectedAt = 0L
         playback.playVod(currentUrl, userAgent = sourceUserAgent, startPositionMs = startAt, selectedAt = selectedAt)
+        opened.opened(queueIndex)
         player.setPlaybackSpeed(playbackSpeed)
     }
     LaunchedEffect(Unit) {
         var ticks = 0
         while (true) {
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            val d = player.duration
-            if (d != C.TIME_UNSET && d > 0L) durationMs = d
+            if (opened.owns(queueIndex)) {
+                positionMs = playback.vodPosition()
+                val d = player.duration
+                if (d != C.TIME_UNSET && d > 0L) durationMs = d
+            }
             if (++ticks % 10 == 0) persistProgress()
             val sleep = sleepRemainingSec
             if (sleep != null) {
@@ -251,18 +258,16 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
 
     fun togglePlay() {
         if (playback.state is LivePlayback.State.Failed) {
-            playback.retry()
-        } else if (player.isPlaying) {
-            player.pause()
+            playback.retryVod()
         } else {
-            player.play()
+            playback.setVodPlaying(!playback.vodIntent)
         }
     }
 
     val buttons = buildList {
         add(BarButton(if (isPlaying) "Pause" else "Play", if (isPlaying) BarIcon.PAUSE else BarIcon.PLAY, filled = !isPlaying) { togglePlay() })
-        add(BarButton("Back 15 seconds", BarIcon.BACK) { player.seekTo((player.currentPosition - 15_000L).coerceAtLeast(0L)) })
-        add(BarButton("Start over", BarIcon.RESTART) { player.seekTo(0L) })
+        add(BarButton("Back 15 seconds", BarIcon.BACK) { playback.seekVod((playback.vodPosition() - 15_000L).coerceAtLeast(0L)) })
+        add(BarButton("Start over", BarIcon.RESTART) { playback.seekVod(0L) })
         if (hasNext) add(BarButton("Next episode", BarIcon.NEXT) { playNextEpisode() })
         add(BarButton("Audio & subtitles", BarIcon.CAPTIONS, wide = true) { trackMenuOpen = true })
         add(BarButton("Picture: ${model.pictureSize.label}", BarIcon.SLIDERS, wide = true) { model.changePictureSize(model.pictureSize.next()) })
@@ -293,7 +298,12 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                         // Held, it's one press.
                         if (ev.nativeKeyEvent.repeatCount == 0) {
-                            if (backToLive != null) replayKept = true else if (at == null) togglePlay() else buttons.getOrNull(at)?.onClick?.invoke()
+                            when {
+                                playback.state is LivePlayback.State.Failed -> playback.retryVod()
+                                backToLive != null -> replayKept = true
+                                at == null -> togglePlay()
+                                else -> buttons.getOrNull(at)?.onClick?.invoke()
+                            }
                         }
                         true
                     }
@@ -310,12 +320,12 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                        player.seekTo((player.currentPosition - 15_000L).coerceAtLeast(0L))
+                        playback.seekVod((playback.vodPosition() - 15_000L).coerceAtLeast(0L))
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                        val target = player.currentPosition + 30_000L
-                        player.seekTo(if (durationMs > 0L) target.coerceAtMost(durationMs) else target)
+                        val target = playback.vodPosition() + 30_000L
+                        playback.seekVod(if (durationMs > 0L) target.coerceAtMost(durationMs) else target)
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
@@ -327,7 +337,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
                         true
                     }
                     KeyEvent.KEYCODE_MENU -> {
-                        playNextEpisode()
+                        if (ev.nativeKeyEvent.repeatCount == 0) playNextEpisode()
                         true
                     }
                     else -> false
@@ -357,6 +367,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
         }
 
         val status = listOfNotNull(
+            "Resume unavailable for this stream".takeIf { playback.resumeUnavailable && controlsVisible },
             speedLabel(playbackSpeed).takeIf { playbackSpeed != 1.0f },
             sleepRemainingSec?.let { "Sleep in ${(it + 59) / 60} min" },
         )
@@ -495,7 +506,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             director = screen.director,
             onSelectActor = { actor ->
                 insightsOpen = false
-                player.pause()
+                playback.setVodPlaying(false)
                 persistProgress()
                 navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId))
             },

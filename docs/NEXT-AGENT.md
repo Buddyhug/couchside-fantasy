@@ -24,6 +24,8 @@ Keep the comparison at `70868cb` plus the benchmark overlay for A and `21eb7fc` 
 
 - `BackgroundPlayer` owns the current live request. Retry is scoped to the full-screen selection, resolves the stream again and uses the existing 2.5-second Xtream check. Normal same-source hops skip it. The player no longer changes lineups on capacity failures. Test profile changes, Retry after a freed slot, concurrent OK and Up/Down with a delayed account response on TV.
 
+- Movies and episodes now retain the current item's last valid position and play intent across HLS detection, foregrounding and recovery. The queue guards duplicate end events and saves only for the currently opened entry. Check speed, audio language, captions, paused return and the 20-minute interruption on the seekable fixture. Replay clips still stay out of Continue watching.
+
 ## Couchside 2.0 · Phase 1A work on the diagnostics branch
 
 - Playback baseline reference is `70868cb`. Scope is Android TV diagnostics. Do not change buffer defaults or repair the recovery paths when recording the reference. The core timeline borrows SundayRoom’s approach (`498898e`), with numeric IDs, typed events, 120 recent events and 1,024 completed commands. Synthetic tests cover callback ordering, cancellation, format fallback and long runs.
