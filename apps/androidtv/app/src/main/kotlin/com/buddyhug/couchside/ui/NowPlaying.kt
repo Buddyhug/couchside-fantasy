@@ -167,12 +167,13 @@ class BackgroundPlayer(private val context: android.content.Context, private val
             context,
             http,
             model.trackPreferences,
+            model.reloads,
             handleAudioFocus = false,
             preferSoftwareDecoders = software,
             bufferLimits = limits,
         ).also {
             it.suit(full = place == Place.FULL, muted = place == Place.PREVIEW, limits)
-            it.onFirstPlayed = { inFallback -> tuned?.let { on -> model.formatPlayed(on.source, inFallback) } }
+            it.onFirstPlayed = model::formatPlayed
             if (appShown && !paused) it.start()
             playback = it
         }
@@ -239,7 +240,7 @@ class BackgroundPlayer(private val context: android.content.Context, private val
         if (address == null) {
             player.fail("Couldn't make a stream address for this channel.", action, selectedAt)
         } else {
-            player.play(address.url, target.source.player?.userAgent, address.fallback, action, selectedAt)
+            player.play(target.source.id, address.url, target.source.player?.userAgent, address.fallback, action, selectedAt)
         }
     }
 

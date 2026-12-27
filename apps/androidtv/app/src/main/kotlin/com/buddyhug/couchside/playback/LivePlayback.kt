@@ -43,6 +43,9 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import com.buddyhug.couchside.core.ReloadGate
+import com.buddyhug.couchside.core.playback.OutputConfirmation
+import kotlinx.coroutines.Job
 import com.buddyhug.couchside.core.SignalReading
 import com.buddyhug.couchside.core.SignalWindow
 import com.buddyhug.couchside.core.TimeShift
@@ -121,6 +124,7 @@ class LivePlayback(
     context: Context,
     http: OkHttpClient,
     private val preferences: TrackPreferences,
+    private val reloads: ReloadGate,
     handleAudioFocus: Boolean = true,
     maxVideoHeight: Int? = null,
     /** FFmpeg's decoders before the Shield's own. Settled for good when the player is made. */
@@ -232,7 +236,22 @@ class LivePlayback(
 
     fun attached() = probe.attached()
 
+    private val output = OutputConfirmation()
+    private var tuneHold: Job? = null
+
+    private fun endTuneHold() {
+        tuneHold?.cancel()
+        tuneHold = null
+    }
+
+    private fun stopOutput() {
+        endTuneHold()
+        output.stop()
+    }
+
     private fun prepare() {
+        output.start(SystemClock.elapsedRealtime())
+        if (!output.confirmed && tuneHold == null) tuneHold = reloads.holdForTune()
         probe.prepare()
         player.prepare()
         updateProgressClock()
@@ -333,7 +352,7 @@ class LivePlayback(
     private var bandwidthBps = 0L
 
     /** Told once for each channel that starts to play: whether that took the address in the other format. */
-    var onFirstPlayed: ((inFallback: Boolean) -> Unit)? = null
+    var onFirstPlayed: ((sourceId: String, inFallback: Boolean) -> Unit)? = null
 
     /** The address [play] or [playVod] was given. [url] is the other format's once that one has taken over. */
     private var asked: String? = null
@@ -419,6 +438,7 @@ class LivePlayback(
         if (state is State.Failed || released) return
         if (isVod) vodPosition()
         suspendProgress()
+        stopOutput()
         probe.fail()
         state = State.Failed(message)
         player.stop()
@@ -433,10 +453,8 @@ class LivePlayback(
                         vod.ready(player.isCurrentMediaItemSeekable)
                         resumeUnavailable = !vod.canPersist
                     }
-                    if (!hasPlayedCurrentStream) {
-                        hasPlayedCurrentStream = true
-                        onFirstPlayed?.invoke(usedFallbackUrl)
-                    }
+                    // READY is a recovery milestone. Only actual output can teach a format.
+                    hasPlayedCurrentStream = true
                     refreshMeasuredDelay()
                     Log.i(TAG, "READY buffered=${player.totalBufferedDuration}ms container=${diagnostics.container} delay=${measuredDelaySec}s")
                     state = State.Playing
@@ -452,6 +470,7 @@ class LivePlayback(
                 Player.STATE_ENDED -> {
                     Log.w(TAG, "ENDED hasPlayed=$hasPlayedCurrentStream isVod=$isVod")
                     if (isVod) {
+                        stopOutput()
                         suspendProgress()
                     } else if (!reconnect()) {
                         finishFailure("The channel stopped sending. Press OK to try again.")
@@ -481,7 +500,10 @@ class LivePlayback(
             if (isVod && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY) {
                 vod.playWhenReady = false
             }
-            if (!playWhenReady) probe.pause()
+            if (!playWhenReady) {
+                endTuneHold()
+                probe.pause()
+            }
             updateProgressClock()
         }
 
@@ -533,16 +555,33 @@ class LivePlayback(
         }
     }
 
+    private val outputWindow = Timeline.Window()
+
+    private fun acknowledge(event: AnalyticsListener.EventTime, at: Long, audioOnly: Boolean) {
+        if (released || !started || output.confirmed || state is State.Failed) return
+        if (event.windowIndex !in 0 until event.timeline.windowCount) return
+        val id = event.timeline.getWindow(event.windowIndex, outputWindow).mediaItem.mediaId
+        if (id != player.currentMediaItem?.mediaId) return
+        val confirmed = output.acknowledge(
+            id, at, audioOnly,
+            hasAudio = audioOnly && player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO),
+            hasVideo = audioOnly && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO),
+        ) { sourceId, fallback -> onFirstPlayed?.invoke(sourceId, fallback) }
+        if (confirmed) endTuneHold()
+    }
+
     private val analytics = object : AnalyticsListener {
         override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
             probe.state(eventTime, state, player.playWhenReady)
         }
 
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+            acknowledge(eventTime, renderTimeMs, audioOnly = false)
             probe.frame(eventTime, renderTimeMs)
         }
 
         override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+            acknowledge(eventTime, eventTime.realtimeMs, audioOnly = true)
             probe.audio(eventTime, player)
         }
 
@@ -690,6 +729,7 @@ class LivePlayback(
      * player automatically retries with [fallbackUrl] (e.g. HLS -> MPEG-TS).
      */
     fun play(
+        sourceId: String,
         url: String,
         userAgent: String?,
         fallbackUrl: String? = null,
@@ -697,6 +737,8 @@ class LivePlayback(
         selectedAt: Long = SystemClock.elapsedRealtime(),
     ) {
         if (released) return
+        endTuneHold()
+        output.select(sourceId)
         probe.select(action, selectedAt)
         followPreferences()
         asked = url
@@ -724,6 +766,8 @@ class LivePlayback(
         selectedAt: Long = SystemClock.elapsedRealtime(),
     ) {
         if (released) return
+        endTuneHold()
+        output.select(null)
         probe.select(action, selectedAt)
         asked = url
         this.url = url
@@ -751,7 +795,7 @@ class LivePlayback(
         val item = MediaItem.Builder()
             .setUri(uri)
             .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
-            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.FILE) }
+            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.FILE, output.open(false)) }
             .build()
         val source = if (isHls) {
             hlsSourceFactory.createMediaSource(item)
@@ -770,6 +814,8 @@ class LivePlayback(
     fun retryVod() {
         if (!isVod || released || state !is State.Failed) return
         val current = asked ?: return
+        endTuneHold()
+        output.select(null)
         probe.select(StartKind.RETRY, SystemClock.elapsedRealtime())
         suspendProgress()
         budget = RecoveryBudget()
@@ -784,6 +830,7 @@ class LivePlayback(
     fun fail(message: String, action: StartKind? = null, selectedAt: Long = SystemClock.elapsedRealtime()) {
         if (released) return
         if (action != null) probe.select(action, selectedAt)
+        stopOutput()
         probe.fail()
         clear()
         state = State.Failed(message)
@@ -793,6 +840,7 @@ class LivePlayback(
     fun clear() {
         if (released) return
         suspendProgress()
+        stopOutput()
         probe.stop()
         asked = null
         url = null
@@ -828,6 +876,7 @@ class LivePlayback(
         if (isVod) vodPosition()
         started = false
         suspendProgress()
+        stopOutput()
         probe.stop()
         player.stop()
     }
@@ -836,6 +885,7 @@ class LivePlayback(
         if (released) return
         released = true
         suspendProgress()
+        stopOutput()
         probe.release()
         player.removeAnalyticsListener(analytics)
         player.removeListener(listener)
@@ -905,7 +955,7 @@ class LivePlayback(
         val item = MediaItem.Builder()
             .setUri(uri)
             .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
-            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.TS) }
+            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.TS, output.open(usedFallbackUrl)) }
             .setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
                     .setMinPlaybackSpeed(1.0f)

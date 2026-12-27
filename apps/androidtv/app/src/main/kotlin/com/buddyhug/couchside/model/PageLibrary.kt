@@ -126,7 +126,10 @@ internal class PageLibrary(private val model: AppModel) {
         pages.keys.removeAll { it.sourceId == sourceId || sourceId in it.live }
     }
 
-    fun clear() = pages.clear()
+    fun clear() {
+        pages.clear()
+        wholes.clear()
+    }
 
     /**
      * Fills [content], or brings it up to date. What the page opens on comes side by side, and after it

@@ -78,14 +78,13 @@ internal class PlaybackProbe(val kind: MediaKind, private val limits: () -> Buff
         trace.select(action, selectedAt)
     }
 
-    fun opening(item: MediaItem.Builder, format: StreamKind) {
+    fun opening(item: MediaItem.Builder, format: StreamKind, id: String) {
+        item.setMediaId(id)
         container = format
         val trace = recording ?: return
         openedAt = SystemClock.elapsedRealtime()
         token = trace.open(format)
-        val id = "couchside-trace-${++itemSequence}"
         itemId = id
-        item.setMediaId(id)
     }
 
     // stop/start reuses the same media item. It is neither a replacement nor a layout change.
@@ -155,9 +154,4 @@ internal class PlaybackProbe(val kind: MediaKind, private val limits: () -> Buff
     }
 
     fun release() = PlaybackCapture.release(this)
-
-    private companion object {
-        // Unique across capture restarts, including on an existing preview player.
-        var itemSequence = 0L
-    }
 }

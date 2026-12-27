@@ -142,6 +142,8 @@ internal class VodLibrary(
 
         override suspend fun read(key: ListKey) = of(key).read(key)
 
+        override suspend fun readNewer(key: ListKey, after: java.time.Instant) = of(key).readNewer(key, after)
+
         override suspend fun write(key: ListKey, value: List<PosterItem>) = of(key).write(key, value)
 
         override suspend fun renew(key: ListKey) = of(key).renew(key)
@@ -271,6 +273,14 @@ internal class VodLibrary(
 
     /** Lets go of each source's whole library, tens of thousands of titles. It's read back off the Shield when it's asked for. */
     fun forgetWholes() = lists.forget { it.categoryId == null }
+
+    fun trim() {
+        lists.trim(0) { it.categoryId == null }
+        lists.trim(2)
+        movies.trim(2)
+        shows.trim(2)
+        tops.clear()
+    }
 
     fun clear() {
         categories.forget { true }

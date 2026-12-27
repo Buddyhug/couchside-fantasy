@@ -40,6 +40,13 @@ internal class XtreamShelves(private val files: XtreamFiles, private val scope: 
                 return result(key, kept.value)?.let { Kept(it, kept.at) }
             }
 
+            override suspend fun readNewer(key: K, after: Instant): Kept<V>? {
+                val at = place(key)
+                val stamp = withContext(Dispatchers.IO) { files.cameAt(at.kind, at.sourceId, at.part) }
+                if (stamp == null || stamp <= after) return null
+                return read(key)?.takeIf { it.at > after }
+            }
+
             override suspend fun write(key: K, value: V) {
                 val at = place(key)
                 // Its source can have been removed while it loaded.

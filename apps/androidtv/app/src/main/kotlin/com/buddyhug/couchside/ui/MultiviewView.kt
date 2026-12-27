@@ -297,11 +297,12 @@ private fun TileVideo(
             context,
             http,
             model.trackPreferences,
+            model.reloads,
             handleAudioFocus = false,
             maxVideoHeight = 1080,
             preferSoftwareDecoders = preferSoftwareDecoders,
             disableTextTracks = true,
-        ).also { it.onFirstPlayed = { inFallback -> model.formatPlayed(source, inFallback) } }
+        ).also { it.onFirstPlayed = model::formatPlayed }
     }
     DisposableEffect(playback) {
         onDispose { playback.release() }
@@ -311,7 +312,7 @@ private fun TileVideo(
         onStopOrDispose { playback.stop() }
     }
     LaunchedEffect(playback, source.id, channel.id, preferHls) {
-        model.liveAddress(channel, source)?.let { playback.play(it.url, userAgent = source.player?.userAgent, fallbackUrl = it.fallback) }
+        model.liveAddress(channel, source)?.let { playback.play(source.id, it.url, userAgent = source.player?.userAgent, fallbackUrl = it.fallback) }
     }
     LaunchedEffect(hasAudio, playback) {
         playback.setMuted(!hasAudio)

@@ -851,7 +851,7 @@ class AppModel(
     }
 
     /** Loading again what was kept waits until the app has opened, and doesn't crowd out what's asked for. */
-    private val reloads = ReloadGate(scope, quiet = Duration.ofSeconds(4), atOnce = 2)
+    internal val reloads = ReloadGate(scope, quiet = Duration.ofSeconds(4), atOnce = 2)
 
     /** Each Xtream source's folders. An M3U source's are in its playlist. */
     private val xtreamFolders = TimedLoads<String, List<SourceFolder>>(
@@ -1468,6 +1468,14 @@ class AppModel(
 
     fun stopSinging() = reloads.release()
 
+    /** The playback session owns its current item. Drop only replaceable catalog copies. */
+    fun trimCatalogs() {
+        pages.clear()
+        vod.trim()
+        xtreamLists.trim(0)
+        xtreamFolderLists.trim(2)
+    }
+
     /** Clears cached EPG, channel lists, and VOD/series metadata, here and on the Shield, so fresh data is loaded. */
     fun clearCaches() {
         vod.clear()
@@ -1510,7 +1518,7 @@ class AppModel(
     private val formats = FormatMemory()
 
     /** One of [source]'s channels started to play, [inFallback] when its address's first format failed. */
-    fun formatPlayed(source: SourceConfig, inFallback: Boolean) = formats.played(source.id, inFallback)
+    fun formatPlayed(sourceId: String, inFallback: Boolean) = formats.played(sourceId, inFallback)
 
     /** Someone picked which format live channels are asked for in first. */
     fun preferHls(on: Boolean) {

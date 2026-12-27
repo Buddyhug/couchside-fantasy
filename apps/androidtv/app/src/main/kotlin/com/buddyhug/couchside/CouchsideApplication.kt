@@ -140,6 +140,15 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
             if (value) refreshing?.cancel()
         }
 
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Android 11 also reports running-low and running-critical while the TV is visible.
+        if (modelLazy.isInitialized() && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            model.trimCatalogs()
+        }
+    }
+
     private var refreshing: Job? = null
 
     /**

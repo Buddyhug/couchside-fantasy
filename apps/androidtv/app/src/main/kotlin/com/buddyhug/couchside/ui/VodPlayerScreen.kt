@@ -68,7 +68,7 @@ import okhttp3.OkHttpClient
 fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClient, navigator: Navigator, onClose: () -> Unit) {
     val context = LocalContext.current
     val watching = LocalWatching.current
-    val playback = remember { LivePlayback(context, http, model.trackPreferences, isVod = true) }
+    val playback = remember { LivePlayback(context, http, model.trackPreferences, model.reloads, isVod = true) }
     val player = playback.player
     val sourceUserAgent = remember(screen.sourceId, model.savedSources) { model.savedSource(screen.sourceId)?.player?.userAgent }
     var controlsVisible by remember { mutableStateOf(true) }
