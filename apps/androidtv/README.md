@@ -81,7 +81,7 @@ gh run view --log-failed
 
 ## Installing Couchside Labs IPTV alongside Couchside
 
-**Build G** is the standalone Android TV player. The benchmark build type sets `BuildConfig.IPTV_ONLY` at compile time. Only this variant uses the blue **LABS · IPTV** tile and the separate `com.buddyhug.couchside.benchmark` data directory. It updates the same signed slot as Test A–E and Labs F. Regular Couchside keeps its own package and saved data.
+**Build H** is the standalone Android TV player. The benchmark build type sets `BuildConfig.IPTV_ONLY` at compile time. Only this variant uses the blue **LABS · IPTV** tile and the separate `com.buddyhug.couchside.benchmark` data directory. It updates the same signed slot as Test A–E, Labs F and IPTV G. Regular Couchside keeps its own package and saved data.
 
 IPTV uses the same live and VOD players, provider sign-in, EPG, search, replay controls, manual multiview and diagnostics. It bypasses bridge startup, remote commands, sports polling, pairing and overlay work. This also disables bridge-dependent Karaoke, AI search, extra metadata and team banners. A saved Fantasy startup choice opens Live TV subject to profile visibility. Filtering does not erase the old preferences. Android TV alone uses the player tab policy. No protocol or Apple client changes are needed.
 
@@ -163,7 +163,7 @@ What the Sports tab and Home share (today's games, reading scores without pairin
 Live TV is one screen, laid out like the guides of IPTV apps such as AnyTV and TiviMate (`LiveTvScreen.kt`, Dec 20, 2026):
 
 - **Categories** down the left: Recent, Live NFL (the week's games a source carries, red zone first, when the bridge has matched any), then each source with its Favorites, its folders as edited, and Edit folders. Moving onto a category shows its channels at once; a folder that isn't in memory yet loads once the focus stops on it, from the Shield if it was open before.
-- **Channels** in the middle: the logo on a tile, then what's on now with a bar for how far in it is, the channel's number and name, and a count of your players when the channel shows a game that matters to a followed team. OK plays it full screen; holding OK offers Add to/Remove from Favorites, Show in the guide, Hide and Edit.
+- **Channels** in the middle: the logo on a tile, then what's on now with a bar for how far in it is, the channel's number and name, and a count of your players when the channel shows a game that matters to a followed team. OK previews a new channel and expands the current one. Holding OK offers Add to/Remove from Favorites, Show in the guide, Hide and Edit.
 - **Preview** on the right: the channel picked with OK, muted, with now and next, the program's description, and your players in the game with their points. OK again shows the same stream full screen, without opening it again ([The remote](#the-remote)).
 - **The guide** for a category opens with the remote's Guide or Menu key, or Show in the guide from holding OK on a folder or channel. Guide in the top bar opens it too.
 
@@ -213,21 +213,21 @@ Search shows movies, shows, actors and fantasy players on the left, and channels
 
 ## Recent
 
-**Recent**, a category in Live TV, lists the last 10 channels watched, from every source, the latest first. Each card shows the channel's logo, number and name, what's on now, and its folder (and its source, when there are several). It's there for game days: OK on a card plays that channel, and Up and Down in the player then flip between the source's other channels in Recent.
+**Recent**, a category in Live TV, lists the last 10 channels watched, from every source, the latest first. Each card shows the channel's logo, number and name, what's on now, and its folder (and its source, when there are several). OK previews the channel. Press OK again on that channel to go full screen. Up and Down then step through the other recent channels from the same source.
 
 - **What counts.** A channel opened from a list counts at once. One reached with Up or Down in the player counts once it's been on for 5 seconds, so flicking past channels doesn't fill Recent.
 - **What shows.** What Live TV shows, as with Search: a channel hidden since, or in a folder hidden since, is left out unless it's a favorite. So is a channel its source no longer has, or whose source can't be reached right now.
-- **The remote.** Left and right move along the row, and coming down or up to it lands on the first card. Back from a channel played from Recent lands on the channel watched last. Holding down OK on a card offers to add it to Favorites, go to it in its folder, or take it off Recent.
+- **The remote.** In Live TV’s Recent list, hold OK to toggle Favorites. The separate horizontal Recent row on Home opens a channel directly and offers more options on hold.
 - **Big providers.** Recent remembers each channel's folder too, so an Xtream source loads just those folders to show it, not its whole list.
 
 Recent is kept on the Shield in one small file in the app's no-backup folder (`recent-channels.json`), as source ids, channel keys and folder ids: never a stream's address, which can carry a login. Removing a source takes its channels off Recent. The rules are in the core (`RecentChannels.kt`), with tests; CouchsideKit doesn't have them yet.
 
 ## Guide
 
-**Guide**, in the top bar and the first row of a folder opened from Search, shows the same channels as a grid: the channels down the side, with their logos, and their programs along a timeline from the half hour that's on now to 12 hours later, two and a half hours at a time. The top bar stays over it (`ui/TopBar.kt`, shared with the tabs), also when the guide was opened from the player or a folder: Up from the first channel goes to it, a tab there opens that tab, and OK on Guide opens the categories. Above the grid, the focused program's channel, title, times, how long it has left or how soon it starts, and its description.
+**Guide**, in the top bar and the first row of a folder opened from Search, shows the same channels as a grid: the channels down the side, with their logos, and their programs along a timeline from the half hour that's on now to 12 hours later, two and a half hours at a time. The top bar stays over it (`ui/TopBar.kt`, shared with the tabs), also when the guide was opened from the player or a folder. OK on the Guide tab opens the categories. Above the grid, the focused program's channel, title, times, how long it has left or how soon it starts, and its description.
 
 - **What shows.** The channels as the list shows them, edits and all. A program is as wide as it runs. One on now is brighter, and a line down the grid from the time on a pill shows the moment. A stretch the guide says nothing about shows as empty half hours. Guides often leave a minute or two between programs: a gap under 10 minutes goes to the program before it, so the focus never lands on a sliver, and the details still give the program's own times.
-- **The remote.** Left and right move from program to program, and the timeline follows. Up and down move from channel to channel and keep the time, so the focus doesn't drift sideways past short programs. Up at the first channel goes to the top bar, though holding Up stops there. Channel Up and Down (or Page Up and Down, or a controller's shoulder buttons) move a screenful of channels at a time, and Rewind and Fast-forward jump an hour back or ahead along the timeline. A line down the grid marks now. OK plays the channel, and Up and Down in the player then go through the folder's channels. Back comes back to the guide, on the channel that was playing.
+- **The remote.** Left and right move from program to program, and the timeline follows. Up and down move from channel to channel and keep the time, so the focus doesn't drift sideways past short programs. Holding Up stops on the first channel. Press Up again to focus the active preview, then Up for the tabs or Down to go back to the grid. With no active picture, Up goes straight to the tabs. Channel Up and Down (or Page Up and Down, or a controller's shoulder buttons) move a screenful of channels at a time, and Rewind and Fast-forward jump an hour back or ahead along the timeline. A line down the grid marks now. OK previews the channel. OK on the same channel expands it. Up and Down in the player step through the folder's channels. Back comes back to the guide, on the channel that was playing.
 - **Fantasy tags.** With a matchup on, a channel the bridge matched to a game that isn't over says how many starters of every followed team are in it, and how many of their opponents' ("2 yours · 1 opp", or "Red zone · …"), a player on two teams counted once, as the Fantasy Guide counts them. A program whose title or description names both teams of such a game, and that's on at its kickoff, gets the same count on a green pill (red in the red zone), on any channel, so a replay later in the week doesn't. The rules are in the core (`GuideStakes.kt`), with tests.
 - **Guide data.** As for now and next: an Xtream source's guide comes a channel at a time, for the rows on screen, and an M3U source's XMLTV guide is read for 12 hours. For Xtream, Couchside asks for 12 programs instead of 4. How far ahead a row goes depends on how much the provider sends.
 
@@ -236,7 +236,7 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 ## The remote
 
 
-**Press, double press, hold.** One rule everywhere: a press is the quick action, a double press is its other direction, and a hold opens a menu or moves something. A key with a double press waits about a quarter second (`RemoteGestures.DOUBLE_WINDOW_MS`) before its press runs; keys without one act at once. The logic is in the core (`RemoteGestures.kt`, tested).
+The full-screen player supports double presses for the actions below. The double-press window in `RemoteGestures.kt` does not apply when choosing or expanding a preview in Live TV or Guide.
 
 | Player | Press | Double press | Hold |
 |---|---|---|---|
@@ -247,11 +247,26 @@ The layout and moves are in the core (`GuideGrid.kt`), with tests. CouchsideKit 
 | Guide | Fantasy Guide strip | Full TV guide | |
 | Y (yellow) | Next team | Previous team | Cycle teams on or off |
 | Back | Close the top layer | Leave the player to where it was opened | |
-
-**Back on a top-bar page** (Home, Live TV, Movies, Shows, Sports, Fantasy, Settings): the first Back moves focus up to that page's pill in the top bar (the page stays); Back from the bar asks "Exit Couchside?" (`HomeScreen`, `BackHandler`).
 | Play/Pause, Rewind, Fast-forward (remotes that have them) | Pause or resume live TV; back 15 s; forward 15 s (or to live) | | |
 
-**Previews, the small window and going back.** The preview on Live TV and on the Guide stays on one channel: it starts on the channel you watched last, and only changes when you press OK on another (focus moving never changes it). OK on a channel in Live TV, or on a program in the Guide, picks the preview; pressing OK twice goes live full screen. Favorites on a Live TV channel (and on Recent) moved to holding OK. On other screens (Home, Movies, Shows, a title's page, Search, the other tabs but Settings), the channel in the preview, or the one you just left with Back, goes on with sound in a small window at the bottom right; Settings → Appearance & App → Picture in Picture turns the window off. **Holding Play/Pause** closes the window (the key's press goes full screen when it comes back up, so with the window up a quick press waits for the release); it stays closed until a full-screen player opens, and Play still goes back to the channel. From any screen, the remote's **Play** key goes back to what you were watching: the live channel (Up and Down still step through its list), or the movie or episode where it stopped, and Back returns to where you were. One `BackgroundPlayer` (`ui/NowPlaying.kt`) is the app's one live stream: the previews, the window and the full-screen player show the same one, so going from one to another moves the picture and opens nothing, which also suits sources that allow one stream. Only its sound, and how much it keeps ahead, change with where it's shown. A movie lets go of it, Multiview's tiles stop it while they play their own, and an instant replay can keep it going in a corner.
+**Back on a top-bar page** (Home, Live TV, Movies, Shows, Sports, Fantasy, Settings): the first Back moves focus up to that page's pill in the top bar (the page stays); Back from the bar asks "Exit Couchside?" (`HomeScreen`, `BackHandler`).
+
+
+**Live TV and Guide**
+
+| Action | Result |
+|---|---|
+| Highlight another channel or program | Browse without changing the picture. |
+| Press OK on a different channel | Start a muted preview immediately. |
+| Click the active picture, focus it and press OK, or press OK on the previewing channel | Go full screen. The selection has no time limit. |
+| Hold OK on a Guide program | Open the program menu. Watch now goes straight to full screen. |
+| Hold Back while browsing | Go to the current live channel, or reopen the last live channel if playback was stopped. |
+| Tap Play/Pause while browsing | Expand the active preview or small window. With no active picture, resume what you watched last, including a movie or episode. |
+| Hold Play/Pause on the small window | Close the window. It stays off until a full-screen player opens. |
+
+A normal Back keeps the screen's own action. The shortcuts leave the active player, text entry, profile choice and exit confirmation alone. The live return belongs to the selected profile and keeps the channel list for Up and Down.
+
+Live TV, Guide, the small window and full screen use one `BackgroundPlayer` in `ui/NowPlaying.kt`. Expanding the current stream changes its surface, volume and buffering policy without tuning again. Screens that hide the window, such as Settings, can release the connection. In that case returning to live TV needs a fresh tune. The small window can be disabled under Settings → Appearance & App → Picture in Picture.
 
 **The banner's buttons.** OK shows the banner, and OK again goes to the buttons on it: pause, back 15 seconds, Favorites, captions when the stream has them, Fantasy and Trash Talk when the overlay is on, the TV guide and the menu. Left and Right move along them and OK presses one. Up, Down or Back leaves them without changing the channel, and so do 8 seconds without a press.
 
@@ -290,12 +305,13 @@ On the Karaoke page, Down from the tabs lands on **Sing**: one press starts the 
 | Rewind / Fast-forward | Sound delay 20 ms less or more | |
 | Back | To the queue; the singer keeps their turn | The same |
 
-In every channel list (Live TV channels and Recent, a folder's channels, Search), a double press on OK adds or removes the channel from Favorites (the first press then waits for the window before it plays).
+In Live TV and its Recent list, hold OK for Favorites. The separate channel lists in Search still use a double press for Favorites.
+
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
 - **Top bar:** left and right across the tabs show each page the moment the remote lands on a tab, so there's no need to press OK (OK still works). Left on who's watching goes around to Settings, and Right on Settings to who's watching; holding the key stops at the end. Down goes into the page. Guide opens the same way, with the remote staying on the bar until Down, and Live TV starts no preview video until focus is in the page.
-- **Recent:** left and right move along the cards. OK plays a channel, and holding down OK opens its menu.
-- **Guide:** left and right move from program to program, up and down from channel to channel, and up from the first one to the top bar. Left at the start opens the categories. Channel Up/Down page, Rewind/Fast-forward jump an hour. OK plays the channel.
+- **Recent on Home** opens a channel directly. Hold OK on a card for its menu.
+- **Guide:** left and right move from program to program, up and down from channel to channel, and Up from the first row to the active preview or top bar. Left at the start opens the categories. Channel Up/Down page, Rewind/Fast-forward jump an hour. OK previews or expands the selected channel.
 - **Search:** the keyboard comes up as Search opens. In the results, OK plays a channel or opens a folder, and holding down OK on a channel opens its menu.
 - **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK or Info shows the channel banner for 4 seconds, and so do Left and Right when there's no matchup. While the banner shows, OK opens the menu: audio and captions when the channel has them to pick from ([below](#audio-and-captions)), and the fantasy overlay's layout and look. When a channel won't play, OK tries it again. OK acts when it's let go, so holding it can move the island.
 - **Fantasy:** with a matchup on, Right opens the fantasy panel and Left opens and closes the island. Following several teams (HANDOFF 4.10), Left on the island focuses it first (a cream edge and "Up or down for teams"): Up and Down then switch teams, and Left again closes it. The focus ends 5 seconds after the last key, or with any other key. The yellow (Y) button steps to the next team at any time, and the player's menu has Teams. Teams also has **Sleeper username…**, which sets the Sleeper account this TV's Sleeper leagues come from (Fantasy settings has it too). The bridge checks the name with Sleeper, and Follow another team then lists those leagues. The island shows the new team's name for a moment after each switch. **Cycle teams**, in the player's menu and off by default, moves on every 10 seconds to the next team with a starter playing, while two or more are; it waits while a menu, the chat or the Guide is open. When several red-zone drives start at once, the alert and **Auto-follow red zone** pick the active team's starter first, then your other teams' starters (the alert names the team), then, with opponent threats on, the active team's opponent. In the panel, Left and Right change its tab and Up and Down scroll it. Hold OK to move the island; Back closes the panel or puts the island down ([below](#fantasy)).

@@ -21,20 +21,20 @@ The source-only checkout lacks the APKs, profiles, media and embedded Python run
 
 ## Couchside Labs Build F
 
-F was a branding update to the connected test player. Its archived installer remains unchanged. The G installer recognizes F by its original APK hash.
+F was a branding update to the connected test player. G was the first standalone IPTV kit. Both earlier archives remain unchanged.
 
-## Couchside Labs IPTV Build G
+## Couchside Labs IPTV Build H
 
-The [Windows installer](labs/READ%20ME.txt) carries G, the original synthetic media and a verified copy of E for returning to the original benchmark kit. A fresh install uses Android's no-replacement flag. An update requires a recognized APK, confirmation and a second check immediately before installation. Neither command uninstalls apps. Save unsent reports before switching builds.
+The [Windows installer](labs/READ%20ME.txt) carries H, the original synthetic media and a verified copy of E for returning to the original benchmark kit. A fresh install uses Android's no-replacement flag. An update requires a recognized A–G APK, confirmation and a second check immediately before installation. Neither command uninstalls apps. Save unsent reports before switching builds.
 
-The three G passes check the installed APK before opening the local USB feed. Playback uses separate timer entries for G with recording off and on. Recovery and Guide Lab run on the very same APK. Each result ZIP records the pass, feed and APK hash.
+The three H passes check the installed APK before opening the local USB feed. Playback uses separate timer entries for H with recording off and on. Recovery and Guide Lab run on the very same APK. Each result ZIP records the pass, feed and APK hash.
 
 The installer reuses the embedded Windows runtime from the original E ZIP. To assemble it, build `:app:assembleBenchmark` with the original development signing key. With Python 3.11 or newer, run the following from `apps/androidtv`. Supply the unmodified E archive and a new output path. The packaging check verifies the earlier archive, the package name, both profiles and the signing certificate before writing the output.
 
 ```sh
 python3 -B tools/playback/pack_labs.py "$ANDROID_HOME/build-tools/37.0.0" Couchside-Shield-USB-E.zip \
     app/build/outputs/apk/benchmark/app-benchmark.apk \
-    app/build/outputs/apk/benchmark/baselineProfiles/1/app-benchmark.dm Couchside-Labs-IPTV-G.zip
+    app/build/outputs/apk/benchmark/baselineProfiles/1/app-benchmark.dm Couchside-Labs-IPTV-H.zip
 ```
 
 The banner source is [labs.svg](../branding/labs.svg). Export at 320 × 180 using Open Sans Bold into the benchmark drawable folder. The companion Android vector uses the same silhouette within the adaptive icon safe zone.
