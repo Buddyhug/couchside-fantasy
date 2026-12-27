@@ -107,13 +107,22 @@ jobs:
           path: kit
       - name: Boot a disposable Android 11 emulator and check actual playback and export
         working-directory: kit
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           if ! command -v setfacl >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y acl; fi
           sudo setfacl -m u:"$(id -un)":rw /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           image="system-images;android-30;google_apis;x86_64"
           sdkmanager --install "emulator" "$image" > "$RUNNER_TEMP/sdk.log"
-          echo no | avdmanager create avd -n suite -k "$image" --force
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n suite -k "$image" -p "$ANDROID_AVD_HOME/suite.avd" --force
+          test -s "$ANDROID_AVD_HOME/suite.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/suite.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/suite.ini"
+          emulator -list-avds | grep -x suite
           adb start-server
           emulator @suite -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > "$RUNNER_TEMP/avd.log" 2>&1 &
           pid=$!
