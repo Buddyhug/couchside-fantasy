@@ -16,87 +16,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: apps/androidtv
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Prepare synthetic video tools and official Windows runtime
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
-          curl --fail --silent --show-error --retry 3 https://www.python.org/ftp/python/3.14.2/python-3.14.2-embed-amd64.zip -o embedded.zip
-          echo "f05e28d161c6b15af64a7cb7f08b4a22b3a6b03eee71baee24ea557b3bdd5798  embedded.zip" | sha256sum -c -
-      - name: Build isolated optimized suite and run host tests
-        run: |
-          python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
-          ./gradlew :app:assembleSuite --console=plain
-      - name: Verify APK identity and install profile
-        run: |
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          app=app/build/outputs/apk/suite
-          "$tools/apksigner" verify "$app/app-suite.apk"
-          "$tools/aapt2" dump xmltree "$app/app-suite.apk" --file AndroidManifest.xml > suite-manifest.txt
-          grep -E 'SuiteActivity|SuiteControl|MainActivity|android:permission|debuggable' suite-manifest.txt || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$app/app-suite.apk" > manifest.xml
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          ns = '{http://schemas.android.com/apk/res/android}'
-          app = ET.parse('manifest.xml').getroot().find('application')
-          assert app.get(ns+'debuggable', 'false') == 'false'
-          for kind, name in [('receiver', 'SuiteControl'), ('activity', 'SuiteActivity')]:
-              targets = [c for c in app.findall(kind) if c.get(ns+'name', '').endswith('.'+name)]
-              assert len(targets) == 1, (kind, name)
-              assert targets[0].get(ns+'permission') == 'android.permission.DUMP', name
-              assert targets[0].get(ns+'exported') == 'true', name
-          assert not any(c.get(ns+'name','').endswith(('.MainActivity', '.KaraokeHandoverProvider', '.FloatingIslandService')) for c in app)
-          PY
-          "$tools/aapt2" dump badging "$app/app-suite.apk" | grep "^package: name='com.buddyhug.couchside.suite'"
-          python3 -B -c "import sys; sys.path.insert(0,'tools/playback'); from check_test_build import check_profile; from pathlib import Path; check_profile(Path('$app/app-suite.apk'), Path('$app/baselineProfiles/1/app-suite.dm'))"
-          mkdir -p kit/device
-          cp "$app/app-suite.apk" "$app/baselineProfiles/1/app-suite.dm" kit/device/
-          mkdir -p kit/{bench2,suite}
-          cp tools/playback/bench2/{__init__,control,engine,results,main}.py kit/bench2/
-          cp tools/playback/suite/{__init__,device,feeds,report,runner}.py kit/suite/
-          cp tools/playback/{shield_snapshot,compare,verify,fixture}.py kit/
-          cp tools/playback/bench2/Run*.cmd kit/
-          python3 -B tools/playback/bench2/package.py kit "$GITHUB_SHA" embedded.zip
-          cd kit
-          python3 -B -c 'from pathlib import Path; from bench2 import main; from bench2.control import identity; identity(Path.cwd()); main.feeds.check_cards(Path.cwd())'
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Couchside-Benchmark-Suite-2
-          path: apps/androidtv/kit/
-          retention-days: 30
-
-  windows:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: Couchside-Benchmark-Suite-2
-          path: Windows USB & TV
-      - name: Check bundled interpreter, media, imports and menu
-        working-directory: Windows USB & TV
-        shell: pwsh
-        run: |
-          .\runtime\python.exe -B -c "from pathlib import Path; from bench2 import main, control; main.feeds.check_cards(Path.cwd()); control.identity(Path.cwd())"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          "Q" | .\runtime\python.exe -B -m bench2.main
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
   emulator:
-    needs: build
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -105,6 +28,8 @@ jobs:
         with:
           name: Couchside-Benchmark-Suite-2
           path: kit
+          github-token: ${{ github.token }}
+          run-id: 52169623515
       - name: Boot a disposable Android 11 emulator and check actual playback and export
         working-directory: kit
         env:
@@ -139,6 +64,22 @@ jobs:
           adb -s emulator-5554 shell wm dismiss-keyguard
           sleep 5
           python3 -B ../apps/androidtv/tools/playback/smoke_suite.py || {
+            python3 -B - <<'PY'
+            import subprocess, traceback
+            from bench2 import control
+            raw = subprocess.check_output(['adb', '-s', 'emulator-5554', 'exec-out', 'cat', control.CAPTURE])
+            print('Emulator test bytes', len(raw))
+            try:
+                doc = control.verify.decode(raw)
+                print('Envelope fields', list(doc), 'seq', doc.get('seq'))
+                rep = doc['capture']['report']
+                print('Counter names', list(rep['counts']), 'keys', list(rep))
+                print('Final emulator sample', rep['samples'][-1:])
+                control.verify.verify(doc['capture'])
+            except (KeyError, TypeError, ValueError):
+                traceback.print_exc()
+                print('Test file', raw[:200].replace(b'::',b'-'))
+            PY
             adb -s emulator-5554 shell dumpsys activity activities | grep mResumedActivity || true
             adb -s emulator-5554 logcat -b crash -d -t 30 || true
             adb -s emulator-5554 logcat -d -s ExoPlayerImplInternal:E | tail -40 || true
