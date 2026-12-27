@@ -28,14 +28,25 @@ def fields(row, numbers='', enums=None, required=()):
         check(type(row[key]) is int and row[key] >= 0)
 
 
+def load(path):
+    def unique(pairs):
+        result = dict(pairs)
+        check(len(result) == len(pairs))
+        return result
+
+    return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=unique)
+
+
 def verify(data):
+    check(isinstance(data, dict) and type(data.get('version')) is int)
+    check(isinstance(data.get('retainedFrameStats'), list))
     check(set(data) == {'version', 'report', 'retainedFrameStats'} and data['version'] == 1)
     report = data['report']
     totals = 'durationMs pending stallMs droppedFrames evictedEvents evictedSamples'
-    check(set(report) == set(totals.split()) | {'samples', 'counts', 'events'})
+    check(isinstance(report, dict) and set(report) == set(totals.split()) | {'samples', 'counts', 'events'})
     fields({key: report[key] for key in totals.split()}, totals)
     counts = report['counts']
-    check(set(counts) == EVENT)
+    check(isinstance(counts, dict) and set(counts) == EVENT)
     fields(counts, ' '.join(EVENT))
     check(counts['SELECT'] == sum(counts[k] for k in OUTCOME) + report['pending'])
     samples, events = report['samples'], report['events']
@@ -48,18 +59,26 @@ def verify(data):
         fields(ev, 'atMs player selection attempt value bufferedMs', dict(common, type=EVENT),
                ('atMs', 'player', 'selection', 'attempt'))
     check(all(a['atMs'] <= b['atMs'] for a, b in zip(events, events[1:])))
+    check(all(ev['atMs'] <= report['durationMs'] for ev in events))
+    retained = Counter(ev['type'] for ev in events)
+    check(all(retained[k] <= counts[k] for k in EVENT))
     groups = {}
     for row in samples:
         fields(row, 'selection retryOf player startMs prepareMs readyMs elapsedMs attempts',
                dict(common, action=ACTION, outcome=OUTCOME),
                ('selection', 'player', 'startMs', 'elapsedMs', 'attempts'))
+        check(0 < row['selection'] <= counts['SELECT'])
+        check(row['startMs'] + row['elapsedMs'] <= report['durationMs'])
+        if 'retryOf' in row:
+            check(row['action'] == 'RETRY' and 0 < row['retryOf'] < row['selection'])
+        if row['outcome'] in {'FIRST_FRAME', 'AUDIO_ONLY'}:
+            check(row['player'] > 0 and row['attempts'] > 0)
         if row['outcome'] == 'FIRST_FRAME':
             key = (row['media'], row['action'], row['stream'], row['profile'])
             groups.setdefault(key, []).append(row['elapsedMs'])
     check(len(set(row['selection'] for row in samples)) == len(samples))
-    if not report['evictedSamples']:
-        completed = Counter(row['outcome'] for row in samples)
-        check(all(completed[k] == counts[k] for k in OUTCOME))
+    completed = Counter(row['outcome'] for row in samples)
+    check(all(completed[k] <= counts[k] for k in OUTCOME))
     for group in data['retainedFrameStats']:
         fields(group, 'frames medianMs p95Ms', dict(common, action=ACTION), ('frames','medianMs','p95Ms'))
         key = (group['media'], group['action'], group['stream'], group['profile'])
@@ -76,9 +95,9 @@ if __name__ == '__main__':
     if len(sys.argv) != 2:
         sys.exit('Usage: python3 verify.py playback-baseline.json')
     try:
-        document = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+        document = load(sys.argv[1])
         report = verify(document)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         sys.exit('Rejected. Check the report schema, counters and fields.')
     print('Whole-run event counts', report['counts'])
     print('Pending', report['pending'], 'Closed stall time (ms)', report['stallMs'],

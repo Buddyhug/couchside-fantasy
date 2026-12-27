@@ -54,6 +54,20 @@ python3 verify.py playback-baseline.json
 
 **Next decision.** Only use a recording for comparisons if the external on/off pass shows no repeatable overhead, unexpected prepares or changed content. Keep device and host results separate. Measure the 500-switch matrix and endurance run at Phase 1 sign-off. Do not change presets to compensate for missing measurements.
 
+### Comparing two recordings
+
+Extract each device ZIP into its own folder. Use the saved `playback-baseline.json` files for C and E. A and B have recording off. Compare their external timer results separately. From `apps/androidtv`, substitute the actual commits from your run notes for the two example IDs.
+
+```sh
+python3 -B tools/playback/compare.py C/playback-baseline.json E/playback-baseline.json --builds 3200c15 abcdef1
+python3 -B tools/playback/compare.py balanced.json steady.json --mode preset --builds abcdef1 abcdef1
+```
+
+The v1 report contains no commit or device identifier. Supply the correct Git IDs and match the Shield, lab feed, test sequence, decoder and display settings yourself. Run one uninterrupted session per file. Build mode requires two different commits with the same buffer preset. Preset mode requires a single commit with different presets. An incomplete recording, mixed presets, a live player change or unmatched selection groups stops comparison. The short event ring may wrap while the selection samples stay complete.
+
+The JSON groups results by media, action and stream. Picture and prepare times start at selection. Each figure uses only selections that rendered a picture. A negative change means fewer milliseconds in the second run. Check failed, cancelled, audio-only and multiple-attempt counts first. Unequal frame counts can bias the comparison. A missing distribution means no picture was recorded. Compare whole-run counters only over matched durations. The tool makes no automatic performance verdict.
+
+
 ### Optional read-only device snapshots
 
 With the app in front, run these from the PC. Repeat with `instrumented-off` and `instrumented-on`, giving the outputs distinct filenames.
