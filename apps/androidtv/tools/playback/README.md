@@ -2,6 +2,10 @@
 
 The first comparison point is Couchside `70868cb`. Use exactly the same configuration on the instrumented build. Keep Balanced, the same decoder preference and the same display mode. Turning recording on must never change buffering or fallback decisions. The recorder is Android-only and adapts SundayRoom’s `PlaybackTimeline` and `PlaybackHealth` concepts from `498898e`.
 
+## Benchmark Suite 2.0
+
+Use the [isolated suite](bench2/README.md) for automatic playlist setup, recording verification, checkpoint collection and stage retries. The GitHub Actions artifact bundles the matched APK, install profile, Windows runtime, test cards and runner. It leaves the installed player alone.
+
 ## Automated runs on the installed Build H
 
 The [Windows Benchmark Suite](suite/README.md) checks the signed H APK and starts a USB-only loopback fixture. Run **Run Couchside Benchmarks.cmd** from the extracted suite. Use the four-channel **Bench H** group. Quick measures 40 HLS switches. Full includes a 20-switch recording-off control, 250 HLS and 250 MPEG-TS switches, separate format transitions and controlled failures, then Guide and optional provider checks. Endurance holds a steady channel for two hours and switches every five minutes for the remaining time up to 24 hours.

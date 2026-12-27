@@ -1,0 +1,248 @@
+"""Run one phase at a time. Every measured phase owns its capture and its initial tune."""
+import time
+
+import fixture
+from suite import feeds
+from suite.device import Stop
+from suite.runner import FAULTS
+from .results import analyze, new_stage
+
+DWELL = 6
+
+
+def index(channel):
+    return 20 + 'abcd'.index(channel)
+
+
+class Phase:
+    def __init__(self, device, lab, archive, name):
+        self.device, self.lab, self.archive = device, lab, archive
+        self.name = name
+        self.hours = archive.run['hours']
+        self.row = new_stage(name, self.hours)
+        archive.run['stages'][name] = self.row
+        archive.run['last'] = name
+        self.started = None
+        self.current = 'guide' if name == 'Guide' else 'c' if name == 'TS' else 'a'
+        self.measured = name != 'Control'
+
+    def elapsed(self):
+        return 0 if self.started is None else round((time.monotonic() - self.started) * 1000)
+
+    def checkpoint(self, export=True):
+        self.row['recordedMs'] = self.elapsed()
+        if self.measured and export:
+            doc = self.device.save()
+            data = doc['report']
+            previous = self.archive.docs.get(self.name)
+            if previous and data['durationMs'] < previous['report']['durationMs']:
+                raise Stop('Recorder restarted. The previous snapshot is preserved.')
+            self.archive.docs[self.name] = doc
+        self.archive.save()
+
+    def sample(self, label=None):
+        self.row['samples'].append(dict(self.device.sample(), stage=label or self.name, atMs=self.elapsed()))
+
+    def require(self, key):
+        if self.lab.active() != key:
+            raise Stop('No recent request for the selected test channel. Check USB and the last player event.')
+
+    def begin(self):
+        self.row['phase'] = 'Checking local feed and player'
+        self.checkpoint(False)
+        if self.name == 'Guide':
+            self.lab.catalog = fixture.guide_catalog(self.lab.server_port)
+        mode = {'Control': 'control', 'Guide': 'guide', 'TS': 'ts'}.get(self.name, 'live')
+        start = time.monotonic()
+        self.device.start(mode)
+        self.started = time.monotonic()
+        self.row['checks']['recording'] = self.measured
+        self.row['checks']['playlistVerified'] = True
+        key = self.current
+        media = 'a' if key == 'guide' else key
+        deadline = self.started + (10 if key == 'c' else 25)
+        while time.monotonic() < deadline:
+            if self.lab.after(start, key, 'request') and self.lab.after(start, media, 'media'):
+                break
+            time.sleep(.25)
+        else:
+            raise Stop('No initial media. Check the USB cable and port 18787. No switch attempted.')
+        time.sleep(4)
+        self.require(key)
+        self.device.expect(index('a' if key == 'guide' else key))
+        if self.measured:
+            # Export BEFORE the long test. Reject absent, stale or non-video warmups.
+            for _ in range(4):
+                self.checkpoint()
+                data = self.archive.docs[self.name]['report']
+                if not data['pending'] and data['samples']:
+                    break
+                time.sleep(1)
+            fmt = 'TS' if key == 'c' else 'HLS'
+            sample = data['samples'][0] if data['samples'] else {}
+            if (len(data['samples']) != 1 or data['pending'] or sample.get('action') != 'FULL'
+                    or sample.get('media') != 'LIVE' or sample.get('profile') != 'BALANCED'
+                    or sample.get('outcome') != 'FIRST_FRAME' or sample.get('stream') != fmt):
+                raise Stop('Initial Balanced video frame missing or mismatched. Warmup report retained.')
+            self.row['checks']['startupFrameMs'] = sample['elapsedMs']
+        self.sample()
+        self.row['phase'] = 'Measuring'
+        self.checkpoint(False)
+
+    def switch(self, target, kind, fault='', span=0):
+        key = 'down' if 'abcd'.index(target) > 'abcd'.index(self.current) else 'up'
+        self.device.expect(index(self.current))
+        if kind != 'restore':
+            self.require(self.current)
+        row = dict(stage=kind, key=key, target=target, format='HLS' if target in 'ab' else 'TS')
+        self.row['commands'].append(row)
+        if fault:
+            row['case'] = f'{fault}-{span}s'
+        if kind == 'fault':
+            self.lab.opening_fault = fault
+        try:
+            if self.name == 'Remote':
+                sent = self.device.press(key)
+            else:
+                sent = time.monotonic()
+                # Local delivery to the foreground Activity. Never inject blindly after a timeout.
+                self.device.command(key, guarded=False)
+            row['sentAtMs'] = round(1000 * (sent - self.started))
+            stop = sent + (span if kind == 'fault' else DWELL)
+            time.sleep(max(0, stop - time.monotonic()))
+            requests = self.lab.after(sent, target, 'request')
+            if not requests:
+                raise Stop('Step accepted but no matching stream request arrived. See the last target and capture.')
+            row['requestMs'] = round(1000 * (requests[0] - sent))
+            if kind == 'fault':
+                row['injectedRequests'] = len(self.lab.after(sent, target, fault))
+                if not row['injectedRequests']:
+                    raise Stop('The requested failure was not exercised.')
+        finally:
+            self.lab.opening_fault = ''
+        if kind == 'fault':
+            time.sleep(2)
+        row['mediaSent'] = bool(self.lab.after(sent, target, 'media'))
+        if not row['mediaSent'] and kind != 'fault':
+            raise Stop('The next playlist was requested but no test media followed.')
+        self.device.expect(index(target))
+        self.current = target
+
+    def switches(self):
+        count = self.row['expected']
+        pair = 'cd' if self.name == 'TS' else 'ab'
+        for i in range(1, count + 1):
+            self.row['phase'] = f'Switch {i} of {count}'
+            self.switch(pair[i % 2], 'healthy' if self.measured else 'control')
+            if i == 1 or i % 10 == 0 or i == count:
+                if i % 50 == 0:
+                    self.sample()
+                self.checkpoint()
+                print(f'  {i}/{count}   {i*100//count}%   checkpoint saved', flush=True)
+                if self.measured:
+                    data = self.archive.docs[self.name]['report']
+                    steps = [s for s in data['samples'] if s['action'] == 'STEP']
+                    if len(steps) != i or data['pending'] or data['evictedSamples']:
+                        raise Stop('Player selection count differs from the schedule. No further keys sent.')
+
+    def recovery(self):
+        self.row['phase'] = 'Format transitions'
+        for target in 'bcba':
+            self.switch(target, 'transition')
+        self.checkpoint()
+        for i, (fault, span) in enumerate(FAULTS, 1):
+            self.row['phase'] = f'Fault {i} of {len(FAULTS)}'
+            print(' ', self.row['phase'], fault, span, 'seconds', flush=True)
+            self.switch('b', 'fault', fault, span)
+            self.switch('a', 'restore', fault, span)
+            self.checkpoint()
+
+    def endurance(self):
+        start = time.monotonic()
+        end = start + self.hours * 3600
+        minute, step = start + 60, start + 7200
+        self.row['phase'] = 'Continuous playback'
+        while time.monotonic() < end:
+            self.device.expect(index(self.current))
+            self.require(self.current)
+            now = time.monotonic()
+            if not self.lab.after(now - 20, self.current, 'media'):
+                raise Stop('Playlists continued without recent media during endurance.')
+            if now >= step and now + DWELL < end:
+                self.switch('b' if self.current == 'a' else 'a', 'periodic')
+                step += 300
+            if now >= minute:
+                self.sample()
+                self.checkpoint()
+                print(f'  {int((now-start)/60)}/{self.hours*60} minutes', flush=True)
+                minute += 60
+            time.sleep(max(0, min(10, end - time.monotonic())))
+        self.require(self.current)
+
+    def guide(self):
+        checks = self.row['checks']
+        self.row['phase'] = 'Guide paging'
+        self.device.command('grid')
+        time.sleep(3)
+        old = self.device.command('state')
+        if old < 100:
+            raise Stop('The Guide did not open. Check the Guide snapshot.')
+        checks.update(channels=fixture.LAB_CHANNELS, pageMoves=0)
+        for i in range(24):
+            self.require('guide')
+            self.device.command('next' if i < 12 else 'previous')
+            time.sleep(.45)
+            new = self.device.command('state')
+            if new < 100 or (new <= old if i < 12 else new >= old):
+                raise Stop('Guide focus did not move in the requested direction.')
+            old = new
+            checks['pageMoves'] += 1
+            if (i+1) % 6 == 0:
+                self.sample('Guide paging')
+                self.checkpoint()
+                print(' ', i+1, '/24 verified Guide pages', flush=True)
+        self.row['phase'] = 'Program search'
+        self.device.command('search')
+        for _ in range(30):
+            time.sleep(1)
+            self.require('guide')
+            if self.device.command('state') == 33:
+                break
+        else:
+            raise Stop('The test title did not appear in Guide search.')
+        checks['programsFound'] = True
+        self.sample('Search')
+        self.device.command('return')
+        time.sleep(5)
+        self.device.expect(20)
+        self.require('guide')
+        checks['returnedToPlayer'] = True
+
+    def execute(self):
+        try:
+            self.begin()
+            if self.name == 'Endurance':
+                self.endurance()
+            elif self.name == 'Recovery':
+                self.recovery()
+            elif self.name == 'Guide':
+                self.guide()
+            else:
+                self.switches()
+            self.sample()
+            self.checkpoint()
+            self.row['phase'] = 'Finished'
+            review = analyze(self.row, self.archive.docs.get(self.name))['review']
+            self.row['status'] = 'REVIEW' if review or self.row['notes'] else 'COLLECTED'
+            self.checkpoint(False)
+        except (Stop, KeyboardInterrupt, OSError):
+            if self.started is not None and self.measured:
+                try:
+                    self.checkpoint()
+                except (Stop, KeyboardInterrupt, OSError):
+                    self.row['notes'].append('Final export unavailable. Kept the last confirmed snapshot.')
+            raise
+        finally:
+            self.lab.opening_fault = ''
+            self.lab.catalog = None
+            self.device.finish()

@@ -81,7 +81,7 @@ gh run view --log-failed
 
 ## Benchmark Suite 2.0
 
-The Android-only `suite` build tests the optimized standalone player with local fixtures through USB. Its package, source library and diagnostics are isolated from Labs IPTV and regular Couchside. It has no launcher icon. Use the matching Windows runner. Never install a CI build over the existing Labs app.
+The Android-only `suite` build tests the optimized standalone player with local fixtures through USB. Its package, source library and diagnostics are isolated from Labs IPTV and regular Couchside. It has no launcher icon. Use the [matching Windows runner](tools/playback/bench2/README.md). Never install a CI build over the existing Labs app.
 
 ## Installing Couchside Labs IPTV alongside Couchside
 

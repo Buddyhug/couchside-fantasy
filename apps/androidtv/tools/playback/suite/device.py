@@ -37,21 +37,24 @@ def awake():
         request(0x80000000)
 
 
-def cpu_percent(raw):
-    match = re.search(r'^\s*(\d+(?:\.\d+)?)%\s+\d+/' + re.escape(PKG) + r':\s', raw, re.M)
+def cpu_percent(raw, package=PKG):
+    match = re.search(r'^\s*(\d+(?:\.\d+)?)%\s+\d+/' + re.escape(package) + r':\s', raw, re.M)
     return float(match[1]) if match else None
 
 
-def focused(activity, windows):
+def focused(activity, windows, component=ACTIVITY):
     def match(text, tag):
         lines = [s for s in text.splitlines() if re.search(tag, s)]
-        return bool(lines) and all(re.search(r'(?<![\w.])' + re.escape(ACTIVITY) + r'(?=[\s}]|$)', s)
+        return bool(lines) and all(re.search(r'(?<![\w.])' + re.escape(component) + r'(?=[\s}]|$)', s)
                                    for s in lines)
     return (match(activity, r'\b(?:mResumedActivity:|topResumedActivity=)')
             and match(windows, r'\bmCurrentFocus='))
 
 
 class Shield:
+    package = PKG
+    component = ACTIVITY
+
     def __init__(self, adb):
         self.adb = str(adb)
         self.serial = None
@@ -64,12 +67,12 @@ class Shield:
             raise Stop('Missing adb.exe. Install Android SDK platform-tools in the default Android Studio location.')
         return cls(path)
 
-    def call(self, *args, optional=False):
+    def call(self, *args, optional=False, timeout=30):
         target = ['-s', self.serial] if self.serial else ['-d']
         env = {k: v for k, v in os.environ.items() if k.upper() not in (
             'ANDROID_SERIAL', 'ADB_SERVER_SOCKET', 'ANDROID_ADB_SERVER_ADDRESS', 'ANDROID_ADB_SERVER_PORT')}
         try:
-            p = subprocess.run([self.adb, *target, *args], timeout=30, capture_output=True, env=env)
+            p = subprocess.run([self.adb, *target, *args], timeout=timeout, capture_output=True, env=env)
         except (OSError, subprocess.TimeoutExpired):
             raise Stop('ADB unavailable or timed out. Check the USB data cable and approve the PC on the TV.') from None
         if p.returncode:
@@ -98,6 +101,9 @@ class Shield:
         self.sdk = prop('build.version.sdk')
         if self.sdk not in {'28', '29', '30'}:
             raise Stop('This kit targets Android 9 through 11.')
+        self.connected()
+
+    def connected(self):
         self.verify_build()
 
     def verify_build(self):
@@ -121,11 +127,11 @@ class Shield:
                 print('Could not remove the test tunnel. Disconnect USB and turn off debugging.')
 
     def guard(self):
-        pid = self.shell('pidof', '-s', PKG, optional=True)
+        pid = self.shell('pidof', '-s', self.package, optional=True)
         if not re.fullmatch('[1-9][0-9]*', pid) or self.process not in (None, pid):
             raise Stop('Labs stopped or restarted. No further keys will be sent.')
         self.process = pid
-        if not focused(self.shell('dumpsys', 'activity', 'activities'), self.shell('dumpsys', 'window')):
+        if not focused(self.shell('dumpsys', 'activity', 'activities'), self.shell('dumpsys', 'window'), self.component):
             raise Stop('Labs lost focus or a dialog is open. No further keys will be sent.')
 
     def press(self, key):
@@ -146,9 +152,9 @@ class Shield:
 
     def sample(self):
         self.guard()
-        info = self.shell('dumpsys', 'package', PKG)
-        mem = self.shell('dumpsys', 'meminfo', PKG, optional=True)
-        gfx = self.shell('dumpsys', 'gfxinfo', PKG, optional=True)
-        cpu = cpu_percent(self.shell('dumpsys', 'cpuinfo', optional=True))
+        info = self.shell('dumpsys', 'package', self.package)
+        mem = self.shell('dumpsys', 'meminfo', self.package, optional=True)
+        gfx = self.shell('dumpsys', 'gfxinfo', self.package, optional=True)
+        cpu = cpu_percent(self.shell('dumpsys', 'cpuinfo', optional=True), self.package)
         self.guard()
         return dict(shield_snapshot.metrics(self.sdk, info, mem, gfx), cpu_percent=cpu)
