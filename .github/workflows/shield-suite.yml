@@ -29,6 +29,12 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare synthetic video tools and official Windows runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          curl --fail --silent --show-error --retry 3 https://www.python.org/ftp/python/3.14.2/python-3.14.2-embed-amd64.zip -o embedded.zip
+          sha256sum embedded.zip
       - name: Build isolated optimized suite and run host tests
         run: |
           python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
@@ -42,12 +48,14 @@ jobs:
           python3 -B -c "import sys; sys.path.insert(0,'tools/playback'); from check_test_build import check_profile; from pathlib import Path; check_profile(Path('$app/app-suite.apk'), Path('$app/baselineProfiles/1/app-suite.dm'))"
           mkdir -p kit/device
           cp "$app/app-suite.apk" "$app/baselineProfiles/1/app-suite.dm" kit/device/
-          if test -f tools/playback/bench2/package.py; then
-            cp -r tools/playback/bench2 tools/playback/suite kit/
-            cp tools/playback/{shield_snapshot,compare,verify,fixture}.py kit/
-            cp tools/playback/bench2/Run*.cmd kit/
-            python3 -B tools/playback/bench2/package.py kit "$GITHUB_SHA"
-          fi
+          mkdir -p kit/{bench2,suite}
+          cp tools/playback/bench2/{__init__,control,engine,results,main}.py kit/bench2/
+          cp tools/playback/suite/{__init__,device,feeds,report,runner}.py kit/suite/
+          cp tools/playback/{shield_snapshot,compare,verify,fixture}.py kit/
+          cp tools/playback/bench2/Run*.cmd kit/
+          python3 -B tools/playback/bench2/package.py kit "$GITHUB_SHA" embedded.zip
+          cd kit
+          python3 -B -c 'from pathlib import Path; from bench2 import main; from bench2.control import identity; identity(Path.cwd()); main.feeds.check_cards(Path.cwd())'
       - uses: actions/upload-artifact@v7
         with:
           name: Couchside-Benchmark-Suite-2
