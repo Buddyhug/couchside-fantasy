@@ -16,11 +16,17 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Couchside Labs IPTV · Build H on `couchside-2.0`
+
+- Android TV player source is at `2365885`. This is the same standalone benchmark package as G. The [Shield kit](../apps/androidtv/tools/playback/usb/README.md#couchside-labs-iptv-build-h) accepts known A–G builds, keeps the E rollback and labels all three measurement passes H.
+- Live TV, its Recent list and Guide use the live request identity for OK. Preview a new channel, then click the picture or press OK on the active channel at any time to expand. Hold Back returns to live TV from browsing. Play/Pause prefers an active preview and retains movie resume when there is no live picture. A short Back keeps its normal behavior.
+- Keep playback and performance first. Verify on the Shield with the [remote check](../apps/androidtv/tools/playback/usb/labs/READ%20ME.txt) before timing. Confirm no second stream opens during expansion. Check channel identity across sources, audio, the saved channel list and changing direction between Guide and player. Compare recorded G and H runs on the same display, decoder and buffer. Local checks use simulated input and ADB. No physical Shield result yet.
+
 ## Couchside Labs IPTV · Build G on `couchside-2.0`
 
 - **Playback and performance come first.** The standalone Shield benchmark player is at `1ef66af`. Build with `:app:assembleBenchmark`. It shares the playback engine and the Labs package with F. The connected debug and release builds retain Fantasy. Keep new product features on hold while measuring live playback, tune latency, recovery and playback under guide load.
 - The Android build flag skips the companion session, pairing reads, score collection, remote commands and player overlays. No bridge is needed. The editions share source, profile formats and some UI types. G filters the available destinations without deleting connected settings. There is no separate shipping Fantasy package yet.
-- The [Build G kit](../apps/androidtv/tools/playback/usb/README.md#couchside-labs-iptv-build-g) can update recognized A–F installs or install fresh. The [Windows instructions](../apps/androidtv/tools/playback/usb/labs/READ%20ME.txt) cover both timed passes, recovery and the large guide. Keep the normal install and signing material intact. Never use a CI-signed build to update Labs.
+- The archived Build G kit can update recognized A–F installs or install fresh. Keep the normal install and signing material intact. Never use a CI-signed build to update Labs.
 - Physical playback is pending. Compare recording off and on with the timer. Compare E (`6887d81`) with recorded G (`1ef66af`) on matched HLS runs using [compare.py](../apps/androidtv/tools/playback/README.md#comparing-two-recordings). Check failures, black screens, stalls, dropped frames, memory and playback after a surface change before drawing conclusions from medians. Keep raw reports out of Git.
 
 ## Couchside Labs · Build F on `couchside-2.0`
