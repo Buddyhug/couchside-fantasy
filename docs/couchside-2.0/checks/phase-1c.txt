@@ -1,0 +1,32 @@
+Couchside 2.0 · Candidate E development checks
+Android TV sources at 6887d8116ec411dfa006e16857b5a166c5f339a5
+Host JVM and Python checks on Linux. No physical Shield results.
+
+PASS   :core:test · 875 tests, zero failures, errors or skips
+PASS   :app:assembleBenchmark · optimized and profileable
+PASS   30 source-only Python tests
+PASS   19 tests against the extracted Windows kit on Linux with simulated ADB
+PASS   Test package, launcher, isolated authority and permissions
+PASS   Verified APK signature and matching signer against D
+PASS   Zip alignment and Android API 28–30 install profile DEX checksum and method count
+PASS   Earlier APKs, install profiles and synthetic media were unchanged
+PASS   Installer and sample collection simulated on the host
+
+Local HTTP probes
+PASS   Kotlin Xtream client with local HTTP streams and synthetic account responses
+PASS   Deliberate US/CA name collision reproduced in suggestion matcher
+PASS   Full US slot, CA free: one refusal, zero alternate opens
+PASS   Freed slot and one retry: one US manifest fetched, one prepare marker
+PASS   Reselect while healthy: no extra opens or prepares
+Host-only selection and HTTP test. No Media3 decoder or device timing.
+PASS   2,000 distinct channels matched to 48,000 programs over loopback HTTP
+PASS   Two filtered searches reused one guide download and cleaned up the file
+
+Reproduce from apps/androidtv
+  ./gradlew :core:test
+  ./gradlew :app:assembleBenchmark
+  python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
+  See tools/playback/README.md for build inspection and USB kit checks.
+
+Open items include Windows execution, Shield installation, HDMI output, actual
+memory headroom, bridge disconnects, profile rollback and performance under load.

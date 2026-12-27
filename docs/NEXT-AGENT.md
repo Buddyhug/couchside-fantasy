@@ -16,11 +16,18 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Couchside 2.0 · Phase 1C on `couchside-2.0`
+
+- [Candidate E](couchside-2.0/phase-1c.md) uses the Android sources at `6887d81`. Playback confirmation, catalog memory handling and bounded XMLTV refresh are in E. No buffer defaults changed. The [verification notes](couchside-2.0/checks/phase-1c.txt) cover the development machine.
+- The updated USB kit retains the original A through D builds. Use **3 - Candidate** after saving A/B/C for an E recording. **4 - Guide Lab** is a separate optional memory exercise on E. Keep its synthetic source out of timed baselines. The older installer does not recognize E. Preserve the normal install, unknown test builds and all signing material.
+- The next gate is physical testing of live output, surface changes, large guides, bridge independence and playback recovery on the Shield. Compare C and E with [compare.py](../apps/androidtv/tools/playback/compare.py) on the same feed and preset. Keep real reports and device identifiers out of Git.
+- The M3U alias rehearsal is JVM-test-only. Rollback kept edits but the legacy reader could not match the refreshed signed links. Delay activation until profile restrictions and rollback have been proven on disposable Android data.
+
 ## Couchside 2.0 · Phase 1B development branch
 
 Start with the [2.0 index](couchside-2.0/README.md) for the original plan, design work, local evidence and published commit identifiers.
 
-The [USB guide sources](../apps/androidtv/tools/playback/usb/README.md) include both Windows launchers, the timer, the install manifest and the host checks. Keep generated test builds and device reports outside Git.
+The [USB guide sources](../apps/androidtv/tools/playback/usb/README.md) include the Windows launchers, the timer, the install manifest and the host checks. Keep generated test builds and device reports outside Git.
 
 Keep the comparison at `70868cb` plus the benchmark overlay for A and `3200c15` for B/C. The working branch `couchside-2.0` is separate. No Shield measurements or deployment are implied. Leave the original benchmark kit intact.
 
