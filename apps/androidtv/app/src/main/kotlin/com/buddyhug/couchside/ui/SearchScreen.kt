@@ -313,6 +313,7 @@ fun SearchScreen(screen: Screen.Search, model: AppModel, fantasy: FantasyModel?,
             programHits = (programHits + found).sortedBy { it.program.start }
         }
         searchingGuide = false
+        screen.onPrograms?.invoke(programHits.size)
         guideSearched = query
     }
 

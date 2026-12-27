@@ -79,6 +79,10 @@ The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on 
 gh run view --log-failed
 ```
 
+## Benchmark Suite 2.0
+
+The Android-only `suite` build tests the optimized standalone player with local fixtures through USB. Its package, source library and diagnostics are isolated from Labs IPTV and regular Couchside. It has no launcher icon. Use the matching Windows runner. Never install a CI build over the existing Labs app.
+
 ## Installing Couchside Labs IPTV alongside Couchside
 
 **Build I** is the standalone Android TV player. The benchmark build type sets `BuildConfig.IPTV_ONLY` at compile time. Only this variant uses the blue **LABS · IPTV** tile and the separate `com.buddyhug.couchside.benchmark` data directory. It updates the same signed slot as Test A–E, Labs F and IPTV G–H. Regular Couchside keeps its own package and saved data.

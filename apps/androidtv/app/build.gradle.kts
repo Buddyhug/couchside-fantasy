@@ -61,6 +61,13 @@ android {
             applicationIdSuffix = ".benchmark"
             matchingFallbacks += "release"
         }
+        // USB-driven lab only. Separately signed trials never replace a user's player or Labs data.
+        create("suite") {
+            initWith(getByName("benchmark"))
+            applicationIdSuffix = ".suite"
+            matchingFallbacks.clear()
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {

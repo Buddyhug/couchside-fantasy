@@ -16,6 +16,10 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Benchmark Suite 2.0 on `couchside-2.0`
+
+The optimized Android `suite` build has its own `com.buddyhug.couchside.suite` sandbox. Only the shell can start its local lab activity or request its numeric reports. No change to installed H or saved sources. Navigation, live player, guide and program search are shared with Labs. The PC runner must verify the APK, window and session before driving a test. Shield verification is pending.
+
 ## Couchside Labs IPTV · Build I on `couchside-2.0`
 
 - Live TV provider headings take focus. OK toggles a section. Left from a folder, Favorites or Edit folders returns to its heading. Only the sidebar folds. The selected channel list, Recent, playback and Guide remain available.

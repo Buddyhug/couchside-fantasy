@@ -89,6 +89,19 @@ class CouchsideApplication : Application(), SingletonImageLoader.Factory {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .apply {
+                if (BuildConfig.BUILD_TYPE == "suite") {
+                    proxy(java.net.Proxy.NO_PROXY)
+                    followRedirects(false)
+                    addInterceptor { chain ->
+                        val url = chain.request().url
+                        if (url.scheme != "http" || url.host != "127.0.0.1" || url.port != 18787) {
+                            throw java.io.IOException("Outside the USB lab")
+                        }
+                        chain.proceed(chain.request())
+                    }
+                }
+            }
             .addInterceptor { chain ->
                 val request = chain.request()
                 chain.proceed(

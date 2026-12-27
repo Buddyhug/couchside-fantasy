@@ -94,6 +94,9 @@ sealed interface Screen {
 
     /** Channels and folders found by name or number, in every source. */
     class Search : Screen {
+        // Optional observation of the real guide search, without exporting titles or queries.
+        internal var onPrograms: ((Int) -> Unit)? = null
+
         /** What was typed to find. */
         val query: MutableState<String> = mutableStateOf("")
 
@@ -335,9 +338,14 @@ class Navigator(private val states: SaveableStateHolder) {
 }
 
 @Composable
-fun CouchsideApp(model: AppModel, fantasy: FantasyModel?, http: OkHttpClient) {
+fun CouchsideApp(
+    model: AppModel,
+    fantasy: FantasyModel?,
+    http: OkHttpClient,
+    initialize: ((Navigator) -> Unit)? = null,
+) {
     val states = rememberSaveableStateHolder()
-    val navigator = remember(states) { Navigator(states) }
+    val navigator = remember(states) { Navigator(states).also { initialize?.invoke(it) } }
     val activity = LocalContext.current as? Activity
     var confirmExitApp by remember { mutableStateOf(false) }
 
