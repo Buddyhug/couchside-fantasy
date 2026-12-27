@@ -1,5 +1,6 @@
 """Loopback-only Shield playback lab. Use adb reverse, never a production account."""
 import argparse
+import gzip
 import json
 import re
 import shutil
@@ -37,10 +38,38 @@ def generate(folder):
                         shutil.copyfileobj(part, stream)
 
 
+# Loaded only for the optional catalog pass. Keep the timed reference cards unchanged.
+LAB_CHANNELS = 2000
+LAB_HOURS = 24
+
+
+def guide_catalog(port, channels=LAB_CHANNELS, hours=LAB_HOURS):
+    start = int(time.time() // 3600 - 1) * 3600
+    stamps = [time.strftime('%Y%m%d%H%M%S +0000', time.gmtime(start + n*3600)) for n in range(hours+1)]
+    playlist = ['#EXTM3U']
+    guide = ['<?xml version="1.0" encoding="UTF-8"?>', '<tv>']
+    for index in range(1, channels+1):
+        region = 'us' if index % 2 else 'ca'
+        station = f'Station {index:04d} {region.upper()}'
+        group = f'Guide Lab {(index-1)//100+1:02d}'
+        playlist.append(f'#EXTINF:-1 tvg-id="demo.{index}" group-title="{group}",{station}')
+        playlist.append(f'http://127.0.0.1:{port}/live/{region}/lab/1.m3u8?channel={index}')
+        guide.append(f'<channel id="demo.{index}"><display-name>{station}</display-name></channel>')
+    for index in range(1, channels+1):
+        for hour in range(hours):
+            guide.append(f'<programme channel="demo.{index}" start="{stamps[hour]}" stop="{stamps[hour+1]}">'
+                         f'<title>Orbit {index:04d} Part {hour+1}</title>'
+                         f'<desc>Generated guide for the local Shield playback test. Station {index}.</desc></programme>')
+    guide.append('</tv>')
+    xml = '\n'.join(guide).encode()
+    return ('\n'.join(playlist)+'\n').encode(), gzip.compress(xml, compresslevel=1, mtime=0), len(xml)
+
+
 class Lab(ThreadingHTTPServer):
     def __init__(self, folder, port):
         super().__init__(("127.0.0.1", port), Handler)
         self.folder = folder
+        self.catalog = None
         self.started = time.monotonic()
         self.lock = threading.Lock()
         self.counts = {"ts_opens": 0, "ts_active": 0, "ts_peak": 0, "manifests": 0,
@@ -91,6 +120,11 @@ class Handler(BaseHTTPRequestHandler):
         if path.path == "/stats":
             with lab.lock:
                 return self.send(dict(lab.counts))
+        if lab.catalog is not None:
+            if path.path == "/large.m3u":
+                return self.send(lab.catalog[0], "audio/x-mpegurl")
+            if path.path == "/large.xml.gz":
+                return self.send(lab.catalog[1], "application/gzip")
         if path.path == "/playlist.m3u":
             base = f"http://127.0.0.1:{lab.server_port}"
             playlist = "#EXTM3U\n"
@@ -217,11 +251,14 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18787)
+    parser.add_argument("--catalog", action="store_true", help="Also serve the 2,000-channel Guide Lab")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         generate(folder)
         with Lab(folder, args.port) as server:
+            if args.catalog:
+                server.catalog = guide_catalog(server.server_port)
             print(f"Serving on loopback port {args.port}. Create or remove busy / outage files in {tmp}", flush=True)
             try:
                 server.serve_forever()

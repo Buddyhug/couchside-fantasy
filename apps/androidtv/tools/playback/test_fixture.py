@@ -1,5 +1,7 @@
 """Real HTTP, generated placeholder bytes, no provider or decoder required."""
+import gzip
 import json
+import xml.etree.ElementTree as ET
 import tempfile
 import threading
 import unittest
@@ -7,7 +9,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from fixture import Lab, SEGMENTS
+from fixture import Lab, SEGMENTS, guide_catalog
 
 
 class FixtureTest(unittest.TestCase):
@@ -37,6 +39,27 @@ class FixtureTest(unittest.TestCase):
     def read(self, path, headers=None):
         with urlopen(Request(self.base + path, headers=headers or {}), timeout=5) as r:
             return r.read()
+
+    def test_opt_in_guide_catalog_matches_playlist_and_real_hls_handlers(self):
+        with self.assertRaises(HTTPError):
+            self.read('/large.m3u')
+        self.lab.catalog = guide_catalog(self.lab.server_port, channels=101, hours=3)
+        try:
+            lines = self.read('/large.m3u').decode().splitlines()
+            self.assertEqual(len(lines), 203)
+            self.assertIn('group-title="Guide Lab 02"', lines[-2])
+            self.assertIn(b'#EXTM3U', self.read(lines[2].removeprefix(self.base)))
+            self.assertIn(b'#EXTM3U', self.read(lines[4].removeprefix(self.base)))
+            xml = gzip.decompress(self.read('/large.xml.gz'))
+            self.assertEqual(len(xml), self.lab.catalog[2])
+            guide = ET.fromstring(xml)
+            self.assertEqual(len(guide.findall('channel')), 101)
+            self.assertEqual(len(guide.findall('programme')), 303)
+            for channel, line in zip(guide.findall('channel'), lines[1::2]):
+                self.assertIn('tvg-id="' + channel.attrib['id'] + '"', line)
+            self.assertEqual(guide.find("programme[@channel='demo.101']/title").text, "Orbit 0101 Part 1")
+        finally:
+            self.lab.catalog = None
 
     def test_busy_and_recovery(self):
         (self.folder / 'busy').touch()

@@ -98,3 +98,35 @@ Use the loopback lab above. Change one flag file at a time in its printed tempor
 For the film use the visible clock around 00:20:00. Record the last visible timestamp and the first recovered timestamp. Accept at most two seconds of error on this seekable fixture. Check play intent and speed. The generated fixture has silent AAC and no subtitle choices. Verify language and captions separately with a licensed multitrack source. Test natural episode completion and non-seekable input separately. No fixture request count proves that the decoder rendered a frame.
 
 Run the core suite and the fixture tests before building D. The Linux core tests use simulated time. Physical-device tests are still required for lifecycle callbacks, actual HTTP retry counts, HDMI output and performance.
+
+### Large-guide exercise
+
+Run this after collecting the timed passes. Use **4 - Guide Lab** from the E kit with E installed. The script reads the foreground Test package, never sends a key or installs an APK, and serves two familiar test pictures over USB. Keep the bridge unpaired. The optional source uses these addresses on the Shield.
+
+| Field | Value |
+|---|---|
+| Name | Guide Lab |
+| Playlist | `http://127.0.0.1:18787/large.m3u` |
+| Guide | `http://127.0.0.1:18787/large.xml.gz` |
+
+1. Play A Blue US in Shield Lab for 30 seconds. Press **1** on the PC before adding the optional source.
+2. Add Guide Lab and start Station 0001 US. Press **2** as you open and scroll the listings.
+3. Press **3** as you start a program search for `Orbit 0001`. Check the result belongs to the expected station.
+4. Return to full screen. Wait 30 seconds, press **4**, then **F** when sampling finishes. Save the Guide ZIP separately from the timed results. Remove the optional source from Test before repeating the baseline.
+
+Each stage attempts four foreground-only samples spaced by at least two seconds. Only numeric values, flags and fixed labels are copied. The largest observed PSS is a sampled value. Short spikes can be missed. UI frame counts accumulate over the process lifetime. ADB sampling itself uses resources, so keep these observations separate from channel timing. Note any loss of video or sound, frozen focus, incorrect match or unexpected reload alongside the ZIP.
+
+To exercise the data path on a development machine, run `python3 -B tools/playback/fixture.py --catalog`. This also serves the small recovery fixture. The [Kotlin guide probe](usb/GuideProbe.kt) uses the Android OkHttp adapter, the JVM core and a temporary directory on the host. Compile it together with `app/src/main/kotlin/com/buddyhug/couchside/data/OkHttpGetting.kt` and the core JAR, OkHttp, Okio, coroutines and Kotlin serialization on the classpath. Run `GuideProbeKt` with the same classpath. Synthetic listings are generated relative to the current UTC hour. Restart the server if it has been running for an hour.
+
+### Checking a locally built Test APK
+
+Use JDK 17 or newer and the SDK build tools for the build. The folder, APK, matching API 28–30 profile and prior Test APK below are examples. Use the actual SDK version directory and files you intend to compare.
+
+```sh
+python3 -B tools/playback/check_test_build.py "$ANDROID_HOME/build-tools/37.0.0" \
+    app/build/outputs/apk/benchmark/app-benchmark.apk \
+    app/build/outputs/apk/benchmark/baselineProfiles/1/app-benchmark.dm \
+    --previous previous-test.apk
+```
+
+The checker reads compiled manifests, signing certificates, package alignment and the DEX reference inside the install profile. It runs offline and never connects to a TV. Omitting `--previous` skips signer continuity. A matching certificate alone cannot establish data compatibility. Keep the main app installed and preserve existing data if any check fails.
