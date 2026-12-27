@@ -366,4 +366,69 @@ class TimedLoadsTest {
         loads.takeNewer()
         assertEquals(listOf("a", "b"), loads.cached("k"))
     }
+
+    @Test
+    fun `tune leases release independently on output cancellation and timeout`() = runTest {
+        val gate = ReloadGate(backgroundScope, Duration.ZERO, atOnce = 2)
+        gate.hold()
+        val first = gate.holdForTune()
+        val second = gate.holdForTune()
+        val reload = async { gate.pass { "done" } }
+        runCurrent()
+        assertFalse(reload.isCompleted)
+        first.cancelAndJoin()
+        gate.release()
+        runCurrent()
+        assertTrue(gate.held)
+        advanceTimeBy(5_999)
+        assertFalse(reload.isCompleted)
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(second.isCompleted)
+        assertEquals("done", reload.await())
+        assertFalse(gate.held)
+        gate.holdForTune().cancelAndJoin()
+        assertFalse(gate.held)
+    }
+
+    @Test
+    fun `only changed files are decoded and disk refresh waits for tune`() = runTest {
+        var stamp = start
+        var reads = 0
+        val shelf = object : Shelf<String, List<String>> {
+            override suspend fun read(key: String) = Kept(listOf("new"), stamp).also { reads++ }
+            override suspend fun readNewer(key: String, after: Instant) = if (stamp > after) read(key) else null
+            override suspend fun write(key: String, value: List<String>) = Unit
+            override suspend fun renew(key: String) = Unit
+        }
+        val gate = ReloadGate(backgroundScope, Duration.ZERO, 1)
+        val loads = loads(shelf, gate = gate)
+        loads.put("x", Kept(listOf("old"), stamp))
+        loads.takeNewer()
+        assertEquals(0, reads)
+        stamp = stamp.plusSeconds(1)
+        val tune = gate.holdForTune()
+        val refresh = async { loads.takeNewer() }
+        runCurrent()
+        assertEquals(0, reads)
+        tune.cancelAndJoin()
+        refresh.await()
+        loads.takeNewer()
+        assertEquals(1, reads)
+        assertEquals(listOf("new"), loads.cached("x"))
+    }
+
+    @Test
+    fun `trim removes old matching entries while keeping current and in-flight loads`() = runTest {
+        val loads = loads()
+        val pending = async { loads.get("pending", Source(listOf("loading")).load) }
+        runCurrent()
+        for (id in listOf("a","b","other")) loads.put(id, Kept(listOf(id), start))
+        assertEquals(listOf("a"), loads.cached("a"))
+        loads.trim(1) { it != "other" }
+        assertNull(loads.cached("b"))
+        assertEquals(listOf("other"), loads.cached("other"))
+        assertEquals(listOf("a"), loads.cached("a"))
+        assertEquals(pending.await(), loads.cached("pending"))
+    }
 }

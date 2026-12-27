@@ -3,6 +3,7 @@ package com.buddyhug.couchside.core
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,6 +27,9 @@ class Kept<V>(val value: V, val at: Instant)
 interface Shelf<K : Any, V : Any> {
     suspend fun read(key: K): Kept<V>?
 
+    /** File-backed shelves can check the modification time before decoding a large catalog. */
+    suspend fun readNewer(key: K, after: Instant): Kept<V>? = read(key)?.takeIf { it.at > after }
+
     /** Keeps [value], which just came. */
     suspend fun write(key: K, value: V)
 
@@ -37,7 +41,7 @@ interface Shelf<K : Any, V : Any> {
  * Lets [TimedLoads]' reloads through [atOnce] at a time, and none in the first [quiet] while, when
  * the app has enough to do with opening, nor while it's [held].
  */
-class ReloadGate(scope: CoroutineScope, quiet: Duration, atOnce: Int) {
+class ReloadGate(private val scope: CoroutineScope, quiet: Duration, atOnce: Int) {
     private val opens = scope.launch { delay(quiet.toMillis()) }
     private val turns = Semaphore(atOnce)
     private val holds = MutableStateFlow(0)
@@ -49,6 +53,16 @@ class ReloadGate(scope: CoroutineScope, quiet: Duration, atOnce: Int) {
     fun hold() = holds.update { it + 1 }
 
     fun release() = holds.update { maxOf(0, it - 1) }
+
+    /** Defer stale refreshes during startup. Cancelling this lease never releases a different hold. */
+    fun holdForTune(): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        hold()
+        try {
+            delay(6_000)
+        } finally {
+            release()
+        }
+    }
 
     suspend fun <V> pass(reload: suspend () -> V): V {
         opens.join()
@@ -95,6 +109,12 @@ class TimedLoads<K : Any, V : Any>(
         var at: Instant = Instant.EPOCH
         var reload: Job? = null
         var failedAt: Instant? = null
+
+        fun replace(next: V) {
+            // A completed Deferred still owns its original result. Drop that reference too.
+            first = CompletableDeferred(next)
+            value = next
+        }
     }
 
     private val entries = object : LinkedHashMap<K, Entry<V>>(16, 0.75f, true) {
@@ -124,8 +144,7 @@ class TimedLoads<K : Any, V : Any>(
     fun put(key: K, kept: Kept<V>) {
         if (key in entries) return
         entries[key] = Entry<V>().apply {
-            first = CompletableDeferred(kept.value)
-            value = kept.value
+            replace(kept.value)
             at = kept.at
         }
     }
@@ -162,7 +181,12 @@ class TimedLoads<K : Any, V : Any>(
         if (shelf == null) return
         for ((key, entry) in entries.toList()) {
             if (entry.value == null) continue
-            val kept = shelf.read(key) ?: continue
+            val kept = if (gate != null) {
+                gate.pass {
+                    if (entries[key] === entry) shelf.readNewer(key, entry.at) else null
+                }
+            } else shelf.readNewer(key, entry.at)
+            if (kept == null) continue
             val before = entry.value ?: continue
             if (kept.at <= entry.at) continue
             val unchanged = withContext(comparing) { same(before, kept.value) }
@@ -171,9 +195,19 @@ class TimedLoads<K : Any, V : Any>(
             entry.at = kept.at
             entry.failedAt = null
             if (!unchanged) {
-                entry.value = kept.value
+                entry.replace(kept.value)
                 onReplaced()
             }
+        }
+    }
+
+    /** Remove completed entries only. Preserve in-flight first loads and everything on disk. */
+    fun trim(keep: Int, matching: (K) -> Boolean = { true }) {
+        require(keep >= 0)
+        val inactive = entries.filter { (key, entry) -> entry.first.isCompleted && matching(key) }
+        for ((key, entry) in inactive.entries.toList().dropLast(keep)) {
+            entry.reload?.cancel()
+            entries.remove(key)
         }
     }
 
@@ -245,7 +279,7 @@ class TimedLoads<K : Any, V : Any>(
             if (unchanged) {
                 shelf?.renew(key)
             } else {
-                entry.value = value
+                entry.replace(value)
                 onReplaced()
                 shelf?.write(key, value)
             }
