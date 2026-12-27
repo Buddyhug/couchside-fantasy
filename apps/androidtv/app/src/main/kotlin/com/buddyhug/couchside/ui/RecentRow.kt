@@ -147,8 +147,12 @@ internal fun RecentCard(row: RecentShown, model: AppModel, clock: State<Instant>
 
 /** Plays [row], with the rest of Recent on its source a press of up or down away. */
 internal fun playRecent(row: RecentShown, all: List<RecentShown>, navigator: Navigator) {
+    navigator.push(recentPlayer(row, all))
+}
+
+internal fun recentPlayer(row: RecentShown, all: List<RecentShown>): Screen.Player {
     val rows = all.filter { it.source.id == row.source.id }
-    navigator.push(Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {}))
+    return Screen.Player(row.source.id, rows.map { it.channel }, maxOf(0, rows.indexOf(row)), onChannel = {})
 }
 
 /**

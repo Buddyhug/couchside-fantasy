@@ -149,7 +149,7 @@ fun SettingsScreen(fantasy: FantasyModel?, navigator: Navigator, focus: FocusMem
     SettingsLayout(
         icon = SETTINGS_ICON,
         title = "Settings",
-        note = if (IPTV_ONLY) "Couchside Labs IPTV · Build G" else when (link) {
+        note = if (IPTV_ONLY) "Couchside Labs IPTV · Build H" else when (link) {
             BridgeLink.Live -> "Bridge connected"
             BridgeLink.Connecting -> "Connecting to the bridge…"
             is BridgeLink.Retrying -> link.reason

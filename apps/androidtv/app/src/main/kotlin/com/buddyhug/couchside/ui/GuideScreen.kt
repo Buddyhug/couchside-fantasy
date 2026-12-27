@@ -63,7 +63,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.buddyhug.couchside.core.DoublePressDetector
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.channels.ChannelList
 import com.buddyhug.couchside.core.channels.EditedChannelList
@@ -150,7 +149,7 @@ fun GuideScreen(
     screen: Screen.Guide,
     model: AppModel,
     fantasy: FantasyModel?,
-    onPlay: (List<LiveChannel>, Int) -> Unit,
+    onPlay: (Screen.Player) -> Unit,
     onSearch: () -> Unit,
     onTab: (HomeTab) -> Unit,
     onProfile: () -> Unit,
@@ -324,12 +323,17 @@ fun GuideScreen(
                     source,
                     list,
                     title = "$title · ${source.label}",
-                    onPlay = { index ->
+                    onPlay = { index, preview ->
                         if (model.streamUrl(list[index], source) == null) {
                             playProblem = "Couldn't make a stream address for this channel."
                         } else {
                             playProblem = null
-                            onPlay(list, index)
+                            val route = Screen.Player(source.id, list, index, onChannel = { screen.focusKey.value = it })
+                            if (preview && background != null) {
+                                background.pick(source, route, watching, onPlay)
+                            } else {
+                                onPlay(route)
+                            }
                         }
                     },
                     takeFocus = !drawerOpen && !barFirst,
@@ -459,7 +463,7 @@ private fun GuideGridView(
     channels: List<LiveChannel>,
     /** The category and source, at the right over the grid. */
     title: String,
-    onPlay: (Int) -> Unit,
+    onPlay: (index: Int, preview: Boolean) -> Unit,
     takeFocus: Boolean = true,
     onLeftAtStart: (() -> Unit)? = null,
     onUpAtTop: (() -> Unit)? = null,
@@ -467,8 +471,8 @@ private fun GuideGridView(
     onCatchup: (LiveChannel) -> Unit = {},
 ) {
     val background = LocalBackground.current
-    // Two presses of OK close together: the first picked the preview, the second goes live.
-    val doublePress = remember { DoublePressDetector() }
+    val previewFocus = remember { FocusRequester() }
+    val canExpand = background?.tuned != null && LocalReturnLive.current != null
     // The program whose menu is open, from holding OK.
     var menuFor by remember { mutableStateOf<Pair<LiveChannel, GuideProgram?>?>(null) }
     // OK went down here and hasn't opened the menu: letting go plays.
@@ -526,8 +530,8 @@ private fun GuideGridView(
                 val next = GuideGrid.vertical(place.focus, -1, channels.size)
                 when {
                     next != null -> move(next, sideways = false)
-                    // A held Up stops at the first channel, and the next press goes to the top bar.
-                    event.nativeKeyEvent.repeatCount == 0 -> onUpAtTop?.invoke()
+                    // A held Up stops at row one. A new press reaches the picture, then the tabs.
+                    event.nativeKeyEvent.repeatCount == 0 -> if (canExpand) previewFocus.requestFocus() else onUpAtTop?.invoke()
                 }
             }
             Key.DirectionDown -> if (down) move(GuideGrid.vertical(place.focus, 1, channels.size), sideways = false)
@@ -541,12 +545,7 @@ private fun GuideGridView(
                 }
             } else if (okDown[0]) {
                 okDown[0] = false
-                val row = place.focus.row
-                if (background == null || doublePress.press(Key.DirectionCenter.keyCode.toInt(), event.nativeKeyEvent.eventTime)) {
-                    onPlay(row)
-                } else {
-                    background.tune(Tuned(source, channels[row]))
-                }
+                if (!event.nativeKeyEvent.isCanceled) onPlay(place.focus.row, true)
             }
             Key.Guide -> if (event.type == KeyEventType.KeyUp && onClose != null) onClose() else return false
             else -> return false
@@ -580,17 +579,33 @@ private fun GuideGridView(
             channel,
             program,
             now,
-            onWatch = { channels.indexOfFirst { it.id == channel.id }.takeIf { it >= 0 }?.let(onPlay) },
+            onWatch = { channels.indexOfFirst { it.id == channel.id }.takeIf { it >= 0 }?.let { onPlay(it, false) } },
             onCatchup = { onCatchup(channel) },
             onDismiss = { menuFor = null },
         )
     }
 
-    Column(Modifier.fillMaxSize().focusRequester(requester).onFocusChanged { hasFocus = it.isFocused }.focusable().onKeyEvent(::handle)) {
+    Column(Modifier.fillMaxSize().focusRequester(requester).onFocusChanged { hasFocus = it.isFocused }.onKeyEvent { hasFocus && handle(it) }.focusable()) {
         Row(Modifier.fillMaxWidth().height(PREVIEW_HEIGHT), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             FocusedProgram(place, source, stakes, title, now, times, Modifier.weight(1f))
             if (background != null) {
-                PreviewVideo(background, Modifier.height(PREVIEW_HEIGHT - 6.dp)) {
+                PreviewVideo(
+                    background,
+                    Modifier.height(PREVIEW_HEIGHT - 6.dp),
+                    expandModifier = Modifier.focusRequester(previewFocus).onPreviewKeyEvent { event ->
+                        when (event.key) {
+                            Key.DirectionDown -> {
+                                if (event.type == KeyEventType.KeyDown) requester.requestFocus()
+                                true
+                            }
+                            Key.DirectionUp -> {
+                                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onUpAtTop?.invoke()
+                                true
+                            }
+                            else -> false
+                        }
+                    },
+                ) {
                     val tuned = background.tuned
                     if (tuned != null) {
                         Text(tuned.channel.name, color = Palette.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))

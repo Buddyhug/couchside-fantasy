@@ -19,7 +19,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -297,7 +296,19 @@ class Navigator(private val states: SaveableStateHolder) {
     val canGoBack: Boolean get() = entries.size > 1
 
     fun push(screen: Screen) {
+        // Returning from a Guide opened by a player must not leave the old channel under it.
+        if (screen is Screen.Player && current.screen is Screen.Guide && previous is Screen.Player) {
+            states.removeState(entries.removeAt(entries.lastIndex - 1).id)
+        }
         entries += Entry(nextId++, screen)
+    }
+
+    private val previous: Screen? get() = entries.getOrNull(entries.lastIndex - 1)?.screen
+
+    fun guideFromPlayer(sourceId: String) {
+        // Reuse the open grid and its position when alternating between it and the picture.
+        if ((previous as? Screen.Guide)?.sourceId == sourceId) pop()
+        else push(Screen.Guide(sourceId, ChannelListContent.Favorites, startAll = true))
     }
 
     fun pop() {
@@ -379,41 +390,34 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel?, http: OkHttpClient) {
     // or "Who's watching?". The activity hands the key over before any screen sees it.
     val resumable = !isPlayerScreen(entry.screen) && entry.screen !is Screen.KaraokeStage && entry.screen !is Screen.KaraokeVideo && entry.screen != Screen.KaraokeDelay && entry.screen !is Screen.EnterText &&
         !(entry.screen == Screen.Home && !model.profileChosen) && !confirmExitApp
-    val resume: (() -> Unit)? = if (resumable && watching.resume() != null) {
-        { watching.resume()?.let { navigator.push(it.again()) } }
+    val canReturn = resumable && entry.screen != Screen.Profiles && model.profileChosen
+    val liveReturn: (() -> Unit)? = if (canReturn && watching.returnTarget(model, background.tuned) != null) {
+        {
+            if (navigator.current === entry && model.profiles.activeId == profileId) {
+                watching.returnTarget(model, background.tuned)?.let { navigator.push(it.again()) }
+            }
+        }
+    } else null
+    val resume: (() -> Unit)? = if (liveReturn != null && (background.tuned != null || !watching.lastIsVod)) {
+        liveReturn
+    } else if (canReturn && watching.resume() is Screen.VodPlayer) {
+        { if (navigator.current === entry) watching.resume()?.let { navigator.push(it.again()) } }
     } else {
         null
     }
-    val currentResume by rememberUpdatedState(resume)
     val playKey = LocalPlayKeyHook.current
-    // With the small window up, a press goes full screen when the key comes back up, and holding the key
-    // closes the window instead.
+    // A short Back still belongs to the current screen. Long Back never resumes VOD.
+    SideEffect {
+        playKey?.returnLive = liveReturn
+        playKey?.resume = resume
+        playKey?.background = background
+    }
     DisposableEffect(playKey) {
-        var windowAtDown = false
-        var held = false
-        playKey?.handler = { event ->
-            val go = currentResume
-            val down = event.action == android.view.KeyEvent.ACTION_DOWN
-            if (go == null) {
-                false
-            } else if (down && event.repeatCount == 0) {
-                windowAtDown = background.pipShown
-                held = false
-                if (!windowAtDown) go()
-                true
-            } else if (down && windowAtDown) {
-                if (!held) {
-                    held = true
-                    background.dismissPip()
-                }
-                true
-            } else {
-                if (!down && windowAtDown && !held) go()
-                windowAtDown = false
-                true
-            }
+        onDispose {
+            playKey?.returnLive = null
+            playKey?.resume = null
+            playKey?.background = null
         }
-        onDispose { playKey?.handler = null }
     }
     // Black behind video, and the color wash behind everything else.
     val playing = entry.screen is Screen.Player || entry.screen is Screen.VodPlayer
@@ -429,12 +433,13 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel?, http: OkHttpClient) {
                     LocalBackground provides background,
                     LocalWatching provides watching,
                     LocalResumeWatching provides resume,
+                    LocalReturnLive provides liveReturn,
                 ) {
                     ScreenContent(entry.screen, model, fantasy, http, navigator)
                 }
             }
         }
-        BackgroundHost(model, background, watching, entry.screen)
+        BackgroundHost(model, background, watching, entry.screen, liveReturn)
         UpdateStatusPill(model, hidden = playing || entry.screen is Screen.KaraokeStage || entry.screen is Screen.KaraokeVideo)
         ReminderWatch(model) { source, channel ->
             navigator.popToRoot()
@@ -536,11 +541,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             screen,
             model,
             fantasy,
-            onPlay = { channels, index ->
-                navigator.push(
-                    Screen.Player(screen.sourceId, channels, index, onChannel = { screen.focusKey.value = it }),
-                )
-            },
+            onPlay = navigator::push,
             onSearch = { openSearch(navigator, model) },
             onTab = navigator::openTab,
             onProfile = { navigator.push(Screen.Profiles) },
@@ -555,7 +556,7 @@ private fun ScreenContent(screen: Screen, model: AppModel, fantasy: FantasyModel
             http,
             onOpenActor = { actor -> navigator.push(Screen.Actor(actor.name, actor.photoUrl, actor.tvmazeId)) },
             onHome = { navigator.popToRoot() },
-            onFullGuide = { sourceId -> navigator.push(Screen.Guide(sourceId, ChannelListContent.Favorites, startAll = true)) },
+            onFullGuide = navigator::guideFromPlayer,
             onCatchup = { source, channel -> navigator.push(Screen.Catchup(source, channel)) },
             onReplay = { navigator.push(it) },
             onClose = { navigator.pop() },

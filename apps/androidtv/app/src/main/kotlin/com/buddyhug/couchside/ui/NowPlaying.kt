@@ -1,15 +1,15 @@
 package com.buddyhug.couchside.ui
 
 import android.os.SystemClock
-import com.buddyhug.couchside.core.SourceKind
-import com.buddyhug.couchside.core.playback.LiveRequests
-import com.buddyhug.couchside.core.playback.StartKind
-
+import android.view.KeyEvent
+import android.view.ViewConfiguration
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -29,14 +29,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +52,10 @@ import androidx.media3.common.util.UnstableApi
 import com.buddyhug.couchside.core.BufferLimits
 import com.buddyhug.couchside.core.BufferProfile
 import com.buddyhug.couchside.core.SourceConfig
+import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.playback.LiveRequests
+import com.buddyhug.couchside.core.playback.LiveReturnKey
+import com.buddyhug.couchside.core.playback.StartKind
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.model.LiveChannel
 import com.buddyhug.couchside.playback.LivePlayback
@@ -91,9 +100,18 @@ class WatchingNow {
     /** The live channel last watched, for a preview to start on. */
     fun liveTuned(model: AppModel): Tuned? {
         val screen = live ?: return null
-        val source = model.savedSource(screen.sourceId) ?: return null
+        val source = model.source(screen.sourceId) ?: return null
         val channel = screen.channels.getOrNull(screen.index) ?: return null
         return Tuned(source, channel)
+    }
+
+    /** Resolve on the key press, so a different highlighted row cannot redirect the shortcut. */
+    fun returnTarget(model: AppModel, active: Tuned?): Screen.Player? {
+        val route = live ?: return null
+        val channel = route.channels.getOrNull(route.index) ?: return null
+        if (model.source(route.sourceId) == null) return null
+        if (active != null && (route.sourceId != active.source.id || channel.id != active.channel.id)) return null
+        return route
     }
 
     /** A line for the hint on screen: what Play goes back to. */
@@ -193,6 +211,22 @@ class BackgroundPlayer(private val context: android.content.Context, private val
     private fun fullMessage(source: SourceConfig, usage: String) =
         "${source.label} reports $usage. Stop a stream on another device, then press OK."
 
+    /**
+     * OK on a new channel starts preview immediately. OK on that exact feed expands it,
+     * independently of elapsed time. Save the whole list for Up/Down after a shortcut.
+     */
+    fun pick(source: SourceConfig, route: Screen.Player, watching: WatchingNow?, expand: (Screen.Player) -> Unit) {
+        val channel = route.channels.getOrNull(route.index) ?: return
+        if (source.id != route.sourceId || model.source(source.id) != source) return
+        val target = Tuned(source, channel)
+        if (requests.canExpand(target.identity(), isOn(target))) {
+            expand(route)
+        } else {
+            tune(target)
+            watching?.watchingLive(route)
+        }
+    }
+
     /** A preview never waits on the provider's account service. */
     fun tune(target: Tuned) {
         val selectedAt = SystemClock.elapsedRealtime()
@@ -290,19 +324,60 @@ val LocalWatching = compositionLocalOf<WatchingNow?> { null }
 /** Opens full screen what [WatchingNow] goes back to, as the remote's Play key does. Null where nothing can. */
 val LocalResumeWatching = compositionLocalOf<(() -> Unit)?> { null }
 
+/** A live-only return, separate from resuming a movie. */
+internal val LocalReturnLive = compositionLocalOf<(() -> Unit)?> { null }
+
 /**
  * The remote's Play key, taken by the activity before any screen sees it. Compose only hears a key
  * when something on screen holds focus, so a key handler on a screen can miss it (as on the Shield's
  * triangle remote, whose middle button sends Play/Pause).
  */
 class PlayKeyHook {
-    /** Answers true when it used the key. */
-    var handler: ((android.view.KeyEvent) -> Boolean)? = null
+    var resume: (() -> Unit)? = null
+    var returnLive: (() -> Unit)? = null
+    var background: BackgroundPlayer? = null
+    private val back = LiveReturnKey()
+    private var playPress: Long? = null
+    private var windowAtDown = false
 
-    fun take(event: android.view.KeyEvent): Boolean {
-        val play = event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
-            event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY
-        return play && handler?.invoke(event) == true
+    fun take(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val up = event.action == KeyEvent.ACTION_UP
+        if (!down && !up) return false
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            val go = returnLive
+            val result = back.handle(
+                press = event.downTime,
+                firstDown = down && event.repeatCount == 0,
+                up = up,
+                longPress = event.isLongPress || event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout(),
+                cancelled = event.isCanceled,
+                available = go != null,
+            )
+            if (result == LiveReturnKey.Result.OPEN) go?.invoke()
+            return result != LiveReturnKey.Result.PASS
+        }
+        if (event.keyCode != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && event.keyCode != KeyEvent.KEYCODE_MEDIA_PLAY) return false
+        if (down && event.repeatCount == 0) {
+            playPress = null
+            val go = resume ?: return false
+            if (event.isCanceled) return false
+            playPress = event.downTime
+            // Only the floating window distinguishes a tap (expand) from a hold (close).
+            windowAtDown = background?.pipShown == true
+            if (!windowAtDown) go()
+            return true
+        }
+        // A press that already expanded the preview must not also pause the newly shown player.
+        if (playPress != event.downTime) return false
+        if (up) playPress = null
+        if (windowAtDown) {
+            windowAtDown = false
+            if (!event.isCanceled && resume != null) {
+                if (up) resume?.invoke() else background?.dismissPip()
+            }
+        }
+        return true
     }
 }
 
@@ -338,6 +413,7 @@ fun BackgroundHost(
     background: BackgroundPlayer,
     watching: WatchingNow,
     screen: Screen,
+    returnLive: (() -> Unit)?,
 ) {
     androidx.compose.runtime.DisposableEffect(background) { onDispose { background.release() } }
     LifecycleStartEffect(background) {
@@ -440,6 +516,9 @@ fun BackgroundHost(
                                 modifier = Modifier.align(Alignment.Center).padding(8.dp),
                             )
                         }
+                        // The floating window moves to avoid focus. Leave D-pad navigation on the
+                        // screen underneath, but accept a direct pointer click on the picture.
+                        if (returnLive != null) ExpandPicture(returnLive, Modifier.focusProperties { canFocus = false })
                     }
                     ReturnHint("Play/Pause for full screen, hold to close")
                 }
@@ -499,6 +578,7 @@ fun PreviewSurface(background: BackgroundPlayer, modifier: Modifier = Modifier.f
 fun PreviewVideo(
     background: BackgroundPlayer,
     modifier: Modifier = Modifier,
+    expandModifier: Modifier = Modifier,
     placeholder: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -508,6 +588,7 @@ fun PreviewVideo(
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
+        val expand = LocalReturnLive.current
         if (background.tuned != null) PreviewSurface(background)
         if (!background.live) {
             Column(
@@ -527,6 +608,35 @@ fun PreviewVideo(
                 Spacer(Modifier.width(5.dp))
                 Text("Live · muted", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
+        }
+        if (background.tuned != null && expand != null) ExpandPicture(expand, expandModifier)
+    }
+}
+
+/** Place the click target over the native PlayerView. Focus never moves or scales its surface. */
+@Composable
+private fun BoxScope.ExpandPicture(open: () -> Unit, modifier: Modifier = Modifier) {
+    val currentOpen by rememberUpdatedState(open)
+    FocusSurface(
+        onClick = open,
+        modifier = modifier.matchParentSize()
+            .pointerInput(Unit) { detectTapGestures { currentOpen() } }
+            .semantics { contentDescription = "Open live TV full screen" },
+        color = Color.Transparent,
+        focusedColor = Color.Transparent,
+        ring = false,
+        grow = 1f,
+    ) { focused ->
+        if (focused) {
+            Box(Modifier.fillMaxSize().border(3.dp, Palette.cream, RoundedCornerShape(14.dp)))
+            Text(
+                "OK · Full screen",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                    .background(Color(0xCC000000), RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+            )
         }
     }
 }

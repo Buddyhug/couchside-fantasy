@@ -107,7 +107,7 @@ private class ChannelsCategory(val source: SourceConfig, val content: ChannelLis
  * TiviMate: categories down the left (Recent, Live NFL, and each
  * source's Favorites and folders), the focused category's channels in the
  * middle with what's on now, and on the right a muted live preview of the
- * focused channel with now and next. OK plays full screen; holding OK on a
+ * selected channel with now and next. OK previews, then expands. Holding OK on a
  * channel opens its menu (favorite, hide, edit, the full guide), and on a
  * folder, the folder's.
  */
@@ -357,9 +357,9 @@ internal fun LiveTvHub(
                                 selected = RAIL_RECENT
                                 preview = Tuned(it.source, it.channel)
                             },
-                            // OK picks the channel for the preview; a double press goes live.
-                            onPick = { row -> background.tune(Tuned(row.source, row.channel)) },
-                            onPlay = { row -> playRecent(row, recent.rows, navigator) },
+                            onPick = { row ->
+                                background.pick(row.source, recentPlayer(row, recent.rows), watching, navigator::push)
+                            },
                             // Hold OK: Favorites on or off.
                             onHold = { row ->
                                 val favorite = row.edited.isFavorite
@@ -409,20 +409,16 @@ internal fun LiveTvHub(
                                         selected = channelsCategory.key
                                         preview = Tuned(channelsCategory.source, it)
                                     },
-                                    onPick = { background.tune(Tuned(channelsCategory.source, it)) },
-                                    onPlay = { index ->
+                                    onPick = { index ->
                                         if (model.streamUrl(list[index], channelsCategory.source) == null) {
                                             editProblem = "Couldn't make a stream address for this channel."
                                         } else {
                                             editProblem = null
-                                            navigator.push(
-                                                Screen.Player(
-                                                    channelsCategory.source.id,
-                                                    list,
-                                                    index,
-                                                    onChannel = { focus.moveTo(rowKey(channelsCategory.key, it)) },
-                                                ),
+                                            val route = Screen.Player(
+                                                channelsCategory.source.id, list, index,
+                                                onChannel = { focus.moveTo(rowKey(channelsCategory.key, it)) },
                                             )
+                                            background.pick(channelsCategory.source, route, watching, navigator::push)
                                         }
                                     },
                                     onMenu = { menuFor = channelsCategory to it },
@@ -610,8 +606,7 @@ private fun ChannelColumn(
     focus: FocusMemory,
     stakes: ChannelStakes,
     onFocused: (LiveChannel) -> Unit,
-    onPick: (LiveChannel) -> Unit,
-    onPlay: (Int) -> Unit,
+    onPick: (Int) -> Unit,
     onMenu: (LiveChannel) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -636,9 +631,8 @@ private fun ChannelColumn(
                 clock,
                 stakes = remember(stakes, category, channel) { stakes.on(category.source, channel) },
                 onFocused = { onFocused(channel) },
-                onClick = { onPick(channel) },
+                onClick = { onPick(index) },
                 onLongClick = { onMenu(channel) },
-                onDoubleClick = { onPlay(index) },
                 modifier = Modifier.remembersFocus(focus, rowKey(category.key, channel.id)),
             )
         }
@@ -658,7 +652,6 @@ private fun HubChannelRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
-    onDoubleClick: (() -> Unit)? = null,
 ) {
     val guide by rememberGuide(model, source, channel)
     val times = rememberTimeFormatter()
@@ -676,8 +669,6 @@ private fun HubChannelRow(
         ring = false,
         onFocused = onFocused,
         onLongClick = onLongClick,
-        onDoubleClick = onDoubleClick,
-        eager = true,
     ) { focused ->
         Row(Modifier.fillMaxWidth().height(43.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             LogoTile(channel.iconUrl, focused, Modifier.width(70.dp).fillMaxHeight())
@@ -781,7 +772,6 @@ private fun RecentList(
     focus: FocusMemory,
     onFocused: (RecentShown) -> Unit,
     onPick: (RecentShown) -> Unit,
-    onPlay: (RecentShown) -> Unit,
     onHold: (RecentShown) -> Unit,
 ) {
     LazyColumn(
@@ -800,7 +790,6 @@ private fun RecentList(
                 onFocused = { onFocused(row) },
                 onClick = { onPick(row) },
                 onLongClick = { onHold(row) },
-                onDoubleClick = { onPlay(row) },
                 modifier = Modifier.remembersFocus(focus, rowKey(RAIL_RECENT, row.key)),
             )
         }
@@ -900,7 +889,11 @@ private fun PreviewPanel(
             }
         }
         if (nfl == null) {
-            Text("OK picks · OK twice goes live", color = Palette.dim, fontSize = 11.sp)
+            Text(
+                if (tuned == null) "OK to preview" else "OK on this channel for full screen · Hold Back to return",
+                color = Palette.dim,
+                fontSize = 11.sp,
+            )
         }
 
         if (tuned != null) {
