@@ -217,7 +217,7 @@ Search shows movies, shows, actors and fantasy players on the left, and channels
 
 - **What counts.** A channel opened from a list counts at once. One reached with Up or Down in the player counts once it's been on for 5 seconds, so flicking past channels doesn't fill Recent.
 - **What shows.** What Live TV shows, as with Search: a channel hidden since, or in a folder hidden since, is left out unless it's a favorite. So is a channel its source no longer has, or whose source can't be reached right now.
-- **The remote.** In Live TV’s Recent list, hold OK to toggle Favorites. The separate horizontal Recent row on Home opens a channel directly and offers more options on hold.
+- **The remote.** In Live TV’s Recent list, hold OK to toggle Favorites. The separate horizontal Recent row on Home opens a channel directly.
 - **Big providers.** Recent remembers each channel's folder too, so an Xtream source loads just those folders to show it, not its whole list.
 
 Recent is kept on the Shield in one small file in the app's no-backup folder (`recent-channels.json`), as source ids, channel keys and folder ids: never a stream's address, which can carry a login. Removing a source takes its channels off Recent. The rules are in the core (`RecentChannels.kt`), with tests; CouchsideKit doesn't have them yet.
@@ -310,7 +310,7 @@ In Live TV and its Recent list, hold OK for Favorites. The separate channel list
 - **Lists:** the D-pad moves and OK opens. Back goes back, and each list remembers where you were.
 - **Editing:** holding down OK on a folder or channel opens its menu. While something moves, up and down move it, OK puts it down and Back puts it back.
 - **Top bar:** left and right across the tabs show each page the moment the remote lands on a tab, so there's no need to press OK (OK still works). Left on who's watching goes around to Settings, and Right on Settings to who's watching; holding the key stops at the end. Down goes into the page. Guide opens the same way, with the remote staying on the bar until Down, and Live TV starts no preview video until focus is in the page.
-- **Recent on Home** opens a channel directly. Hold OK on a card for its menu.
+- **Recent on Home** opens a channel directly. In Live TV, the same channel opens in preview first.
 - **Guide:** left and right move from program to program, up and down from channel to channel, and Up from the first row to the active preview or top bar. Left at the start opens the categories. Channel Up/Down page, Rewind/Fast-forward jump an hour. OK previews or expands the selected channel.
 - **Search:** the keyboard comes up as Search opens. In the results, OK plays a channel or opens a folder, and holding down OK on a channel opens its menu.
 - **Player:** Up and Down change the channel, wrapping around at the ends, and so do Channel + and −. OK or Info shows the channel banner for 4 seconds, and so do Left and Right when there's no matchup. While the banner shows, OK opens the menu: audio and captions when the channel has them to pick from ([below](#audio-and-captions)), and the fantasy overlay's layout and look. When a channel won't play, OK tries it again. OK acts when it's let go, so holding it can move the island.
