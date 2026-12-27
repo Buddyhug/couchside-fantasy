@@ -1,0 +1,55 @@
+name: Shield Benchmark Suite 2.0
+
+on:
+  push:
+    branches: [couchside-2.0]
+    paths:
+      - 'apps/androidtv/**'
+      - '.github/workflows/shield-suite.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shield-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/androidtv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build isolated optimized suite and run host tests
+        run: |
+          python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
+          ./gradlew :app:assembleSuite --console=plain
+      - name: Verify APK identity and install profile
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          app=app/build/outputs/apk/suite
+          "$tools/apksigner" verify "$app/app-suite.apk"
+          "$tools/aapt2" dump badging "$app/app-suite.apk" | grep "^package: name='com.buddyhug.couchside.suite'"
+          python3 -B -c "import sys; sys.path.insert(0,'tools/playback'); from check_test_build import check_profile; from pathlib import Path; check_profile(Path('$app/app-suite.apk'), Path('$app/baselineProfiles/1/app-suite.dm'))"
+          mkdir -p kit/device
+          cp "$app/app-suite.apk" "$app/baselineProfiles/1/app-suite.dm" kit/device/
+          if test -f tools/playback/bench2/package.py; then
+            cp -r tools/playback/bench2 tools/playback/suite kit/
+            cp tools/playback/{shield_snapshot,compare,verify,fixture}.py kit/
+            cp tools/playback/bench2/Run*.cmd kit/
+            python3 -B tools/playback/bench2/package.py kit "$GITHUB_SHA"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2
+          path: apps/androidtv/kit/
+          retention-days: 30
