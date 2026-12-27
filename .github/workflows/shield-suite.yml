@@ -64,22 +64,22 @@ jobs:
           adb -s emulator-5554 shell wm dismiss-keyguard
           sleep 5
           python3 -B ../apps/androidtv/tools/playback/smoke_suite.py || {
-            python3 -B - <<'PY'
-            import subprocess, traceback
-            from bench2 import control
-            raw = subprocess.check_output(['adb', '-s', 'emulator-5554', 'exec-out', 'cat', control.CAPTURE])
-            print('Emulator test bytes', len(raw))
-            try:
-                doc = control.verify.decode(raw)
-                print('Envelope fields', list(doc), 'seq', doc.get('seq'))
-                rep = doc['capture']['report']
-                print('Counter names', list(rep['counts']), 'keys', list(rep))
-                print('Final emulator sample', rep['samples'][-1:])
-                control.verify.verify(doc['capture'])
-            except (KeyError, TypeError, ValueError):
-                traceback.print_exc()
-                print('Test file', raw[:200].replace(b'::',b'-'))
-            PY
+          python3 -B - <<'PY'
+          import subprocess, traceback
+          from bench2 import control
+          raw = subprocess.check_output(['adb', '-s', 'emulator-5554', 'exec-out', 'cat', control.CAPTURE])
+          print('Emulator test bytes', len(raw))
+          try:
+              doc = control.verify.decode(raw)
+              print('Envelope fields', list(doc), 'seq', doc.get('seq'))
+              rep = doc['capture']['report']
+              print('Counter names', list(rep['counts']), 'keys', list(rep))
+              print('Final emulator sample', rep['samples'][-1:])
+              control.verify.verify(doc['capture'])
+          except (KeyError, TypeError, ValueError):
+              traceback.print_exc()
+              print('Test file', raw[:200].replace(b'::',b'-'))
+          PY
             adb -s emulator-5554 shell dumpsys activity activities | grep mResumedActivity || true
             adb -s emulator-5554 logcat -b crash -d -t 30 || true
             adb -s emulator-5554 logcat -d -s ExoPlayerImplInternal:E | tail -40 || true
