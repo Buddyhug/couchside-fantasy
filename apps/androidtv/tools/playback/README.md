@@ -1,0 +1,63 @@
+# Phase 1A · Android TV playback baseline
+
+The first comparison point is Couchside `70868cb`. Use exactly the same configuration on the instrumented build. Keep Balanced, the same decoder preference and the same display mode. Turning recording on must never change buffering or fallback decisions. The recorder is Android-only and adapts SundayRoom’s `PlaybackTimeline` and `PlaybackHealth` concepts from `498898e`.
+
+## What is measured
+
+**Record Playback** starts a fresh in-memory run. It is off by default. Enable it before selecting a new feed. Turning it off or exiting the process clears memory. An explicitly saved report stays on the device until replaced or removed. Capture starts inside the running app, so measure cold launch separately with an external timer or video. No bridge or provider account is necessary.
+
+- The selection time is recorded before hop settling and provider preflight, at preview selection, live player navigation, VOD launch or explicit Retry. A short press in the guide can tune the preview. Expanding a healthy preview changes its attachment without adding a tune. Coalesced commands cancelled in the coroutine before opening appear as CANCELLED with no attempt.
+- SELECT identifies a request. OPEN identifies an actual source replacement. Format fallback keeps the request and changes the attempt. Retry starts a linked request. An automatic reconnect or resuming a stopped media item can add PREPARE without another OPEN. A newly observed, already running player need not have a CREATED event.
+- FIRST_FRAME uses Media3’s monotonic render time, independently from READY. TV display or HDMI delays need a visual cross-check. Audio-only progress is reported separately. A duplicate callback after moving the video does not count as a second first frame.
+- `counts` covers the run. `events` retains the last 120 events and `samples` the last 1,024 completed commands. Check `pending`, `evictedEvents` and `evictedSamples`. Save shorter batches for detailed investigations. `retainedFrameStats` uses nearest-rank median and p95 by media, action, container and buffer preset. Only successful video starts contribute. Report failures, cancellations and audio-only results alongside them.
+- Times are milliseconds relative to the start of the recording. In each sample, `prepareMs`, `readyMs` and `elapsedMs` are offsets from selection. A missing time means no corresponding callback had been observed by that point. A frame can arrive before READY. The event history preserves callback order. Closed stalls contribute to `stallMs`. Stopping or pausing ends a stall without declaring recovery.
+- ATTACHED counts bindings to a player view, including the first one. For a layout test compare counter differences before and after. It is distinct from decoder creation. The report accepts numbers and fixed labels only. No addresses, credentials, channel names or raw exception text are included.
+
+## Controlled fixture
+
+Use a dedicated test profile and a compatible test install. Follow [the Shield installation notes](../../README.md) for a release APK plus its matching baseline `.dm`. Verify the signing certificate before upgrading an existing installation. Do not uninstall a working app to bypass an incompatible signature.
+
+On the development PC, use Python 3, ADB and FFmpeg with libx264, drawtext and AAC. From this directory run
+
+```sh
+python3 -B -m unittest discover -s . -p 'test_*.py'
+adb reverse tcp:18787 tcp:18787
+python3 fixture.py
+```
+
+Wait for the serving message. The fixture generates local test cards with a running clock, silent audio, one-second live keyframes and a 21-minute seekable film. It listens only on loopback. The server prints its temporary directory. Stopping it with Ctrl+C removes the generated files. Use only fictional lab identifiers.
+
+1. With the bridge unpaired, add M3U `http://127.0.0.1:18787/playlist.m3u`. It lists two HLS channels followed by two MPEG-TS channels. Check the US and CA labels on the picture. Stay within the same format for switch timing.
+2. For the movie or capacity scenario, use a separate clean test profile or installation with the M3U disabled. Add Xtream at `http://127.0.0.1:18787`, username `us` and password `lab`. The API reports a single slot. For cross-region tests add a second source using `ca` and `lab`. The two Discovery labels are deliberately similar and their guide IDs conflict.
+3. To simulate a full account, create an empty file named `busy` in the printed directory before opening US. It reports one active connection and rejects new US live opens. Remove the file and press OK once. Test first without the second source, then with it. Record the actual outcome. The retry and identity repairs belong to Phase 1B.
+4. For VOD, seek to 20 minutes. Create a file named `outage` in the same directory to interrupt media requests. Remove it to restore service. Try both playing and paused. Buffered material can delay the effect. Repeat on live TV. The fixture’s fault flags simulate server responses, not a physical network disconnection.
+5. `http://127.0.0.1:18787/stats` reports local counters. TS opens and current connections are measured directly. HLS manifests and segments are HTTP requests, not reliable counts of provider slots. Use the slot flag for deterministic refusal.
+6. At the end, stop the server, remove the test sources and run `adb reverse --remove tcp:18787`. Before any automated key presses verify the resumed activity belongs to Couchside on the intended device. Stop if another app or person is using the Shield.
+
+## Capture on the Shield
+
+1. Record the commit, hardware model, OS, decoder choice, screen mode, audio path, profile, feed type and fixture version in the run notes. Exclude account and device identifiers.
+2. On the reference build time 20 identical warm switches externally, including time from the accepted remote press. Repeat on the instrumented build with recording disabled, then enabled. Use the same sequence and external method in all three passes. Alternate order on a second run. Compare latency distributions, stalls, CPU and memory before interpreting differences.
+3. On the instrumented build open **Settings → Playback → Playback Diagnostics → Record Playback**. Start a new channel. Switch between US and CA, browse without retuning, return to full screen, then try Retry, VOD and sleep/wake. Save a short session for event-level review and a separate long session for totals.
+4. Return to the same settings section. **Playback Summary** shows totals. **Save Playback Report** writes an explicit snapshot in the background. Copy it before another save. From the development PC run
+
+```sh
+adb pull /sdcard/Android/data/com.buddyhug.couchside/files/playback-baseline.json playback-baseline.json
+python3 verify.py playback-baseline.json
+```
+
+5. Turn off recording. The checker rejects unexpected labels, raw text fields and inconsistent statistics. It flags pending or truncated samples. A successful check validates the record, not the picture. Keep real field reports out of Git.
+
+**Next decision.** Only use a recording for comparisons if the external on/off pass shows no repeatable overhead, unexpected prepares or changed content. Keep device and host results separate. Measure the 500-switch matrix and endurance run at Phase 1 sign-off. Do not change presets to compensate for missing measurements.
+
+### Optional read-only device snapshots
+
+With the app in front, run these from the PC. Repeat with `instrumented-off` and `instrumented-on`, giving the outputs distinct filenames.
+
+```sh
+python3 shield_snapshot.py reference before > reference-before.json
+# Perform the fixed sequence manually, leaving Couchside in front.
+python3 shield_snapshot.py reference after > reference-after.json
+```
+
+The helper reads ADB statistics without sending keys, resetting counters or writing to the device. It does not include the raw output in the report. Check its exit code. A missing sample means no usable observation. The memory fields are point-in-time proportional set size (PSS), not heap limits. Compare before and after frame and jank counts only within a continuous process. Discard the pair if counters reset. The UI p95 is cumulative and cannot be subtracted or used as a video-frame statistic. Check profile installation independently if `speed_profile_observed` is false.

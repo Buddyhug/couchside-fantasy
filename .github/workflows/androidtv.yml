@@ -48,6 +48,9 @@ jobs:
       # Caches Gradle's downloads and checks that the wrapper is Gradle's own.
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Test the loopback fixture and playback report checks
+        run: python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
+
       - name: Test the core and build the app
         run: ./gradlew :core:test :app:assembleDebug :app:assembleRelease --console=plain
 
@@ -64,6 +67,7 @@ jobs:
           name: couchside-androidtv-release
           path: |
             apps/androidtv/app/build/outputs/apk/release/app-release.apk
+            apps/androidtv/app/build/outputs/apk/release/baselineProfiles/**/app-release.dm
             karaoke/app/build/outputs/apk/release/karaoke-release.apk
           retention-days: 14
 

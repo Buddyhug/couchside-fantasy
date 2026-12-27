@@ -54,6 +54,8 @@ The Android-only `core/playback` recorder adapts SundayRoom's bounded playback t
 
 On the TV use **Settings → Playback → Playback Diagnostics**. Start recording before a new selection. **Playback Summary** reports counts and **Save Playback Report** writes a local JSON snapshot. Recording is off by default. Saved reports are not uploaded. Exporting never requires the fantasy bridge.
 
+See the [controlled playback runbook](tools/playback/README.md) for local test streams, the ADB snapshot helper, and report verification.
+
 ## Building
 
 On David's PC, open `apps/androidtv` in Android Studio, or build from PowerShell:
