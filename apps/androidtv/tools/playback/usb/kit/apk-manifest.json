@@ -32,6 +32,17 @@
     "profileDexCrc": 3154566597,
     "signingCertificateSha256": "02a6c468b720bb988562449f7499a31693bb90325dee33b61c99d0abfee52775"
   },
+  "E": {
+    "coreTests": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 875
+    },
+    "diagnostics": true,
+    "profileDexCrc": 1429227395,
+    "signingCertificateSha256": "02a6c468b720bb988562449f7499a31693bb90325dee33b61c99d0abfee52775"
+  },
   "apkLabel": "Couchside 2.0 Test",
   "files": {
     "A/Couchside-Test-A.apk": {
@@ -57,6 +68,14 @@
     "D/Couchside-Test-D.dm": {
       "bytes": 5305,
       "sha256": "6ee3c9605d7e4376218c73174f4d70cebe944c6732a600819a20376b24486122"
+    },
+    "E/Couchside-Test-E.apk": {
+      "bytes": 29055234,
+      "sha256": "325eff336c6c3f762ed43ad51b4ac32616f34fdc2f96a838c4c9ebf77a388182"
+    },
+    "E/Couchside-Test-E.dm": {
+      "bytes": 5377,
+      "sha256": "a01f2ab5df9ed6ba69d543137d7b12f5ba6f39a71c00c5f93debfb93e6b46030"
     },
     "cards/ca.ts": {
       "bytes": 2435540,

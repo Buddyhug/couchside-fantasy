@@ -28,13 +28,17 @@ def fields(row, numbers='', enums=None, required=()):
         check(type(row[key]) is int and row[key] >= 0)
 
 
-def load(path):
+def decode(raw):
     def unique(pairs):
         result = dict(pairs)
         check(len(result) == len(pairs))
         return result
 
-    return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=unique)
+    return json.loads(raw, object_pairs_hook=unique)
+
+
+def load(path):
+    return decode(Path(path).read_text(encoding='utf-8'))
 
 
 def verify(data):

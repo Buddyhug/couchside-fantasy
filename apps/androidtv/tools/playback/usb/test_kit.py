@@ -173,4 +173,72 @@ class Tests(unittest.TestCase):
                     raise KeyboardInterrupt
             self.assertEqual(a.call_args_list[-1].args,('reverse','--remove','tcp:18787'))
 
+    def test_candidate_requires_a_confirmed_test_build(self):
+        for label in ('empty','reference','unknown','phase1a','recovery'):
+            with patch.object(g,'installed',return_value=label), patch.object(g,'adb') as adb, \
+                 patch('builtins.input',return_value=''), patch.object(g,'measure') as measure:
+                if label in ('empty','reference','unknown'):
+                    with self.assertRaises(g.Stop):
+                        g.main({},30,candidate=True)
+                else:
+                    g.main({},30,candidate=True)
+                adb.assert_not_called()
+                measure.assert_not_called()
+
+    def test_candidate_pass_and_repeated_measurement(self):
+        for previous in ('phase1a','recovery','candidate'):
+            result = {}
+            with patch.object(g,'installed',side_effect=[previous,previous,'candidate']), \
+                 patch.object(g,'adb',return_value='Success') as adb, patch.object(g,'lab'), \
+                 patch('builtins.input',side_effect=['E','','']), patch.object(g,'measure') as measure:
+                g.main(result,30,candidate=True)
+                self.assertEqual(result['run']['pass'],'E')
+                self.assertEqual(result['run']['starting_build'],previous)
+                measure.assert_called_once_with(result,'candidate',True)
+                if previous=='candidate':
+                    adb.assert_not_called()
+                else:
+                    self.assertEqual(adb.call_args.args,('install-multiple','-r','--pkg',test,*g.files_for('candidate')))
+
+    def test_candidate_can_return_to_baseline_or_recovery_only(self):
+        for target in ('reference','recovery','phase1a'):
+            with patch.object(g,'installed',side_effect=['candidate',target]), patch('builtins.input',return_value=''), \
+                 patch.object(g,'adb',return_value='Success') as adb:
+                if target=='phase1a':
+                    with self.assertRaises(g.Stop):
+                        g.install(target,'candidate')
+                    adb.assert_not_called()
+                else:
+                    g.install(target,'candidate')
+                    self.assertEqual(adb.call_args.args,('install-multiple','-r','--pkg',test,*g.files_for(target)))
+
+    def test_catalog_runs_only_on_verified_candidate_and_never_installs(self):
+        for state in ('empty','reference','phase1a','recovery','unknown'):
+            with patch.object(g,'installed',return_value=state), patch.object(g,'adb') as adb:
+                with self.assertRaises(g.Stop):
+                    g.catalog_run({},30)
+                adb.assert_not_called()
+        with patch.object(g,'installed',return_value='candidate'),patch.object(g,'adb',return_value='') as adb, \
+             patch.object(g.shield_snapshot,'snapshot',return_value={'total_pss_kb':80000}) as snap, \
+             patch('builtins.input',side_effect=['1','2','3','4','F']),patch.object(g.time,'sleep'):
+            results = {}
+            g.catalog_run(results,30)
+            self.assertEqual(results['run']['programs'],48000)
+            self.assertEqual(len(results['catalog']),16)
+            self.assertEqual([s['stage'] for s in results['catalog'][::4]], ['baseline','guide','search','return'])
+            self.assertTrue(all(call.args==(test,) for call in snap.call_args_list))
+            self.assertEqual([call.args[:2] for call in adb.call_args_list],
+                             [('reverse','--no-rebind'), ('reverse','--remove')])
+
+    def test_catalog_serves_original_cards_and_matched_guide(self):
+        import gzip
+        with patch.object(g,'adb',return_value=''), g.lab(catalog=True):
+            def read(path):
+                with urlopen('http://127.0.0.1:18787/'+path,timeout=5) as response:
+                    return response.read()
+            self.assertIn(b'A Blue US',read('quick.m3u'))
+            self.assertEqual(read('large.m3u').count(b'#EXTINF'),2000)
+            self.assertEqual(gzip.decompress(read('large.xml.gz')).count(b'<programme '),48000)
+            self.assertIn(b'#EXTM3U',read('live/us/lab/1.m3u8?channel=1'))
+
 if __name__=='__main__':unittest.main()

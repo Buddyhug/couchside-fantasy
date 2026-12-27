@@ -21,10 +21,12 @@ if PKG != "com.buddyhug.couchside.benchmark" or MANIFEST.get("package") != PKG:
     raise SystemExit("This folder mixes incompatible kits. Extract into a new folder.")
 BUILDS = {"reference": "A/Couchside-Test-A", "phase1a": "BC/Couchside-Test-BC"}
 BUILDS["recovery"] = "D/Couchside-Test-D"
+BUILDS["candidate"] = "E/Couchside-Test-E"
 REPORT = "/sdcard/Android/data/" + PKG + "/files/playback-baseline.json"
 PORT = "tcp:18787"
 LABEL = {"reference": "A - Reference", "instrumented-off": "B - Phase 1A, recording off",
-         "instrumented-on": "C - Phase 1A, recording on"}
+         "instrumented-on": "C - Phase 1A, recording on",
+         "candidate": "E - Candidate, recording on"}
 
 
 class Stop(Exception):
@@ -118,9 +120,12 @@ def files_for(label):
 
 def install(label, expected):
     if (expected, label) not in {("empty", "reference"), ("phase1a", "reference"), ("reference", "phase1a"),
-                                  ("phase1a", "recovery"), ("recovery", "reference")}:
+                                  ("phase1a", "recovery"), ("recovery", "reference"),
+                                  ("phase1a", "candidate"), ("recovery", "candidate"),
+                                  ("candidate", "reference"), ("candidate", "recovery")}:
         raise Stop("Unsupported installation state. No changes made.")
-    desc = {"reference": "A (reference)", "phase1a": "B/C (diagnostics)", "recovery": "D (recovery)"}[label]
+    desc = {"reference": "A (reference)", "phase1a": "B/C (diagnostics)", "recovery": "D (recovery)",
+            "candidate": "E (candidate)"}[label]
     print("\nReady to send Couchside 2.0 Test", desc, "and its Android install profile.")
     if expected != "empty":
         print("Only the test build changes. Its test playlist will carry over.")
@@ -139,6 +144,8 @@ def install(label, expected):
 class Cards(fixture.Handler):
     def dispatch(self):
         path = urlsplit(self.path).path
+        if self.server.catalog is not None and path in ("/large.m3u", "/large.xml.gz"):
+            return super().dispatch()
         fmt = self.server.feed
         if path == ("/ts.m3u" if fmt == "ts" else "/quick.m3u"):
             group = "Shield Lab TS" if fmt == "ts" else "Shield Lab"
@@ -160,8 +167,10 @@ class RecoveryLab(fixture.Lab):
 
 
 @contextlib.contextmanager
-def lab(ts=False, recovery=False):
+def lab(ts=False, recovery=False, catalog=False):
     with RecoveryLab(ROOT / "cards", 18787) as server:
+        if catalog:
+            server.catalog = fixture.guide_catalog(server.server_port)
         if not recovery:
             server.RequestHandlerClass = Cards
         server.feed = "ts" if ts else "m3u8"
@@ -209,7 +218,7 @@ def report(results, old, recovery=False):
             print("No new report detected. Check the TV's save confirmation and try again.")
             continue
         try:
-            doc = json.loads(raw)
+            doc = verify.decode(raw)
             data = verify.verify(doc)
         except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
             print("Could not validate a new report. Check the save and device access. No raw data copied.")
@@ -260,13 +269,13 @@ def check_media():
 
 def recovery_run(results, sdk):
     found = installed()
-    if found not in ("phase1a", "recovery"):
-        raise Stop("Run 1 - Benchmark first. Recovery requires a recognized B/C or D build. Nothing changed.")
+    if found not in ("phase1a", "recovery", "candidate"):
+        raise Stop("Run 1 - Benchmark first. Recovery requires a recognized B/C, D or E build. Nothing changed.")
     check_media()
     files_for("recovery")
-    if found == "phase1a":
-        print("D changes only the Test tile. Save your A/B/C results first.")
-        if choose("Type D to try recovery, or Enter to leave B/C installed. ", ("d","")) != "d":
+    if found != "recovery":
+        print("D changes only the Test tile. Save any previous results first.")
+        if choose("Type D to try recovery, or Enter to keep the current build. ", ("d","")) != "d":
             return
         install("recovery", found)
     results["run"] = dict(sdk=sdk, package=PKG, feed="Recovery", starting_build=found,
@@ -311,7 +320,60 @@ F  Finish and collect your saved diagnostics. All faults reset on exit.
                 print("Lab mode", server.fault or "normal")
 
 
-def main(results, sdk, ts=False):
+def catalog_run(results, sdk):
+    if installed() != "candidate":
+        raise Stop("Use 3 - Candidate first. Guide Lab needs a verified E test build. Nothing changed.")
+    check_media()
+    print("Building a local guide for", fixture.LAB_CHANNELS, "channels. No installation or upload.")
+    with lab(catalog=True) as server:
+        results["run"] = dict(sdk=sdk, package=PKG, feed="Guide", channels=fixture.LAB_CHANNELS,
+                              programs=fixture.LAB_CHANNELS*fixture.LAB_HOURS,
+                              gzip_bytes=len(server.catalog[1]), xml_bytes=server.catalog[2],
+                              apk_sha256=MANIFEST["files"][BUILDS["candidate"] + ".apk"]["sha256"])
+        print("""
+Open the blue TEST tile. Keep this window open for the entire pass.
+Turn recording OFF. Keep the same decoder and Balanced buffer.
+Use the existing Shield Lab playlist and play A Blue US for 30 seconds.
+Enter 1 below for a baseline before adding the large source.
+
+In TEST add an M3U playlist named Guide Lab. Use these local addresses.
+    Playlist    http://127.0.0.1:18787/large.m3u
+    Guide       http://127.0.0.1:18787/large.xml.gz
+If already added, reuse the existing source. Do not add duplicates.
+
+Start Station 0001 US and keep it playing. Keep TEST in front.
+Each number takes four samples. Start the indicated action right away.
+2  Open and scroll through the Guide Lab listings.
+3  In Search, include programs and search for Orbit 0001.
+4  Return to full screen and let playback settle for 30 seconds before sampling.
+F  Finish. Remove only the optional Guide Lab source in TEST after this pass.
+""")
+        samples = []
+        results["catalog"] = samples
+        stages = {"1": "baseline", "2": "guide", "3": "search", "4": "return"}
+        start = time.monotonic()
+        while True:
+            key = choose("Enter 1-4 to sample or F to finish > ", [*stages, "f"])
+            if key == "f":
+                return
+            stage = stages[key]
+            print("Sampling", stage, "now. Keep the test app visible.")
+            batch = []
+            for index in range(4):
+                if index:
+                    time.sleep(2)
+                try:
+                    reading = shield_snapshot.snapshot(PKG)
+                except (RuntimeError, OSError, subprocess.TimeoutExpired):
+                    print("Sample unavailable. Check that the blue TEST app is in front and try this step again.")
+                    break
+                samples.append(dict(reading, stage=stage, elapsed_ms=int((time.monotonic()-start)*1000)))
+                batch.append(reading["total_pss_kb"])
+            if batch:
+                print(len(batch), "samples. Highest observed total PSS", max(batch), "KB.")
+
+
+def main(results, sdk, ts=False, candidate=False):
     if sdk not in (28, 29, 30):
         raise Stop("The supplied install profiles require Android 9-11.")
     if ts and not shutil.which("ffmpeg"):
@@ -322,14 +384,24 @@ def main(results, sdk, ts=False):
     for label in BUILDS:
         files_for(label)
     check_media()
-    if found == "recovery":
-        if choose("D installed. Replace Test with A for a fresh comparison? [y/N] ", ("y", "n", "")) != "y":
+    if candidate:
+        if found not in ("phase1a", "recovery", "candidate"):
+            raise Stop("Run 1 - Benchmark first. E requires a recognized B/C, D or E build. Nothing changed.")
+        if found != "candidate":
+            print("Save earlier results before changing the TEST tile.")
+            if choose("Type E to try the candidate, or Enter to keep the current build. ", ("e", "")) != "e":
+                return
+            install("candidate", found)
+    elif found in ("recovery", "candidate"):
+        if choose("Replace the current Test build with A for a fresh comparison? [y/N] ", ("y", "n", "")) != "y":
             return
     print("Target:", PKG, "   Test app state:", found)
     results["run"] = dict(sdk=sdk, package=PKG, feed="TS" if ts else "HLS", starting_build=found,
                           apk_sha256={k: MANIFEST["files"][v + ".apk"]["sha256"] for k, v in BUILDS.items()})
-    start_a = found != "phase1a" or choose(
-        "B/C is installed. Run the full comparison from A (replace only Test)? [Y/n] ", ("y","n","")) != "n"
+    if candidate:
+        results["run"]["pass"] = "E"
+    start_a = not candidate and (found != "phase1a" or choose(
+        "B/C is installed. Run the full comparison from A (replace only Test)? [Y/n] ", ("y","n","")) != "n")
     if start_a and found != "reference":
         install("reference", found)
     with lab(ts):
@@ -347,8 +419,11 @@ def main(results, sdk, ts=False):
             measure(results, "reference")
             install("phase1a", "reference")
             print("Reopen Couchside 2.0 Test. Reuse the same playlist.")
-        measure(results, "instrumented-off")
-        measure(results, "instrumented-on", True)
+        if candidate:
+            measure(results, "candidate", True)
+        else:
+            measure(results, "instrumented-off")
+            measure(results, "instrumented-on", True)
         input("Download the timer results now. Press Enter to stop the feed and write the device ZIP. ")
 
 
@@ -356,12 +431,13 @@ def save(results):
     if not any(key != "run" for key in results):
         print("No device samples saved. Send your timer file if you have one.")
         return
-    filename = ROOT / ("Shield-Device-" + results["run"]["feed"] + "-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
+    prefix = "Shield-Device-E-" if results["run"].get("pass") == "E" else "Shield-Device-"
+    filename = ROOT / (prefix + results["run"]["feed"] + "-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
     with zipfile.ZipFile(filename, "x", compression=zipfile.ZIP_DEFLATED) as z:
         for key, data in results.items():
             z.writestr(key + ".json", json.dumps(data, indent=2, allow_nan=False))
     print("Device data saved next to guide.py as",filename.name)
-    if results["run"]["feed"] == "Recovery":
+    if results["run"]["feed"] in ("Recovery", "Guide"):
         print("Attach this ZIP and describe what appeared on the TV.")
     else:
         print("Attach this ZIP and the latest Shield-Times.json from Downloads in the chat.")
@@ -370,17 +446,22 @@ def save(results):
 if __name__ == "__main__":
     results = {}
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--recovery", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--recovery", action="store_true")
+    mode.add_argument("--candidate", action="store_true")
+    mode.add_argument("--catalog", action="store_true")
     parser.add_argument("--ts", action="store_true", help="Extra MPEG-TS pass with FFmpeg on PATH")
     args = parser.parse_args()
     print("COUCHSIDE 2.0 TEST     |     SHIELD    |    Side-by-side benchmark")
     print("Your regular app is separate. No remote keys, screen captures or uploads.")
     try:
         with connect() as sdk:
-            if args.recovery:
+            if args.catalog:
+                catalog_run(results, sdk)
+            elif args.recovery:
                 recovery_run(results, sdk)
             else:
-                main(results, sdk, args.ts)
+                main(results, sdk, args.ts, args.candidate)
     except Stop as error:
         print(error)
     except (KeyboardInterrupt, EOFError):

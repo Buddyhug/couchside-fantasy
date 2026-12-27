@@ -79,6 +79,34 @@ to choose one fault at a time. Enter a number on the PC, then press Enter.
    from the extracted folder and your observations. D stays on the TEST tile.
    Running 1 again offers to return to A. No uninstall is needed.
 
+3 - Candidate.cmd    |    Optional, after saving the baseline
+
+This checks the newer player, guide and catalog fixes. It recognizes B/C,
+D or E and asks before installing E on the TEST tile. You can skip D.
+Use the same two lab channels, Balanced buffer, decoder and display as C.
+
+1. Start fresh playback recording on the TV. Reuse the Shield Lab playlist.
+2. Select E in the timer. Do the same 20 switches as C and download the
+   timer file. Keep your earlier results in a separate folder.
+3. Save the report in Playback Diagnostics. Follow the PC prompts and
+   attach Shield-Device-E-...zip and the new timer file in the chat.
+4. For another baseline, 1 offers to return to A. For recovery testing,
+   2 offers to return to D. Always use the scripts from this new kit.
+   The older kit cannot recognize E. Never uninstall the regular app.
+
+4 - Guide Lab.cmd    |    Optional, after E
+
+Keep the E test build installed. This exercise generates 2,000 stations
+and 48,000 listings locally. It takes memory and UI samples with the TEST
+app in front. It never installs software. Use this after timed comparisons.
+Follow the on-screen instructions for adding the Guide Lab playlist and
+guide. Test scrolling, program search, and returning to live. Keep the TV
+app visible while the PC takes four readings at each step. Finish with F.
+
+Attach the Shield-Device-Guide-...zip file. Include any freezes or loss of
+picture or sound you noticed. Timing from this pass includes sampling work.
+Remove the optional Guide Lab source in TEST before re-running a baseline.
+
 If the PC stops
 
 Use the Android Studio Platform-Tools installed for your Windows user. Check
