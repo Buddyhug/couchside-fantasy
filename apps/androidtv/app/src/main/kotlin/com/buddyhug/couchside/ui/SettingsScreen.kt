@@ -48,7 +48,6 @@ import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.fantasy.LegalText
 import com.buddyhug.couchside.core.fantasy.BridgeLink
 import com.buddyhug.couchside.core.fantasy.OverlayLayout
-import com.buddyhug.couchside.core.fantasy.StreamGuardianMode
 import com.buddyhug.couchside.core.sports.SportsFollows
 import com.buddyhug.couchside.core.sports.SportsLeagueChoices
 import com.buddyhug.couchside.core.profile.HomePages
@@ -591,14 +590,8 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
     }
     PlaybackDiagnostics(focus, say)
     SettingsSection("Game Streams") {
-        row("guardian", "Stream Guardian", "Backup channel if a game stream stalls", fantasy.settings.streamGuardian.label) {
-            fantasy.setStreamGuardian(
-                when (fantasy.settings.streamGuardian) {
-                    StreamGuardianMode.Prompt -> StreamGuardianMode.Auto
-                    StreamGuardianMode.Auto -> StreamGuardianMode.Off
-                    StreamGuardianMode.Off -> StreamGuardianMode.Prompt
-                },
-            )
+        row("guardian", "Stream Guardian", "Suggest another channel if a game stream stalls", fantasy.settings.streamGuardian.label) {
+            fantasy.setStreamGuardian(fantasy.settings.streamGuardian.toggled())
         }
     }
 }

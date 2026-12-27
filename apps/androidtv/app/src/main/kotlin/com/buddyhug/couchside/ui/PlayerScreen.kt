@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
@@ -87,7 +88,6 @@ import com.buddyhug.couchside.core.RemoteGestures
 import com.buddyhug.couchside.core.TimeShift
 import com.buddyhug.couchside.core.SourceConfig
 import com.buddyhug.couchside.core.SourceKind
-import com.buddyhug.couchside.core.channels.ProviderCapacity
 import com.buddyhug.couchside.core.fantasy.AlertCenter
 import com.buddyhug.couchside.core.fantasy.BridgeSettings
 import com.buddyhug.couchside.core.fantasy.ChannelMatch
@@ -190,7 +190,8 @@ fun PlayerScreen(
     var activeChannels by remember { mutableStateOf(screen.channels) }
     var index by rememberSaveable { mutableIntStateOf(screen.index.coerceIn(0, (screen.channels.size - 1).coerceAtLeast(0))) }
     var preferHls by remember { mutableStateOf(model.trackPreferences.preferHls) }
-    val source = model.savedSource(activeSourceId)
+    val viewer = remember { model.profiles.activeId }
+    val source = model.searchSources.firstOrNull { it.id == activeSourceId && viewer == model.profiles.activeId }
     val channels = activeChannels
     if (source == null || channels.isEmpty()) {
         LaunchedEffect(Unit) { onClose() }
@@ -276,7 +277,7 @@ fun PlayerScreen(
         barAt = null
     }
 
-    // Why the player moved to another source, or is trying a full one, for a few seconds.
+    // A temporary message about playback or the available stream slots.
     var capacityNotice by remember {
         mutableStateOf(if (screen.multiview && streamsAllowed < 2) "${source.label} allows one stream at a time, so Multiview can't open" else null)
     }
@@ -286,15 +287,10 @@ fun PlayerScreen(
             capacityNotice = null
         }
     }
-    // Plays the same channel on another source, when this one's streams are all in use.
-    fun moveToBackup(backup: Pair<SourceConfig, LiveChannel>, why: String) {
-        capacityNotice = "$why · playing on ${backup.first.label}"
-        activeSourceId = backup.first.id
-        activeChannels = listOf(backup.second)
-        index = 0
-        bannerShows += 1
-    }
-    LaunchedEffect(playback, source.id, channel.id, preferHls) {
+    // Cancels Retry when this destination changes or leaves composition.
+    val retryScope = key(playback, source, channel.id, preferHls) { rememberCoroutineScope() }
+    val target = remember(source, channel) { Tuned(source, channel) }
+    LaunchedEffect(playback, source, channel.id, preferHls) {
         val currentKey = source.id to channel.id
         val previous = lastLoadedChannel
         val channelChanged = previous != null && previous != currentKey
@@ -305,28 +301,7 @@ fun PlayerScreen(
         try {
             if (channelChanged) delay(hops.waitMs(SystemClock.uptimeMillis()))
             lastLoadedChannel = currentKey
-            val target = Tuned(source, channel)
-            if (!live.isOn(target)) {
-                // A provider with every stream in use turns the next one away. Ask it first when the
-                // player moves to this source: on the same source, this TV's own stream (the last
-                // channel, or a preview) stops as the next starts, so flipping channels never waits on
-                // it. With no other source to move to there's nothing to decide, so it opens at once.
-                if (source.kind == SourceKind.XTREAM && live.tuned?.source?.id != source.id && model.hasOtherSource(source)) {
-                    val account = model.liveAccount(source)
-                    if (account != null && ProviderCapacity.isFull(account)) {
-                        val usage = ProviderCapacity.usage(account).orEmpty()
-                        val backup = model.sameChannelElsewhere(source, channel)
-                        if (backup != null) {
-                            // The backup is still serving the original command.
-                            screen.selectedAt = selectedAt
-                            moveToBackup(backup, "${source.label} is full ($usage)")
-                            return@LaunchedEffect
-                        }
-                        capacityNotice = "${source.label} shows $usage · trying anyway"
-                    }
-                }
-                live.open(target, action, selectedAt)
-            }
+            live.select(target, action, selectedAt)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             // Count commands superseded before any media was opened.
             PlaybackCapture.skipped(action, selectedAt)
@@ -344,21 +319,12 @@ fun PlayerScreen(
         if (!tiled) live.pause(false)
     }
 
-    // A stream turned away: if the provider says it's full, move to the same channel on
-    // another source, or say why it failed.
-    LaunchedEffect(playback.state, source.id, channel.id) {
-        if (playback.state !is LivePlayback.State.Failed || source.kind != SourceKind.XTREAM) return@LaunchedEffect
-        val account = model.liveAccount(source) ?: return@LaunchedEffect
-        if (!ProviderCapacity.isFull(account)) return@LaunchedEffect
-        val usage = ProviderCapacity.usage(account).orEmpty()
-        val backup = model.sameChannelElsewhere(source, channel)
-        if (backup != null) {
-            moveToBackup(backup, "${source.label} is full ($usage)")
-        } else {
-            playback.fail("${source.label} has $usage, so it turned this channel away. Stop a stream on another device, or add a backup source that carries it.")
+    // An account can explain a refusal, but cannot identify a broadcast on another provider.
+    LaunchedEffect(playback, playback.state, target) {
+        if (playback.state is LivePlayback.State.Failed && source.kind == SourceKind.XTREAM) {
+            live.explainFailure(target)
         }
     }
-
 
     // The fantasy overlay, when the bridge has a matchup for this TV.
     val rawFantasyState by fantasy.store.state.collectAsState()
@@ -412,7 +378,10 @@ fun PlayerScreen(
     var guideSelected by rememberSaveable { mutableIntStateOf(0) }
     var guideNotice by remember { mutableStateOf<String?>(null) }
     var activeAlert by remember { mutableStateOf<OverlayAlert?>(null) }
-    var pendingBackupMatch by remember { mutableStateOf<ChannelMatch?>(null) }
+    LaunchedEffect(target) {
+        if (activeAlert?.watchGameId?.startsWith("backup:") == true) activeAlert = null
+    }
+    var pendingBackupMatch by remember(target) { mutableStateOf<ChannelMatch?>(null) }
     var lastAutoTuneAt by remember { mutableStateOf<Instant?>(null) }
     // Each followed team's recent points per player, so one play's alert can show every side of it (HANDOFF 4.10).
     val stakes = remember { Stakes() }
@@ -809,12 +778,7 @@ fun PlayerScreen(
                 menus = emptyList()
             },
             MenuAction("Stream Guardian: ${settings.streamGuardian.label}") {
-                val next = when (settings.streamGuardian) {
-                    StreamGuardianMode.Prompt -> StreamGuardianMode.Auto
-                    StreamGuardianMode.Auto -> StreamGuardianMode.Off
-                    StreamGuardianMode.Off -> StreamGuardianMode.Prompt
-                }
-                fantasy.setStreamGuardian(next)
+                fantasy.setStreamGuardian(settings.streamGuardian.toggled())
                 menus = emptyList()
             },
             MenuAction(
@@ -1078,63 +1042,34 @@ fun PlayerScreen(
         tuneMatchList(matches, label, closeGuide = false)
     }
 
-    // Stream Guardian: watch rebuffers and playback failures for backup-channel failover.
+    // Stream Guardian can suggest another game feed only while this channel is active.
     LaunchedEffect(playback.diagnostics.rebuffers, source.id, channel.id) {
-        if (playback.diagnostics.rebuffers <= 0 || settings.streamGuardian == StreamGuardianMode.Off) return@LaunchedEffect
+        if (live.tuned?.key != target.key || playback.state is LivePlayback.State.Failed ||
+            playback.diagnostics.rebuffers <= 0 || settings.streamGuardian == StreamGuardianMode.Off
+        ) return@LaunchedEffect
         val nowInstant = Instant.now()
         if (!streamGuardian.recordRebuffer(source.id, channel.id, nowInstant)) return@LaunchedEffect
         val gid = gameOnScreen ?: return@LaunchedEffect
         val backup = streamGuardian.pickBackup(source.id, source.kind, channel.id, fantasyState.matchesFor(gid), nowInstant) ?: return@LaunchedEffect
-        if (settings.streamGuardian == StreamGuardianMode.Auto) {
-            tuneMatchList(listOf(backup), backup.channelName, closeGuide = false)
-            activeAlert = OverlayAlert(
-                id = "guardian-auto-${backup.channelId}-${nowInstant.toEpochMilli()}",
-                badge = "🛡️",
-                title = "Switched to backup stream",
-                subtitle = "${backup.channelName} · ${FantasyGuide.sourceBadge(backup)}",
-                createdAt = nowInstant,
-                durationMs = 5_000L,
-            )
-        } else {
-            pendingBackupMatch = backup
-            activeAlert = OverlayAlert(
-                id = "guardian-prompt-${backup.channelId}-${nowInstant.toEpochMilli()}",
-                badge = "🛡️",
-                title = "Stream buffering · backup ready",
-                subtitle = "Switch to ${backup.channelName} (${FantasyGuide.sourceBadge(backup)})",
-                watchGameId = "backup:${backup.channelId}",
-                createdAt = nowInstant,
-                durationMs = 9_000L,
-            )
-        }
+        pendingBackupMatch = backup
+        activeAlert = OverlayAlert(
+            id = "guardian-prompt-${backup.channelId}-${nowInstant.toEpochMilli()}",
+            badge = "🛡️",
+            title = "Stream buffering · backup available",
+            subtitle = "Switch to ${backup.channelName} (${FantasyGuide.sourceBadge(backup)})",
+            watchGameId = "backup:${backup.channelId}",
+            createdAt = nowInstant,
+            durationMs = 9_000L,
+        )
     }
-    LaunchedEffect(playback.state, source.id, channel.id) {
-        if (playback.state !is LivePlayback.State.Failed || settings.streamGuardian == StreamGuardianMode.Off) return@LaunchedEffect
-        val nowInstant = Instant.now()
-        streamGuardian.recordFailure(source.id, channel.id, nowInstant)
-        val gid = gameOnScreen ?: return@LaunchedEffect
-        val backup = streamGuardian.pickBackup(source.id, source.kind, channel.id, fantasyState.matchesFor(gid), nowInstant) ?: return@LaunchedEffect
-        if (settings.streamGuardian == StreamGuardianMode.Auto) {
-            tuneMatchList(listOf(backup), backup.channelName, closeGuide = false)
-            activeAlert = OverlayAlert(
-                id = "guardian-fail-${backup.channelId}-${nowInstant.toEpochMilli()}",
-                badge = "🛡️",
-                title = "Stream dropped · switched to backup",
-                subtitle = backup.channelName,
-                createdAt = nowInstant,
-                durationMs = 5_000L,
-            )
-        } else {
-            pendingBackupMatch = backup
-            activeAlert = OverlayAlert(
-                id = "guardian-fail-prompt-${backup.channelId}-${nowInstant.toEpochMilli()}",
-                badge = "🛡️",
-                title = "Channel failed · backup ready",
-                subtitle = "Switch to ${backup.channelName}",
-                watchGameId = "backup:${backup.channelId}",
-                createdAt = nowInstant,
-                durationMs = 9_000L,
-            )
+    // OK on the failure panel is always Retry. The guide still offers manual alternatives.
+    LaunchedEffect(playback.state, target) {
+        if (playback.state !is LivePlayback.State.Failed) return@LaunchedEffect
+        barAt = null
+        if (activeAlert?.watchGameId?.startsWith("backup:") == true) activeAlert = null
+        pendingBackupMatch = null
+        if (settings.streamGuardian != StreamGuardianMode.Off && live.tuned?.key == target.key) {
+            streamGuardian.recordFailure(source.id, channel.id, Instant.now())
         }
     }
 
@@ -1310,6 +1245,12 @@ fun PlayerScreen(
                             }
                             fantasy.sendChat(text, kind = kind, gameId = gameOnScreen)
                         }
+                        playback.state is LivePlayback.State.Failed -> {
+                            val selectedAt = SystemClock.elapsedRealtime()
+                            retryScope.launch {
+                                live.select(target, StartKind.RETRY, selectedAt)
+                            }
+                        }
                         overlay && activeAlert?.watchGameId != null -> {
                             val watchId = activeAlert!!.watchGameId!!
                             activeAlert = null
@@ -1326,7 +1267,6 @@ fun PlayerScreen(
                             sportsKickoff = null
                             tuneMatchList(kickoff.channels, kickoff.alert.title)
                         }
-                        playback.state is LivePlayback.State.Failed -> playback.retry()
                         else -> singleOrDouble(
                             code,
                             event.nativeKeyEvent.eventTime,
@@ -2527,7 +2467,7 @@ private fun FailedPanel(channel: LiveChannel, message: String, modifier: Modifie
     }
 }
 
-/** Why the player moved to another source, or is trying a full one. */
+/** Temporary playback notice. */
 @Composable
 private fun CapacityNotice(text: String, modifier: Modifier = Modifier) {
     Text(

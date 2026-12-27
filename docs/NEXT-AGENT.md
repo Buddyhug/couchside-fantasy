@@ -22,6 +22,8 @@ Keep the comparison at `70868cb` plus the benchmark overlay for A and `21eb7fc` 
 
 - The Android TV core now tracks live selections by viewer, source, channel and request identity. A full account can only refuse the requested stream. There is no trusted cross-provider mapping in the current data. Loose matching remains available for suggestions and old automatic Guardian preferences read as Ask first.
 
+- `BackgroundPlayer` owns the current live request. Retry is scoped to the full-screen selection, resolves the stream again and uses the existing 2.5-second Xtream check. Normal same-source hops skip it. The player no longer changes lineups on capacity failures. Test profile changes, Retry after a freed slot, concurrent OK and Up/Down with a delayed account response on TV.
+
 ## Couchside 2.0 · Phase 1A work on the diagnostics branch
 
 - Playback baseline reference is `70868cb`. Scope is Android TV diagnostics. Do not change buffer defaults or repair the recovery paths when recording the reference. The core timeline borrows SundayRoom’s approach (`498898e`), with numeric IDs, typed events, 120 recent events and 1,024 completed commands. Synthetic tests cover callback ordering, cancellation, format fallback and long runs.

@@ -354,6 +354,7 @@ fun CouchsideApp(model: AppModel, fantasy: FantasyModel, http: OkHttpClient) {
     LaunchedEffect(profileId) {
         if (lastProfile[0] != profileId) {
             lastProfile[0] = profileId
+            background.stop()
             watching.forget()
         }
     }

@@ -25,7 +25,6 @@ import com.buddyhug.couchside.core.channels.ChannelFilter
 import com.buddyhug.couchside.core.channels.ChannelEdits
 import com.buddyhug.couchside.core.channels.EditedChannelList
 import com.buddyhug.couchside.core.channels.GuideChoice
-import com.buddyhug.couchside.core.channels.ProviderCapacity
 import com.buddyhug.couchside.core.channels.RecentChannel
 import com.buddyhug.couchside.core.channels.RecentChannels
 import com.buddyhug.couchside.core.channels.SourceFolder
@@ -1398,34 +1397,6 @@ class AppModel(
 
     /** Whether there's a source besides [current] that could carry its channels. */
     fun hasOtherSource(current: SourceConfig): Boolean = sources.any { it.id != current.id && it.kind != SourceKind.APP }
-
-    /**
-     * The same channel as [channel] on another of this TV's sources, in
-     * priority order, skipping sources whose own streams are all in use: for
-     * when [current]'s are. Matched by guide id, then by name without
-     * country and quality tags (ProviderCapacity.nameKey).
-     */
-    suspend fun sameChannelElsewhere(current: SourceConfig, channel: LiveChannel): Pair<SourceConfig, LiveChannel>? {
-        val guideId = (channel.origin as? LiveChannel.Origin.M3U)?.channel?.guideId
-            ?: (channel.origin as? LiveChannel.Origin.Xtream)?.stream?.epgChannelId
-        return findInSources(sources.filter { it.id != current.id && it.kind != SourceKind.APP }) { source, loaded ->
-            // Tidies the name of every channel the source has, so not on the main thread.
-            val found = withContext(Dispatchers.Default) {
-                ProviderCapacity.sameChannel(
-                    channel.sourceName,
-                    guideId,
-                    loaded.list.channels.asSequence().mapNotNull { loaded.channel(it.id) },
-                    candidateName = { it.sourceName },
-                    candidateGuideId = {
-                        (it.origin as? LiveChannel.Origin.M3U)?.channel?.guideId
-                            ?: (it.origin as? LiveChannel.Origin.Xtream)?.stream?.epgChannelId
-                    },
-                )
-            } ?: return@findInSources null
-            val account = liveAccount(source)
-            if (account != null && ProviderCapacity.isFull(account)) null else playable(source, loaded, found)
-        }
-    }
 
     /**
      * Starts loading every source's whole list, such as while a search is

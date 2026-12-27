@@ -1,6 +1,8 @@
 package com.buddyhug.couchside.ui
 
 import android.os.SystemClock
+import com.buddyhug.couchside.core.SourceKind
+import com.buddyhug.couchside.core.playback.LiveRequests
 import com.buddyhug.couchside.core.playback.StartKind
 
 import androidx.annotation.OptIn
@@ -183,17 +185,56 @@ class BackgroundPlayer(private val context: android.content.Context, private val
         return player.carries(address.url) && player.preferSoftwareDecoders == model.trackPreferences.preferSoftwareDecoders
     }
 
-    /** Picks [target] for the preview. */
+    private val requests = LiveRequests()
+
+    private fun Tuned.identity() = LiveRequests.Target(model.profiles.activeId, source.id, channel.id)
+
+    private fun fullMessage(source: SourceConfig, usage: String) =
+        "${source.label} reports $usage. Stop a stream on another device, then press OK."
+
+    /** A preview never waits on the provider's account service. */
     fun tune(target: Tuned) {
         val selectedAt = SystemClock.elapsedRealtime()
+        requests.preview(target.identity())
         if (!isOn(target)) open(target, StartKind.PREVIEW, selectedAt)
     }
 
-    /** Opens [target] in place of what was playing. */
-    fun open(target: Tuned, action: StartKind, selectedAt: Long) {
+    /** Resolve a fresh address only after the current command has passed its checks. */
+    suspend fun select(target: Tuned, action: StartKind, selectedAt: Long) {
+        val key = target.identity()
+        val retry = action == StartKind.RETRY
+        val source = target.source
+        val check = source.kind == SourceKind.XTREAM &&
+            (retry || (tuned?.source?.id != source.id && model.hasOtherSource(source)))
+        requests.select(
+            target = key,
+            retry = retry,
+            alreadyOn = isOn(target),
+            eligible = {
+                key.viewer == model.profiles.activeId && model.searchSources.any { it == source }
+            },
+            account = if (check) ({ model.liveAccount(source) }) else null,
+        ) { fullUsage -> open(target, action, selectedAt, fullUsage) }
+    }
+
+    suspend fun explainFailure(target: Tuned) {
+        val player = playback ?: return
+        val failure = player.state as? LivePlayback.State.Failed ?: return
+        val key = target.identity()
+        val usage = requests.diagnose(key) { model.liveAccount(target.source) } ?: return
+        if (player === playback && player.state === failure && key.viewer == model.profiles.activeId &&
+            model.savedSource(key.source) == target.source
+        ) player.fail(fullMessage(target.source, usage))
+    }
+
+    private fun open(target: Tuned, action: StartKind, selectedAt: Long, fullUsage: String? = null) {
         val player = player()
         tuned = target
         playingKey = target.key
+        if (fullUsage != null) {
+            player.fail(fullMessage(target.source, fullUsage), action, selectedAt)
+            return
+        }
         val address = model.liveAddress(target.channel, target.source)
         if (address == null) {
             player.fail("Couldn't make a stream address for this channel.", action, selectedAt)
@@ -204,6 +245,7 @@ class BackgroundPlayer(private val context: android.content.Context, private val
 
     /** Lets go of the stream. */
     fun stop() {
+        requests.clear()
         if (tuned == null) return
         tuned = null
         playingKey = null
@@ -233,6 +275,7 @@ class BackgroundPlayer(private val context: android.content.Context, private val
     }
 
     fun release() {
+        requests.clear()
         playback?.release()
         playback = null
         tuned = null
