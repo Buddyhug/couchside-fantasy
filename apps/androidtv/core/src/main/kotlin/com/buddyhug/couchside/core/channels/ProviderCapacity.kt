@@ -44,6 +44,7 @@ object ProviderCapacity {
     }
 
     /**
+     * For suggestions only. This deliberately loses regional and timing information.
      * The channel among [candidates] that is the same as one named [name]
      * with guide id [guideId]: the same guide id first, then the same
      * [nameKey]. Among several, the first in order.

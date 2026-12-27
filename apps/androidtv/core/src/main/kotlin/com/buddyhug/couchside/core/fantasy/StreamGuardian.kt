@@ -9,12 +9,15 @@ import java.time.Instant
 enum class StreamGuardianMode(val label: String) {
     @SerialName("off") Off("Off"),
     @SerialName("prompt") Prompt("Ask first"),
-    @SerialName("auto") Auto("Auto-switch"),
+    // Keep reading previously saved settings. A game match alone can only support a suggestion.
+    @SerialName("auto") Auto("Ask first");
+
+    fun toggled(): StreamGuardianMode = if (this == Off) Prompt else Off
 }
 
 /**
  * Stream Guardian: tracks mid-stream rebuffers and failures per channel and
- * recommends (or automatically switches to) a healthy backup feed for the same
+ * suggests a healthy backup feed for the same
  * NFL game from the bridge's matched channel list.
  */
 class StreamGuardian(

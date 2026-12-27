@@ -16,6 +16,12 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Couchside 2.0 · Phase 1B development branch
+
+Keep the comparison at `70868cb` plus the benchmark overlay for A and `21eb7fc` for B/C. The working branch `codex/phase-1b-playback-recovery` is separate. No Shield measurements or deployment are implied. Leave the original benchmark kit intact.
+
+- The Android TV core now tracks live selections by viewer, source, channel and request identity. A full account can only refuse the requested stream. There is no trusted cross-provider mapping in the current data. Loose matching remains available for suggestions and old automatic Guardian preferences read as Ask first.
+
 ## Couchside 2.0 · Phase 1A work on the diagnostics branch
 
 - Playback baseline reference is `70868cb`. Scope is Android TV diagnostics. Do not change buffer defaults or repair the recovery paths when recording the reference. The core timeline borrows SundayRoom’s approach (`498898e`), with numeric IDs, typed events, 120 recent events and 1,024 completed commands. Synthetic tests cover callback ordering, cancellation, format fallback and long runs.

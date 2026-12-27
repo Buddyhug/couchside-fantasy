@@ -56,6 +56,10 @@ On the TV use **Settings → Playback → Playback Diagnostics**. Start recordin
 
 See the [controlled playback runbook](tools/playback/README.md) for local test streams, the ADB snapshot helper, and report verification.
 
+### Android TV playback recovery
+
+The request and recovery policies in `core/playback` are Android-only. They do not change the paused CouchsideKit player or the shared fixtures. Automated cross-provider recovery stays off until a provider mapping can verify a unique channel, region, language and time offset. An apparently exact guide ID or game listing alone is insufficient. Stream Guardian offers a choice on stalls, including for saved Auto settings. A failed channel keeps its place in the original list. OK retries that channel using the current source and account state.
+
 ## Building
 
 On David's PC, open `apps/androidtv` in Android Studio, or build from PowerShell:
