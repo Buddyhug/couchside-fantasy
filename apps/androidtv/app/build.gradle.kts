@@ -52,6 +52,12 @@ android {
             // only an emulator needs them: the debug build keeps them.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
+        // Same optimized player and install profile, with a separate Android sandbox and TV tile.
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".benchmark"
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {

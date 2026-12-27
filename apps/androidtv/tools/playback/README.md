@@ -15,7 +15,11 @@ The first comparison point is Couchside `70868cb`. Use exactly the same configur
 
 ## Controlled fixture
 
-Use a dedicated test profile and a compatible test install. Follow [the Shield installation notes](../../README.md) for a release APK plus its matching baseline `.dm`. Verify the signing certificate before upgrading an existing installation. Do not uninstall a working app to bypass an incompatible signature.
+Use the [Couchside 2.0 Test build](../../README.md#installing-couchside-20-test-alongside-couchside) for all three passes on the same Shield. It has a blue **2.0 TEST** tile and its own data directory. Do not pair it or import your real backup. Stop video in the regular app before testing. Use the test APK and its matching baseline `.dm` from the same build.
+
+To reproduce the reference, create a separate checkout at `70868cb`. Copy only the `benchmark` build type from `app/build.gradle.kts` and the `app/src/benchmark/` overlay into that checkout. Build `:app:assembleBenchmark` there for pass A. Build the same task from the diagnostics checkout for B and C. Use the same local signing key. Both have version code 1. Identify them by the APK digest and the presence of Playback Diagnostics. Install A first and update it with B/C. No further install is needed between B and C.
+
+The following commands use the standalone lab. When using the packaged Windows guide, let it manage the feed, ADB reverse, snapshots and report. Its two-card HLS address is `http://127.0.0.1:18787/quick.m3u`. Run the standalone lab separately for the other scenarios.
 
 On the development PC, use Python 3, ADB and FFmpeg with libx264, drawtext and AAC. From this directory run
 
@@ -42,7 +46,7 @@ Wait for the serving message. The fixture generates local test cards with a runn
 4. Return to the same settings section. **Playback Summary** shows totals. **Save Playback Report** writes an explicit snapshot in the background. Copy it before another save. From the development PC run
 
 ```sh
-adb pull /sdcard/Android/data/com.buddyhug.couchside/files/playback-baseline.json playback-baseline.json
+adb pull /sdcard/Android/data/com.buddyhug.couchside.benchmark/files/playback-baseline.json playback-baseline.json
 python3 verify.py playback-baseline.json
 ```
 
@@ -55,9 +59,9 @@ python3 verify.py playback-baseline.json
 With the app in front, run these from the PC. Repeat with `instrumented-off` and `instrumented-on`, giving the outputs distinct filenames.
 
 ```sh
-python3 shield_snapshot.py reference before > reference-before.json
+python3 shield_snapshot.py --benchmark reference before > reference-before.json
 # Perform the fixed sequence manually, leaving Couchside in front.
-python3 shield_snapshot.py reference after > reference-after.json
+python3 shield_snapshot.py --benchmark reference after > reference-after.json
 ```
 
-The helper reads ADB statistics without sending keys, resetting counters or writing to the device. It does not include the raw output in the report. Check its exit code. A missing sample means no usable observation. The memory fields are point-in-time proportional set size (PSS), not heap limits. Compare before and after frame and jank counts only within a continuous process. Discard the pair if counters reset. The UI p95 is cumulative and cannot be subtracted or used as a video-frame statistic. Check profile installation independently if `speed_profile_observed` is false.
+Use `--benchmark` for every test pass. Omitting it selects the regular package for older installations. The helper checks the foreground app before and after reading ADB statistics. It sends no keys, resets no counters and keeps raw output out of the report. Check its exit code. A missing sample means no usable observation. The memory fields show point-in-time proportional set size (PSS). Compare before and after frame and jank counts only within a continuous process. Discard the pair if counters reset. The UI p95 is cumulative and cannot be subtracted or used as a video-frame statistic. Check profile installation independently if `speed_profile_observed` is false.

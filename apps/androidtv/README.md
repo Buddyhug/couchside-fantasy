@@ -75,6 +75,21 @@ The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on 
 gh run view --log-failed
 ```
 
+## Installing Couchside 2.0 Test alongside Couchside
+
+Use `:app:assembleBenchmark` for the [Shield comparison](tools/playback/README.md). This optimized build has its own app ID, data and blue **2.0 TEST** tile. Keep the everyday app installed. Both comparison builds use the same test ID, so switching from the reference to the instrumented build preserves only the test setup. The test app starts empty. It omits the Karaoke handover provider and the TV home channel write permission.
+
+For a first install from source on an Android 11 Shield, with just that device connected, run these commands from `apps/androidtv` in PowerShell.
+
+```powershell
+./gradlew :app:assembleBenchmark
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+$testDir = "app\build\outputs\apk\benchmark"
+& $adb install-multiple -R "$testDir\app-benchmark.apk" "$testDir\baselineProfiles\1\app-benchmark.dm"
+```
+
+Use lowercase `-r` only to update a known test build signed with the same key. Use the APK and profile from the same build. A different signing machine can cause a conflict within the test package. Never remove the regular app to resolve it. The player class still uses the original Kotlin namespace. The Android component is `com.buddyhug.couchside.benchmark/com.buddyhug.couchside.MainActivity`.
+
 ## Installing on the Shield
 
 The Shield is plugged into the PC by USB, with USB debugging on. Install and start the app:

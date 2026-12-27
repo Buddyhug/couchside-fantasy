@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 PACKAGE = "com.buddyhug.couchside"
+BENCHMARK_PACKAGE = PACKAGE + ".benchmark"
 
 
 def shell(*words):
@@ -15,9 +16,12 @@ def shell(*words):
     return result.stdout.decode("utf-8", errors="replace")
 
 
-def foreground():
+def foreground(package=PACKAGE):
     activity = shell("dumpsys", "activity", "activities")
-    return any(PACKAGE + "/" in line for line in activity.splitlines()
+    # A test ActivityRecord has the test app ID before the slash, but the
+    # ordinary Kotlin namespace after it. Only match the complete app ID.
+    component = re.compile(r"(?<![\w.])" + re.escape(package) + "/")
+    return any(component.search(line) for line in activity.splitlines()
                if "mResumedActivity:" in line or "topResumedActivity=" in line)
 
 
@@ -26,22 +30,22 @@ def number(text, regex):
     return int(m[1]) if m else None
 
 
-def snapshot():
-    if not foreground():
+def snapshot(package=PACKAGE):
+    if package not in (PACKAGE, BENCHMARK_PACKAGE) or not foreground(package):
         raise RuntimeError()
     sdk = shell("getprop", "ro.build.version.sdk")
-    package = shell("dumpsys", "package", PACKAGE)
-    mem = shell("dumpsys", "meminfo", PACKAGE)
-    frames = shell("dumpsys", "gfxinfo", PACKAGE)
-    if not foreground():
+    info = shell("dumpsys", "package", package)
+    mem = shell("dumpsys", "meminfo", package)
+    frames = shell("dumpsys", "gfxinfo", package)
+    if not foreground(package):
         raise RuntimeError()
     # Use only the application summary. Do not include raw diagnostics, paths,
     # activity names, hardware identifiers, stream details or provider data.
     summary = mem.partition("App Summary")[2]
     result = {
         "sdk": number(sdk, r"^(\d+)"),
-        "version_code": number(package, r"\bversionCode=(\d+)"),
-        "speed_profile_observed": "status=speed-profile" in package,
+        "version_code": number(info, r"\bversionCode=(\d+)"),
+        "speed_profile_observed": "status=speed-profile" in info,
         "java_heap_pss_kb": number(summary, r"^\s*Java Heap:\s+(\d+)"),
         "native_heap_pss_kb": number(summary, r"^\s*Native Heap:\s+(\d+)"),
         "total_pss_kb": number(summary, r"^\s*TOTAL(?: PSS)?:\s+(\d+)"),
@@ -56,11 +60,12 @@ def snapshot():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--benchmark", action="store_true", help="Read only Couchside 2.0 Test")
     parser.add_argument("build", choices=["reference", "instrumented-off", "instrumented-on"])
     parser.add_argument("point", choices=["before", "after"])
     args = parser.parse_args()
     try:
-        data = snapshot()
+        data = snapshot(BENCHMARK_PACKAGE if args.benchmark else PACKAGE)
     except (OSError, RuntimeError, subprocess.TimeoutExpired):
         sys.exit("No sample. Check ADB, the foreground app and access to memory and frame counters.")
     print(json.dumps(dict(data, build=args.build, point=args.point), indent=2))

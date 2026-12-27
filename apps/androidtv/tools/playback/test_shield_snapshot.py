@@ -24,3 +24,22 @@ class SnapshotTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 device.snapshot()
             shell.assert_called_once()
+
+    def test_benchmark_stats_are_scoped_to_test_package(self):
+        test_id = 'com.buddyhug.couchside.benchmark'
+        activity = 'topResumedActivity=ActivityRecord{abc u0 ' + test_id + '/com.buddyhug.couchside.MainActivity}'
+        fake = [activity, '30', 'versionCode=1', 'App Summary\n TOTAL PSS: 75890',
+                'Total frames rendered: 100', activity]
+        with patch.object(device, 'shell', side_effect=fake) as shell:
+            self.assertEqual(75890, device.snapshot(device.BENCHMARK_PACKAGE)['total_pss_kb'])
+            self.assertEqual([call.args for call in shell.call_args_list[2:5]],
+                             [('dumpsys', name, test_id) for name in ('package', 'meminfo', 'gfxinfo')])
+        with patch.object(device, 'shell', return_value=activity):
+            self.assertFalse(device.foreground())
+
+    def test_benchmark_rejects_normal_app_and_other_lookalikes(self):
+        for app in [device.PACKAGE, 'other.' + device.BENCHMARK_PACKAGE, device.BENCHMARK_PACKAGE + '.demo']:
+            with patch.object(device, 'shell', return_value=f'mResumedActivity: {app}/.MainActivity') as shell:
+                with self.assertRaises(RuntimeError):
+                    device.snapshot(device.BENCHMARK_PACKAGE)
+                shell.assert_called_once()
