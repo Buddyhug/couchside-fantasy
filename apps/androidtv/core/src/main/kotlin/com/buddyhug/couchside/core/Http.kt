@@ -33,6 +33,9 @@ interface HttpGetting {
         return HttpDownload(file, response.status)
     }
 
+    /** Guide files have a separate size and free-space budget in the Android transport. */
+    suspend fun downloadGuide(url: String): HttpDownload = download(url)
+
     /**
      * The same, asking as [player] instead of as Couchside, for servers that
      * answer only players they know. Null asks as Couchside, whoever this

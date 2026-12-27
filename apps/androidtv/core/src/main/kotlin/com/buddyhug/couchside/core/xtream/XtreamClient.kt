@@ -106,7 +106,7 @@ class XtreamClient(val credentials: XtreamCredentials, private val http: HttpGet
 
     /** The server's whole XMLTV guide, saved to a file the caller deletes. It can run to tens of megabytes. */
     suspend fun downloadGuide(): File {
-        val download = http.download(credentials.guideUrl())
+        val download = http.downloadGuide(credentials.guideUrl())
         try {
             checkStatus(download.status)
         } catch (e: XtreamException) {

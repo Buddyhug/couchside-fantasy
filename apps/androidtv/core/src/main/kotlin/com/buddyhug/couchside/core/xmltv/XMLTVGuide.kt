@@ -6,6 +6,8 @@ import com.buddyhug.couchside.core.httpUrl
 import com.buddyhug.couchside.core.m3u.M3UChannel
 import com.buddyhug.couchside.core.m3u.M3UException
 import com.buddyhug.couchside.core.nonEmpty
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.xml.sax.Attributes
 import org.xml.sax.EntityResolver
 import org.xml.sax.InputSource
@@ -102,8 +104,29 @@ class XMLTVGuide private constructor(
          * guide cut off partway keeps what came before the break. Throws
          * [M3UException.NotAGuide] unless the data has a `<tv>` element.
          */
-        fun parse(input: InputStream, window: TimeWindow? = null, titleFilter: ((String) -> Boolean)? = null): XMLTVGuide {
-            val reader = Reader(window, titleFilter)
+        fun parse(input: InputStream, window: TimeWindow? = null, titleFilter: ((String) -> Boolean)? = null): XMLTVGuide =
+            readGuide(input, window, titleFilter, limit = null) {}
+
+        /** A network refresh must finish cleanly before it can replace the last good guide. */
+        suspend fun parseImport(
+            input: InputStream,
+            window: TimeWindow? = null,
+            maxBytes: Long = GuideImport.XML_BYTES,
+            titleFilter: ((String) -> Boolean)? = null,
+        ): XMLTVGuide {
+            val context = currentCoroutineContext()
+            return readGuide(input, window, titleFilter, maxBytes) { context.ensureActive() }
+        }
+
+        private fun readGuide(
+            input: InputStream,
+            window: TimeWindow?,
+            titleFilter: ((String) -> Boolean)?,
+            limit: Long?,
+            checkActive: () -> Unit,
+        ): XMLTVGuide {
+            checkActive()
+            val reader = Reader(window, titleFilter, strict = limit != null)
             try {
                 val buffered = BufferedInputStream(input)
                 buffered.mark(2)
@@ -131,16 +154,34 @@ class XMLTVGuide private constructor(
                 // Throws on a fatal error instead of printing it.
                 xml.errorHandler = reader
                 xml.entityResolver = EntityResolver { _, _ -> InputSource(StringReader("")) }
-                xml.parse(InputSource(source))
+                source.use {
+                    val budget = limit?.let { bytes -> GuideImport.BudgetInput(source, bytes, checkActive) }
+                    try {
+                        xml.parse(InputSource(budget ?: source))
+                        // Some readers accept EOFException from a missing gzip trailer as a normal end.
+                        // Only a successful -1 from the decompressor proves that it checked the trailer.
+                        if (budget != null && !budget.reachedEnd) throw M3UException.NotAGuide
+                    } finally {
+                        // Some SAX implementations turn an exception from read() into a syntax error.
+                        checkActive()
+                        budget?.checkLimit()
+                    }
+                }
             } catch (e: SAXException) {
-                // Keep what came before the break.
+                checkActive()
+                if (limit != null) throw M3UException.NotAGuide
             } catch (e: IOException) {
-                // A download cut short, or gzip data that isn't: the same.
+                checkActive()
+                if (limit != null) throw M3UException.NotAGuide
             }
-            if (!reader.sawTv) throw M3UException.NotAGuide
+            checkActive()
+            if (!reader.sawTv || (limit != null && reader.channels.isEmpty() && reader.programs.isEmpty())) {
+                throw M3UException.NotAGuide
+            }
 
             val programsByChannel = HashMap<String, List<GuideProgram>>()
             for ((id, pending) in reader.programs) {
+                checkActive()
                 val programs = finished(pending, window)
                 if (programs.isNotEmpty()) programsByChannel[id] = programs
             }
@@ -168,7 +209,11 @@ class XMLTVGuide private constructor(
     }
 
     /** Collects channels and programs as the SAX parser reads a guide. */
-    private class Reader(private val window: TimeWindow?, private val titleFilter: ((String) -> Boolean)?) : DefaultHandler() {
+    private class Reader(
+        private val window: TimeWindow?,
+        private val titleFilter: ((String) -> Boolean)?,
+        private val strict: Boolean,
+    ) : DefaultHandler() {
         class Program(val start: Instant, var stop: Instant?) {
             var title: String? = null
             var summary: String? = null
@@ -215,7 +260,9 @@ class XMLTVGuide private constructor(
         private var text: StringBuilder? = null
 
         override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes) {
-            when (elementName(localName, qName)) {
+            val element = elementName(localName, qName)
+            if (strict && !sawTv && element != "tv") throw M3UException.NotAGuide
+            when (element) {
                 "tv" -> sawTv = true
                 "channel" -> nonEmpty(attributes.getValue("id"))?.let { channel = OpenChannel(it) }
                 "display-name" -> if (channel != null) text = StringBuilder()
@@ -236,7 +283,10 @@ class XMLTVGuide private constructor(
         }
 
         override fun characters(ch: CharArray, start: Int, length: Int) {
-            text?.append(ch, start, length)
+            val field = text ?: return
+            // A single unfinished title or description must not grow to the whole import budget.
+            if (strict && field.length + length > 64 * 1024) throw M3UException.NotAGuide
+            field.append(ch, start, length)
         }
 
         override fun endElement(uri: String?, localName: String?, qName: String?) {

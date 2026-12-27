@@ -40,11 +40,11 @@ class M3UClient(val address: M3UAddress, private val http: HttpGetting) {
      */
     suspend fun guide(window: TimeWindow): XMLTVGuide {
         val url = address.guide ?: throw M3UException.NoGuide
-        val download = http.download(url)
+        val download = http.downloadGuide(url)
         try {
             if (download.status !in 200..299) throw M3UException.GuideHttpStatus(download.status)
             return withContext(Dispatchers.IO) {
-                download.file.inputStream().use { XMLTVGuide.parse(it, window) }
+                download.file.inputStream().use { XMLTVGuide.parseImport(it, window) }
             }
         } finally {
             download.file.delete()
@@ -54,7 +54,7 @@ class M3UClient(val address: M3UAddress, private val http: HttpGetting) {
     /** The guide as the server sends it, saved to a file the caller deletes, to read with a filter. */
     suspend fun downloadGuide(): File {
         val url = address.guide ?: throw M3UException.NoGuide
-        val download = http.download(url)
+        val download = http.downloadGuide(url)
         if (download.status !in 200..299) {
             download.file.delete()
             throw M3UException.GuideHttpStatus(download.status)
