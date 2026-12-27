@@ -65,3 +65,22 @@ python3 shield_snapshot.py --benchmark reference after > reference-after.json
 ```
 
 Use `--benchmark` for every test pass. Omitting it selects the regular package for older installations. The helper checks the foreground app before and after reading ADB statistics. It sends no keys, resets no counters and keeps raw output out of the report. Check its exit code. A missing sample means no usable observation. The memory fields show point-in-time proportional set size (PSS). Compare before and after frame and jank counts only within a continuous process. Discard the pair if counters reset. The UI p95 is cumulative and cannot be subtracted or used as a video-frame statistic. Check profile installation independently if `speed_profile_observed` is false.
+
+## Phase 1B recovery checks
+
+Keep the A/B/C comparison reproducible. Use the reference overlay for A and the diagnostics branch at `21eb7fc` for B and C. Run D from the recovery branch only after saving the baseline, using the same optimized benchmark build type, signing key and corresponding Android installation profile. D updates the blue Test tile. The everyday installation remains separate. Never combine the fault runs with channel timing samples.
+
+Use the loopback lab above. Change one flag file at a time in its printed temporary directory and remove it to restore normal behavior. These inputs exercise the player without a provider or the fantasy bridge.
+
+| Flag | Trigger | Expected on D |
+|---|---|---|
+| `busy` | Select US from a different source while CA has room | No CA picture or automatic list change. Remove the flag and press OK once. Expect one US open and prepare on a healthy fixture. Reselecting the healthy channel should add neither. |
+| `slow-account` | US account response delayed by three seconds | Change the selection or press Back before 2.5 seconds. No late tune. If left alone an unknown slot count permits only the requested channel. |
+| `auth` | US live returns 401 | Failure without automatic reconnect or alternate format. A manual Retry can check capacity again. |
+| `hls404` | Only US HLS manifest returns 404 | With HLS first and TS available, expect a single switch to TS for the same channel. The TS fixture requires FFmpeg. |
+| `rate-limit` | US live returns 429 | Bounded load retries. Check request counts and time to failure. |
+| `outage` | Media unavailable with HTTP 503 | After any buffer drains, check the 20-second continuous no-progress limit. Restore service and retry. Repeat mid-movie, paused, after Home and after Start over. |
+
+For the film use the visible clock around 00:20:00. Record the last visible timestamp and the first recovered timestamp. Accept at most two seconds of error on this seekable fixture. Check play intent and speed. The generated fixture has silent AAC and no subtitle choices. Verify language and captions separately with a licensed multitrack source. Test natural episode completion and non-seekable input separately. No fixture request count proves that the decoder rendered a frame.
+
+Run the core suite and the fixture tests before building D. The Linux core tests use simulated time. Physical-device tests are still required for lifecycle callbacks, actual HTTP retry counts, HDMI output and performance.

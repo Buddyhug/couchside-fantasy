@@ -31,7 +31,7 @@ class FixtureTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def tearDown(self):
-        for name in ['busy', 'outage']:
+        for name in ['busy', 'outage', 'slow-account', 'auth', 'hls404', 'rate-limit']:
             (self.folder / name).unlink(missing_ok=True)
 
     def read(self, path, headers=None):
@@ -49,6 +49,26 @@ class FixtureTest(unittest.TestCase):
         (self.folder / 'busy').unlink()
         self.assertEqual(0, json.loads(self.read(account))['user_info']['active_cons'])
         self.assertIn(b'/segment/us/', self.read('/live/us/lab/1.m3u8'))
+
+    def test_us_only_errors_restore_without_restarting_server(self):
+        for switch, code in [('auth', 401), ('hls404', 404), ('rate-limit', 429)]:
+            with self.subTest(switch=switch):
+                (self.folder / switch).touch()
+                with self.assertRaises(HTTPError) as failure:
+                    self.read('/live/us/lab/1.m3u8')
+                self.assertEqual(code, failure.exception.code)
+                self.assertIn(b'/segment/ca/', self.read('/live/ca/lab/1.m3u8'))
+                (self.folder / switch).unlink()
+                self.assertIn(b'/segment/us/', self.read('/live/us/lab/1.m3u8'))
+
+    def test_slow_account_only_delays_the_us_check(self):
+        from unittest.mock import patch
+        (self.folder / 'slow-account').touch()
+        with patch('fixture.time.sleep') as sleep:
+            self.read('/player_api.php?username=us')
+            self.read('/player_api.php?username=ca')
+            self.read('/live/us/lab/1.m3u8')
+            sleep.assert_called_once_with(3)
 
     def test_shared_name_conflicting_regions(self):
         def channel(region):

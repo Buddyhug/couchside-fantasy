@@ -46,13 +46,16 @@ class Lab(ThreadingHTTPServer):
         self.counts = {"ts_opens": 0, "ts_active": 0, "ts_peak": 0, "manifests": 0,
                        "segment_requests": 0, "movie_requests": 0, "denied": 0}
 
+    def flag(self, name):
+        return (self.folder / name).is_file()
+
     def count(self, key, delta=1):
         with self.lock:
             self.counts[key] += delta
             self.counts["ts_peak"] = max(self.counts["ts_peak"], self.counts["ts_active"])
 
     def blocked(self):
-        return (self.folder / "outage").exists()
+        return self.flag("outage")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -84,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(path.query)
         lab = self.server
         folder = lab.folder
-        busy = (folder / "busy").exists()
+        busy = lab.flag("busy")
         if path.path == "/stats":
             with lab.lock:
                 return self.send(dict(lab.counts))
@@ -102,6 +105,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({}, status=403)
             action = query.get("action", [""])[0]
             if not action:
+                if region == "us" and lab.flag("slow-account"):
+                    time.sleep(3)
                 return self.send({"user_info": {"auth": 1, "status": "Active",
                     "active_cons": int(region == "us" and busy), "max_connections": 1,
                     "allowed_output_formats": ["m3u8", "ts"]}, "server_info": {"timezone": "UTC"}})
@@ -134,6 +139,14 @@ class Handler(BaseHTTPRequestHandler):
         if busy and name == "us":
             lab.count("denied")
             return self.send({}, status=403)
+        if name == "us":
+            if lab.flag("auth"):
+                lab.count("denied")
+                return self.send({}, status=401)
+            if fmt == "m3u8" and lab.flag("hls404"):
+                return self.send({}, status=404)
+            if lab.flag("rate-limit"):
+                return self.send({}, status=429)
         if fmt == "ts":
             return self.transport_stream(folder / f"{name}.ts")
         lab.count("manifests")
