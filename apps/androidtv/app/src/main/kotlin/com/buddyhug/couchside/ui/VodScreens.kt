@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.ui
 
+import android.os.SystemClock
+
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -349,6 +351,7 @@ internal fun savedPoster(source: SourceConfig, item: WatchlistItem): PosterItem 
 
 /** The player for something in Continue watching, from where it was left. */
 internal fun resume(item: WatchProgress, source: SourceConfig, model: AppModel): Screen? {
+    val selectedAt = SystemClock.elapsedRealtime()
     val url = if (item.kind == "episode") {
         model.seriesEpisodeUrl(source, item.itemId, item.extension)
     } else {
@@ -364,6 +367,7 @@ internal fun resume(item: WatchProgress, source: SourceConfig, model: AppModel):
         imageUrl = item.imageUrl,
         extension = item.extension,
         streamUrl = url,
+        selectedAt = selectedAt,
         startPositionMs = item.positionMs,
     )
 }
@@ -451,6 +455,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
     FocusFallback(focus, setOfNotNull(PLAY, SAVE, FROM_START.takeIf { progress != null }, TRAILER.takeIf { extras?.trailer != null }, focus.castKey()), PLAY)
 
     fun launch(startMs: Long) {
+        val selectedAt = SystemClock.elapsedRealtime()
         val url = model.vodStreamUrl(source, movie.id, ext) ?: return
         navigator.push(
             Screen.VodPlayer(
@@ -463,6 +468,7 @@ fun MovieDetailScreen(screen: Screen.MovieDetail, model: AppModel, fantasy: Fant
                 imageUrl = info?.backdropUrl ?: movie.iconUrl,
                 extension = ext,
                 streamUrl = url,
+                selectedAt = selectedAt,
                 startPositionMs = startMs,
                 cast = info?.cast,
                 director = info?.director,
@@ -708,6 +714,7 @@ private fun episodePlayer(
     model: AppModel,
 ): Screen? {
     fun name(it: XtreamEpisode) = "S${it.season} · E${it.episodeNum} · ${it.title}"
+    val selectedAt = SystemClock.elapsedRealtime()
     val url = model.seriesEpisodeUrl(source, episode.id, episode.containerExtension) ?: return null
     val queue = seasonEpisodes.dropWhile { it.id != episode.id }.drop(1).mapNotNull { upcoming ->
         model.seriesEpisodeUrl(source, upcoming.id, upcoming.containerExtension)?.let {
@@ -726,6 +733,7 @@ private fun episodePlayer(
         imageUrl = episode.coverUrl ?: series.backdropUrl ?: series.coverUrl,
         extension = episode.containerExtension,
         streamUrl = url,
+        selectedAt = selectedAt,
         startPositionMs = model.progressFor(progressKey)?.positionMs ?: 0L,
         nextEpisodeTitle = upNext?.title,
         nextEpisodeUrl = upNext?.url,

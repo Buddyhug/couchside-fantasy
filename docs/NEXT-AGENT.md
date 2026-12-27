@@ -20,6 +20,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 - Playback baseline reference is `70868cb`. Scope is Android TV diagnostics. Do not change buffer defaults or repair the recovery paths when recording the reference. The core timeline borrows SundayRoom’s approach (`498898e`), with numeric IDs, typed events, 120 recent events and 1,024 completed commands. Synthetic tests cover callback ordering, cancellation, format fallback and long runs.
 
+- The Settings → Playback page now includes an opt-in recorder, summary and local export. The instrumented live and VOD paths measure input, prepare, READY and rendered picture separately. Record Playback is process-local. Starting it mid-stream measures new requests. Use `adb pull /sdcard/Android/data/com.buddyhug.couchside/files/playback-baseline.json` after an explicit save. No player URL, media label, account or raw error text belongs in a report.
+
 ## State of main (see "Recently merged" for the latest PR)
 
 - Bridge: all tests pass (`cd bridge && npm ci --ignore-scripts && npm test`, then `npm run typecheck`). CI: `bridge.yml` (tests, plus a `docker compose up` → `/health` job).

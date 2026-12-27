@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.ui
 
+import android.os.SystemClock
+
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -135,6 +137,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
 
     fun playNextEpisode() {
         val next = queue.getOrNull(queueIndex) ?: return
+        screen.selectedAt = SystemClock.elapsedRealtime()
         persistProgress()
         queueIndex += 1
         currentUrl = next.url
@@ -185,7 +188,9 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
     }
     LaunchedEffect(currentUrl) {
         val startAt = if (currentUrl == screen.streamUrl) screen.startPositionMs else 0L
-        playback.playVod(currentUrl, userAgent = sourceUserAgent, startPositionMs = startAt)
+        val selectedAt = screen.selectedAt.takeIf { it > 0L } ?: SystemClock.elapsedRealtime()
+        screen.selectedAt = 0L
+        playback.playVod(currentUrl, userAgent = sourceUserAgent, startPositionMs = startAt, selectedAt = selectedAt)
         player.setPlaybackSpeed(playbackSpeed)
     }
     LaunchedEffect(Unit) {
@@ -331,7 +336,7 @@ fun VodPlayerScreen(screen: Screen.VodPlayer, model: AppModel, http: OkHttpClien
             .focusable(),
     ) {
         AndroidView(
-            factory = { ctx -> videoView(ctx, player).apply { keepScreenOn = true } },
+            factory = { ctx -> videoView(ctx, player).apply { playback.attached(); keepScreenOn = true } },
             update = { it.resizeMode = model.pictureSize.resizeMode },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),

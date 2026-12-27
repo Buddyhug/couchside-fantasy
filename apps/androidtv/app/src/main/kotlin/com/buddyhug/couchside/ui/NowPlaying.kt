@@ -1,5 +1,8 @@
 package com.buddyhug.couchside.ui
 
+import android.os.SystemClock
+import com.buddyhug.couchside.core.playback.StartKind
+
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -182,19 +185,20 @@ class BackgroundPlayer(private val context: android.content.Context, private val
 
     /** Picks [target] for the preview. */
     fun tune(target: Tuned) {
-        if (!isOn(target)) open(target)
+        val selectedAt = SystemClock.elapsedRealtime()
+        if (!isOn(target)) open(target, StartKind.PREVIEW, selectedAt)
     }
 
     /** Opens [target] in place of what was playing. */
-    fun open(target: Tuned) {
+    fun open(target: Tuned, action: StartKind, selectedAt: Long) {
         val player = player()
         tuned = target
         playingKey = target.key
         val address = model.liveAddress(target.channel, target.source)
         if (address == null) {
-            player.fail("Couldn't make a stream address for this channel.")
+            player.fail("Couldn't make a stream address for this channel.", action, selectedAt)
         } else {
-            player.play(address.url, target.source.player?.userAgent, address.fallback)
+            player.play(address.url, target.source.player?.userAgent, address.fallback, action, selectedAt)
         }
     }
 
@@ -428,10 +432,16 @@ private fun ReturnHint(text: String) {
 @OptIn(UnstableApi::class)
 @Composable
 fun PreviewSurface(background: BackgroundPlayer, modifier: Modifier = Modifier.fillMaxSize(), onTop: Boolean = false) {
-    val player = background.playback?.player ?: return
+    val playback = background.playback ?: return
+    val player = playback.player
     AndroidView(
-        factory = { videoView(it, player, captions = false, onTop = onTop) },
-        update = { if (it.player !== player) it.player = player },
+        factory = { videoView(it, player, captions = false, onTop = onTop).also { playback.attached() } },
+        update = {
+            if (it.player !== player) {
+                it.player = player
+                playback.attached()
+            }
+        },
         onRelease = { it.player = null },
         modifier = modifier,
     )

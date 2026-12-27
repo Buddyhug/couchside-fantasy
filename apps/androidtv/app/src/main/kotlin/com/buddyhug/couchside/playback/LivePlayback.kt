@@ -48,6 +48,9 @@ import com.buddyhug.couchside.core.SignalWindow
 import com.buddyhug.couchside.core.TimeShift
 import com.buddyhug.couchside.core.BufferLimits
 import com.buddyhug.couchside.core.BufferProfile
+import com.buddyhug.couchside.core.playback.MediaKind
+import com.buddyhug.couchside.core.playback.StartKind
+import com.buddyhug.couchside.core.playback.StreamKind
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -216,6 +219,21 @@ class LivePlayback(
             }
         }
 
+    private val probe = PlaybackProbe(
+        when {
+            isVod -> MediaKind.VOD
+            maxVideoHeight != null -> MediaKind.TILE
+            else -> MediaKind.LIVE
+        },
+    ) { loadControl.limits }
+
+    fun attached() = probe.attached()
+
+    private fun prepare() {
+        probe.prepare()
+        player.prepare()
+    }
+
     fun setMuted(muted: Boolean) {
         player.volume = if (muted) 0f else 1f
     }
@@ -350,6 +368,7 @@ class LivePlayback(
                 Player.STATE_ENDED -> {
                     Log.w(TAG, "ENDED hasPlayed=$hasPlayedCurrentStream isVod=$isVod")
                     if (!isVod && !reconnect()) {
+                        probe.fail()
                         state = State.Failed("The channel stopped sending. Press OK to try again.")
                     }
                 }
@@ -362,7 +381,10 @@ class LivePlayback(
         }
 
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-            if (reason == Player.DISCONTINUITY_REASON_SEEK) loadControl.opening()
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                probe.seek(player.playbackState == Player.STATE_BUFFERING)
+                loadControl.opening()
+            }
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -370,7 +392,12 @@ class LivePlayback(
             captionTracks = trackChoices(tracks, C.TRACK_TYPE_TEXT)
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) probe.pause()
+        }
+
         override fun onPlayerError(error: PlaybackException) {
+            probe.error(error.errorCode)
             val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
             val causeName = error.cause?.javaClass?.simpleName ?: "none"
             Log.w(
@@ -383,7 +410,8 @@ class LivePlayback(
                 error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
                     state = State.Loading
                     player.seekToDefaultPosition()
-                    player.prepare()
+                    probe.reconnect()
+                    prepare()
                     player.playWhenReady = true
                 }
                 // Server returned an HLS playlist at a .ts or extensionless address.
@@ -401,12 +429,27 @@ class LivePlayback(
                 }
                 // Mid-stream transient drop, timeout, or recoverable codec hiccup: reconnect cleanly.
                 hasPlayedCurrentStream && isRecoverableError(error, status) && reconnect() -> Unit
-                else -> state = State.Failed(problemText(error))
+                else -> {
+                    probe.fail()
+                    state = State.Failed(problemText(error))
+                }
             }
         }
     }
 
     private val analytics = object : AnalyticsListener {
+        override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+            probe.state(eventTime, state, player.playWhenReady)
+        }
+
+        override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+            probe.frame(eventTime, renderTimeMs)
+        }
+
+        override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+            probe.audio(eventTime, player)
+        }
+
         override fun onVideoDecoderInitialized(
             eventTime: AnalyticsListener.EventTime,
             decoderName: String,
@@ -460,6 +503,7 @@ class LivePlayback(
             elapsedMs: Long,
         ) {
             diagnostics = diagnostics.copy(droppedFrames = diagnostics.droppedFrames + droppedFrames)
+            probe.drops(eventTime, droppedFrames)
             signal.recordDropped(SystemClock.elapsedRealtime(), droppedFrames)
             Log.w(TAG, "Dropped $droppedFrames video frames in ${elapsedMs}ms (total=${diagnostics.droppedFrames})")
         }
@@ -479,6 +523,7 @@ class LivePlayback(
             bufferSizeMs: Long,
             elapsedSinceLastFeedMs: Long,
         ) {
+            probe.underrun(eventTime)
             Log.w(TAG, "Audio underrun buffer=${bufferSizeMs}ms elapsed=${elapsedSinceLastFeedMs}ms")
         }
 
@@ -548,8 +593,15 @@ class LivePlayback(
      * null). If [fallbackUrl] is given and initial loading of [url] fails, the
      * player automatically retries with [fallbackUrl] (e.g. HLS -> MPEG-TS).
      */
-    fun play(url: String, userAgent: String?, fallbackUrl: String? = null) {
+    fun play(
+        url: String,
+        userAgent: String?,
+        fallbackUrl: String? = null,
+        action: StartKind = StartKind.TILE,
+        selectedAt: Long = SystemClock.elapsedRealtime(),
+    ) {
         if (released) return
+        probe.select(action, selectedAt)
         followPreferences()
         asked = url
         this.url = url
@@ -567,8 +619,15 @@ class LivePlayback(
      * to [startPositionMs] when non-zero. Unlike [play], does not lock live speed
      * or treat [Player.STATE_ENDED] as a dropped live channel.
      */
-    fun playVod(url: String, userAgent: String?, startPositionMs: Long = 0L) {
+    fun playVod(
+        url: String,
+        userAgent: String?,
+        startPositionMs: Long = 0L,
+        action: StartKind = StartKind.VOD,
+        selectedAt: Long = SystemClock.elapsedRealtime(),
+    ) {
         if (released) return
+        probe.select(action, selectedAt)
         asked = url
         this.url = url
         this.fallbackUrl = null
@@ -588,6 +647,7 @@ class LivePlayback(
         val item = MediaItem.Builder()
             .setUri(uri)
             .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.FILE) }
             .build()
         val source = if (isHls) {
             hlsSourceFactory.createMediaSource(item)
@@ -599,19 +659,24 @@ class LivePlayback(
             player.seekTo(pendingVodSeekMs)
         }
         if (started) {
-            player.prepare()
+            prepare()
             player.playWhenReady = true
         }
     }
 
     /** Opens the channel or VOD stream again, such as after a problem. */
     fun retry() {
-        val current = asked ?: return
+        val selectedAt = SystemClock.elapsedRealtime()
+        val current = asked ?: run {
+            probe.select(StartKind.RETRY, selectedAt)
+            probe.fail()
+            return
+        }
         if (isVod) {
             val resumeAt = player.currentPosition.takeIf { it > 0L } ?: pendingVodSeekMs
-            playVod(current, userAgent, resumeAt)
+            playVod(current, userAgent, resumeAt, StartKind.RETRY, selectedAt)
         } else {
-            play(current, userAgent, fallbackUrl)
+            play(current, userAgent, fallbackUrl, StartKind.RETRY, selectedAt)
         }
     }
 
@@ -619,8 +684,10 @@ class LivePlayback(
     fun carries(url: String): Boolean = !released && (url == asked || url == this.url) && state !is State.Failed
 
     /** Shows [message] in place of a channel that can't play at all. */
-    fun fail(message: String) {
+    fun fail(message: String, action: StartKind? = null, selectedAt: Long = SystemClock.elapsedRealtime()) {
         if (released) return
+        if (action != null) probe.select(action, selectedAt)
+        probe.fail()
         clear()
         state = State.Failed(message)
     }
@@ -628,6 +695,7 @@ class LivePlayback(
     /** Lets go of the channel, with nothing to go on with when the app is back on screen. */
     fun clear() {
         if (released) return
+        probe.stop()
         asked = null
         url = null
         fallbackUrl = null
@@ -642,6 +710,7 @@ class LivePlayback(
         if (released) return
         started = true
         if (url != null && player.playbackState == Player.STATE_IDLE) {
+            probe.resuming()
             state = State.Loading
             if (isVod) {
                 if (pendingVodSeekMs > 0L) player.seekTo(pendingVodSeekMs)
@@ -649,7 +718,7 @@ class LivePlayback(
                 player.seekToDefaultPosition()
                 timeShift = timeShift.live()
             }
-            player.prepare()
+            prepare()
         }
         player.playWhenReady = true
     }
@@ -658,6 +727,7 @@ class LivePlayback(
     fun stop() {
         if (released) return
         started = false
+        probe.stop()
         if (isVod) {
             val pos = player.currentPosition
             if (pos > 0L) pendingVodSeekMs = pos
@@ -668,6 +738,7 @@ class LivePlayback(
     fun release() {
         if (released) return
         released = true
+        probe.release()
         player.removeAnalyticsListener(analytics)
         player.removeListener(listener)
         // Stopping lets go of the stream and the decoders on the player's own thread. Releasing waits
@@ -736,6 +807,7 @@ class LivePlayback(
         val item = MediaItem.Builder()
             .setUri(uri)
             .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.TS) }
             .setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
                     .setMinPlaybackSpeed(1.0f)
@@ -750,7 +822,7 @@ class LivePlayback(
         }
         player.setMediaSource(source)
         if (started) {
-            player.prepare()
+            prepare()
             player.playWhenReady = true
         }
     }
@@ -763,10 +835,11 @@ class LivePlayback(
         }
         if (url == null || reconnects.size >= MAX_RECONNECTS) return false
         reconnects.addLast(now)
+        probe.reconnect()
         Log.i(TAG, "Reconnecting (${reconnects.size}/$MAX_RECONNECTS)")
         state = State.Loading
         player.seekToDefaultPosition()
-        player.prepare()
+        prepare()
         player.playWhenReady = true
         return true
     }

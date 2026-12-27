@@ -1,6 +1,7 @@
 package com.buddyhug.couchside.ui
 
 import android.content.Context
+import android.util.AtomicFile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +57,13 @@ import com.buddyhug.couchside.fantasy.FantasyModel
 import com.buddyhug.couchside.model.AppModel
 import com.buddyhug.couchside.overlay.FloatingIslandService
 import com.buddyhug.couchside.refresh.RefreshJob
+import com.buddyhug.couchside.core.playback.TraceEvent
+import com.buddyhug.couchside.playback.PlaybackCapture
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -582,6 +589,7 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
             model.changeReplayPip(!model.replayPip)
         }
     }
+    PlaybackDiagnostics(focus, say)
     SettingsSection("Game Streams") {
         row("guardian", "Stream Guardian", "Backup channel if a game stream stalls", fantasy.settings.streamGuardian.label) {
             fantasy.setStreamGuardian(
@@ -591,6 +599,75 @@ private fun PlaybackSettings(model: AppModel, fantasy: FantasyModel, focus: Focu
                     StreamGuardianMode.Off -> StreamGuardianMode.Prompt
                 },
             )
+        }
+    }
+}
+
+/** Explicit local export works on Shield even without a document picker. */
+@Composable
+private fun PlaybackDiagnostics(focus: FocusMemory, say: (String) -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf(PlaybackCapture.enabled) }
+    var busy by remember { mutableStateOf(false) }
+    SettingsSection("Playback Diagnostics") {
+        KeyedRow(
+            focus, "capture", "Record Playback",
+            "Measures new tunes on this TV. Turning off clears the in-memory history.", onOff(enabled),
+        ) {
+            enabled = !enabled
+            PlaybackCapture.enable(enabled)
+            say(if (enabled) "Recording new playback until turned off or the app exits." else "Recording stopped.")
+        }
+        KeyedRow(
+            focus, "trace-summary", "Playback Summary",
+            "Selections, pictures, stalls and failures in this recording", null,
+        ) {
+            val report = PlaybackCapture.snapshot()
+            if (report == null) {
+                say("Turn on Record Playback first.")
+            } else {
+                val totals = report.counts
+                say(
+                    "${totals[TraceEvent.SELECT]} selections · ${totals[TraceEvent.FIRST_FRAME]} pictures · " +
+                        "${totals[TraceEvent.STALL]} stalls · ${totals[TraceEvent.FAILED]} failed · ${report.pending} pending",
+                )
+            }
+        }
+        KeyedRow(
+            focus, "trace-export", "Save Playback Report",
+            "Replaces playback-baseline.json in this app’s files. No addresses or titles.", null,
+        ) {
+            if (busy) return@KeyedRow
+            val report = PlaybackCapture.snapshot()
+            if (report == null) {
+                say("Turn on Record Playback first.")
+                return@KeyedRow
+            }
+            busy = true
+            scope.launch {
+                try {
+                    val saved = withContext(Dispatchers.IO) {
+                        val folder = context.getExternalFilesDir(null) ?: return@withContext false
+                        val file = AtomicFile(File(folder, "playback-baseline.json"))
+                        val bytes = report.json().toByteArray()
+                        val stream = file.startWrite()
+                        try {
+                            stream.write(bytes)
+                            file.finishWrite(stream)
+                            true
+                        } catch (error: IOException) {
+                            file.failWrite(stream)
+                            false
+                        }
+                    }
+                    say(if (saved) "Saved playback-baseline.json on this TV." else "Couldn’t save the report.")
+                } catch (_: IOException) {
+                    say("Couldn’t write the report. Check available storage.")
+                } finally {
+                    busy = false
+                }
+            }
         }
     }
 }

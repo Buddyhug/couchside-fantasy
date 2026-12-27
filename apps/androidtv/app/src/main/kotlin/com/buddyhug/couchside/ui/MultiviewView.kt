@@ -320,8 +320,13 @@ private fun TileVideo(
     // small window, or stops being it, gets a new view. The player, and its stream, carry on.
     key(onTop) {
         AndroidView(
-            factory = { videoView(it, playback.player, onTop = onTop) },
-            update = { if (it.player !== playback.player) it.player = playback.player },
+            factory = { videoView(it, playback.player, onTop = onTop).also { playback.attached() } },
+            update = {
+                if (it.player !== playback.player) {
+                    it.player = playback.player
+                    playback.attached()
+                }
+            },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )

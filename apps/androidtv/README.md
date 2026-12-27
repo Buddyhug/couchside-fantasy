@@ -52,6 +52,8 @@ The Fantasy tab (`ui/FantasyHubScreen.kt`, the mockup's Fantasy page) is about t
 
 The Android-only `core/playback` recorder adapts SundayRoom's bounded playback timeline and health counters. It has no CouchsideKit counterpart. Core tests use a fake monotonic clock. Keep capture code independent of player decisions and user data.
 
+On the TV use **Settings → Playback → Playback Diagnostics**. Start recording before a new selection. **Playback Summary** reports counts and **Save Playback Report** writes a local JSON snapshot. Recording is off by default. Saved reports are not uploaded. Exporting never requires the fantasy bridge.
+
 ## Building
 
 On David's PC, open `apps/androidtv` in Android Studio, or build from PowerShell:

@@ -1,5 +1,7 @@
 package com.buddyhug.couchside.ui
 
+import android.os.SystemClock
+
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -116,7 +118,9 @@ sealed interface Screen {
         val index: Int,
         val onChannel: (String) -> Unit,
         val multiview: Boolean = false,
-    ) : Screen
+    ) : Screen {
+        internal var selectedAt = SystemClock.elapsedRealtime()
+    }
 
     /** A channel's past shows, from its source's archive. */
     class Catchup(val sourceId: String, val channel: LiveChannel) : Screen
@@ -277,6 +281,7 @@ sealed interface Screen {
         val replayClipMs: Long? = null,
         /** The live channel to keep in a corner window during a replay, when the viewer turned that on. */
         val replayLive: Tuned? = null,
+        internal var selectedAt: Long = SystemClock.elapsedRealtime(),
     ) : Screen
 }
 

@@ -1,5 +1,8 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.core.playback.StartKind
+import com.buddyhug.couchside.playback.PlaybackCapture
+
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -296,27 +299,38 @@ fun PlayerScreen(
         val previous = lastLoadedChannel
         val channelChanged = previous != null && previous != currentKey
         val opened = previous == null
-        if (channelChanged) delay(hops.waitMs(SystemClock.uptimeMillis()))
-        lastLoadedChannel = currentKey
-        val target = Tuned(source, channel)
-        if (!live.isOn(target)) {
-            // A provider with every stream in use turns the next one away. Ask it first when the
-            // player moves to this source: on the same source, this TV's own stream (the last
-            // channel, or a preview) stops as the next starts, so flipping channels never waits on
-            // it. With no other source to move to there's nothing to decide, so it opens at once.
-            if (source.kind == SourceKind.XTREAM && live.tuned?.source?.id != source.id && model.hasOtherSource(source)) {
-                val account = model.liveAccount(source)
-                if (account != null && ProviderCapacity.isFull(account)) {
-                    val usage = ProviderCapacity.usage(account).orEmpty()
-                    val backup = model.sameChannelElsewhere(source, channel)
-                    if (backup != null) {
-                        moveToBackup(backup, "${source.label} is full ($usage)")
-                        return@LaunchedEffect
+        val selectedAt = screen.selectedAt.takeIf { it > 0L } ?: SystemClock.elapsedRealtime()
+        screen.selectedAt = 0L
+        val action = if (opened) StartKind.FULL else StartKind.STEP
+        try {
+            if (channelChanged) delay(hops.waitMs(SystemClock.uptimeMillis()))
+            lastLoadedChannel = currentKey
+            val target = Tuned(source, channel)
+            if (!live.isOn(target)) {
+                // A provider with every stream in use turns the next one away. Ask it first when the
+                // player moves to this source: on the same source, this TV's own stream (the last
+                // channel, or a preview) stops as the next starts, so flipping channels never waits on
+                // it. With no other source to move to there's nothing to decide, so it opens at once.
+                if (source.kind == SourceKind.XTREAM && live.tuned?.source?.id != source.id && model.hasOtherSource(source)) {
+                    val account = model.liveAccount(source)
+                    if (account != null && ProviderCapacity.isFull(account)) {
+                        val usage = ProviderCapacity.usage(account).orEmpty()
+                        val backup = model.sameChannelElsewhere(source, channel)
+                        if (backup != null) {
+                            // The backup is still serving the original command.
+                            screen.selectedAt = selectedAt
+                            moveToBackup(backup, "${source.label} is full ($usage)")
+                            return@LaunchedEffect
+                        }
+                        capacityNotice = "${source.label} shows $usage · trying anyway"
                     }
-                    capacityNotice = "${source.label} shows $usage · trying anyway"
                 }
+                live.open(target, action, selectedAt)
             }
-            live.open(target)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // Count commands superseded before any media was opened.
+            PlaybackCapture.skipped(action, selectedAt)
+            throw cancelled
         }
         if (playback.state !is LivePlayback.State.Failed) {
             // For Recent in Live TV: the channel opened counts at once, and one reached with
@@ -708,6 +722,7 @@ fun PlayerScreen(
         )
     }
     fun tuneResolved(targetSource: SourceConfig, targetChannel: LiveChannel, closeGuide: Boolean = false) {
+        screen.selectedAt = SystemClock.elapsedRealtime()
         val existingIdx = if (targetSource.id == activeSourceId) {
             activeChannels.indexOfFirst { it.id == targetChannel.id }
         } else {
@@ -970,6 +985,7 @@ fun PlayerScreen(
     }
 
     fun step(by: Int) {
+        screen.selectedAt = SystemClock.elapsedRealtime()
         index = Math.floorMod(index + by, channels.size)
         if (activeSourceId == screen.sourceId) screen.onChannel(channels[index].id)
         bannerShows += 1
@@ -981,6 +997,7 @@ fun PlayerScreen(
         val at = liveMultiview?.focusedChannel
         closeLiveMultiview()
         if (at != null && at in channels.indices) {
+            screen.selectedAt = SystemClock.elapsedRealtime()
             index = at
             if (activeSourceId == screen.sourceId) screen.onChannel(channels[at].id)
             bannerShows += 1
@@ -1002,6 +1019,7 @@ fun PlayerScreen(
         val before = recall.recall()
         val at = if (before != null && before.first == activeSourceId) channels.indexOfFirst { it.id == before.second } else -1
         if (at >= 0) {
+            screen.selectedAt = SystemClock.elapsedRealtime()
             index = at
             if (activeSourceId == screen.sourceId) screen.onChannel(channels[at].id)
         }
@@ -1629,9 +1647,12 @@ fun PlayerScreen(
                 else Modifier,
             )
         AndroidView(
-            factory = { viewContext -> videoView(viewContext, playback.player).apply { keepScreenOn = true } },
+            factory = { viewContext -> videoView(viewContext, playback.player).apply { playback.attached(); keepScreenOn = true } },
             update = {
-                if (it.player !== playback.player) it.player = playback.player
+                if (it.player !== playback.player) {
+                    it.player = playback.player
+                    playback.attached()
+                }
                 it.resizeMode = model.pictureSize.resizeMode
             },
             onRelease = { it.player = null },
