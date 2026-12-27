@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   build:
-    name: core tests, debug and release APKs
+    name: core tests, IPTV benchmark and connected APKs
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -53,6 +53,16 @@ jobs:
 
       - name: Test the core and build the app
         run: ./gradlew :core:test :app:assembleDebug :app:assembleRelease --console=plain
+
+      # Validate the actual optimized player. CI signs with a disposable key, so never
+      # distribute this APK as an update for an existing Labs installation.
+      - name: Check standalone IPTV isolation and playback diagnostics
+        run: |
+          ./gradlew :app:assembleBenchmark --console=plain
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          app=app/build/outputs/apk/benchmark
+          python3 -B tools/playback/check_test_build.py "$tools" "$app/app-benchmark.apk" \
+            "$app/baselineProfiles/1/app-benchmark.dm"
 
       - name: Build Couchside Karaoke
         working-directory: karaoke
