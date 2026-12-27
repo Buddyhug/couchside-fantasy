@@ -16,10 +16,17 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Couchside Labs IPTV · Build G on `couchside-2.0`
+
+- **Playback and performance come first.** The standalone Shield benchmark player is at `1ef66af`. Build with `:app:assembleBenchmark`. It shares the playback engine and the Labs package with F. The connected debug and release builds retain Fantasy. Keep new product features on hold while measuring live playback, tune latency, recovery and playback under guide load.
+- The Android build flag skips the companion session, pairing reads, score collection, remote commands and player overlays. No bridge is needed. The editions share source, profile formats and some UI types. G filters the available destinations without deleting connected settings. There is no separate shipping Fantasy package yet.
+- The [Build G kit](../apps/androidtv/tools/playback/usb/README.md#couchside-labs-iptv-build-g) can update recognized A–F installs or install fresh. The [Windows instructions](../apps/androidtv/tools/playback/usb/labs/READ%20ME.txt) cover both timed passes, recovery and the large guide. Keep the normal install and signing material intact. Never use a CI-signed build to update Labs.
+- Physical playback is pending. Compare recording off and on with the timer. Compare E (`6887d81`) with recorded G (`1ef66af`) on matched HLS runs using [compare.py](../apps/androidtv/tools/playback/README.md#comparing-two-recordings). Check failures, black screens, stalls, dropped frames, memory and playback after a surface change before drawing conclusions from medians. Keep raw reports out of Git.
+
 ## Couchside Labs · Build F on `couchside-2.0`
 
-- The Shield benchmark build is now **Couchside Labs**. Its Android sources are at `179518d`. It keeps the same development package and data as Couchside 2.0 Test. The welcome screen, launcher icon and TV banner identify Labs. There is no player, storage or feature split in F.
-- The [USB installer](../apps/androidtv/tools/playback/usb/README.md#couchside-labs-build-f) installs F and can return to E. Save open reports, then use **Restore Test E.cmd** before running the earlier benchmark kit. A through E retain their original names and pins.
+- Build F introduced the **Couchside Labs** name. Its Android sources are at `179518d`. It keeps the same development package and data as Couchside 2.0 Test. The welcome screen, launcher icon and TV banner identify Labs. There is no player, storage or feature split in F.
+- The [archived USB installer](../apps/androidtv/tools/playback/usb/README.md#couchside-labs-build-f) installs F and can return to E. Save open reports, then use **Restore Test E.cmd** before running the earlier benchmark kit. A through E retain their original names and pins.
 - Physical installation and playback checks remain open. Keep the existing package and signer. Do not uninstall the regular app.
 
 ## Couchside 2.0 · Phase 1C on `couchside-2.0`

@@ -79,11 +79,15 @@ The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on 
 gh run view --log-failed
 ```
 
-## Installing Couchside Labs alongside Couchside
+## Installing Couchside Labs IPTV alongside Couchside
 
-Build F renames the Android TV benchmark variant to **Couchside Labs**. Look for a white play symbol on a blue couch. The package stays `com.buddyhug.couchside.benchmark`, so F replaces Couchside 2.0 Test and keeps its data when signed with the same key. Regular Couchside keeps its separate app ID, data and launcher tile. Both development names refer to the same install slot. The development package omits the Karaoke handover provider and the TV home channel write permission.
+**Build G** is the standalone Android TV player. The benchmark build type sets `BuildConfig.IPTV_ONLY` at compile time. Only this variant uses the blue **LABS · IPTV** tile and the separate `com.buddyhug.couchside.benchmark` data directory. It updates the same signed slot as Test A–E and Labs F. Regular Couchside keeps its own package and saved data.
 
-For a Windows USB install, extract the [Labs installer](tools/playback/usb/labs/READ%20ME.txt) and double-click **Install Couchside Labs.cmd** in File Explorer. The [original benchmark kit](tools/playback/README.md) recognizes A through E. If F is installed, run **Restore Test E.cmd** in the Labs folder before using that older kit. Do not paste batch script contents into PowerShell.
+IPTV uses the same live and VOD players, provider sign-in, EPG, search, replay controls, manual multiview and diagnostics. It bypasses bridge startup, remote commands, sports polling, pairing and overlay work. This also disables bridge-dependent Karaoke, AI search, extra metadata and team banners. A saved Fantasy startup choice opens Live TV subject to profile visibility. Filtering does not erase the old preferences. Android TV alone uses the player tab policy. No protocol or Apple client changes are needed.
+
+`debug` and `release` retain the connected app. The editions still share source and some UI state types. Keep playback fixes shared. Verify the optimized benchmark package and matching profile before measuring. Only repeatable Shield playback results should drive changes to decoder preference or buffering.
+
+On Windows, extract the [Labs kit](tools/playback/usb/labs/READ%20ME.txt). In File Explorer double-click **Install Couchside Labs.cmd**, then **1 - Playback.cmd**. The benchmark scripts never change the installed APK. Use **Restore Test E.cmd** only to return to the earlier A–E kit. Save any open reports before changing builds.
 
 For a first install from source on an Android 11 Shield, with just that device connected, run these commands from `apps/androidtv` in PowerShell.
 

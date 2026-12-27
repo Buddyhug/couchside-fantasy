@@ -2,9 +2,15 @@
 
 The first comparison point is Couchside `70868cb`. Use exactly the same configuration on the instrumented build. Keep Balanced, the same decoder preference and the same display mode. Turning recording on must never change buffering or fallback decisions. The recorder is Android-only and adapts SundayRoom’s `PlaybackTimeline` and `PlaybackHealth` concepts from `498898e`.
 
-## Current development name
+## Current Shield target · Couchside Labs IPTV G
 
-Build F is **Couchside Labs**. This page describes the original baseline and recovery APKs, which still display **Couchside 2.0 Test**. They share one development package with F. Use the [standalone installer](usb/README.md#couchside-labs-build-f) to switch between F and E. Preserve the original benchmark APKs and matching profiles for timed comparisons.
+Start with the [Build G USB instructions](usb/labs/READ%20ME.txt). The original comparison builds A–E and Labs F share G's test package. The older instructions below refer to the original kit. Only **Install Couchside Labs.cmd** and **Restore Test E.cmd** change versions in the new kit.
+
+1. Use the same Shield, display mode, decoder, Balanced buffer and local HLS playlist for each pass. Take 20 manual switches with recording off, then 20 with recording on in the same timer tab. Compare those two manual distributions to check recording overhead. Repeat after warm-up if the second pass appears to benefit from a warm player. A cold launch needs its own stopwatch and the same saved startup screen.
+2. Compare the recorded E and G passes with `compare.py` and the corresponding Git revisions. Match successful picture counts and inspect failures and cancellations before interpreting lower median or p95 times. Compare stalls, stall duration, dropped frames, reconnects, player creation and wrong-feed or black-screen observations. Internal first-frame times and manual visible-picture times measure different intervals.
+3. Run Recovery and Guide Lab separately on G. Confirm a refusal never plays the wrong provider, retry resumes the intended source, and scrolling or searching the large guide preserves playback. Check foreground memory and UI frames separately from video drops. Remove the large test source before repeating the timed tests.
+
+Investigate repeatable regressions before adding features. APK size, host tests and synthetic feeds alone cannot establish Shield latency or sustained playback reliability. Preserve the original benchmark APKs and matching install profiles.
 
 ## What is measured
 
@@ -60,11 +66,12 @@ python3 verify.py playback-baseline.json
 
 ### Comparing two recordings
 
-Extract each device ZIP into its own folder. Use the saved `playback-baseline.json` files for C and E. A and B have recording off. Compare their external timer results separately. From `apps/androidtv`, substitute the actual commits from your run notes for the two example IDs.
+Extract each device ZIP into its own folder. Use the saved `playback-baseline.json` files for the recorded passes. A, B and G with recording off have external timer data only. Run these examples from `apps/androidtv` with the source IDs for the original kits. Use your actual revisions if testing rebuilt APKs.
 
 ```sh
-python3 -B tools/playback/compare.py C/playback-baseline.json E/playback-baseline.json --builds 3200c15 abcdef1
-python3 -B tools/playback/compare.py balanced.json steady.json --mode preset --builds abcdef1 abcdef1
+python3 -B tools/playback/compare.py C/playback-baseline.json E/playback-baseline.json --builds 3200c15 6887d81
+python3 -B tools/playback/compare.py E/playback-baseline.json G/playback-baseline.json --builds 6887d81 1ef66af
+python3 -B tools/playback/compare.py balanced.json steady.json --mode preset --builds 1ef66af 1ef66af
 ```
 
 The v1 report contains no commit or device identifier. Supply the correct Git IDs and match the Shield, lab feed, test sequence, decoder and display settings yourself. Run one uninterrupted session per file. Build mode requires two different commits with the same buffer preset. Preset mode requires a single commit with different presets. An incomplete recording, mixed presets, a live player change or unmatched selection groups stops comparison. The short event ring may wrap while the selection samples stay complete.
@@ -133,4 +140,4 @@ python3 -B tools/playback/check_test_build.py "$ANDROID_HOME/build-tools/37.0.0"
     --previous previous-test.apk
 ```
 
-The current APK must carry the Labs name. The previous APK may still be named Couchside 2.0 Test. The checker reads compiled manifests, signing certificates, package alignment and the DEX reference inside the install profile. It runs offline and never connects to a TV. Omitting `--previous` skips signer continuity. A matching certificate alone cannot establish data compatibility. Keep the main app installed and preserve existing data if any check fails.
+The current APK must carry the Couchside Labs IPTV name and pass the standalone manifest and DEX checks. A previous APK may be named Couchside Labs or Couchside 2.0 Test. The checker reads compiled manifests, signing certificates, package alignment and the DEX reference inside the install profile. It runs offline and never connects to a TV. Omitting `--previous` skips signer continuity. A matching certificate alone cannot establish data compatibility. Keep the main app installed and preserve existing data if any check fails.
