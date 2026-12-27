@@ -125,6 +125,12 @@ object HomePages {
     /** The tabs a person can hide. Settings stays, so there is always a way back. */
     val TABS = listOf("HOME", "LIVE_TV", "GUIDE", "MOVIES", "SHOWS", "SPORTS", "FANTASY")
 
+    /** Only provider-backed pages are available without the companion bridge. */
+    fun playerTab(name: String, pages: List<CustomPage>): Boolean = when (name) {
+        "HOME", "LIVE_TV", "GUIDE", "MOVIES", "SHOWS", "SETTINGS" -> true
+        else -> pages.any { it.tabName == name && !it.isKaraoke }
+    }
+
     fun pageTab(slot: Int) = "CUSTOM_$slot"
 
     /** Words that mark Colombian and wider Latin content in provider category names. */

@@ -12,6 +12,21 @@ class ProfilePagesTest {
     private val wife = book.profiles.last().id
 
     @Test
+    fun `player tabs retain provider pages and leave connected settings intact`() {
+        val original = book.addingKaraoke(wife).addingColombia(wife).settingHidden(wife, "SPORTS", true)
+        val profile = original.find(wife)!!
+        val tabs = HomePages.TABS + listOf("CUSTOM_1", "CUSTOM_2", "CUSTOM_3", "SETTINGS")
+        assertEquals(
+            listOf("HOME", "LIVE_TV", "GUIDE", "MOVIES", "SHOWS", "CUSTOM_2", "SETTINGS"),
+            tabs.filter { HomePages.playerTab(it, profile.pages) },
+        )
+        assertTrue(profile.pages.first().isKaraoke)
+        assertTrue(profile.pages.last().banners.isNotEmpty())
+        assertEquals(listOf("SPORTS"), profile.hiddenTabs)
+        assertFalse(HomePages.playerTab("CUSTOM_2", book.active.pages))
+    }
+
+    @Test
     fun `hiding a tab is for one profile and Settings can't be hidden`() {
         val hidden = book.settingHidden(wife, "SPORTS", true).settingHidden(wife, "SETTINGS", true)
         assertEquals(listOf("SPORTS"), hidden.find(wife)!!.hiddenTabs)
