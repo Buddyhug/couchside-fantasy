@@ -141,6 +141,7 @@ class SuiteActivity : ComponentActivity() {
         return true
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun command(op: String): Int {
         if (op == "end") {
             finish()
@@ -152,6 +153,11 @@ class SuiteActivity : ComponentActivity() {
         if (PlaybackCapture.enabled != recording) return 8
         val screen = navigator.current.screen
         when (op) {
+            "frames" -> {
+                val counters = play.background?.playback?.player?.videoDecoderCounters ?: return 50
+                counters.ensureUpdated()
+                return 100 + counters.renderedOutputBufferCount.coerceIn(0, 100_000_000)
+            }
             "state" -> return when (screen) {
                 is Screen.Player -> if (selected in 0..3) 20 + selected else 9
                 is Screen.Guide -> 100 + channelIds.indexOf(screen.focusKey.value.orEmpty()).coerceAtLeast(0)

@@ -20,7 +20,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 Download the matched kit through [Shield Benchmark Suite 2.0](https://github.com/Buddyhug/couchside-fantasy/actions/workflows/shield-suite.yml) and read [the operating guide](../apps/androidtv/tools/playback/bench2/README.md). Select Quick first. The 2.0 protocol is specific to its isolated APK. Keep H and I tooling compatible with their own original builds.
 
-The optimized Android `suite` build has its own `com.buddyhug.couchside.suite` sandbox. Only the shell can start its local lab activity or request its numeric reports. No change to installed H or saved sources. Navigation, live player, guide and program search are shared with Labs. The PC runner must verify the APK, window and session before driving a test. Shield verification is pending.
+The optimized Android `suite` build has its own `com.buddyhug.couchside.suite` sandbox. Only the shell can start its local lab activity or request its numeric reports. No change to installed H or saved sources. Navigation, live player, guide and program search are shared with Labs. The PC runner must verify the APK, window and session before driving a test. The workflow checks the Windows package and exercises a short run on an Android 11 emulator. Keep emulator timings out of Shield results. Shield verification is pending.
 
 ## Couchside Labs IPTV · Build I on `couchside-2.0`
 

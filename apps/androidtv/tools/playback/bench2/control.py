@@ -107,7 +107,7 @@ class Lab(Shield):
         value = int(code[1])
         if value in ERROR:
             raise Stop(ERROR[value])
-        if (op != 'state' and value != 1) or (op == 'state' and value < 10):
+        if (value < 10 if op in ('state', 'frames') else value != 1):
             raise Stop('The Shield did not confirm the requested test operation.')
         return value
 

@@ -41,7 +41,24 @@ class Phase:
         self.archive.save()
 
     def sample(self, label=None):
-        self.row['samples'].append(dict(self.device.sample(), stage=label or self.name, atMs=self.elapsed()))
+        sample = self.device.sample()
+        if self.name in ('Guide', 'Endurance'):
+            frames = self.device.command('frames')
+            sample['decoderFrames'] = frames - 100 if frames >= 100 else None
+            last = self.row['samples'][-1] if self.row['samples'] else None
+            if last and self.elapsed() - last['atMs'] >= 1500:
+                previous = last.get('decoderFrames')
+                if previous is None or frames < 100:
+                    self.note('Video decoder counter unavailable.')
+                elif frames - 100 == previous:
+                    self.note('No decoded video progress across a sampling interval.')
+                elif frames - 100 < previous and self.name == 'Guide':
+                    self.note('Video decoder counter reset while browsing.')
+        self.row['samples'].append(dict(sample, stage=label or self.name, atMs=self.elapsed()))
+
+    def note(self, text):
+        if text not in self.row['notes']:
+            self.row['notes'].append(text)
 
     def require(self, key):
         if self.lab.active() != key:
@@ -211,12 +228,16 @@ class Phase:
         else:
             raise Stop('The test title did not appear in Guide search.')
         checks['programsFound'] = True
+        time.sleep(2)
         self.sample('Search')
         self.device.command('return')
         time.sleep(5)
         self.device.expect(20)
         self.require('guide')
         checks['returnedToPlayer'] = True
+        counts = [s['decoderFrames'] for s in self.row['samples'] if s.get('decoderFrames') is not None]
+        checks['videoIntervalsAdvancing'] = sum(b > a for a, b in zip(counts, counts[1:]))
+        checks['videoIntervalsSampled'] = max(0, len(counts) - 1)
 
     def execute(self):
         try:

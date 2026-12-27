@@ -70,6 +70,8 @@ class Model:
             self.state = 33
         elif op == 'return':
             self.state = 20
+        elif op == 'frames':
+            return 100 + int(time.monotonic() * 25)
         elif op != 'state':
             raise AssertionError(op)
         return self.state

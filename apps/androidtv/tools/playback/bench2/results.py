@@ -38,12 +38,14 @@ def analyze(row, doc):
     if row['name'] == 'Control':
         info = dict(review=[], health=None, playback={}, interventions=[])
     else:
-        info = report.evaluate(row, doc)
-        # Recovery has deliberate failures. Keep the measured outcomes and flag bad returns.
-        if row['name'] == 'Recovery':
-            info['review'] = [s for s in info['review'] if not s.startswith('Stall, error, reconnect')]
+        # Reuse Full's fault-aware treatment only in the isolated fault stage.
+        info = report.evaluate(dict(row, mode='Full') if row['name'] == 'Recovery' else row, doc)
         if doc:
             data = doc['report']
+            if row['name'] == 'Recovery' and any(
+                    s['action'] == 'STEP' and s['outcome'] == 'FAILED' and s['stream'] == 'TS'
+                    for s in data['samples']):
+                info['review'].append('Failed format transition.')
             if any(s['profile'] != 'BALANCED' for s in data['samples'] if s['player']):
                 info['review'].append('The buffer profile changed.')
             if row['name'] != 'Recovery' and data['droppedFrames']:
