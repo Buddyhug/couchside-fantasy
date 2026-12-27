@@ -79,9 +79,11 @@ The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on 
 gh run view --log-failed
 ```
 
-## Installing Couchside 2.0 Test alongside Couchside
+## Installing Couchside Labs alongside Couchside
 
-Use `:app:assembleBenchmark` for the [Shield comparison](tools/playback/README.md). This optimized build has its own app ID, data and blue **2.0 TEST** tile. Keep the everyday app installed. Both comparison builds use the same test ID, so switching from the reference to the instrumented build preserves only the test setup. The test app starts empty. It omits the Karaoke handover provider and the TV home channel write permission.
+Build F renames the Android TV benchmark variant to **Couchside Labs**. Look for a white play symbol on a blue couch. The package stays `com.buddyhug.couchside.benchmark`, so F replaces Couchside 2.0 Test and keeps its data when signed with the same key. Regular Couchside keeps its separate app ID, data and launcher tile. Both development names refer to the same install slot. The development package omits the Karaoke handover provider and the TV home channel write permission.
+
+For a Windows USB install, extract the [Labs installer](tools/playback/usb/labs/READ%20ME.txt) and double-click **Install Couchside Labs.cmd** in File Explorer. The [original benchmark kit](tools/playback/README.md) recognizes A through E. If F is installed, run **Restore Test E.cmd** in the Labs folder before using that older kit. Do not paste batch script contents into PowerShell.
 
 For a first install from source on an Android 11 Shield, with just that device connected, run these commands from `apps/androidtv` in PowerShell.
 

@@ -1,0 +1,23 @@
+COUCHSIDE LABS   /   BUILD F   /   SHIELD TV PRO
+
+Build F renames the development app. It has the same package ID, signing
+certificate and playback settings as Couchside 2.0 Test E. Regular Couchside
+has its own package and remains installed.
+
+1. On your Windows PC, choose Extract All. Open the extracted folder.
+2. Keep only your Shield TV Pro connected by USB. Enable USB debugging
+   and approve this PC on the Shield if asked. Network debugging is optional.
+3. Save any open playback reports. Double-click Install Couchside Labs.cmd.
+   Read the confirmation and press Enter to install. Leave the cable attached.
+4. After verification, open Couchside Labs on the TV. Look for the blue couch
+   with a white play symbol. An existing test profile skips the welcome screen.
+
+For the earlier A through E benchmark scripts, first run Restore Test E.cmd
+from this folder. That replaces Labs F with the original test build E.
+Your development app data stays in place. Run Install Couchside Labs.cmd
+again to return to F. Save your comparison files between runs.
+
+This installer uses the Android Studio platform-tools in your Windows user
+profile. It recognizes the original test APKs and Labs F. It stops on a
+different or unreadable development APK. Never uninstall regular Couchside
+to resolve an update error. The installer does not collect or upload data.

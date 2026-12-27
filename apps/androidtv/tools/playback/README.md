@@ -2,6 +2,10 @@
 
 The first comparison point is Couchside `70868cb`. Use exactly the same configuration on the instrumented build. Keep Balanced, the same decoder preference and the same display mode. Turning recording on must never change buffering or fallback decisions. The recorder is Android-only and adapts SundayRoom’s `PlaybackTimeline` and `PlaybackHealth` concepts from `498898e`.
 
+## Current development name
+
+Build F is **Couchside Labs**. This page describes the original baseline and recovery APKs, which still display **Couchside 2.0 Test**. They share one development package with F. Use the [standalone installer](usb/README.md#couchside-labs-build-f) to switch between F and E. Preserve the original benchmark APKs and matching profiles for timed comparisons.
+
 ## What is measured
 
 **Record Playback** starts a fresh in-memory run. It is off by default. Enable it before selecting a new feed. Turning it off or exiting the process clears memory. An explicitly saved report stays on the device until replaced or removed. Capture starts inside the running app, so measure cold launch separately with an external timer or video. No bridge or provider account is necessary.
@@ -15,7 +19,7 @@ The first comparison point is Couchside `70868cb`. Use exactly the same configur
 
 ## Controlled fixture
 
-Use the [Couchside 2.0 Test build](../../README.md#installing-couchside-20-test-alongside-couchside) for all three passes on the same Shield. It has a blue **2.0 TEST** tile and its own data directory. Do not pair it or import your real backup. Stop video in the regular app before testing. Use the test APK and its matching baseline `.dm` from the same build.
+Use the [Couchside 2.0 Test build](../../README.md#installing-couchside-labs-alongside-couchside) for all three passes on the same Shield. It has a blue **2.0 TEST** tile and its own data directory. Do not pair it or import your real backup. Stop video in the regular app before testing. Use the test APK and its matching baseline `.dm` from the same build.
 
 To reproduce the reference, create a separate checkout at `70868cb`. Copy only the `benchmark` build type from `app/build.gradle.kts` and the `app/src/benchmark/` overlay into that checkout. Build `:app:assembleBenchmark` there for pass A. Build the same task from the diagnostics checkout for B and C. Use the same local signing key. Both have version code 1. Identify them by the APK digest and the presence of Playback Diagnostics. Install A first and update it with B/C. No further install is needed between B and C.
 
@@ -129,4 +133,4 @@ python3 -B tools/playback/check_test_build.py "$ANDROID_HOME/build-tools/37.0.0"
     --previous previous-test.apk
 ```
 
-The checker reads compiled manifests, signing certificates, package alignment and the DEX reference inside the install profile. It runs offline and never connects to a TV. Omitting `--previous` skips signer continuity. A matching certificate alone cannot establish data compatibility. Keep the main app installed and preserve existing data if any check fails.
+The current APK must carry the Labs name. The previous APK may still be named Couchside 2.0 Test. The checker reads compiled manifests, signing certificates, package alignment and the DEX reference inside the install profile. It runs offline and never connects to a TV. Omitting `--previous` skips signer continuity. A matching certificate alone cannot establish data compatibility. Keep the main app installed and preserve existing data if any check fails.

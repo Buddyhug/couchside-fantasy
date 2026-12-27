@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from check_test_build import PACKAGE, check_identity, check_profile, inspect
 
-BADGING = (f"package: name='{PACKAGE}'\napplication-label:'Couchside 2.0 Test'\n"
+BADGING = (f"package: name='{PACKAGE}'\napplication-label:'Couchside Labs'\n"
            "leanback-launchable-activity: name='com.buddyhug.couchside.MainActivity'")
 MANIFEST = f'package="{PACKAGE}"\nE: profileable\nandroid:authorities(0x01010018)="{PACKAGE}.androidx-startup"'
 
@@ -22,6 +22,14 @@ class BuildCheckTest(unittest.TestCase):
                 check_identity(BADGING, MANIFEST + '\n' + unsafe)
         with self.assertRaises(ValueError):
             check_identity(BADGING.replace('.benchmark', ''), MANIFEST)
+
+    def test_previous_test_label_only_accepted_as_a_predecessor(self):
+        previous = BADGING.replace('Couchside Labs', 'Couchside 2.0 Test')
+        with self.assertRaises(ValueError):
+            check_identity(previous, MANIFEST)
+        check_identity(previous, MANIFEST, allow_legacy=True)
+        with self.assertRaises(ValueError):
+            check_identity(BADGING.replace('Couchside Labs', 'Couchside'), MANIFEST, allow_legacy=True)
 
     def test_verify_corresponding_dex_and_reject_swapped_profile(self):
         with tempfile.TemporaryDirectory() as folder:

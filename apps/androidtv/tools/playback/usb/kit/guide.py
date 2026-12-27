@@ -22,6 +22,9 @@ if PKG != "com.buddyhug.couchside.benchmark" or MANIFEST.get("package") != PKG:
 BUILDS = {"reference": "A/Couchside-Test-A", "phase1a": "BC/Couchside-Test-BC"}
 BUILDS["recovery"] = "D/Couchside-Test-D"
 BUILDS["candidate"] = "E/Couchside-Test-E"
+# Only the standalone Labs installer contains the F pins and the E return build.
+if "F" in MANIFEST:
+    BUILDS["labs"] = "F/Couchside-Labs-F"
 REPORT = "/sdcard/Android/data/" + PKG + "/files/playback-baseline.json"
 PORT = "tcp:18787"
 LABEL = {"reference": "A - Reference", "instrumented-off": "B - Phase 1A, recording off",
@@ -119,14 +122,20 @@ def files_for(label):
 
 
 def install(label, expected):
-    if (expected, label) not in {("empty", "reference"), ("phase1a", "reference"), ("reference", "phase1a"),
-                                  ("phase1a", "recovery"), ("recovery", "reference"),
-                                  ("phase1a", "candidate"), ("recovery", "candidate"),
-                                  ("candidate", "reference"), ("candidate", "recovery")}:
+    allowed = {
+        ("empty", "reference"), ("phase1a", "reference"), ("reference", "phase1a"),
+        ("phase1a", "recovery"), ("recovery", "reference"), ("phase1a", "candidate"),
+        ("recovery", "candidate"), ("candidate", "reference"), ("candidate", "recovery"),
+    }
+    if "labs" in BUILDS:
+        allowed = {(origin, "labs") for origin in ("empty", "reference", "phase1a", "recovery", "candidate")}
+        allowed.add(("labs", "candidate"))
+    if (expected, label) not in allowed:
         raise Stop("Unsupported installation state. No changes made.")
     desc = {"reference": "A (reference)", "phase1a": "B/C (diagnostics)", "recovery": "D (recovery)",
-            "candidate": "E (candidate)"}[label]
-    print("\nReady to send Couchside 2.0 Test", desc, "and its Android install profile.")
+            "candidate": "E (candidate)", "labs": "Build F"}[label]
+    name = "Couchside Labs" if label == "labs" else "Couchside 2.0 Test"
+    print("\nReady to send", name, desc, "and its Android install profile.")
     if expected != "empty":
         print("Only the test build changes. Its test playlist will carry over.")
     input("Press Enter to install on this Shield, or Ctrl+C to quit. ")

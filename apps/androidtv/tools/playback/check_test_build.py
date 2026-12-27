@@ -17,12 +17,15 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def check_identity(badging, manifest):
+def check_identity(badging, manifest, *, allow_legacy=False):
     require("package: name='" + PACKAGE + "'" in badging and 'package="' + PACKAGE + '"' in manifest,
             'Expected the separate benchmark package.')
-    require("application-label:'Couchside 2.0 Test'" in badging and
+    labels = {"Couchside Labs"}
+    if allow_legacy:
+        labels.add("Couchside 2.0 Test")
+    require(any(f"application-label:'{label}'" in badging for label in labels) and
             "leanback-launchable-activity: name='com.buddyhug.couchside.MainActivity'" in badging,
-            'Missing the Test label or Android TV launcher.')
+            'Unexpected development app label or Android TV launcher.')
     require('E: profileable' in manifest, 'Expected an optimized, profileable build.')
     forbidden = ('android:sharedUserId', 'android:debuggable', 'android:testOnly', 'KaraokeHandoverProvider',
                  'permission.WRITE_EPG_DATA', 'com.buddyhug.couchside.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION')
@@ -63,14 +66,15 @@ def inspect(tools, apk, dm, previous=None):
         require(len(signers) == 1, 'Expected one verified signing certificate.')
         return signers[0].lower()
 
-    def check_apk(path):
+    def check_apk(path, *, allow_legacy=False):
         check_identity(run('aapt2', 'dump', 'badging', path),
-                       run('aapt2', 'dump', 'xmltree', path, '--file', 'AndroidManifest.xml'))
+                       run('aapt2', 'dump', 'xmltree', path, '--file', 'AndroidManifest.xml'),
+                       allow_legacy=allow_legacy)
         return certificate(path)
 
     signer = check_apk(apk)
     if previous:
-        require(check_apk(previous) == signer, 'Signing certificate changed. Preserve the installed copy.')
+        require(check_apk(previous, allow_legacy=True) == signer, 'Signing certificate changed. Preserve the installed copy.')
     run('zipalign', '-c', '-P', '16', '4', apk)
     check_profile(apk, dm)
     return signer
