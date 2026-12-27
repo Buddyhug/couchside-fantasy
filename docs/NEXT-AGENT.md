@@ -16,6 +16,12 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Couchside Labs · Build F on `couchside-2.0`
+
+- The Shield benchmark build is now **Couchside Labs**. Its Android sources are at `179518d`. It keeps the same development package and data as Couchside 2.0 Test. The welcome screen, launcher icon and TV banner identify Labs. There is no player, storage or feature split in F.
+- The [USB installer](../apps/androidtv/tools/playback/usb/README.md#couchside-labs-build-f) installs F and can return to E. Save open reports, then use **Restore Test E.cmd** before running the earlier benchmark kit. A through E retain their original names and pins.
+- Physical installation and playback checks remain open. Keep the existing package and signer. Do not uninstall the regular app.
+
 ## Couchside 2.0 · Phase 1C on `couchside-2.0`
 
 - [Candidate E](couchside-2.0/phase-1c.md) uses the Android sources at `6887d81`. Playback confirmation, catalog memory handling and bounded XMLTV refresh are in E. No buffer defaults changed. The [verification notes](couchside-2.0/checks/phase-1c.txt) cover the development machine.

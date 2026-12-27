@@ -1,6 +1,8 @@
 # Couchside 2.0
 
-The `couchside-2.0` branch contains the Android TV diagnostics, the separate Test app, recovery build D and candidate E. **Physical Shield validation remains open.** Balanced buffering is unchanged. Save A/B/C before testing recovery or the new candidate.
+The `couchside-2.0` branch contains the Android TV diagnostics, the original Test builds A through E and **Couchside Labs F**. **Physical Shield validation remains open.** Balanced buffering is unchanged. Save A/B/C before testing recovery or the new candidate.
+
+The [Labs USB installer](../../apps/androidtv/tools/playback/usb/README.md#couchside-labs-build-f) updates the development tile and includes a return to E for the previous comparison kit. F changes its branding. Playback and the regular Couchside installation are unchanged.
 
 ## Where to start
 
@@ -18,6 +20,7 @@ The `couchside-2.0` branch contains the Android TV diagnostics, the separate Tes
 | C | Same APK as B, recording on | First picture and playback health |
 | D | `0c05178` | Refusal, Retry, movie recovery and bounded reconnects |
 | E | `6887d81` | Confirmed playback, background catalog work and XMLTV import safety |
+| F | `179518d` | Couchside Labs branding and compatibility with E |
 
 The optimized test builds use `com.buddyhug.couchside.benchmark`. They share the Test tile and its data. Use the matching Android installation profile for each APK. The packaged kit is distributed separately. Build outputs, signing keys and personal device reports are excluded from source control.
 
