@@ -5,6 +5,7 @@ import com.buddyhug.couchside.core.HttpGetting
 import com.buddyhug.couchside.core.HttpResponse
 import com.buddyhug.couchside.core.PlayerAgent
 import com.buddyhug.couchside.core.toHttpResponse
+import com.buddyhug.couchside.core.xmltv.GuideImport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -38,16 +39,30 @@ class OkHttpGetting(
         client.newCall(request(url)).await().use { it.toHttpResponse() }
     }
 
-    override suspend fun download(url: String): HttpDownload = withContext(Dispatchers.IO) {
-        client.newCall(request(url)).await().use { response ->
-            val file = File.createTempFile("couchside", ".download", downloads)
-            try {
-                response.body.byteStream().use { input -> file.outputStream().use { output -> copy(input, output) } }
-            } catch (e: Throwable) {
-                file.delete()
-                throw e
+    override suspend fun download(url: String): HttpDownload = download(url, guide = false)
+
+    override suspend fun downloadGuide(url: String): HttpDownload = download(url, guide = true)
+
+    private suspend fun download(url: String, guide: Boolean): HttpDownload {
+        var temp: File? = null
+        try {
+            return withContext(Dispatchers.IO) {
+                client.newCall(request(url)).await().use { response ->
+                    val file = File.createTempFile("couchside", ".download", downloads)
+                    temp = file
+                    response.body.byteStream().use { input ->
+                        file.outputStream().use { output ->
+                            if (guide) GuideImport.copy(input, output, response.body.contentLength(), { file.usableSpace })
+                            else copy(input, output)
+                        }
+                    }
+                    HttpDownload(file, response.code)
+                }
             }
-            HttpDownload(file, response.code)
+        } catch (error: Throwable) {
+            // Includes cancellation while returning from the IO dispatcher.
+            temp?.delete()
+            throw error
         }
     }
 

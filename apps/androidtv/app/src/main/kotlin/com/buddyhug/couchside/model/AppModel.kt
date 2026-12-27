@@ -38,8 +38,6 @@ import com.buddyhug.couchside.core.guide.Catchup
 import com.buddyhug.couchside.core.guide.CatchupShow
 import com.buddyhug.couchside.core.guide.ProgramReminder
 import com.buddyhug.couchside.core.guide.ProgramReminders
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 import com.buddyhug.couchside.core.guide.SharedValue
 import com.buddyhug.couchside.core.m3u.M3UAddress
@@ -51,6 +49,7 @@ import com.buddyhug.couchside.core.sports.SportsChannels
 import com.buddyhug.couchside.core.sports.SportsGame
 import com.buddyhug.couchside.core.sports.SportsListing
 import com.buddyhug.couchside.core.sports.SportsSource
+import com.buddyhug.couchside.core.xmltv.GuideFiles
 import com.buddyhug.couchside.core.xmltv.XMLTVGuide
 import com.buddyhug.couchside.core.xtream.XtreamAccount
 import com.buddyhug.couchside.core.xtream.RefreshEvery
@@ -286,37 +285,32 @@ class AppModel(
     }
 
     /** Each source's guide file, kept a while so typing another search doesn't download it again. */
-    private val guideFiles = HashMap<String, Pair<java.io.File, Instant>>()
-    private val guideFileLock = Mutex()
-
-    private suspend fun guideFile(source: SourceConfig): java.io.File? = guideFileLock.withLock {
-        guideFiles[source.id]?.let { (file, at) ->
-            if (file.exists() && Duration.between(at, Instant.now()) < Duration.ofHours(2)) return@withLock file
-            file.delete()
-            guideFiles.remove(source.id)
-        }
-        val file = when (source.kind) {
-            SourceKind.XTREAM -> xtreamClient(source).downloadGuide()
-            SourceKind.M3U -> source.m3u?.takeIf { it.guide != null }?.let { M3UClient(it, http.askingAs(source.player)).downloadGuide() }
-            SourceKind.APP -> null
-        } ?: return@withLock null
-        guideFiles[source.id] = file to Instant.now()
-        file
-    }
+    private val guideFiles = GuideFiles()
 
     /**
      * Shows on [source]'s channels whose title has [text], on now or in the next two days,
      * soonest first. Reads the source's whole guide, which can take a while.
      */
     suspend fun searchPrograms(source: SourceConfig, text: String): List<ProgramHit> {
-        val file = guideFile(source) ?: return emptyList()
+        val now = Instant.now()
+        val guide = guideFiles.read(source.id, fetch = {
+            when (source.kind) {
+                SourceKind.XTREAM -> xtreamClient(source).downloadGuide()
+                SourceKind.M3U -> source.m3u?.takeIf { it.guide != null }?.let { M3UClient(it, http.askingAs(source.player)).downloadGuide() }
+                SourceKind.APP -> null
+            }
+        }) { file ->
+            withContext(Dispatchers.Default) {
+                file.inputStream().use {
+                    XMLTVGuide.parseImport(it, TimeWindow.starting(now, 48.hours)) { title ->
+                        title.contains(text, ignoreCase = true)
+                    }
+                }
+            }
+        } ?: return emptyList()
         val loaded = wholeList(source)
         val edited = EditedChannelList(loaded.list, edits(source))
         return withContext(Dispatchers.Default) {
-            val now = Instant.now()
-            val guide = file.inputStream().use {
-                XMLTVGuide.parse(it, TimeWindow.starting(now, 48.hours)) { title -> title.contains(text, ignoreCase = true) }
-            }
             // Which guide id each shown channel reads: the one picked by hand, else its own.
             val channelsById = HashMap<String, MutableList<LiveChannel>>()
             val shown = edited.shownFolders.flatMap { edited.shownChannels(it.id) }.distinctBy { it.id }
@@ -1032,6 +1026,7 @@ class AppModel(
         xtreamLists.forget { it == source.id }
         playlists.forget { it == source.id }
         xmltvGuides.remove(source.id)
+        guideFiles.forget(source.id)
         vod.forget(source.id)
         pages.forget(source.id)
         shelves.forget(source.id)
@@ -1481,7 +1476,6 @@ class AppModel(
         vod.clear()
         pages.clear()
         xmltvGuides.clear()
-        guideFiles.values.forEach { it.first.delete() }
         guideFiles.clear()
         xtreamFolders.forget { true }
         xtreamFolderLists.forget { true }
