@@ -22,18 +22,20 @@ if PKG != "com.buddyhug.couchside.benchmark" or MANIFEST.get("package") != PKG:
 BUILDS = {"reference": "A/Couchside-Test-A", "phase1a": "BC/Couchside-Test-BC"}
 BUILDS["recovery"] = "D/Couchside-Test-D"
 BUILDS["candidate"] = "E/Couchside-Test-E"
-# Earlier APK hashes identify upgrades. Only G and its E rollback ship in the IPTV kit.
+# Earlier APK hashes identify upgrades. Only H and its E rollback ship in the IPTV kit.
 if "F" in MANIFEST:
     BUILDS["labs"] = "F/Couchside-Labs-F"
-IPTV = "G" in MANIFEST
+if "G" in MANIFEST:
+    BUILDS["iptv-g"] = "G/Couchside-Labs-IPTV-G"
+IPTV = "H" in MANIFEST
 if IPTV:
-    BUILDS["iptv"] = "G/Couchside-Labs-IPTV-G"
+    BUILDS["iptv"] = "H/Couchside-Labs-IPTV-H"
 REPORT = "/sdcard/Android/data/" + PKG + "/files/playback-baseline.json"
 PORT = "tcp:18787"
 LABEL = {"reference": "A - Reference", "instrumented-off": "B - Phase 1A, recording off",
          "instrumented-on": "C - Phase 1A, recording on",
          "candidate": "E - Candidate, recording on"}
-IPTV_LABELS = {"iptv-off": "G - IPTV, recording off", "iptv-on": "G - IPTV, recording on"}
+IPTV_LABELS = {"iptv-off": "H - IPTV, recording off", "iptv-on": "H - IPTV, recording on"}
 if IPTV:
     LABEL = IPTV_LABELS
 
@@ -134,14 +136,14 @@ def install(label, expected):
         ("recovery", "candidate"), ("candidate", "reference"), ("candidate", "recovery"),
     }
     if IPTV:
-        allowed = {(origin, "iptv") for origin in ("empty", "reference", "phase1a", "recovery", "candidate", "labs")}
+        allowed = {(origin, "iptv") for origin in ("empty", "reference", "phase1a", "recovery", "candidate", "labs", "iptv-g")}
         allowed.add(("iptv", "candidate"))
     elif "labs" in BUILDS:
         raise Stop("Use the installer from the matching Labs archive.")
     if (expected, label) not in allowed:
         raise Stop("Unsupported installation state. No changes made.")
     desc = {"reference": "A (reference)", "phase1a": "B/C (diagnostics)", "recovery": "D (recovery)",
-            "candidate": "E (candidate)", "iptv": "Build G"}[label]
+            "candidate": "E (candidate)", "iptv": "Build H"}[label]
     name = "Couchside Labs IPTV" if label == "iptv" else "Couchside 2.0 Test"
     print("\nReady to send", name, desc, "and its Android install profile.")
     if expected != "empty":
@@ -276,7 +278,11 @@ def measure(results, name, recording=False):
     elif name in ("instrumented-off", "iptv-off"):
         print("Settings > Playback > Playback Diagnostics. Confirm Record Playback is OFF.")
     group = "Shield Lab TS" if results["run"]["feed"] == "TS" else "Shield Lab"
-    print("In the development app, open Live TV >", group, "> A Blue US. Press OK again if previewing.")
+    print("In the development app, open Live TV >", group, "> A Blue US.")
+    if IPTV:
+        print("If Blue is already in preview, press OK once on Blue. Otherwise press OK to preview, then OK again for full screen.")
+    else:
+        print("Press OK again if previewing.")
     print("Keep decoder, display and Balanced buffer unchanged. In the timer choose Lab",results["run"]["feed"])
     print("Wait 10 seconds. In Shield-Timer.html select", LABEL[name] + ".")
     input("Keep the development app in full screen. Press Enter HERE for the BEFORE reading. ")
@@ -301,7 +307,7 @@ def check_media():
 def require_iptv():
     # A benchmark pass must never replace an app, even with another known test build.
     if installed() != "iptv":
-        raise Stop("Install Couchside Labs IPTV G first. No app was changed.")
+        raise Stop("Install Couchside Labs IPTV H first. No app was changed.")
     files_for("iptv")
     check_media()
 
@@ -318,7 +324,7 @@ def recovery_run(results, sdk):
     results["run"] = dict(sdk=sdk, package=PKG, feed="Recovery", starting_build=found,
                           apk_sha256=MANIFEST["files"][BUILDS[target]+".apk"]["sha256"])
     if IPTV:
-        results["run"]["pass"] = "G"
+        results["run"]["pass"] = "H"
     recovery_steps(results, target)
 
 
@@ -392,7 +398,7 @@ def catalog_run(results, sdk):
                               gzip_bytes=len(server.catalog[1]), xml_bytes=server.catalog[2],
                               apk_sha256=MANIFEST["files"][BUILDS[target] + ".apk"]["sha256"])
         if IPTV:
-            results["run"]["pass"] = "G"
+            results["run"]["pass"] = "H"
         print("""
 Open the development app. Keep this window open for the entire pass.
 Turn recording OFF. Keep the same decoder and Balanced buffer.
@@ -470,7 +476,7 @@ def main(results, sdk, ts=False, candidate=False):
     if candidate:
         results["run"]["pass"] = "E"
     if IPTV:
-        results["run"]["pass"] = "G"
+        results["run"]["pass"] = "H"
     start_a = not IPTV and not candidate and (found != "phase1a" or choose(
         "B/C is installed. Run the full comparison from A (replace only Test)? [Y/n] ", ("y","n","")) != "n")
     if start_a and found != "reference":
@@ -492,7 +498,7 @@ def main(results, sdk, ts=False, candidate=False):
             print("Reopen Couchside 2.0 Test. Reuse the same playlist.")
         if IPTV:
             measure(results, "iptv-off")
-            print("Keep the same feed, decoder, display and buffer. Switch the timer to G - IPTV, recording on.")
+            print("Keep the same feed, decoder, display and buffer. Switch the timer to H - IPTV, recording on.")
             measure(results, "iptv-on", True)
         elif candidate:
             measure(results, "candidate", True)
@@ -507,7 +513,7 @@ def save(results):
         print("No device samples saved. Send your timer file if you have one.")
         return
     build = results["run"].get("pass")
-    prefix = f"Shield-Device-{build}-" if build in ("E", "G") else "Shield-Device-"
+    prefix = f"Shield-Device-{build}-" if build in ("E", "H") else "Shield-Device-"
     filename = ROOT / (prefix + results["run"]["feed"] + "-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
     with zipfile.ZipFile(filename, "x", compression=zipfile.ZIP_DEFLATED) as z:
         for key, data in results.items():
@@ -528,7 +534,7 @@ if __name__ == "__main__":
     mode.add_argument("--catalog", action="store_true")
     parser.add_argument("--ts", action="store_true", help="Extra MPEG-TS pass with FFmpeg on PATH")
     args = parser.parse_args()
-    print("Couchside Labs IPTV G | Shield playback" if IPTV else "Couchside 2.0 Test | Shield benchmark")
+    print("Couchside Labs IPTV H | Shield playback" if IPTV else "Couchside 2.0 Test | Shield benchmark")
     print("Your regular app is separate. No remote keys, screen captures or uploads.")
     try:
         with connect() as sdk:

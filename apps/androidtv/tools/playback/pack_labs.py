@@ -1,4 +1,4 @@
-"""Package the standalone IPTV G Shield benchmarks and the original Test E return build."""
+"""Package the standalone IPTV H Shield benchmarks and the original Test E return build."""
 import argparse
 import hashlib
 import json
@@ -11,9 +11,10 @@ from check_test_build import PACKAGE, check_profile, inspect, require
 ROOT = Path(__file__).resolve().parent
 ORIGINAL = '617cc059b1e58d2eebb5b0b0fa030f9ebf90c9b9b7daddf75d3f6b3cf7678e76'
 PREVIOUS = 'E/Couchside-Test-E'
-LABS = 'G/Couchside-Labs-IPTV-G'
-# Recognize the previous installer without shipping a third APK.
+LABS = 'H/Couchside-Labs-IPTV-H'
+# Recognize the previous installers without shipping extra APKs.
 F_APK = {'bytes': 29059666, 'sha256': '568f9505c14dc0b1c97d8bf4d49c190b60c06ed8956493e3c9bac4be9642b211'}
+G_APK = {'bytes': 28470182, 'sha256': '50f776100c90eb7717ab7bf51bcf9f3cd840a3444fa6d79c472f3590d4deaa1d'}
 PASSES = {'1 - Playback': '', '2 - Recovery': ' --recovery', '3 - Guide Lab': ' --catalog'}
 
 
@@ -22,12 +23,12 @@ def iptv_timer():
     before, _, rest = template.partition('<select id="mode">')
     _, end, after = rest.partition('</select>')
     require(end, 'Review the timer controls.')
-    html = (before + '<select id="mode"><option value="iptv-off">G - IPTV, recording off</option>'
-            '<option value="iptv-on">G - IPTV, recording on</option></select>' + after)
-    return (html.replace('COUCHSIDE 2.0 TEST', 'COUCHSIDE LABS IPTV G')
+    html = (before + '<select id="mode"><option value="iptv-off">H - IPTV, recording off</option>'
+            '<option value="iptv-on">H - IPTV, recording on</option></select>' + after)
+    return (html.replace('COUCHSIDE 2.0 TEST', 'COUCHSIDE LABS IPTV H')
             .replace('Couchside 2.0 Test', 'Couchside Labs IPTV')
             .replace('Test Home screen', 'Home screen')
-            .replace('Use A, B and C in this same tab.', 'Time both G passes in this same tab.'))
+            .replace('Use A, B and C in this same tab.', 'Time both H passes in this same tab.'))
 
 
 def launcher(name, args):
@@ -58,7 +59,9 @@ def pack(tools, old, apk, dm, destination):
         manifest['apkLabel'] = 'Couchside Labs IPTV'
         manifest['F'] = {'signingCertificateSha256': signer, 'diagnostics': True}
         manifest['G'] = {'signingCertificateSha256': signer, 'diagnostics': True, 'iptvOnly': True}
+        manifest['H'] = {'signingCertificateSha256': signer, 'diagnostics': True, 'iptvOnly': True}
         manifest['files']['F/Couchside-Labs-F.apk'] = F_APK
+        manifest['files']['G/Couchside-Labs-IPTV-G.apk'] = G_APK
         # The earlier APK hashes identify installed builds without redistributing each one.
         manifest['files'] = {name: pin for name, pin in manifest['files'].items()
                              if name.endswith('.apk') or name == PREVIOUS + '.dm' or name.startswith('cards/')}
