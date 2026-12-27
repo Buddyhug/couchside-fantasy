@@ -365,3 +365,11 @@ Settings → App & Backup → Backup & Restore shows an address and a code. Open
 - The [lists kept on the Shield](#lists-kept-on-the-shield) aren't encrypted either. They name channels and titles by number, with no server address or login, and leave out a picture's address when the password is in it.
 - Channel edits and Recent aren't encrypted, because they hold no login: they name channels by their Xtream stream id or a hash of their stream address's path (`ChannelKey`), never by the address.
 - Plain `http://` is allowed, because most IPTV servers and Channels DVR use it.
+
+## Android TV playback and catalog changes in Couchside 2.0
+
+On the 2.0 branch, the Android player remembers a successful live format after the first rendered video frame or advancing audio on an audio-only selection. Its opaque item ID and source follow the selection across format retries. READY remains a separate recovery signal. The recorder is optional.
+
+The Android core also has a short hold on background refreshes during preparation, trim hooks for replaceable catalog lists and a strict XMLTV import path. The network reader checks space, download size, decompressed size and complete input. The local recovery parser still allows partial data. The app keeps the last valid program-search file during a failed refresh. The [Phase 1C notes](../../docs/couchside-2.0/phase-1c.md) describe current limits and remaining hardware checks.
+
+These changes are Android-specific. The playlist identity rehearsal runs in JVM tests only. Saved channel IDs and edit formats remain compatible with the earlier Android and Apple clients.
