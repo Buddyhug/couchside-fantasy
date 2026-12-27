@@ -34,7 +34,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
           curl --fail --silent --show-error --retry 3 https://www.python.org/ftp/python/3.14.2/python-3.14.2-embed-amd64.zip -o embedded.zip
-          sha256sum embedded.zip
+          echo "f05e28d161c6b15af64a7cb7f08b4a22b3a6b03eee71baee24ea557b3bdd5798  embedded.zip" | sha256sum -c -
       - name: Build isolated optimized suite and run host tests
         run: |
           python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
@@ -44,6 +44,11 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           app=app/build/outputs/apk/suite
           "$tools/apksigner" verify "$app/app-suite.apk"
+          "$tools/aapt2" dump xmltree "$app/app-suite.apk" --file AndroidManifest.xml > suite-manifest.txt
+          grep -q 'com.buddyhug.couchside.SuiteControl' suite-manifest.txt
+          grep -q 'com.buddyhug.couchside.SuiteActivity' suite-manifest.txt
+          test "$(grep -c 'android.permission.DUMP' suite-manifest.txt)" -eq 2
+          if grep -qE 'MainActivity|android:debuggable|KaraokeHandoverProvider|FloatingIslandService' suite-manifest.txt; then exit 1; fi
           "$tools/aapt2" dump badging "$app/app-suite.apk" | grep "^package: name='com.buddyhug.couchside.suite'"
           python3 -B -c "import sys; sys.path.insert(0,'tools/playback'); from check_test_build import check_profile; from pathlib import Path; check_profile(Path('$app/app-suite.apk'), Path('$app/baselineProfiles/1/app-suite.dm'))"
           mkdir -p kit/device
@@ -61,3 +66,62 @@ jobs:
           name: Couchside-Benchmark-Suite-2
           path: apps/androidtv/kit/
           retention-days: 30
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2
+          path: Windows USB & TV
+      - name: Check bundled interpreter, media, imports and menu
+        working-directory: Windows USB & TV
+        shell: pwsh
+        run: |
+          .\runtime\python.exe -B -c "from pathlib import Path; from bench2 import main, control; main.feeds.check_cards(Path.cwd()); control.identity(Path.cwd())"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "Q" | .\runtime\python.exe -B -m bench2.main
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2
+          path: kit
+      - name: Boot a disposable Android 11 emulator and check actual playback and export
+        working-directory: kit
+        run: |
+          if ! command -v setfacl >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y acl; fi
+          sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image="system-images;android-30;google_apis;x86_64"
+          sdkmanager --install "emulator" "$image" > "$RUNNER_TEMP/sdk.log"
+          echo no | avdmanager create avd -n suite -k "$image" --force
+          adb start-server
+          emulator @suite -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > "$RUNNER_TEMP/avd.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..120}; do
+            kill -0 "$pid" || { tail -25 "$RUNNER_TEMP/avd.log"; exit 1; }
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          adb -s emulator-5554 shell wm size 1080x1920
+          adb -s emulator-5554 shell wm density 320
+          adb -s emulator-5554 shell settings put system accelerometer_rotation 0
+          adb -s emulator-5554 shell settings put system user_rotation 1
+          adb -s emulator-5554 shell wm dismiss-keyguard
+          sleep 5
+          python3 -B ../apps/androidtv/tools/playback/smoke_suite.py || {
+            adb -s emulator-5554 shell dumpsys activity activities | grep mResumedActivity || true
+            adb -s emulator-5554 logcat -b crash -d -t 30 || true
+            adb -s emulator-5554 logcat -d -s ExoPlayerImplInternal:E | tail -40 || true
+            exit 1
+          }
