@@ -26,6 +26,14 @@ class LiveRequests {
         current = null
     }
 
+    /** OK expands this exact viewer's active channel, even if the picture is still loading.
+     * A different source, a failed stream or a pending provider check needs a fresh selection.
+     */
+    fun canExpand(target: Target, carrying: Boolean): Boolean {
+        val request = current ?: return false
+        return carrying && !request.pending && request.target == target
+    }
+
     /** A preview opens synchronously, superseding any suspended full-screen request. */
     fun preview(target: Target) {
         current = Request(target).apply { pending = false }

@@ -29,6 +29,40 @@ class LiveRequestsTest {
         if (usage == null) opens.add(target) else refusals.add(usage)
     }
 
+    @Test fun `preview expands by identity not time or row position`() {
+        assertFalse(requests.canExpand(a, true))
+        requests.preview(a)
+        assertTrue(requests.canExpand(a, true))
+        assertFalse(requests.canExpand(a.copy(source = "other"), true))
+        assertFalse(requests.canExpand(a.copy(viewer = "other"), true))
+        assertFalse(requests.canExpand(b, true))
+        assertFalse(requests.canExpand(a, false))
+        requests.preview(b)
+        assertFalse(requests.canExpand(a, true))
+        assertTrue(requests.canExpand(b, true))
+        requests.clear()
+        assertFalse(requests.canExpand(b, true))
+    }
+
+    @Test fun `promoting a preview reuses the stream and skips account and open`() = runTest {
+        requests.preview(a)
+        assertTrue(requests.canExpand(a, true))
+        select(playing = true) { error("Should not contact a provider during promotion") }
+        assertTrue(opens.isEmpty())
+        assertTrue(requests.canExpand(a, true))
+    }
+
+    @Test fun `a pending check cannot be promoted as a playing preview`() = runTest {
+        val gate = CompletableDeferred<XtreamAccount>()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { select { gate.await() } }
+        assertFalse(requests.canExpand(a, true))
+        requests.preview(b)
+        gate.complete(free)
+        job.join()
+        assertTrue(opens.isEmpty())
+        assertTrue(requests.canExpand(b, true))
+    }
+
     @Test fun `a previously saved automatic guardian is presented as ask first`() {
         assertEquals(StreamGuardianMode.Prompt.label, StreamGuardianMode.Auto.label)
         assertEquals(StreamGuardianMode.Off, StreamGuardianMode.Auto.toggled())
