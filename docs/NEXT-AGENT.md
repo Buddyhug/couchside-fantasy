@@ -26,6 +26,8 @@ Keep the comparison at `70868cb` plus the benchmark overlay for A and `21eb7fc` 
 
 - Movies and episodes now retain the current item's last valid position and play intent across HLS detection, foregrounding and recovery. The queue guards duplicate end events and saves only for the currently opened entry. Check speed, audio language, captions, paused return and the 20-minute interruption on the seekable fixture. Replay clips still stay out of Continue watching.
 
+- Media3 returns `C.TIME_UNSET` on the seventh consecutive transient load failure. The main player owns a 20-second no-progress clock across attempts and a five-in-120-second reconnect budget. Confirm loader behavior, expiry, pause, recovery and manual Retry on a physical Shield before changing these limits. Balanced buffering is unchanged.
+
 ## Couchside 2.0 · Phase 1A work on the diagnostics branch
 
 - Playback baseline reference is `70868cb`. Scope is Android TV diagnostics. Do not change buffer defaults or repair the recovery paths when recording the reference. The core timeline borrows SundayRoom’s approach (`498898e`), with numeric IDs, typed events, 120 recent events and 1,024 completed commands. Synthetic tests cover callback ordering, cancellation, format fallback and long runs.

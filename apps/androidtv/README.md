@@ -300,7 +300,9 @@ Xtream channels are asked for as HLS first, or as MPEG-TS with **Prefer HLS** tu
 
 **How soon a channel starts.** A channel has to have 2 seconds or more ready before it plays (`LoadRules` in the core, with tests; Settings → Live Buffer), but one that comes in at least twice as fast as it plays starts with 1 second: HLS and movies fill up faster than they play, so waiting gains nothing. A raw MPEG-TS stream comes in only as fast as it's broadcast, so it keeps the longer wait, which is all the buffer it will ever have. A stall waits longer too, and the Steady setting never starts early.
 
-When a live stream falls behind its window, ends or drops, it reconnects, at most 3 times a minute. Problems show in plain words and never include the stream's address.
+A live stream that falls behind its window, ends or drops can reconnect five times in a rolling two minutes. A single failing load gets at most six transient retries. Authentication failures stop. A missing initial format can fall back to the alternate address for the same channel once. A 20-second wait without playback progress spans format changes and segment retries. Pausing, leaving the foreground or ending a movie stops that timer. Problems show in plain words and never include the stream's address.
+
+Seekable movies keep their own position and play intent through a reconnect, a Retry and Home. Start over deliberately clears the old position. A movie that cannot seek says so while its controls are visible. A failed first open cannot delete an existing Continue watching entry.
 
 **Signal check.** The live player's menu has "Signal check" (the movie player's bar has a button): a card at the top right with the real picture size and frame rate, the screen's refresh rate, dropped frames, rebuffers, buffer length, the stream's bitrate and the measured connection speed, and a plain verdict: Healthy, Stream starving (the feed or your connection), or Shield struggling to render (frames dropped with a full buffer). Off each time a player opens.
 

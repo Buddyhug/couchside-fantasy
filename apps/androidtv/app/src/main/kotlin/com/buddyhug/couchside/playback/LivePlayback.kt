@@ -52,6 +52,8 @@ import com.buddyhug.couchside.core.playback.MediaKind
 import com.buddyhug.couchside.core.playback.StartKind
 import com.buddyhug.couchside.core.playback.StreamKind
 import com.buddyhug.couchside.core.playback.VodProgress
+import com.buddyhug.couchside.core.playback.Recovery
+import com.buddyhug.couchside.core.playback.RecoveryBudget
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -209,7 +211,7 @@ class LivePlayback(
                 .build(),
         )
         .setWakeMode(C.WAKE_MODE_NETWORK)
-        .setStuckBufferingDetectionTimeoutMs(STUCK_BUFFERING_TIMEOUT_MS)
+        .setStuckBufferingDetectionTimeoutMs(RecoveryBudget.LIMIT_MS)
         .setAudioAttributes(MOVIE_SOUND, handleAudioFocus)
         .build()
         .apply {
@@ -233,6 +235,7 @@ class LivePlayback(
     private fun prepare() {
         probe.prepare()
         player.prepare()
+        updateProgressClock()
     }
 
     fun setMuted(muted: Boolean) {
@@ -371,11 +374,59 @@ class LivePlayback(
         if (started) player.playWhenReady = playing
     }
 
-    /** When the stream was opened again after it dropped, to give up when it keeps dropping. */
-    private val reconnects = ArrayDeque<Long>()
+    private var budget = RecoveryBudget()
+    private val main = Handler(Looper.getMainLooper())
+
+    // The loader can restart its error count for each segment. The owner gets just one
+    // clock for the whole command, including alternate formats and forced HLS detection.
+    private fun watchingProgress() = started && !released && url != null && state !is State.Failed &&
+        player.playWhenReady && player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+        player.playbackState != Player.STATE_ENDED
+
+    private val progressTick = object : Runnable {
+        override fun run() {
+            if (!watchingProgress()) {
+                budget.suspendClock()
+                return
+            }
+            val now = SystemClock.elapsedRealtime()
+            budget.sample(now, if (player.isPlaying) player.currentPosition else null)
+            if (budget.expired(now)) {
+                finishFailure("Playback made no progress for 20 seconds. Check your connection and try again.")
+            } else {
+                main.postDelayed(this, PROGRESS_POLL_MS)
+            }
+        }
+    }
+
+    private fun suspendProgress() {
+        main.removeCallbacks(progressTick)
+        budget.suspendClock()
+    }
+
+    private fun updateProgressClock() {
+        if (!watchingProgress()) {
+            suspendProgress()
+            return
+        }
+        budget.arm(SystemClock.elapsedRealtime())
+        main.removeCallbacks(progressTick)
+        main.postDelayed(progressTick, PROGRESS_POLL_MS)
+    }
+
+    /** Stop work, preserving the logical selection and VOD checkpoint for explicit Retry. */
+    private fun finishFailure(message: String) {
+        if (state is State.Failed || released) return
+        if (isVod) vodPosition()
+        suspendProgress()
+        probe.fail()
+        state = State.Failed(message)
+        player.stop()
+    }
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (!started || released || url == null || state is State.Failed) return
             when (playbackState) {
                 Player.STATE_READY -> {
                     if (isVod) {
@@ -400,9 +451,10 @@ class LivePlayback(
                 }
                 Player.STATE_ENDED -> {
                     Log.w(TAG, "ENDED hasPlayed=$hasPlayedCurrentStream isVod=$isVod")
-                    if (!isVod && !reconnect()) {
-                        probe.fail()
-                        state = State.Failed("The channel stopped sending. Press OK to try again.")
+                    if (isVod) {
+                        suspendProgress()
+                    } else if (!reconnect()) {
+                        finishFailure("The channel stopped sending. Press OK to try again.")
                     }
                 }
                 else -> Unit
@@ -430,9 +482,15 @@ class LivePlayback(
                 vod.playWhenReady = false
             }
             if (!playWhenReady) probe.pause()
+            updateProgressClock()
+        }
+
+        override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+            updateProgressClock()
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (!started || released || url == null || state is State.Failed) return
             if (isVod) vodPosition()
             probe.error(error.errorCode)
             val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
@@ -442,34 +500,35 @@ class LivePlayback(
                 "ERROR code=${error.errorCodeName}(${error.errorCode}) status=$status cause=$causeName " +
                     "hasPlayed=$hasPlayedCurrentStream usedFallback=$usedFallbackUrl",
             )
-            when {
-                // Fell too far behind live: jump back to now.
-                !isVod && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
-                    state = State.Loading
-                    player.seekToDefaultPosition()
-                    probe.reconnect()
-                    prepare()
-                    player.playWhenReady = true
-                }
-                // Server returned an HLS playlist at a .ts or extensionless address.
-                !triedForceHls && error.findCause<UnrecognizedInputFormatException>() != null -> {
+            // An internal Media3 timeout and our timer can arrive together. They run
+            // on the same looper and neither can restart an already failed selection.
+            if (budget.expired(SystemClock.elapsedRealtime())) {
+                finishFailure(problemText(error))
+                return
+            }
+            val action = Recovery.afterError(
+                status = status,
+                hasPlayed = hasPlayedCurrentStream,
+                canForceHls = !triedForceHls && diagnostics.container != "HLS" &&
+                    error.findCause<UnrecognizedInputFormatException>() != null,
+                hasAlternate = !isVod && !usedFallbackUrl && fallbackUrl != null && fallbackUrl != url,
+                recoverable = isRecoverableError(error, status),
+                behindLiveWindow = !isVod && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
+            )
+            when (action) {
+                Recovery.Action.FORCE_HLS -> {
                     triedForceHls = true
                     url?.let { if (isVod) loadVod(it, forceHls = true) else load(it, forceHls = true) }
                 }
-                // Initial load failed on one format (e.g. HLS 404/parse error): try alternate format (MPEG-TS).
-                !hasPlayedCurrentStream && !usedFallbackUrl && fallbackUrl != null && status != 401 && status != 403 -> {
+                Recovery.Action.OTHER_FORMAT -> {
                     usedFallbackUrl = true
                     triedForceHls = false
                     url = fallbackUrl
                     Log.i(TAG, "Falling back to alternate stream format")
                     fallbackUrl?.let { load(it, forceHls = false) }
                 }
-                // Mid-stream transient drop, timeout, or recoverable codec hiccup: reconnect cleanly.
-                hasPlayedCurrentStream && isRecoverableError(error, status) && reconnect() -> Unit
-                else -> {
-                    probe.fail()
-                    state = State.Failed(problemText(error))
-                }
+                Recovery.Action.RECONNECT -> if (!reconnect()) finishFailure(problemText(error))
+                Recovery.Action.STOP -> finishFailure(problemText(error))
             }
         }
     }
@@ -647,7 +706,8 @@ class LivePlayback(
         usedFallbackUrl = false
         triedForceHls = false
         hasPlayedCurrentStream = false
-        reconnects.clear()
+        suspendProgress()
+        budget = RecoveryBudget()
         load(url, forceHls = false)
     }
 
@@ -674,7 +734,8 @@ class LivePlayback(
         hasPlayedCurrentStream = false
         vod = VodProgress(startPositionMs)
         resumeUnavailable = false
-        reconnects.clear()
+        suspendProgress()
+        budget = RecoveryBudget()
         loadVod(url, forceHls = false)
     }
 
@@ -710,7 +771,8 @@ class LivePlayback(
         if (!isVod || released || state !is State.Failed) return
         val current = asked ?: return
         probe.select(StartKind.RETRY, SystemClock.elapsedRealtime())
-        reconnects.clear()
+        suspendProgress()
+        budget = RecoveryBudget()
         hasPlayedCurrentStream = false
         loadVod(current, forceHls = triedForceHls)
     }
@@ -730,6 +792,7 @@ class LivePlayback(
     /** Lets go of the channel, with nothing to go on with when the app is back on screen. */
     fun clear() {
         if (released) return
+        suspendProgress()
         probe.stop()
         asked = null
         url = null
@@ -764,6 +827,7 @@ class LivePlayback(
         if (released) return
         if (isVod) vodPosition()
         started = false
+        suspendProgress()
         probe.stop()
         player.stop()
     }
@@ -771,6 +835,7 @@ class LivePlayback(
     fun release() {
         if (released) return
         released = true
+        suspendProgress()
         probe.release()
         player.removeAnalyticsListener(analytics)
         player.removeListener(listener)
@@ -778,7 +843,7 @@ class LivePlayback(
         // for that, up to half a second with the screen frozen, so it's left until there's nothing to wait for.
         player.clearVideoSurface()
         player.stop()
-        Handler(Looper.getMainLooper()).postDelayed({ player.release() }, RELEASE_AFTER_MS)
+        main.postDelayed({ player.release() }, RELEASE_AFTER_MS)
     }
 
     /**
@@ -862,14 +927,9 @@ class LivePlayback(
 
     /** Opens the stream again after it dropped, unless it has dropped five times in two minutes. */
     private fun reconnect(): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        while (reconnects.isNotEmpty() && now - reconnects.first() > RECONNECT_WINDOW_MS) {
-            reconnects.removeFirst()
-        }
-        if (url == null || reconnects.size >= MAX_RECONNECTS) return false
-        reconnects.addLast(now)
+        if (!started || released || url == null || !budget.reconnect(SystemClock.elapsedRealtime())) return false
         probe.reconnect()
-        Log.i(TAG, "Reconnecting (${reconnects.size}/$MAX_RECONNECTS)")
+        Log.i(TAG, "Reconnecting")
         state = State.Loading
         if (isVod) {
             if (vod.seekable != false) player.seekTo(vod.resumeMs)
@@ -884,10 +944,8 @@ class LivePlayback(
 
     private companion object {
         const val TAG = "CouchsidePlayback"
-        const val STUCK_BUFFERING_TIMEOUT_MS = 20_000
+        const val PROGRESS_POLL_MS = 1_000L
         const val RELEASE_AFTER_MS = 500L
-        const val RECONNECT_WINDOW_MS = 120_000L
-        const val MAX_RECONNECTS = 5
 
         val MOVIE_SOUND: AudioAttributes =
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
@@ -905,25 +963,12 @@ class LivePlayback(
  * not-found, or malformed-format errors.
  */
 @OptIn(UnstableApi::class)
-private class LiveLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(MAX_RETRIES) {
+private class LiveLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(Recovery.loadLimit) {
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val error = loadErrorInfo.exception
-        if (error is ParserException || error is UnrecognizedInputFormatException || error is FileNotFoundException) {
-            return C.TIME_UNSET
-        }
+        val invalid = error is ParserException || error is UnrecognizedInputFormatException || error is FileNotFoundException
         val status = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
-        if (status != null && status in 400..499 && status != 408 && status != 429) {
-            return C.TIME_UNSET
-        }
-        val index = (loadErrorInfo.errorCount - 1).coerceIn(0, RETRY_DELAYS_MS.lastIndex)
-        return RETRY_DELAYS_MS[index]
-    }
-
-    override fun getMinimumLoadableRetryCount(dataType: Int): Int = MAX_RETRIES
-
-    private companion object {
-        const val MAX_RETRIES = 6
-        val RETRY_DELAYS_MS = longArrayOf(500L, 1_000L, 1_500L, 2_000L, 3_000L, 4_000L)
+        return Recovery.delayMs(loadErrorInfo.errorCount, status, invalid) ?: C.TIME_UNSET
     }
 }
 
