@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the entire silhouette in the central 66dp adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="4"
-        android:strokeLineCap="round"
-        android:pathData="M37,34 H71 Q78,34 78,41 V63 Q78,70 71,70 H37 Q30,70 30,63 V41 Q30,34 37,34 Z M44,78 H64" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFDB65" android:strokeWidth="4.5"
-        android:strokeLineJoin="round" android:strokeLineCap="round"
-        android:pathData="M46,46 C47,39 62,39 62,47 C62,52 54,55 46,62 H62" />
+    <group android:translateY="-2">
+        <path android:fillColor="#2277FF"
+            android:pathData="M31 52V44Q31 35 40 35H68Q77 35 77 44V52C71 52 68 56 68 62H40C40 56 37 52 31 52Z"/>
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M49 43.7Q49 41.1 51.4 42.4L61.4 48.2Q63.6 49.5 61.4 50.8L51.4 56.6Q49 57.9 49 55.3Z"/>
+        <path android:fillColor="#43BDFF"
+            android:pathData="M26 60A5.5 5.5 0 0 1 37 60V65H71V60A5.5 5.5 0 0 1 82 60V66Q82 74 74 74H34Q26 74 26 66Z"/>
+        <path android:fillColor="#347AFF"
+            android:pathData="M33 74H39V76Q39 78 37 78H35Q33 78 33 76ZM69 74H75V76Q75 78 73 78H71Q69 78 69 76Z"/>
+    </group>
 </vector>

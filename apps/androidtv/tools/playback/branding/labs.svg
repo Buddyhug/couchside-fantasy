@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+  <title>Couchside Labs</title>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#0b1931"/>
+      <stop offset="1" stop-color="#060b15"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#115fe0" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#123f93" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="screen" x1=".15" y1="0" x2=".75" y2="1">
+      <stop stop-color="#38acff"/>
+      <stop offset=".53" stop-color="#1871ff"/>
+      <stop offset="1" stop-color="#2d48e8"/>
+    </linearGradient>
+    <linearGradient id="seat" x2="0" y2="1">
+      <stop stop-color="#69d6ff"/>
+      <stop offset="1" stop-color="#199aff"/>
+    </linearGradient>
+    <linearGradient id="line">
+      <stop stop-color="#3284ff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#3284ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#night)"/>
+  <ellipse cx="160" cy="45" rx="174" ry="118" fill="url(#glow)"/>
+  <!-- The seat and play symbol share their outline with the adaptive icon. -->
+  <g transform="translate(85.48 -27) scale(1.38)">
+    <path fill="url(#screen)" d="M31 52V44Q31 35 40 35H68Q77 35 77 44V52C71 52 68 56 68 62H40C40 56 37 52 31 52Z"/>
+    <path fill="#fff" d="M49 43.7Q49 41.1 51.4 42.4L61.4 48.2Q63.6 49.5 61.4 50.8L51.4 56.6Q49 57.9 49 55.3Z"/>
+    <path fill="url(#seat)" d="M26 60A5.5 5.5 0 0 1 37 60V65H71V60A5.5 5.5 0 0 1 82 60V66Q82 74 74 74H34Q26 74 26 66Z"/>
+    <path fill="#347aff" d="M33 74H39V76Q39 78 37 78H35Q33 78 33 76ZM69 74H75V76Q75 78 73 78H71Q69 78 69 76Z"/>
+  </g>
+  <text x="159" y="127" text-anchor="middle" font-family="Open Sans" font-size="45" font-weight="700" letter-spacing="-2.1" fill="#f8fbff">Couchside</text>
+  <rect x="68" y="148" width="40" height="1.5" fill="url(#line)"/>
+  <rect x="68" y="148" width="40" height="1.5" fill="url(#line)" transform="translate(320 0) scale(-1 1)"/>
+  <text x="163.5" y="156" text-anchor="middle" font-family="Open Sans" font-size="19" font-weight="700" letter-spacing="7" fill="#63caff">LABS</text>
+</svg>
