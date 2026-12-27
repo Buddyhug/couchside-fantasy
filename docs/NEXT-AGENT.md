@@ -16,6 +16,12 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
+## Build H automated Shield suite on `couchside-2.0`
+
+- [Suite instructions](../apps/androidtv/tools/playback/suite/README.md) and [packaging](../apps/androidtv/tools/playback/README.md#automated-runs-on-the-installed-build-h). Existing H stays installed. The Windows runner uses a separate four-channel Bench H source, validates the exact APK and checks the foreground activity and window before each remote action. Do not weaken those checks for a different APK.
+- Start with Quick, then Full and Endurance. Collect one Results ZIP per mode. The operator must still enable recording and explicitly save on the Shield. Report visible playback problems separately. The recording-off control measures host requests and device counters only. Whole-run Full errors include injected faults.
+- The runner has been tested with simulated device responses and local media. The owner reports smooth everyday viewing. Physical Shield measurements and release sign-off are still pending. Do not substitute simulated output for the baseline.
+
 ## Couchside Labs IPTV · Build H on `couchside-2.0`
 
 - Android TV player source is at `2365885`. This is the same standalone benchmark package as G. The [Shield kit](../apps/androidtv/tools/playback/usb/README.md#couchside-labs-iptv-build-h) accepts known A–G builds, keeps the E rollback and labels all three measurement passes H.
