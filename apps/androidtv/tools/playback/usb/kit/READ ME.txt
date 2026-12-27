@@ -1,0 +1,93 @@
+COUCHSIDE 2.0 TEST    |    SHIELD TV PRO    |    WINDOWS USB
+
+Keep the USB cable connected. Close video in your regular Couchside app.
+Leave it installed. The only install target is the separate blue TEST tile.
+Use File Explorer > Extract All first. Double-click the numbered Windows
+command scripts in order. No commands to paste. No network debugging needed.
+
+1 - Benchmark.cmd
+
+If the USB installer already put A on the Shield, the guide recognizes it.
+Open the blue Couchside 2.0 Test app on the Shield. Leave the bridge unpaired.
+Keep this window open while the TV plays the lab cards over USB.
+
+In the TEST app choose Add an M3U playlist. Use these exact details.
+    Playlist     http://127.0.0.1:18787/quick.m3u
+    Name         Shield Lab
+    Guide        Leave empty
+
+Use Balanced with the same decoder, TV and audio settings throughout.
+Open Live TV, Shield Lab, A Blue US. If previewing, press OK again.
+You should see the blue US card full-screen. The second card is brown CA.
+
+The PC guide walks you through 3 passes. Each pass has 20 channel changes.
+    A    Original player
+    B    Diagnostics build, recording off
+    C    Same build as B, recording on
+
+The timer opens in the PC browser. If needed, double-click Shield-Timer.html.
+Hold Space when pressing Down on the Shield. Release it on the first new
+picture. Wait five seconds. Repeat with Up. Do ten pairs for each pass.
+Record failures in the timer. The guide prompts before changing the Test app.
+If it closes after the update, reopen the blue TEST tile and keep the same list.
+In C, start Record Playback under Settings > Playback > Playback Diagnostics
+before opening the channels. Save Playback Report when the guide asks.
+
+Save your results BEFORE trying D.
+    Shield-Times.json                   Browser downloads
+    Shield-Device-HLS-....zip           Next to the numbered scripts
+
+These two files are the baseline. Attach both in chat. If a pass was
+interrupted, keep what you recorded and tell us which step stopped.
+
+2 - Recovery.cmd    |    Optional, after the three baseline passes
+
+This runs a different test. It recognizes B/C, asks before updating the TEST
+tile to D, then serves the recovery lab. The setup and all faults use local
+synthetic feeds. No account from your provider is needed. Reopen the blue
+tile after the update. Do not import a real backup. Leave the guide open.
+
+In TEST, add two Xtream sources, both at http://127.0.0.1:18787
+    US Lab       username us       password lab
+    CA Lab       username ca       password lab
+
+Create a fresh recording in Playback Diagnostics. If it is still on, save
+anything you need before switching it off and back on. Use the PC menu
+to choose one fault at a time. Enter a number on the PC, then press Enter.
+
+1. Choose 1 on the PC. From CA Lab, select US Lab's Discovery channel.
+   Expect a refusal. An automatic switch back to Canada is a failure.
+   Choose 0 on the PC to free the slot. Press OK once on the Shield.
+   Look for the blue US picture. Note any extra OK presses or wrong feeds.
+
+2. Open Movies in US Lab and select Fixture clock. Fast-forward with Right
+   until close to 20 minutes. Note the visible clock and playback speed.
+   Choose 2 to interrupt media requests. Buffered frames may keep playing.
+   If the clip has loaded completely, try Home and return while offline.
+   Choose 0, then OK if an error is showing. Check the recovered time against
+   the last visible time. The goal is within two seconds. Repeat while paused.
+   A green clock movie with silent audio is intentional. The movie ends at
+   21 minutes. If it ends without stalling, report that the test was inconclusive.
+
+3. For a slow account response choose 3. Try another selection or Back while
+   the US check is pending. The old channel should not reopen by itself.
+   Choose 4 or 5 before opening US live for a login refusal or a rate limit.
+   Restore normal service with 0. Use S for device snapshots with TEST in front.
+
+4. Press F on the PC. Save Playback Report on the TV when prompted and
+   then follow the PC guide. Attach the Shield-Device-Recovery-....zip file
+   from the extracted folder and your observations. D stays on the TEST tile.
+   Running 1 again offers to return to A. No uninstall is needed.
+
+If the PC stops
+
+Use the Android Studio Platform-Tools installed for your Windows user. Check
+that only one Shield is attached by USB. Approve your own PC on the TV.
+The guide accepts the mdarcy Shield TV Pro with Android 9-11, uses the
+installed adb.exe, and checks the TEST APK and its matching install profile.
+It refuses an unfamiliar test build. Keep it installed and share the last
+message if that happens. The guide uses local port 18787. Run one window
+at a time and let it finish. Turn off USB debugging when testing is complete.
+
+This kit includes the Windows x64 embedded Python runtime and its license.
+It sends no remote keys, takes no screenshots and uploads nothing.

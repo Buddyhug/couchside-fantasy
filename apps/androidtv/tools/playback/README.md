@@ -68,7 +68,7 @@ Use `--benchmark` for every test pass. Omitting it selects the regular package f
 
 ## Phase 1B recovery checks
 
-Keep the A/B/C comparison reproducible. Use the reference overlay for A and the diagnostics branch at `21eb7fc` for B and C. Run D from the recovery branch only after saving the baseline, using the same optimized benchmark build type, signing key and corresponding Android installation profile. D updates the blue Test tile. The everyday installation remains separate. Never combine the fault runs with channel timing samples.
+Keep the A/B/C comparison reproducible. Use the reference overlay for A and the diagnostics branch at `3200c15` for B and C. Run D from the recovery branch only after saving the baseline, using the same optimized benchmark build type, signing key and corresponding Android installation profile. D updates the blue Test tile. The everyday installation remains separate. Never combine the fault runs with channel timing samples.
 
 Use the loopback lab above. Change one flag file at a time in its printed temporary directory and remove it to restore normal behavior. These inputs exercise the player without a provider or the fantasy bridge.
 

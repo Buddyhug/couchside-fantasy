@@ -18,7 +18,9 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Couchside 2.0 · Phase 1B development branch
 
-Keep the comparison at `70868cb` plus the benchmark overlay for A and `21eb7fc` for B/C. The working branch `codex/phase-1b-playback-recovery` is separate. No Shield measurements or deployment are implied. Leave the original benchmark kit intact.
+The [USB guide sources](../apps/androidtv/tools/playback/usb/README.md) include both Windows launchers, the timer, the install manifest and the host checks. Keep generated test builds and device reports outside Git.
+
+Keep the comparison at `70868cb` plus the benchmark overlay for A and `3200c15` for B/C. The working branch `couchside-2.0` is separate. No Shield measurements or deployment are implied. Leave the original benchmark kit intact.
 
 - The Android TV core now tracks live selections by viewer, source, channel and request identity. A full account can only refuse the requested stream. There is no trusted cross-provider mapping in the current data. Loose matching remains available for suggestions and old automatic Guardian preferences read as Ask first.
 

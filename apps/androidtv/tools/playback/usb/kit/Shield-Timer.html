@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Couchside • Shield switch timer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101618;color:#f7f7f2;font:16px/1.5 system-ui,sans-serif;--muted:#b6c6c7;--green:#a4f0c7;--line:#39474b}main{max-width:900px;margin:auto;padding:26px 22px 50px}header,.bar,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}header{font-size:.83rem;font-weight:650;letter-spacing:.05em;color:var(--green)}header span:last-child{color:var(--muted);font-weight:450}h1{font-size:clamp(1.85rem,4vw,2.5rem);line-height:1.1;letter-spacing:-.045em;margin:27px 0 9px}p{color:var(--muted);margin:5px 0 15px}strong{color:white}label,summary{font-size:.9rem;color:var(--muted)}summary{cursor:pointer;padding:10px 0}button,select,input{font:inherit;font-weight:550;color:inherit;background:#202b30;border:1px solid #47585c;border-radius:10px;padding:10px;cursor:pointer;touch-action:manipulation}input{width:100%;cursor:text}select{display:block;width:100%;color:white}button:disabled{opacity:.42;cursor:default}button:hover:enabled{border-color:var(--green)}:focus-visible{outline:3px solid #78bee0;outline-offset:3px}.inputs{display:grid;grid-template-columns:2fr 1.25fr 1fr;gap:10px;margin:20px 0}.board{display:grid;grid-template-columns:1.42fr 1fr;gap:16px}.card{min-width:0;border:1px solid var(--line);border-radius:18px;padding:18px;background:#172024}.bar{margin-bottom:12px}.bar span,small{color:var(--muted);font-size:.87rem}#pad{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:100%;min-height:176px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px;color:#10211e;background:var(--green);border:none;outline-offset:3px}#pad.wait{background:#34454c;color:white}#pad.run{background:#fbd78c}#pad b{font-size:clamp(2.25rem,5.5vw,3.65rem);letter-spacing:-.055em;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}#pad span{font-size:.92rem;font-weight:550}.actions{margin-top:12px;flex-wrap:wrap}.actions button{font-size:.88rem;flex:auto;padding:10px 6px}#hint{font-size:.9rem;margin:12px 0 0;min-height:2.8em}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 16px}.stats b{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums}#tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:12px 0}#tiles span{font-size:.84rem;text-align:center;background:#222f34;color:#a2b1b3;border-radius:6px;padding:6px 0;font-variant-numeric:tabular-nums}#tiles .hit{background:#22473f;color:#ccf9df}#tiles .err{background:#5d3935;color:#ffd8d0}#export{color:var(--green);border-color:#547a6d;min-width:215px}footer{margin-top:16px}footer .bar{flex-wrap:wrap}#status{font-size:.9rem;color:var(--muted)}.note{font-size:.88rem}.note li{margin:7px 0}#cold{width:100px;margin-left:5px}
+@media(max-width:690px){main{padding:16px 14px 36px}.inputs{grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.inputs label:first-child{grid-column:1/-1}.board{grid-template-columns:1fr;gap:10px}.card{padding:13px}h1{margin:16px 0 6px}#pad{min-height:142px}p{font-size:.92rem}#tiles{grid-template-columns:repeat(5,1fr)}header{font-size:.73rem}button,select{padding:8px}}
+</style></head><body><main>
+<header><span>COUCHSIDE 2.0 TEST &nbsp;/&nbsp; SHIELD</span><span>Local only · Phase 1A</span></header>
+<h1>Time a channel change</h1>
+<p>Start on the first of two adjacent channels in full screen. Wait 10 seconds. <strong>Hold Space</strong> or press and hold the timer as you tap the remote. <strong>Release at the first new picture</strong>, even if the channel banner appeared earlier.</p>
+<div class="inputs">
+<label>Run<select id="mode"><option value="reference">A · Reference</option><option value="instrumented-off">B · Phase 1A, recording off</option><option value="instrumented-on">C · Phase 1A, recording on</option></select></label>
+<label>Source<select id="source"><option value="lab-hls">Lab · HLS</option><option value="lab-ts">Lab · MPEG-TS</option></select></label>
+<label>Shield network<select id="net"><option value="unknown">Unsure</option><option>Ethernet</option><option>Wi-Fi</option></select></label>
+</div>
+<div class="board"><section class="card"><div class="bar"><strong id="next">1 / 20</strong><span id="key">Tap Down ↓</span></div>
+<button type="button" id="pad" aria-label="Hold to time the next channel switch"><b id="read">0.00 s</b><span id="prompt">Hold to start</span></button>
+<div class="actions"><button id="fail">Mark failed</button><button id="stall">Flag stall</button><button id="undo">Undo last</button></div>
+<p id="hint" aria-live="polite"></p></section>
+<section class="card"><div class="bar"><strong>Visible picture</strong><span>Seconds</span></div>
+<div class="stats"><div><small>Median</small><b id="median">—</b></div><div><small>p95</small><b id="tail">—</b></div><div><small>Failed</small><b id="miss">0</b></div></div>
+<div id="tiles"></div>
+<small>* A stall after the new picture. Failed attempts are counted separately.</small>
+</section></div>
+<footer><div class="bar"><div id="status" aria-live="polite"></div><button id="export">Download results</button></div>
+<details><summary>Timing tips and optional cold launch</summary><ul class="note">
+<li>Use the same two channels and settings in all passes. Tap Down then Up ten times. Let each picture settle for at least five seconds. If a channel fails, release the timer, mark it failed, and get back to the expected channel before continuing. Undo only an accidental measurement.</li>
+<li>Use the timer surface if a browser shortcut interferes. On a keyboard, move focus away from the menus first. Time each attempt in the foreground. Do not time a menu, preview, or the initial warm-up.</li>
+<li>Use A, B and C in this same tab. Select the next run above when prompted. Your results stay in memory until you close or reload. Download at any point to keep a copy.</li>
+<li>For a separate cold start, close the test app via Shield Settings → Apps → Couchside 2.0 Test → Force stop. Then use an external stopwatch from opening Couchside to the first usable Test Home screen. Do this after setup and before enabling recording. Leave blank if skipped.</li>
+</ul><label>Cold launch for selected run, seconds <input type="number" id="cold" min="0.01" max="600" step=".01" placeholder="Skip"></label></details>
+<p class="note">Attach <strong>Shield-Times.json</strong> in the chat. This file contains timing data and menu choices only. No account details or video are needed. Manual timing includes reaction time.</p></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), pad=$('pad'), modes=$('mode'), runs={};
+let active=null, interval, cooldown=0, saved=true;
+function run(){return runs[modes.value] ||= {source:$('source').value,network:$('net').value,coldLaunchMs:null,switches:[]}}
+const list=()=>run().switches, last=()=>list()[list().length-1], secs=ms=>(ms/1000).toFixed(2);
+function visual(){
+ if(active) { $('read').textContent=secs(performance.now()-active.at)+' s';return }
+ const left=Math.ceil((cooldown-performance.now())/1000),done=list().length>=20;
+ pad.className=left>0&&!done?'wait':'';
+ $('prompt').textContent=done?'Pass complete':left>0?'Let the picture settle · '+left+' s':'Hold to start';
+}
+function render(){
+ const a=list(), n=a.length, done=n>=20, values=a.filter(t=>!t.failed).map(t=>t.visibleMs).sort((a,b)=>a-b);
+ $('next').textContent=done?'20 / 20 complete':'Switch '+(n+1)+' / 20';
+ $('key').textContent=done?'Check results':n%2?'Tap Up ↑':'Tap Down ↓';
+ $('read').textContent=!n?'0.00 s':last().failed?'Failed':secs(last().visibleMs)+' s';
+ $('hint').textContent=done?'Download your results or select the next run above.':n?'Use the controls above to correct the last attempt.':'Tap the remote once. Holding a direction can skip channels.';
+ $('fail').disabled=!n||last().failed; $('stall').disabled=!n||last().failed;
+ $('stall').textContent=last()?.stall?'Unflag stall':'Flag stall'; $('undo').disabled=!n;
+ $('median').textContent=values.length?secs(values[Math.ceil(values.length*.5)-1]):'—';
+ $('tail').textContent=values.length?secs(values[Math.ceil(values.length*.95)-1]):'—';
+ $('miss').textContent=n-values.length;
+ $('tiles').replaceChildren();
+ for(let i=0;i<20;i++){const e=document.createElement('span'),x=a[i]; e.textContent=x?x.failed?'Fail':secs(x.visibleMs)+(x.stall?'*':''):i+1;e.className=x?(x.failed?'err':'hit'):'';$('tiles').append(e)}
+ $('source').disabled=$('net').disabled=n>0;
+ const total=Object.values(runs).reduce((v,r)=>v+r.switches.length,0);
+ $('status').textContent=total?total+' attempts across all runs'+(saved?' · downloaded':' · unsaved'):'Keep this tab open until you download.';
+ $('export').disabled=!total;
+ visual();
+}
+function begin(id){
+ if(active||list().length>=20||performance.now()<cooldown)return;
+ active={id,at:performance.now()}; pad.className='run'; $('prompt').textContent='Release on the new picture';
+ for (let e of document.querySelectorAll('select, input, button:not(#pad)'))e.disabled=true;
+ visual();
+}
+function end(id,cancel=false){
+ if(!active||id!==active.id)return;
+ let elapsed=Math.round(performance.now()-active.at);active=null;
+ for (let e of document.querySelectorAll('select,input,button'))e.disabled=false;
+ if(!cancel&&elapsed>0){list().push({direction:list().length%2?'up':'down',visibleMs:elapsed,failed:false,stall:false});saved=false;cooldown=performance.now()+5000}
+ render();if(cancel)$('hint').textContent='Timer interrupted. Return to the previous channel and try again.';
+}
+pad.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.preventDefault();pad.focus({preventScroll:true});pad.setPointerCapture(e.pointerId);begin(e.pointerId)}};
+pad.onpointerup=e=>end(e.pointerId);pad.onpointercancel=pad.onlostpointercapture=e=>end(e.pointerId,true);pad.oncontextmenu=e=>e.preventDefault();
+window.onkeydown=e=>{if(e.code==='Space'&&!e.target.matches('input,select')){e.preventDefault();if(!e.repeat)begin('space')}};
+window.onkeyup=e=>{if(e.code==='Space'){end('space')}};
+window.onblur=()=>{if(active)end(active.id,true)};
+$('fail').onclick=()=>{last().failed=true;last().visibleMs=null;last().stall=false;saved=false;render()};
+$('stall').onclick=()=>{last().stall=!last().stall;saved=false;render()};
+$('undo').onclick=()=>{list().pop();cooldown=0;saved=false;render()};
+modes.onchange=()=>{modes.blur();const r=run();$('source').value=r.source;$('net').value=r.network;$('cold').value=r.coldLaunchMs===null?'':r.coldLaunchMs/1000;cooldown=0;render()};
+for(let e of [$('source'),$('net')])e.onchange=()=>{run().source=$('source').value;run().network=$('net').value;e.blur();render()};
+$('cold').oninput=()=>{const v=$('cold').valueAsNumber;run().coldLaunchMs=v>=.01&&v<=600?Math.round(v*1000):null;saved=false;render()};
+$('export').onclick=()=>{
+ const data={version:1,method:'manual-button-to-visible-picture',runs:Object.fromEntries(Object.entries(runs).filter(([_,r])=>r.switches.length))};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),link=document.createElement('a');
+ link.href=url;link.download='Shield-Times.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);saved=true;render();
+};
+window.onbeforeunload=e=>{if(!saved){e.preventDefault();e.returnValue=''}};
+setInterval(visual,40);render();
+</script></body></html>

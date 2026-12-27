@@ -1,0 +1,140 @@
+{
+  "A": {
+    "coreTests": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 829
+    },
+    "diagnostics": false,
+    "profileDexCrc": 897302006,
+    "signingCertificateSha256": "02a6c468b720bb988562449f7499a31693bb90325dee33b61c99d0abfee52775"
+  },
+  "BC": {
+    "coreTests": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 837
+    },
+    "diagnostics": true,
+    "profileDexCrc": 3855337125,
+    "signingCertificateSha256": "02a6c468b720bb988562449f7499a31693bb90325dee33b61c99d0abfee52775"
+  },
+  "D": {
+    "coreTests": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 856
+    },
+    "diagnostics": true,
+    "profileDexCrc": 3154566597,
+    "signingCertificateSha256": "02a6c468b720bb988562449f7499a31693bb90325dee33b61c99d0abfee52775"
+  },
+  "apkLabel": "Couchside 2.0 Test",
+  "files": {
+    "A/Couchside-Test-A.apk": {
+      "bytes": 29038850,
+      "sha256": "a54a16a8338b8e1ff81ca8a740e180c801566261fa538045a3e56bce8ea2797f"
+    },
+    "A/Couchside-Test-A.dm": {
+      "bytes": 5365,
+      "sha256": "a2eb9a2a3a0d71762f57d3656cf07b86e1453567c2bf6ad8dab1952fbcc5498f"
+    },
+    "BC/Couchside-Test-BC.apk": {
+      "bytes": 29055234,
+      "sha256": "5276f9bca3da335a6ae0ec08d745c2f703b00e2c9b1e18f357973e79948ff46b"
+    },
+    "BC/Couchside-Test-BC.dm": {
+      "bytes": 5308,
+      "sha256": "9a8dd222b2237e517af6f5e0cbc1766fc051fec506af311ea577aabf26e4fd5a"
+    },
+    "D/Couchside-Test-D.apk": {
+      "bytes": 29055234,
+      "sha256": "32a732032d8f3dd1841b0db93847525af2281aae0d2babe671e69e5a124d1c81"
+    },
+    "D/Couchside-Test-D.dm": {
+      "bytes": 5305,
+      "sha256": "6ee3c9605d7e4376218c73174f4d70cebe944c6732a600819a20376b24486122"
+    },
+    "cards/ca.ts": {
+      "bytes": 2435540,
+      "sha256": "43c97d5a4f9b122153536c5cff36b50a73cf0791bcf39db6c3c86f17848d1824"
+    },
+    "cards/ca0.ts": {
+      "bytes": 298732,
+      "sha256": "f4f16785a76b8c30981916a832d4ca6b7e0262b6a58a65a12efbd9f50470289c"
+    },
+    "cards/ca1.ts": {
+      "bytes": 301928,
+      "sha256": "13ba134b63779df22d2d5d74860b6e7f16b4c77f7f601f82ce9ccafbe153cb0d"
+    },
+    "cards/ca2.ts": {
+      "bytes": 296476,
+      "sha256": "4c85ab6741abe0490404f8b3d334c3ef25541e95404f3e2ced668e12488fc60c"
+    },
+    "cards/ca3.ts": {
+      "bytes": 312268,
+      "sha256": "05c52781e6df0de257b13955267bdb73cfd7a16216d2b0f05e4f19f4f768ee1f"
+    },
+    "cards/ca4.ts": {
+      "bytes": 306064,
+      "sha256": "20acc4d400aba8915c0f25859871ddc903670b84d9cddcfb3c3abb5a205c1763"
+    },
+    "cards/ca5.ts": {
+      "bytes": 282564,
+      "sha256": "e47f7ba52c6903074544a8fcae39cc6c171471cc0e103b494f3409ac6237b4c2"
+    },
+    "cards/ca6.ts": {
+      "bytes": 325616,
+      "sha256": "3b5b19527f73122a1f10ff5fc3a6429a407a45b45b58e6fd0b7acdb348983aa7"
+    },
+    "cards/ca7.ts": {
+      "bytes": 311892,
+      "sha256": "1d540911a946a7424ceceba839d2e91a8b5c76cfe647e7f2cc9e895fb0a6b3a5"
+    },
+    "cards/movie.mp4": {
+      "bytes": 19272442,
+      "sha256": "1781beca4579578dd1e72035578c09f16ffd3c8fb3a1dda2010c2663de3ec744"
+    },
+    "cards/us.ts": {
+      "bytes": 2822444,
+      "sha256": "d9c42aaf71e75f901aa0338b4dc17bf9f6db8d32984af49f9305bf88b9ad1274"
+    },
+    "cards/us0.ts": {
+      "bytes": 357952,
+      "sha256": "95620d08cf6bfba72c6a30a834c491b187ac410ce2df0fd263169dcda6acf3d9"
+    },
+    "cards/us1.ts": {
+      "bytes": 363404,
+      "sha256": "5871de6c0b2a8d8891f8f73a145f5d4121d6873d12b2d47aa7d409cde2ea7f31"
+    },
+    "cards/us2.ts": {
+      "bytes": 353440,
+      "sha256": "eaf2f666d923d45c4cb90c72a88593e59c1eb8695ff39bdb07a0817c4b28e40c"
+    },
+    "cards/us3.ts": {
+      "bytes": 351936,
+      "sha256": "82751c11979de4fe1bb8c198c39d51b5b805912e22ecf42a3b8e4ea449b5172a"
+    },
+    "cards/us4.ts": {
+      "bytes": 362652,
+      "sha256": "54b913bc11f6f37e504509f9606f323eb2c389b12366a44b7891d314378e21eb"
+    },
+    "cards/us5.ts": {
+      "bytes": 368292,
+      "sha256": "020f5052266a4ddf4ad0a3d04564d0e58af0f834098d2e12398cb1f69760fb62"
+    },
+    "cards/us6.ts": {
+      "bytes": 327308,
+      "sha256": "36c9cd50b60a1ae435d34924e237381e9bdc1e1e2d22d1740c92e040d67c8e2f"
+    },
+    "cards/us7.ts": {
+      "bytes": 337460,
+      "sha256": "8c0cf667a6f357332f77e6ed3bb5c191c12a0834cd1ef6e011af164ae201ecfb"
+    }
+  },
+  "package": "com.buddyhug.couchside.benchmark",
+  "profiles": "Android API 28-30"
+}

@@ -1,0 +1,12 @@
+# Shield USB kit sources
+
+The [Windows instructions](kit/READ%20ME.txt) apply to the complete, extracted kit. This folder contains the scripts, timer, tests and original file manifest. The APKs, Android installation profiles, Windows runtime and synthetic media are packaged separately. Saved reports and local device identifiers stay out of source control.
+
+Use the [playback runbook](../README.md) for Android build and fixture instructions. The source for each media server and report helper in the kit's `lab/` folder is the corresponding file in the parent directory here. The packaged kit contains identical copies of `fixture.py`, `shield_snapshot.py` and `verify.py`.
+
+The initial standalone installer runs beside `Couchside-Test-A.apk` and `Couchside-Test-A.dm`. The complete kit recognizes A and guides the switch to B/C. The second script offers D only after B/C. The install target is always `com.buddyhug.couchside.benchmark`. The supplied manifest pins the original test builds and media. A rebuild with a different signing key cannot update an existing test installation. Do not uninstall a working app to change keys.
+The results in this archive were produced on Linux. The data in **synthetic-trace.json** is deterministic test input for the report checker. Discard it when collecting real timings.
+
+1. Point the `KIT` environment variable to the folder containing `guide.py`. Use Python 3, FFmpeg and an available local port 18787. Run `python3 -B -m unittest -v test_kit` from this directory. The tests mock ADB, use local HTTP endpoints and inspect install and export handling. They do not use a Shield or emulate Android. Keep the actual test guide closed during this run.
+2. The repository includes the Kotlin policy tests and the Python lab tests. Run `./gradlew :core:test` under `apps/androidtv` and `python3 -B -m unittest discover -s tools/playback` from the same directory.
+3. **Probe.kt** is the source for the separate local HTTP check. Use the TV core and its runtime dependencies on the classpath, including OkHttp and coroutines. Run the repository's `fixture.py` on localhost with its default port. Run the compiled `ProbeKt` main with the lab's temporary data folder as its sole argument. Use a fresh, idle fixture with no faults already enabled. The probe creates and removes its own busy marker and checks the actual US manifest. This verifies the Kotlin selection policy with a synthetic server. Its explicit prepare marker simulates an Android player call.
