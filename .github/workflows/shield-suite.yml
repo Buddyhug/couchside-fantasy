@@ -45,10 +45,20 @@ jobs:
           app=app/build/outputs/apk/suite
           "$tools/apksigner" verify "$app/app-suite.apk"
           "$tools/aapt2" dump xmltree "$app/app-suite.apk" --file AndroidManifest.xml > suite-manifest.txt
-          grep -q 'com.buddyhug.couchside.SuiteControl' suite-manifest.txt
-          grep -q 'com.buddyhug.couchside.SuiteActivity' suite-manifest.txt
-          test "$(grep -c 'android.permission.DUMP' suite-manifest.txt)" -eq 2
-          if grep -qE 'MainActivity|android:debuggable|KaraokeHandoverProvider|FloatingIslandService' suite-manifest.txt; then exit 1; fi
+          grep -E 'SuiteActivity|SuiteControl|MainActivity|android:permission|debuggable' suite-manifest.txt || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$app/app-suite.apk" > manifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ns = '{http://schemas.android.com/apk/res/android}'
+          app = ET.parse('manifest.xml').getroot().find('application')
+          assert app.get(ns+'debuggable', 'false') == 'false'
+          for kind, name in [('receiver', 'SuiteControl'), ('activity', 'SuiteActivity')]:
+              targets = [c for c in app.findall(kind) if c.get(ns+'name', '').endswith('.'+name)]
+              assert len(targets) == 1, (kind, name)
+              assert targets[0].get(ns+'permission') == 'android.permission.DUMP', name
+              assert targets[0].get(ns+'exported') == 'true', name
+          assert not any(c.get(ns+'name','').endswith(('.MainActivity', '.KaraokeHandoverProvider', '.FloatingIslandService')) for c in app)
+          PY
           "$tools/aapt2" dump badging "$app/app-suite.apk" | grep "^package: name='com.buddyhug.couchside.suite'"
           python3 -B -c "import sys; sys.path.insert(0,'tools/playback'); from check_test_build import check_profile; from pathlib import Path; check_profile(Path('$app/app-suite.apk'), Path('$app/baselineProfiles/1/app-suite.dm'))"
           mkdir -p kit/device
