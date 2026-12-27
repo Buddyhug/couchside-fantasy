@@ -33,7 +33,9 @@ class LabsTest(unittest.TestCase):
         manifest['F'] = {'diagnostics': True}
         manifest['G'] = {'diagnostics': True}
         manifest['H'] = {'diagnostics': True}
-        for stem in ('E/Couchside-Test-E', 'F/Couchside-Labs-F', 'G/Couchside-Labs-IPTV-G', 'H/Couchside-Labs-IPTV-H'):
+        manifest['I'] = {'diagnostics': True}
+        for stem in ('E/Couchside-Test-E', 'F/Couchside-Labs-F', 'G/Couchside-Labs-IPTV-G',
+                     'H/Couchside-Labs-IPTV-H', 'I/Couchside-Labs-IPTV-I'):
             (root / stem).parent.mkdir()
             for ext in ('.apk', '.dm'):
                 name = stem + ext
@@ -47,7 +49,7 @@ class LabsTest(unittest.TestCase):
 
     def test_clean_install_and_updates_are_bound_to_the_development_package(self):
         g = self.guide
-        for state in ('empty', 'reference', 'phase1a', 'recovery', 'candidate', 'labs', 'iptv-g', 'iptv'):
+        for state in ('empty', 'reference', 'phase1a', 'recovery', 'candidate', 'labs', 'iptv-g', 'iptv-h', 'iptv'):
             restore = state == 'iptv'
             target = 'candidate' if restore else 'iptv'
             with self.subTest(state=state), patch.object(g, 'installed', side_effect=[state, state, target]), \
@@ -76,7 +78,7 @@ class LabsTest(unittest.TestCase):
 
     def test_both_pairs_must_be_intact_before_install(self):
         g = self.guide
-        for name in ('E/Couchside-Test-E.dm', 'H/Couchside-Labs-IPTV-H.apk'):
+        for name in ('E/Couchside-Test-E.dm', 'I/Couchside-Labs-IPTV-I.apk'):
             path = g.ROOT / name
             good = path.read_bytes()
             path.write_bytes(b'wrong')
@@ -96,7 +98,7 @@ class LabsTest(unittest.TestCase):
     def test_measurement_never_installs_or_runs_on_wrong_version(self):
         g = self.guide
         for mode in (g.main, g.recovery_run, g.catalog_run):
-            for state in ("unknown", "empty", "candidate", "labs", "iptv-g"):
+            for state in ("unknown", "empty", "candidate", "labs", "iptv-g", "iptv-h"):
                 with self.subTest(mode=mode, state=state), patch.object(g, "installed", return_value=state), \
                         patch.object(g, "install") as install, patch.object(g, "lab") as server:
                     with self.assertRaises(g.Stop):
@@ -114,7 +116,7 @@ class LabsTest(unittest.TestCase):
             g.main(results, 30)
         install.assert_not_called()
         self.assertEqual(measure.call_args_list, [call(results, "iptv-off"), call(results, "iptv-on", True)])
-        self.assertEqual(results["run"]["pass"], "H")
+        self.assertEqual(results["run"]["pass"], "I")
         self.assertEqual(results["run"]["starting_build"], "iptv")
         self.assertEqual(results["run"]["feed"], "HLS")
 
@@ -142,7 +144,7 @@ class LabsTest(unittest.TestCase):
             self.assertEqual(catalog["run"]["channels"], 2000)
             self.assertEqual(catalog["run"]["programs"], 48000)
             for run in (results["run"], catalog["run"]):
-                self.assertEqual(run["pass"], "H")
+                self.assertEqual(run["pass"], "I")
                 self.assertEqual(run["apk_sha256"], g.MANIFEST["files"][g.BUILDS["iptv"] + ".apk"]["sha256"])
             install.assert_not_called()
 

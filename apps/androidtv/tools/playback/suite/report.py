@@ -8,7 +8,7 @@ import zipfile
 
 import compare
 import verify
-from .device import APK
+from . import APK, BUILD, SOURCE
 
 VERSION = 1
 
@@ -107,7 +107,7 @@ def resources(samples):
 
 
 def summary(run, analysis, secondary):
-    lines = ['COUCHSIDE LABS IPTV   /   BUILD H   /   ' + run['mode'].upper(),
+    lines = [f'COUCHSIDE LABS IPTV   /   BUILD {BUILD}   /   ' + run['mode'].upper(),
              'Capture status  ' + run['status'], 'Last stage  ' + run['stage'],
              'Planned hours  ' + str(run['hours']) if run['hours'] else '',
              'Active test seconds  ' + str(run.get('recordedMs', 0) // 1000), '']
@@ -115,7 +115,7 @@ def summary(run, analysis, secondary):
         lines.append('Review  ' + issue)
     if run['mode'] == 'Full':
         lines.append('Recovery requests include deliberate errors. Whole-run totals include these faults.')
-    lines += ['', 'PLAYER TIMING   /   selection to first frame inside Build H']
+    lines += ['', f'PLAYER TIMING   /   selection to first frame inside Build {BUILD}']
     for fmt, item in analysis['playback'].items():
         stat = item['firstFrame']
         detail = f"median {stat['medianMs']} ms, p95 {stat['p95Ms']} ms" if stat else 'no pictures'
@@ -156,9 +156,9 @@ class Results:
         folder = root / 'Results'
         folder.mkdir(exist_ok=True)
         stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
-        self.path = folder / f'Couchside-H-{mode}-{stamp}.zip'
+        self.path = folder / f'Couchside-{BUILD}-{mode}-{stamp}.zip'
         self.start = time.monotonic()
-        self.run = dict(suiteVersion=VERSION, build='H', source='2365885', apkSha256=APK, sdk=int(sdk),
+        self.run = dict(suiteVersion=VERSION, build=BUILD, source=SOURCE, apkSha256=APK, sdk=int(sdk),
                         mode=mode, hours=hours, status='PARTIAL', stage='setup', notes=[],
                         samples=[], commands=[], observations={}, feed={})
         self.docs = {}

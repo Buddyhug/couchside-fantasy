@@ -1,6 +1,6 @@
 # Couchside Benchmark Suite for Shield TV Pro
 
-Use the Windows suite with the signed **Couchside Labs IPTV Build H** already installed. The runner checks the APK hash and never installs, replaces or removes apps. The normal Couchside app stays separate. Results stay on the PC.
+Use the Windows suite with the matching signed **Couchside Labs IPTV** build already installed. The runner checks the APK hash and never installs, replaces or removes apps. The normal Couchside app stays separate. Results stay on the PC.
 
 ## Start here
 
@@ -8,7 +8,7 @@ Use the Windows suite with the signed **Couchside Labs IPTV Build H** already in
 2. Open Labs IPTV on the TV. Choose Settings → Playback → Live Buffer → Balanced. Keep the display and decoder settings the same across tests. Save previous diagnostics before starting a fresh recording.
 3. On the PC, close other lab scripts and double-click **Run Couchside Benchmarks.cmd**. Pick 1, 2 or 3. Keep the USB cable attached and the command window open. Keep laptops plugged in with the lid open.
 4. When the playlist instructions appear, add **Bench H** once under Settings → Sources & Channels → Add M3U or Channels DVR. For the playlist use `http://127.0.0.1:18787/bench.m3u`. Leave Guide blank. Reuse Bench H on later runs. The PC supplies this test source while the script runs. The old two-channel Shield Lab playlist is different.
-5. Follow the recording prompts under Settings → Playback → Playback Diagnostics → Record Playback. On Live TV select the **Bench H** group with A Blue HLS, B Brown HLS, C Blue TS and D Brown TS in that order. Use the original four-channel group. Play A full screen, pressing OK again to expand the preview if needed. Close any menu. Type **RUN** in the PC window to authorize that stage.
+5. Follow the recording prompts under Settings → Playback → Playback Diagnostics → Record Playback. On Live TV, press OK on the provider if it is collapsed. Select the **Bench H** folder with A Blue HLS, B Brown HLS, C Blue TS and D Brown TS in that order. Use the original four-channel group. Play A full screen, pressing OK again to expand the preview if needed. Close any menu. Type **RUN** in the PC window to authorize that stage.
 
 Leave the remote alone until prompted. Turn off other controllers and apps driving the TV. The runner checks the USB target, process, resumed app and focused window. Android keys are system-wide and another screen could take focus between a check and a key. Press **Ctrl+C** to stop before reusing the TV. The suite periodically replaces its own checkpoint ZIP, so the last completed checkpoint survives an unexpected exit.
 
@@ -30,11 +30,11 @@ At the prompt, use **Save Playback Report** under Playback Diagnostics on the TV
 
 ## Read and return results
 
-Send the most recent **Couchside-H-…zip** from **Results** and a note about anything visible or audible. No manual ZIP creation or upload is performed by the program. Turn off USB debugging if you enabled it for testing.
+Send the most recent **Couchside-…zip** from **Results** and a note about anything visible or audible. No manual ZIP creation or upload is performed by the program. Turn off USB debugging if you enabled it for testing.
 
 - Summary.txt presents the readings. COLLECTED means the scheduled collection finished. REVIEW marks missing or suspicious evidence. PARTIAL means the script stopped. None of these certify a release.
 - run.json contains the schedule, key targets, feed receipts, Android counter snapshots and responses. analysis.json groups the observations. playback-baseline.json and the optional recovery.json contain validated app reports when collected.
-- First frame uses the app clock, separate from PC key dispatch to first HTTP request. Neither measures HDMI display latency. The control pass cannot time rendered frames with recording off. For a manual visible-picture comparison use the original Build H timer separately.
+- First frame uses the app clock, separate from PC key dispatch to first HTTP request. Neither measures HDMI display latency. The control pass cannot time rendered frames with recording off. For a manual visible-picture comparison use the matching build’s timer separately.
 - Median is the lower middle and p95 uses nearest rank. Whole-run drops, stalls and error totals include fault injection in Full. UI jank and video frame drops are different. CPU is the available Android process sample, sometimes unavailable, never assumed zero. PSS is the Android memory estimate. Resource and HTTP observations alone cannot prove continuous playback or identify the picture on the TV.
 - The suite uses silent, local 1080p test cards. The TS clips are paced for short switches and end after 16 seconds. Use the HLS channels for continuous viewing. Real provider behavior, sound sync, 4K, cold launches, repeated sleep/wake and the entire release matrix need separate tests.
 

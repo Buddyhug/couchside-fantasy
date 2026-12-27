@@ -4,6 +4,8 @@ import io
 import json
 from pathlib import Path
 from types import SimpleNamespace
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -11,11 +13,43 @@ from urllib.error import HTTPError
 from urllib.request import build_opener, ProxyHandler
 from zipfile import ZipFile
 
+from pack_suite import LAUNCH, add_suite
 import verify
 from suite import device, feeds, report, runner
 
 ACTIVE = 'mResumedActivity: ActivityRecord{a u0 ' + device.ACTIVITY + ' t5}'
 FOCUS = 'mCurrentFocus=Window{b u0 ' + device.ACTIVITY + '}'
+
+
+class PackageTest(unittest.TestCase):
+    def test_combined_runner_identifies_only_its_own_apk(self):
+        digest = 'a' * 64
+        meta = {'package': device.PKG, 'files': {
+            'I/Couchside-Labs-IPTV-I.apk': {'sha256': digest},
+            'cards/blue.ts': {'sha256': 'b' * 64},
+        }}
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / 'combined.zip'
+            with ZipFile(archive, 'w') as out:
+                with self.assertRaises(ValueError):
+                    add_suite(out, meta, 'I', device.APK, 'abcdef0', 'BENCHMARKS.txt')
+                add_suite(out, meta, 'I', digest, 'abcdef0', 'BENCHMARKS.txt')
+            with ZipFile(archive) as kit:
+                self.assertIn(b'-m suite.runner', kit.read(LAUNCH))
+                self.assertEqual(json.loads(kit.read('cards.json')), {'blue.ts': 'b' * 64})
+                kit.extractall(folder)
+            # Import the extracted modules in a fresh process so they cannot use the H constants here.
+            probe = """
+from pathlib import Path
+from suite import device, report, runner
+result = report.Results(Path.cwd(), 'Quick', 0, '30')
+assert runner.BUILD == result.run['build'] == 'I'
+assert device.APK == result.run['apkSha256'] == 'a' * 64
+assert result.run['source'] == 'abcdef0'
+assert result.path.name.startswith('Couchside-I-Quick-')
+result.save()
+"""
+            subprocess.run([sys.executable, '-B', '-c', probe], cwd=folder, check=True, timeout=15)
 
 
 class DeviceTest(unittest.TestCase):

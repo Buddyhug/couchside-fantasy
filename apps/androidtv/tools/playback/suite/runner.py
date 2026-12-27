@@ -3,7 +3,7 @@ from pathlib import Path
 import time
 
 import fixture
-from . import feeds, report
+from . import BUILD, feeds, report
 from .device import Shield, Stop, awake
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,8 +25,8 @@ def ask(prompt, choices):
 
 
 def select_mode():
-    print("""
- COUCHSIDE LABS IPTV   /   BENCHMARK SUITE   /   BUILD H
+    print(f"""
+ COUCHSIDE LABS IPTV   /   BENCHMARK SUITE   /   BUILD {BUILD}
 
   1   Quick       40 HLS switches and player diagnostics             about 5 min
   2   Full        Control, 500 HLS + TS switches, faults and guide   about 1 hour
@@ -247,7 +247,7 @@ The runner opens the Guide and pauses once before page and search inputs.
         for _ in range(4):
             time.sleep(2)
             self.snapshot('Orbit search')
-        # Play is a live-return shortcut in H. Never press OK on a search result.
+        # Play is a live-return shortcut in Labs. Never press OK on a search result.
         self.require('guide')
         self.device.press('play')
         print('Letting the picture settle for 30 seconds...', flush=True)
@@ -315,12 +315,13 @@ Start a NEW recording (off then on). Open CA | Discovery HD via Search.
         mode = self.run['mode']
         print(f"""
  ON THE SHIELD   /   leave this PC window open
- Open Couchside Labs IPTV H. Set Settings > Playback > Live Buffer to Balanced.
+ Open Couchside Labs IPTV {BUILD}. Set Settings > Playback > Live Buffer to Balanced.
  Under Sources & Channels > Add M3U or Channels DVR, add this once or reuse it.
    Name     Bench H
    Address  {feeds.BASE}/bench.m3u
    Guide    leave blank
- Use Live TV > Bench H. Check the order A Blue HLS, B Brown HLS, C Blue TS, D Brown TS.
+ In Live TV, expand the provider with OK if needed. Select the Bench H folder.
+ Check the order A Blue HLS, B Brown HLS, C Blue TS, D Brown TS.
  Select A. OK previews and OK again expands it. Stay FULL SCREEN with no menus.
  Watch for picture gaps or wrong colors. Keep other remotes and apps idle.
  Ctrl+C stops automation and preserves completed results.
@@ -362,11 +363,11 @@ Start a NEW recording (off then on). Open CA | Discovery HD via Search.
 
 def run_suite(device, root, mode, hours):
     feeds.check_cards(root)
-    print('Checking USB, Shield model and installed Build H APK hash...', flush=True)
+    print(f'Checking USB, Shield model and installed Build {BUILD} APK hash...', flush=True)
     device.connect()
     results = report.Results(root, mode, hours, device.sdk)
     results.save()
-    print('Verified H. Checkpoints are written to Results /', results.path.name)
+    print(f'Verified {BUILD}. Checkpoints are written to Results /', results.path.name)
     try:
         with awake(), feeds.serve(root / 'cards') as lab, device.tunnel():
             session = Session(device, lab, results)

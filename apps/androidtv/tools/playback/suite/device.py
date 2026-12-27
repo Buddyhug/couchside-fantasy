@@ -1,4 +1,4 @@
-"""USB-only access to an existing H installation. Never install, launch another app or log shell output."""
+"""USB-only access to an existing Labs installation. Never install, launch another app or log shell output."""
 import contextlib
 import ctypes
 import os
@@ -9,10 +9,10 @@ import sys
 import time
 
 import shield_snapshot
+from . import APK, BUILD
 
 PKG = shield_snapshot.BENCHMARK_PACKAGE
 ACTIVITY = PKG + '/com.buddyhug.couchside.MainActivity'
-APK = '36f5edaf21ba365574acdc74fad319937ce0060dcaf096b24175275d3878cec4'
 REPORT = '/sdcard/Android/data/' + PKG + '/files/playback-baseline.json'
 PORT = 'tcp:18787'
 KEYS = {'down': 20, 'up': 19, 'guide': 172, 'page_down': 93, 'page_up': 92, 'play': 126}
@@ -97,14 +97,14 @@ class Shield:
             raise Stop('This runner only targets NVIDIA Shield TV Pro (mdarcy).')
         self.sdk = prop('build.version.sdk')
         if self.sdk not in {'28', '29', '30'}:
-            raise Stop('This H kit targets Android 9 through 11.')
+            raise Stop('This kit targets Android 9 through 11.')
         self.verify_build()
 
     def verify_build(self):
         path = self.shell('pm', 'path', PKG, optional=True)
         match = re.fullmatch(r'package:(/data/app/[a-zA-Z0-9_./=+~-]+/base\.apk)', path)
         if not match or '..' in path or self.shell('sha256sum', match[1], optional=True).split()[:1] != [APK]:
-            raise Stop('Could not verify the signed Build H APK. No install attempted. Check the Labs tile and kit.')
+            raise Stop(f'Could not verify the signed Build {BUILD} APK. No install attempted. Check the Labs tile and kit.')
 
     @contextlib.contextmanager
     def tunnel(self):

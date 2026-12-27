@@ -1,4 +1,4 @@
-"""Package the standalone IPTV H Shield benchmarks and the original Test E return build."""
+"""Package the standalone IPTV I Shield benchmarks and the original Test E return build."""
 import argparse
 import hashlib
 import json
@@ -7,14 +7,17 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from check_test_build import PACKAGE, check_profile, inspect, require
+from pack_suite import add_suite
+from suite import APK as H_DIGEST
 
 ROOT = Path(__file__).resolve().parent
 ORIGINAL = '617cc059b1e58d2eebb5b0b0fa030f9ebf90c9b9b7daddf75d3f6b3cf7678e76'
 PREVIOUS = 'E/Couchside-Test-E'
-LABS = 'H/Couchside-Labs-IPTV-H'
+LABS = 'I/Couchside-Labs-IPTV-I'
 # Recognize the previous installers without shipping extra APKs.
 F_APK = {'bytes': 29059666, 'sha256': '568f9505c14dc0b1c97d8bf4d49c190b60c06ed8956493e3c9bac4be9642b211'}
 G_APK = {'bytes': 28470182, 'sha256': '50f776100c90eb7717ab7bf51bcf9f3cd840a3444fa6d79c472f3590d4deaa1d'}
+H_APK = {'bytes': 28486566, 'sha256': H_DIGEST}
 PASSES = {'1 - Playback': '', '2 - Recovery': ' --recovery', '3 - Guide Lab': ' --catalog'}
 
 
@@ -23,12 +26,12 @@ def iptv_timer():
     before, _, rest = template.partition('<select id="mode">')
     _, end, after = rest.partition('</select>')
     require(end, 'Review the timer controls.')
-    html = (before + '<select id="mode"><option value="iptv-off">H - IPTV, recording off</option>'
-            '<option value="iptv-on">H - IPTV, recording on</option></select>' + after)
-    return (html.replace('COUCHSIDE 2.0 TEST', 'COUCHSIDE LABS IPTV H')
+    html = (before + '<select id="mode"><option value="iptv-off">I - IPTV, recording off</option>'
+            '<option value="iptv-on">I - IPTV, recording on</option></select>' + after)
+    return (html.replace('COUCHSIDE 2.0 TEST', 'COUCHSIDE LABS IPTV I')
             .replace('Couchside 2.0 Test', 'Couchside Labs IPTV')
             .replace('Test Home screen', 'Home screen')
-            .replace('Use A, B and C in this same tab.', 'Time both H passes in this same tab.'))
+            .replace('Use A, B and C in this same tab.', 'Time both I passes in this same tab.'))
 
 
 def launcher(name, args):
@@ -44,7 +47,7 @@ def digest(path):
         return hashlib.file_digest(handle, 'sha256').hexdigest()
 
 
-def pack(tools, old, apk, dm, destination):
+def pack(tools, old, apk, dm, destination, revision='local'):
     require(digest(old) == ORIGINAL, 'Use the original Build E USB archive.')
     require(not destination.exists(), 'Choose a new output file.')
     manifest = json.loads((ROOT / 'usb/kit/apk-manifest.json').read_text(encoding='utf-8'))
@@ -60,8 +63,10 @@ def pack(tools, old, apk, dm, destination):
         manifest['F'] = {'signingCertificateSha256': signer, 'diagnostics': True}
         manifest['G'] = {'signingCertificateSha256': signer, 'diagnostics': True, 'iptvOnly': True}
         manifest['H'] = {'signingCertificateSha256': signer, 'diagnostics': True, 'iptvOnly': True}
+        manifest['I'] = {'signingCertificateSha256': signer, 'diagnostics': True, 'iptvOnly': True}
         manifest['files']['F/Couchside-Labs-F.apk'] = F_APK
         manifest['files']['G/Couchside-Labs-IPTV-G.apk'] = G_APK
+        manifest['files']['H/Couchside-Labs-IPTV-H.apk'] = H_APK
         # The earlier APK hashes identify installed builds without redistributing each one.
         manifest['files'] = {name: pin for name, pin in manifest['files'].items()
                              if name.endswith('.apk') or name == PREVIOUS + '.dm' or name.startswith('cards/')}
@@ -71,6 +76,9 @@ def pack(tools, old, apk, dm, destination):
             if name.startswith('E/'):
                 require(pin == manifest['files'][name], 'Return build changed.')
             manifest['files'][name] = pin
+        pinned = manifest['files'][LABS + '.apk']['sha256']
+        require(not any(pin['sha256'] == pinned for name, pin in manifest['files'].items()
+                        if name.endswith('.apk') and name != LABS + '.apk'), 'Use the new Build I APK.')
         package = Path(folder) / 'labs.zip'
         with ZipFile(package, 'w', ZIP_DEFLATED, compresslevel=5) as out:
             for name, path in files.items():
@@ -83,6 +91,7 @@ def pack(tools, old, apk, dm, destination):
                     media = source.read(name)
                     require(hashlib.sha256(media).hexdigest() == pin['sha256'], 'Test media changed.')
                     out.writestr(name, media)
+            add_suite(out, manifest, 'I', pinned, revision, 'BENCHMARKS.txt')
             out.writestr('Shield-Timer.html', iptv_timer())
             for name, args in PASSES.items():
                 out.writestr(name + '.cmd', launcher(name, args))
@@ -105,5 +114,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('build_tools', 'kit_e', 'apk', 'dm', 'output_zip'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--revision', default='local', help='Source revision used to build the APK')
     args = parser.parse_args()
-    pack(args.build_tools, args.kit_e, args.apk, args.dm, args.output_zip)
+    pack(args.build_tools, args.kit_e, args.apk, args.dm, args.output_zip, args.revision)

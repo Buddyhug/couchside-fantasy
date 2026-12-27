@@ -89,7 +89,7 @@ IPTV uses the same live and VOD players, provider sign-in, EPG, search, replay c
 
 `debug` and `release` retain the connected app. The editions still share source and some UI state types. Keep playback fixes shared. Verify the optimized benchmark package and matching profile before measuring. Only repeatable Shield playback results should drive changes to decoder preference or buffering.
 
-On Windows, extract the [Labs kit](tools/playback/usb/labs/READ%20ME.txt). In File Explorer double-click **Install Couchside Labs.cmd**, then **1 - Playback.cmd**. The benchmark scripts never change the installed APK. Use **Restore Test E.cmd** only to return to the earlier A–E kit. Save any open reports before changing builds.
+On Windows, extract the [Labs kit](tools/playback/usb/labs/READ%20ME.txt). In File Explorer double-click **Install Couchside Labs.cmd**. Use **Run Couchside Benchmarks.cmd** in that folder for automated measurements or **1 - Playback.cmd** for manual timing. The benchmark scripts never change the installed APK. Use **Restore Test E.cmd** only to return to the earlier A–E kit. Save any open reports before changing builds.
 
 For a first install from source on an Android 11 Shield, with just that device connected, run these commands from `apps/androidtv` in PowerShell.
 

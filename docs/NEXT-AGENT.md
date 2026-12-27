@@ -20,6 +20,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 - Live TV provider headings take focus. OK toggles a section. Left from a folder, Favorites or Edit folders returns to its heading. Only the sidebar folds. The selected channel list, Recent, playback and Guide remain available.
 - Android TV stores folded source IDs per viewer in `ViewerProfile.collapsedLiveSources`. Old profiles start expanded. Removing a source clears its saved fold from all profiles. No Apple or bridge changes.
+- The [Build I packaging steps](../apps/androidtv/tools/playback/README.md#current-shield-target--couchside-labs-iptv-i) require the original signing key and verified E archive. Use the automated runner from the same Build I folder. Its Bench H playlist is unchanged. The standalone Build H suite remains pinned to H.
 - On the Shield, preview a channel, go several screens down a provider, press Left, fold it, navigate to another provider and reopen the first. Check focus, picture and audio, then relaunch and check per-profile persistence. Also check an empty Recent list with all sections closed. Physical verification is pending.
 
 ## Build H automated Shield suite on `couchside-2.0`

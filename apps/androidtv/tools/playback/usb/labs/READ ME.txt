@@ -1,7 +1,7 @@
-COUCHSIDE LABS IPTV   /   BUILD H   /   SHIELD TV PRO
+COUCHSIDE LABS IPTV   /   BUILD I   /   SHIELD TV PRO
 
-Keep your regular Couchside installed. H updates the separate 2.0 Test or
-Labs tile, including F or G, and keeps its saved sources. Save open reports first.
+Keep your regular Couchside installed. Build I updates the separate Test or
+Labs tile, including F, G or H, and keeps its saved sources. Save open reports first.
 You can leave the Fantasy bridge off throughout. No provider account needed.
 
 INSTALL
@@ -11,7 +11,17 @@ INSTALL
 3. Double-click Install Couchside Labs.cmd. Confirm with Enter. Leave USB
    attached while Android optimizes the player. Wait for verification.
 4. On TV, open Couchside Labs IPTV. Look for the blue couch and LABS IPTV.
-   An existing profile may skip the welcome screen. Settings shows Build H.
+   An existing profile may skip the welcome screen. Settings shows Build I.
+
+LIVE TV
+Highlight any provider name and press OK to fold or reopen its folders.
+Left on a folder jumps to its provider. Recent stays above the providers.
+Each viewer's choices are saved. Check this with a channel playing.
+
+AUTOMATED BENCHMARKS
+Open Run Couchside Benchmarks.cmd from THIS folder for Quick, Full or
+Endurance. See BENCHMARKS.txt. Reuse the Bench H group if already saved.
+Expand the provider to reach its folders. Keep other scripts closed.
 
 REMOTE CHECK    /    Outside the timed passes
 In Live TV or Guide, press OK on a different channel to preview it. Moving
@@ -39,11 +49,11 @@ prompted. Hold Space in the PC timer as you tap Down once. Release Space at
 the first new picture. After five seconds, repeat with Up. Do ten pairs.
 Take the AFTER reading. Keep the timer tab open and download the results.
 
-Repeat with a fresh recording ON and select H - IPTV, recording on in the
+Repeat with a fresh recording ON and select I - IPTV, recording on in the
 same timer tab. Start on A Blue US again. Take both readings when prompted.
 Afterwards save the playback report on TV and follow the PC prompts to
 collect it. Turn recording off. Download the timer file with both passes.
-Send the newest Shield-Times.json and Shield-Device-H-HLS-....zip in chat.
+Send the newest Shield-Times.json and Shield-Device-I-HLS-....zip in chat.
 The timer compares the two passes after all 40 attempts. It withholds the
 difference if settings differ or an attempt failed.
 The timing file measures visible changes. The device report measures first
@@ -72,13 +82,13 @@ US Lab and CA Lab entries. Start a fresh recording before trying the faults.
    Restore normal service with 0. Use S for device snapshots with Labs IPTV in front.
 
 4. Finish with F. Save the report on the TV and follow the PC prompts.
-   Send Shield-Device-H-Recovery-....zip and note any incorrect channel,
+   Send Shield-Device-I-Recovery-....zip and note any incorrect channel,
    extra OK presses, lost position or stalled playback.
 
 3 - Guide Lab.cmd    /    After the timed tests
 Keep recording OFF. Follow the PC steps to sample playback with 2,000
 synthetic channels and 48,000 listings. Note any stutter during scrolling
-or search. Send Shield-Device-H-Guide-....zip. Remove the optional Guide
+or search. Send Shield-Device-I-Guide-....zip. Remove the optional Guide
 Lab source after testing, so subsequent playback runs stay comparable.
 
 The three tests never replace the app. Nothing is uploaded automatically.

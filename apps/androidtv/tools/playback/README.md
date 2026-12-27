@@ -17,15 +17,28 @@ python3 -B -m unittest discover -s tools/playback -p 'test_*.py'
 
 The packer reuses the Windows runtime and test cards. It omits all APKs, installers and signing material. The automated tests simulate Android responses and time. Keep physical Shield results outside Git.
 
-## Current Shield target · Couchside Labs IPTV H
+## Current Shield target · Couchside Labs IPTV I
 
-Start with the [Build H USB instructions](usb/labs/READ%20ME.txt). The original comparison builds A–E, Labs F and IPTV G share H's test package. The older instructions below refer to the original kit. Only **Install Couchside Labs.cmd** and **Restore Test E.cmd** change versions in the new kit.
+Start with the [Build I USB instructions](usb/labs/READ%20ME.txt). The original comparison builds A–E, Labs F and IPTV G–H share I's test package. The older instructions below refer to the original kit. Only **Install Couchside Labs.cmd** and **Restore Test E.cmd** change versions in the new kit.
+
+The combined kit includes the automated suite. After installation use **Run Couchside Benchmarks.cmd** in that same folder. The H-only suite above remains tied to its own APK. Both use the same four-channel Bench H folder. In Live TV, highlight the provider and press OK to expand a folded list. Press Left from a folder to return to the provider. Check that folding a provider leaves the live preview playing.
+
+To package Build I, use the original E archive and an optimized benchmark APK signed with its matching key. Include the corresponding install profile. Set `tools` to the installed Android SDK build-tools version directory. From `apps/androidtv` run
+
+```sh
+app=app/build/outputs/apk/benchmark
+python3 -B tools/playback/pack_labs.py "$tools" Couchside-Shield-USB-E.zip \
+    "$app/app-benchmark.apk" "$app/baselineProfiles/1/app-benchmark.dm" \
+    Couchside-Labs-IPTV-I.zip --revision "$(git rev-parse --short HEAD)"
+```
+
+The packer checks the signing certificate and generates a runner pinned to the packaged APK. Keep the original H archive and reports.
 
 Check the remote separately with recording off. Preview A, highlight B and expand A from the picture. Return to the list, preview B and wait several seconds before pressing OK again. Repeat in Guide. Open another tab and hold Back, then try Play/Pause. Verify the channel, sound and Up/Down list on each return. Note any black frame, extra connection or delay. Run timed switches only after the picture is full screen and warmed up.
 
 1. Use the same Shield, display mode, decoder, Balanced buffer and local HLS playlist for each pass. Take 20 manual switches with recording off, then 20 with recording on in the same timer tab. Compare those two manual distributions to check recording overhead. Repeat after warm-up if the second pass appears to benefit from a warm player. A cold launch needs its own stopwatch and the same saved startup screen.
-2. Compare the recorded G and H passes with `compare.py` and the corresponding Git revisions. Match successful picture counts and inspect failures and cancellations before interpreting lower median or p95 times. Compare stalls, stall duration, dropped frames, reconnects, player creation and wrong-feed or black-screen observations. Internal first-frame times and manual visible-picture times measure different intervals.
-3. Run Recovery and Guide Lab separately on H. Confirm a refusal never plays the wrong provider, retry resumes the intended source, and scrolling or searching the large guide preserves playback. Check foreground memory and UI frames separately from video drops. Remove the large test source before repeating the timed tests.
+2. Compare the recorded H and I passes with `compare.py` and the corresponding Git revisions. Match successful picture counts and inspect failures and cancellations before interpreting lower median or p95 times. Compare stalls, stall duration, dropped frames, reconnects, player creation and wrong-feed or black-screen observations. Internal first-frame times and manual visible-picture times measure different intervals.
+3. Run Recovery and Guide Lab separately on I. Confirm a refusal never plays the wrong provider, retry resumes the intended source, and scrolling or searching the large guide preserves playback. Check foreground memory and UI frames separately from video drops. Remove the large test source before repeating the timed tests.
 
 Investigate repeatable regressions before adding features. APK size, host tests and synthetic feeds alone cannot establish Shield latency or sustained playback reliability. Preserve the original benchmark APKs and matching install profiles.
 
