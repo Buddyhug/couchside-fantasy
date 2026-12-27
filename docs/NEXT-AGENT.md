@@ -21,6 +21,7 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 - Playback baseline reference is `70868cb`. Scope is Android TV diagnostics. Do not change buffer defaults or repair the recovery paths when recording the reference. The core timeline borrows SundayRoom’s approach (`498898e`), with numeric IDs, typed events, 120 recent events and 1,024 completed commands. Synthetic tests cover callback ordering, cancellation, format fallback and long runs.
 - The Settings → Playback page now includes an opt-in recorder, summary and local export. The instrumented live and VOD paths measure input, prepare, READY and rendered picture separately. Record Playback is process-local. Starting it mid-stream measures new requests. Use `adb pull /sdcard/Android/data/com.buddyhug.couchside/files/playback-baseline.json` after an explicit save. No player URL, media label, account or raw error text belongs in a report.
 - Use the [Phase 1A lab](../apps/androidtv/tools/playback/README.md) to repeat the reference measurements. Synthetic streams only. The cloud workspace has no attached Shield. Capture on/off timing, visual first picture, provider slots, device memory and the bridge-off viewing journey still require physical verification. No Phase 1B fixes or buffer changes are included.
+- [Future TV features](TV-FEATURE-BACKLOG.md) records the requested double-tap or hold Back shortcut and language filter. Defer both until feature work resumes.
 
 ## State of main (see "Recently merged" for the latest PR)
 
