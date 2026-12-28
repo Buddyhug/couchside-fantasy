@@ -35,7 +35,7 @@ class Model:
     def tunnel(self):
         yield
 
-    def start(self, mode):
+    def start(self, mode, trace=None):
         self.modes.append(mode)
         self.t0 = time.monotonic()
         self.lab.target = {'guide': 'guide', 'ts': 'c', 'tsref': 'c'}.get(mode, 'a')
@@ -294,3 +294,47 @@ class Suite2Test(unittest.TestCase):
         with patch('bench2.control.identity', return_value=device.build):
             device.connected()
         self.assertEqual(device.call.call_args.args[:4], ('install-multiple', '-R', '--pkg', control.PACKAGE))
+
+    def test_focus_only_opens_reference_and_exports_without_any_switch(self):
+        run = self.collect(results.FOCUS)
+        self.assertEqual(run['status'], 'COLLECTED', self.summary)
+        self.assertEqual(self.device.modes, ['tsref'])
+        self.assertEqual(len(self.device.steps), 1)
+        self.assertFalse(self.device.keys)
+        self.assertEqual(self.device.stopped, 1)
+        self.assertIn('Focus diagnostic/playback-baseline.json', self.files)
+        self.assertNotIn('time-saved-ms.json', self.files)
+
+    def test_shield_check_confirms_focus_then_five_reference_steps_only(self):
+        run = self.collect(results.CHECK)
+        self.assertEqual(run['status'], 'COLLECTED', self.summary)
+        self.assertEqual(self.device.modes, ['tsref', 'tsref'])
+        self.assertEqual(self.device.stopped, 2)
+        self.assertFalse(self.device.keys)
+        self.assertFalse(run['stages'][results.FOCUS]['commands'])
+        self.assertEqual(self.analysis[results.VALIDATE]['playback']['TS']['pictures'], 5)
+        self.assertEqual(len(self.selection_csv.splitlines()), 8)
+        self.assertNotIn('time-saved-ms.json', self.files)
+
+    def test_diagnostic_review_prevents_validation_and_resume_rechecks_focus(self):
+        original = self.device.save
+        def drop():
+            data = original()
+            data['report']['droppedFrames'] = 1
+            return data
+        self.device.save = drop
+        self.assertEqual(self.collect(results.CHECK)['status'], 'PARTIAL', self.summary)
+        self.assertEqual(self.device.modes, ['tsref'])
+        self.assertIn('TS validation    NOT RUN', self.summary)
+        self.device.save = original
+        self.assertEqual(self.collect('Resume')['status'], 'COLLECTED', self.summary)
+        self.assertEqual(self.device.modes, ['tsref'] * 3)
+
+    def test_validation_resume_requires_a_fresh_diagnostic(self):
+        self.device.fail = ('tsref', 2)
+        self.assertEqual(self.collect(results.CHECK)['status'], 'PARTIAL', self.summary)
+        self.device.fail = None
+        resumed = self.collect('Resume')
+        self.assertEqual(resumed['status'], 'COLLECTED', self.summary)
+        self.assertEqual(resumed['resumedStages'], [])
+        self.assertEqual(self.device.modes, ['tsref'] * 4)

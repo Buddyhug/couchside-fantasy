@@ -16,11 +16,15 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
-## Benchmark Suite 2.1 on `couchside-2.0`
+## Benchmark Suite 2.1.1 on `couchside-2.0`
 
 The 2.0 Shield Full collection completed across resumed stages. All 500 healthy switches rendered. In the final 24 TS switches with both events, READY followed first frame by 2.866 to 3.025 seconds. Guide UI jank, warmup drops and prolonged outage recovery still need investigation.
 
-Use [Shield Benchmark Suite 2.1](https://github.com/Buddyhug/couchside-fantasy/actions/workflows/shield-suite.yml) and the [operating guide](../apps/androidtv/tools/playback/bench2/README.md). Run Compare TS first. Suite 2.1 uses `com.buddyhug.couchside.suite21` to coexist with the old test app. Keep 2.0 results and APKs separate. Only Labs and the new suite change first startup on explicit Balanced live TS tunes. Check motion, spinner duration and stability together before recommending the shorter startup buffer. Physical comparison pending.
+Four Shield Compare TS attempts stopped during reference startup with zero switches, no capture and no fast pass. The old host issued a scoped end command during cleanup, so a disappearing activity alone does not establish a crash. Suite 2.1.1 changes the Windows runner only. Preserve the installed Suite 2.1 APK, profile and test clips from dc44b96 when packaging for that Shield. A new CI build may have a different signature. Never overwrite the installed app.
+
+Start with Check Shield.cmd. Option 7 runs the diagnostic alone. Option 8 also runs five fresh reference switches after a clean diagnostic. Inspect Focus.json and Summary.txt even on early aborts. Only startup waits for stable foreground, for up to 15 seconds. Require both exact Android records and the same process. Never dismiss dialogs or bypass guards. Device diagnosis and physical testing are pending.
+
+Use [Shield Benchmark Suite 2.1.1](https://github.com/Buddyhug/couchside-fantasy/actions/workflows/shield-suite.yml) and the [operating guide](../apps/androidtv/tools/playback/bench2/README.md). Run Compare TS separately after validating startup. Suite 2.1 uses `com.buddyhug.couchside.suite21` to coexist with the old test app. Keep 2.0 results and APKs separate. Only Labs and the new suite change first startup on explicit Balanced live TS tunes. Check motion, spinner duration and stability together before recommending the shorter startup buffer. Physical comparison pending.
 
 ## Couchside Labs IPTV · Build I on `couchside-2.0`
 

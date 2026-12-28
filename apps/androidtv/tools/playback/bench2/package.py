@@ -30,14 +30,18 @@ def build(out, revision, python_zip):
     fixture.generate(cards)
     (out / 'cards.json').write_text(json.dumps({p.name: digest(p) for p in cards.iterdir()}), encoding='ascii')
     feeds.check_cards(out)
-    for cmd in (out / 'Run Couchside 2.cmd', out / 'Compare TS.cmd'):
-        cmd.write_bytes(cmd.read_text(encoding='ascii').replace('\n', '\r\n').encode('ascii'))
-    (out / 'READ ME.txt').write_bytes((ROOT / 'bench2/README.md').read_text(encoding='utf-8')
-                                      .replace(chr(96), '').replace('\n', '\r\n').encode('utf-8-sig'))
+    launchers(out)
     for module in ('device', 'feeds', 'report', 'runner', '__init__'):
         if not (out / 'suite' / (module + '.py')).is_file():
             raise ValueError('Missing runner dependency')
     print('Verified media and embedded runtime. APK SHA-256', metadata['apk'])
+
+
+def launchers(out):
+    for cmd in (out / 'Run Couchside 2.cmd', out / 'Compare TS.cmd', out / 'Check Shield.cmd'):
+        cmd.write_bytes(cmd.read_text(encoding='ascii').replace('\n', '\r\n').encode('ascii'))
+    (out / 'READ ME.txt').write_bytes((ROOT / 'bench2/README.md').read_text(encoding='utf-8')
+                                      .replace(chr(96), '').replace('\n', '\r\n').encode('utf-8-sig'))
 
 
 if __name__ == '__main__':

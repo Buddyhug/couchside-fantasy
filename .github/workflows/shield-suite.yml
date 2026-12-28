@@ -1,4 +1,4 @@
-name: Shield Benchmark Suite 2.1
+name: Shield Benchmark Suite 2.1.1
 
 on:
   push:
@@ -64,7 +64,7 @@ jobs:
           mkdir -p kit/device
           cp "$app/app-suite.apk" "$app/baselineProfiles/1/app-suite.dm" kit/device/
           mkdir -p kit/{bench2,suite}
-          cp tools/playback/bench2/{__init__,control,engine,results,main}.py kit/bench2/
+          cp tools/playback/bench2/{__init__,control,engine,focus,results,main}.py kit/bench2/
           cp tools/playback/suite/{__init__,device,feeds,report,runner}.py kit/suite/
           cp tools/playback/{shield_snapshot,compare,verify,fixture}.py kit/
           cp tools/playback/bench2/*.cmd kit/
@@ -73,7 +73,7 @@ jobs:
           python3 -B -c 'from pathlib import Path; from bench2 import main; from bench2.control import identity; identity(Path.cwd()); main.feeds.check_cards(Path.cwd())'
       - uses: actions/upload-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2.1
+          name: Couchside-Benchmark-Suite-2.1.1
           path: apps/androidtv/kit/
           retention-days: 30
 
@@ -84,13 +84,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2.1
+          name: Couchside-Benchmark-Suite-2.1.1
           path: Windows USB & TV
       - name: Check bundled interpreter, media, imports and menu
         working-directory: Windows USB & TV
         shell: pwsh
         run: |
           .\runtime\python.exe -B -c "from pathlib import Path; from bench2 import main, control; main.feeds.check_cards(Path.cwd()); control.identity(Path.cwd())"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (!(Test-Path '.\Check Shield.cmd')) { exit 1 }
+          "CANCEL" | .\runtime\python.exe -B -m bench2.main --check-shield
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if (!(Test-Path '.\Compare TS.cmd')) { exit 1 }
           "CANCEL" | .\runtime\python.exe -B -m bench2.main --compare-ts
@@ -106,7 +109,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2.1
+          name: Couchside-Benchmark-Suite-2.1.1
           path: kit
       - name: Boot a disposable Android 11 emulator and check actual playback and export
         working-directory: kit

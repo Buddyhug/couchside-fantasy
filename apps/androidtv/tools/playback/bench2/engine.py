@@ -5,7 +5,8 @@ import fixture
 from suite import feeds
 from suite.device import Stop
 from suite.runner import FAULTS
-from .results import analyze, new_stage, TS_TARGETS
+from .focus import FocusStop
+from .results import analyze, new_stage, FOCUS, TS_TARGETS
 
 DWELL = 6
 
@@ -78,9 +79,10 @@ class Phase:
             self.lab.catalog = fixture.guide_catalog(self.lab.server_port)
         mode = {'Control': 'control', 'Guide': 'guide'}.get(self.name, 'live')
         if self.name in TS_TARGETS:
-            mode = 'tsref' if self.name == 'TS reference' else 'ts'
+            mode = 'tsref' if TS_TARGETS[self.name] == 3000 else 'ts'
         start = time.monotonic()
-        self.device.start(mode)
+        self.row['focus'] = {}
+        self.device.start(mode, self.row['focus'])
         self.started = time.monotonic()
         self.row['checks']['recording'] = self.measured
         self.row['checks']['playlistVerified'] = True
@@ -258,7 +260,14 @@ class Phase:
     def execute(self):
         try:
             self.begin()
-            if self.name == 'Endurance':
+            if self.name == FOCUS:
+                # Exercise the exact reference launch and export path without navigation.
+                self.row['phase'] = 'Observing foreground'
+                for _ in range(3):
+                    time.sleep(1)
+                    self.device.expect(index('c'))
+                    self.require('c')
+            elif self.name == 'Endurance':
                 self.endurance()
             elif self.name == 'Recovery':
                 self.recovery()
@@ -272,12 +281,16 @@ class Phase:
             review = analyze(self.row, self.archive.docs.get(self.name))['review']
             self.row['status'] = 'REVIEW' if review or self.row['notes'] else 'COLLECTED'
             self.checkpoint(False)
-        except (Stop, KeyboardInterrupt, OSError):
-            if self.started is not None and self.measured:
+        except (Stop, KeyboardInterrupt, OSError) as exc:
+            if self.started is not None and self.measured and not isinstance(exc, FocusStop):
                 try:
                     self.checkpoint()
                 except (Stop, KeyboardInterrupt, OSError):
                     self.row['notes'].append('Final export unavailable. Kept the last confirmed snapshot.')
+            # Persist the failed observation before the scoped end command closes the window.
+            if isinstance(exc, Stop):
+                self.archive.run['issue'] = str(exc)
+            self.checkpoint(False)
             raise
         finally:
             self.lab.opening_fault = ''

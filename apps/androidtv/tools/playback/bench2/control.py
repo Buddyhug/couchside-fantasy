@@ -10,6 +10,7 @@ import zlib
 
 from suite.device import Shield, Stop
 import verify
+from .focus import Foreground
 
 PACKAGE = 'com.buddyhug.couchside.suite21'
 ACTIVITY = PACKAGE + '/com.buddyhug.couchside.SuiteActivity'
@@ -19,7 +20,6 @@ ERROR = {
     4: 'Playlist setup failed. Check the USB tunnel and local feed on port 18787.',
     5: 'Channel count, order or stream address changed. Check the matched kit.',
     6: 'Guide data did not load. Retry just Guide.',
-    7: 'The TV window lost focus. Close other apps or dialogs before resuming.',
     8: 'Recording state changed. Restart this stage with a fresh capture.',
     9: 'Unexpected player, channel or guide screen. Leave the remote idle.',
     11: 'The player did not accept the step. Check focus and the player menu.',
@@ -113,6 +113,11 @@ class Lab(Shield):
                 raise Stop('Android did not confirm the isolated install. Check Shield storage.')
         self.verify_build()
 
+    def guard(self):
+        if not getattr(self, 'foreground', None):
+            raise Stop('No active benchmark session.')
+        self.foreground.check(self.shell)
+
     def command(self, op, *extra, guarded=True):
         if guarded:
             self.guard()
@@ -122,6 +127,9 @@ class Lab(Shield):
         if not code:
             raise Stop('No acknowledgement from the suite activity. Check the matching app and USB authorization.')
         value = int(code[1])
+        if value == 7 and op != 'end':
+            self.foreground.record('app-rejected')
+            raise self.foreground.failure('app-rejected')
         if value in ERROR:
             raise Stop(ERROR[value])
         if (value < 10 if op in ('state', 'frames') else value != 1):
@@ -132,18 +140,27 @@ class Lab(Shield):
         if self.command('state') != code:
             raise Stop('Unexpected active channel or screen. Check the stage in Summary.txt.')
 
-    def start(self, mode):
+    def start(self, mode, trace):
         self.verify_build()
         self.ticket = secrets.token_hex(12)
         self.seq = 0
-        self.process = None
-        self.shell('am', 'start', '-W', '-n', ACTIVITY, '--es', 'ticket', self.ticket, '--es', 'mode', mode)
+        self.foreground = None
+        trace['apkVerified'] = True
+        reply = self.shell('am', 'start', '-W', '-n', ACTIVITY, '--es', 'ticket', self.ticket, '--es', 'mode', mode)
+        if re.search(r'(?im)^\s*(?:Error(?: type \d+)?[: ]|Exception|Status:\s*(?!\s*ok\b)\S)', reply):
+            trace['launch'] = 'rejected'
+            raise Stop('Android rejected the benchmark launch. Check the suite installation.')
+        trace['launch'] = 'returned'
+        self.foreground = Foreground(ACTIVITY, trace)
+        print('  Checking the suite process, resumed activity and focused window (up to 15 seconds)...', flush=True)
+        self.foreground.acquire(self.shell)
+        print('  Confirmed', ACTIVITY, flush=True)
         deadline = time.monotonic() + (100 if mode == 'guide' else 45)
-        time.sleep(1)
         target = 22 if mode in ('ts', 'tsref') else 20
         while time.monotonic() < deadline:
             status = self.command('state')
             if status == target:
+                trace['playerConfirmed'] = True
                 return
             if status != 10:
                 break
@@ -162,6 +179,11 @@ class Lab(Shield):
 
     def finish(self):
         if self.ticket:
+            foreground = self.foreground
+            self.foreground = None
+            if foreground is None or foreground.trace.get('failure') in ('gone', 'changed', 'no-process'):
+                self.ticket = None
+                return
             try:
                 self.command('end', guarded=False)
                 time.sleep(1)

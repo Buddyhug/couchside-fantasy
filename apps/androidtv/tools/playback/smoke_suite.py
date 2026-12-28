@@ -42,19 +42,31 @@ def test():
     with feeds.serve(root / 'cards') as lab, device.tunnel():
         failures = []
         ab = results.Archive(root, device, 'Compare TS')
-        for name in ('Control', 'Quick', *results.AB, 'TS', 'Guide', 'Recovery'):
+        check = results.Archive(root, device, results.CHECK)
+        for name in (*check.run['plan'], 'Control', 'Quick', *results.AB, 'TS', 'Guide', 'Recovery'):
             print('Verifying emulator path', name, flush=True)
-            archive = ab if name in results.AB else results.Archive(root, device, name)
+            if name in check.run['plan']:
+                archive = check
+            else:
+                archive = ab if name in results.AB else results.Archive(root, device, name)
             phase = engine.Phase(device, lab, archive, name)
-            if name in ('Control', 'Quick', *results.TS_TARGETS):
+            if name in ('Control', 'Quick', 'TS', *results.AB):
                 phase.row['expected'] = 2
             try:
                 phase.execute()
+                trace = phase.row['focus']
+                if 'acquiredMs' not in trace or not trace.get('playerConfirmed') or trace.get('failure'):
+                    raise ValueError('Foreground verification failed.')
                 if name != 'Control':
                     samples = archive.docs[name]['report']['samples']
-                    if sum(s['outcome'] == 'FIRST_FRAME' for s in samples) < (1 if name == 'Guide' else 3):
+                    if name in check.run['plan']:
+                        expected = results.COUNTS[name]
+                        if len(phase.row['commands']) != expected or len(samples) != expected + 1:
+                            raise ValueError('Wrong number of diagnostic selections.')
+                    minimum = 1 if name in ('Guide', results.FOCUS) else 3
+                    if sum(s['outcome'] == 'FIRST_FRAME' for s in samples) < minimum:
                         raise ValueError('Missing video frame callbacks.')
-                    if name in (*results.TS_TARGETS, 'Quick'):
+                    if name in (*results.AB, 'TS', results.VALIDATE, 'Quick'):
                         info = results.analyze(phase.row, archive.docs[name])
                         if 'startup' not in info:
                             raise ValueError('Missing per-tune startup data.')

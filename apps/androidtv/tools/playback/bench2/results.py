@@ -14,17 +14,23 @@ from suite import report
 from suite.device import Stop
 from .control import digest
 
-VERSION = '2.1'
+VERSION = '2.1.1'
+FOCUS = 'Focus diagnostic'
+VALIDATE = 'TS validation'
+CHECK = 'Check Shield'
 AB = ('TS reference', 'TS fast')
-TS_TARGETS = {'TS reference': 3000, 'TS fast': 600, 'TS': 600}
+TS_TARGETS = {FOCUS: 3000, VALIDATE: 3000, 'TS reference': 3000, 'TS fast': 600, 'TS': 600}
 METRICS = {'elapsedMs': 'First frame', 'readyMs': 'Ready', 'motionMs': 'Confirmed motion',
            'spinnerMs': 'Spinner visible'}
 STAGES = ('Quick', 'Control', 'HLS', 'TS', 'Recovery', 'Guide', 'Endurance', 'Remote')
 FULL = ('Control', 'HLS', 'TS', 'Recovery', 'Guide')
-COUNTS = {'Quick': 40, 'HLS': 250, 'TS': 250, 'Control': 20, 'Remote': 40, 'Recovery': 14, **dict.fromkeys(AB, 20)}
+COUNTS = {FOCUS: 0, VALIDATE: 5, 'Quick': 40, 'HLS': 250, 'TS': 250, 'Control': 20,
+          'Remote': 40, 'Recovery': 14, **dict.fromkeys(AB, 20)}
 
 
 def plan(mode, hours):
+    if mode in (FOCUS, CHECK) and hours == 0:
+        return [FOCUS] if mode == FOCUS else [FOCUS, VALIDATE]
     if mode == 'Compare TS' and hours == 0:
         return list(AB)
     if mode == 'Full' and hours == 0:
@@ -98,7 +104,10 @@ def analyze(row, doc):
         info = report.evaluate(dict(row, mode='Full') if row['name'] == 'Recovery' else row, doc)
         if doc:
             data = doc['report']
-            if row['phase'] == 'Finished' and row['name'] in (*TS_TARGETS, 'Quick', 'HLS', 'Remote'):
+            if row['name'] == FOCUS:
+                if data['counts']['SELECT'] != 1 or len(data['samples']) != 1:
+                    info['review'].append('Expected exactly one initial tune and no channel switches.')
+            elif row['phase'] == 'Finished' and row['name'] in (*TS_TARGETS, 'Quick', 'HLS', 'Remote'):
                 startup(row, data, info)
             if row['name'] == 'Recovery' and any(
                     s['action'] == 'STEP' and s['outcome'] == 'FAILED' and s['stream'] == 'TS'
@@ -120,12 +129,19 @@ def analyze(row, doc):
 
 
 def summary(run, analyses):
-    out = ['COUCHSIDE LABS IPTV    /    BENCHMARK SUITE 2.1    /    ' + run['mode'],
-           'Collection  ' + run['status'], 'Revision  ' + run['source'], 'Last stage  ' + run['last'],
+    out = [f'COUCHSIDE LABS IPTV    /    BENCHMARK SUITE {VERSION}    /    ' + run['mode'],
+           'Collection  ' + run['status'], 'Player revision  ' + run['source'], 'Last stage  ' + run['last'],
            'Each stage uses a fresh playback session. Resume restarts the interrupted stage.',
            'Times are in milliseconds. Only player events measure rendered video.']
     if run.get('issue'):
         out.append('Stopped  ' + run['issue'])
+    if run['mode'] in (FOCUS, CHECK):
+        out.append('Startup check only. No fast pass or speed comparison.')
+        if run['status'] == 'COLLECTED':
+            out.append('Next step    ' + ('Run Check Shield.cmd for five reference switches.'
+                       if run['mode'] == FOCUS else 'If the picture stayed smooth, run Compare TS.cmd.'))
+        else:
+            out.append('Pause testing. Share this ZIP for review before continuing.')
     if run['mode'] == 'Compare TS':
         diff = comparison(run, analyses)
         if diff:
@@ -143,6 +159,16 @@ def summary(run, analyses):
         out += ['', name + '    ' + row['status'] + '    ' + row['phase'],
                 f"Observed seconds {row['recordedMs']//1000}    Commands {len(row['commands'])}/{row['expected']}"
                 f"    Media responses {info['confirmedMedia']}"]
+        if focus := row.get('focus'):
+            out.append('Suite APK verified    ' + str(focus.get('apkVerified', False)))
+            if 'expectedComponent' in focus:
+                out.append('Expected    ' + focus['expectedComponent'])
+                if 'acquiredMs' in focus:
+                    out.append(f"Both foreground checks confirmed in {focus['acquiredMs']} ms")
+                out.append(f"Focus polls {focus['polls']}    Last result {focus.get('last', 'unknown')}"
+                           f"    Player confirmed {focus.get('playerConfirmed', False)}")
+                if focus.get('failure'):
+                    out.append('Focus stopped    ' + focus['failure'] + '    See Focus.json')
         if name == 'Control':
             out.append('Recording off by design. Transport and Android counters only.')
         if name == 'Recovery':
@@ -238,6 +264,10 @@ class Archive:
                             or analyze(row, doc)['review']):
                         raise ValueError
                     completed[name] = row
+                # A short check always starts with a new no-input observation.
+                if prev['mode'] in (FOCUS, CHECK):
+                    completed.clear()
+                    self.docs.clear()
                 prev['stages'] = completed
                 prev['resumedStages'] = list(completed)
                 self.run = prev
@@ -252,6 +282,7 @@ class Archive:
             out.writestr('Summary.txt', text)
             write_json(out, 'run', self.run)
             write_json(out, 'analysis', analyses)
+            write_json(out, 'Focus', {n: row['focus'] for n, row in self.run['stages'].items() if row.get('focus')})
             out.writestr('Selections.csv', selection_csv(self.docs))
             delta = comparison(self.run, analyses)
             if delta:
