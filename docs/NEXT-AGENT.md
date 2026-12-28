@@ -16,11 +16,11 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 **Source of truth: GitHub `Buddyhug/couchside-fantasy`, branch `main`.** David's PC copy (`C:\Users\dtrue\couchside-fantasy`) was brought up to main on Dec 20, but it falls behind whenever PRs merge.
 
-## Benchmark Suite 2.0 on `couchside-2.0`
+## Benchmark Suite 2.1 on `couchside-2.0`
 
-Download the matched kit through [Shield Benchmark Suite 2.0](https://github.com/Buddyhug/couchside-fantasy/actions/workflows/shield-suite.yml) and read [the operating guide](../apps/androidtv/tools/playback/bench2/README.md). Select Quick first. The 2.0 protocol is specific to its isolated APK. Keep H and I tooling compatible with their own original builds.
+The 2.0 Shield Full collection completed across resumed stages. All 500 healthy switches rendered. In the final 24 TS switches with both events, READY followed first frame by 2.866 to 3.025 seconds. Guide UI jank, warmup drops and prolonged outage recovery still need investigation.
 
-The optimized Android `suite` build has its own `com.buddyhug.couchside.suite` sandbox. Only the shell can start its local lab activity or request its numeric reports. No change to installed H or saved sources. Navigation, live player, guide and program search are shared with Labs. The PC runner must verify the APK, window and session before driving a test. The workflow checks the Windows package and exercises a short run on an Android 11 emulator. Keep emulator timings out of Shield results. Shield verification is pending.
+Use [Shield Benchmark Suite 2.1](https://github.com/Buddyhug/couchside-fantasy/actions/workflows/shield-suite.yml) and the [operating guide](../apps/androidtv/tools/playback/bench2/README.md). Run Compare TS first. Suite 2.1 uses `com.buddyhug.couchside.suite21` to coexist with the old test app. Keep 2.0 results and APKs separate. Only Labs and the new suite change first startup on explicit Balanced live TS tunes. Check motion, spinner duration and stability together before recommending the shorter startup buffer. Physical comparison pending.
 
 ## Couchside Labs IPTV · Build I on `couchside-2.0`
 

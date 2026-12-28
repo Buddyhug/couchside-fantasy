@@ -1,4 +1,4 @@
-name: Shield Benchmark Suite 2.0
+name: Shield Benchmark Suite 2.1
 
 on:
   push:
@@ -59,7 +59,7 @@ jobs:
               assert targets[0].get(ns+'exported') == 'true', name
           assert not any(c.get(ns+'name','').endswith(('.MainActivity', '.KaraokeHandoverProvider', '.FloatingIslandService')) for c in app)
           PY
-          "$tools/aapt2" dump badging "$app/app-suite.apk" | grep "^package: name='com.buddyhug.couchside.suite'"
+          "$tools/aapt2" dump badging "$app/app-suite.apk" | grep "^package: name='com.buddyhug.couchside.suite21'"
           python3 -B -c "import sys; sys.path.insert(0,'tools/playback'); from check_test_build import check_profile; from pathlib import Path; check_profile(Path('$app/app-suite.apk'), Path('$app/baselineProfiles/1/app-suite.dm'))"
           mkdir -p kit/device
           cp "$app/app-suite.apk" "$app/baselineProfiles/1/app-suite.dm" kit/device/
@@ -67,13 +67,13 @@ jobs:
           cp tools/playback/bench2/{__init__,control,engine,results,main}.py kit/bench2/
           cp tools/playback/suite/{__init__,device,feeds,report,runner}.py kit/suite/
           cp tools/playback/{shield_snapshot,compare,verify,fixture}.py kit/
-          cp tools/playback/bench2/Run*.cmd kit/
+          cp tools/playback/bench2/*.cmd kit/
           python3 -B tools/playback/bench2/package.py kit "$GITHUB_SHA" embedded.zip
           cd kit
           python3 -B -c 'from pathlib import Path; from bench2 import main; from bench2.control import identity; identity(Path.cwd()); main.feeds.check_cards(Path.cwd())'
       - uses: actions/upload-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2
+          name: Couchside-Benchmark-Suite-2.1
           path: apps/androidtv/kit/
           retention-days: 30
 
@@ -84,13 +84,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2
+          name: Couchside-Benchmark-Suite-2.1
           path: Windows USB & TV
       - name: Check bundled interpreter, media, imports and menu
         working-directory: Windows USB & TV
         shell: pwsh
         run: |
           .\runtime\python.exe -B -c "from pathlib import Path; from bench2 import main, control; main.feeds.check_cards(Path.cwd()); control.identity(Path.cwd())"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (!(Test-Path '.\Compare TS.cmd')) { exit 1 }
+          "CANCEL" | .\runtime\python.exe -B -m bench2.main --compare-ts
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "Q" | .\runtime\python.exe -B -m bench2.main
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -103,7 +106,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2
+          name: Couchside-Benchmark-Suite-2.1
           path: kit
       - name: Boot a disposable Android 11 emulator and check actual playback and export
         working-directory: kit
