@@ -8,7 +8,12 @@ from zipfile import ZipFile
 from matched_kit import verify
 
 KIT = Path.cwd()
-verify(KIT)
+TRIAL = sys.argv[1:] == ['--trial-1000']
+if TRIAL:
+    if json.loads((KIT / 'build.json').read_text())['source'] != os.environ['GITHUB_SHA']:
+        raise SystemExit('Missing experimental kit')
+else:
+    verify(KIT)
 sys.path.insert(0, str(KIT))
 from bench2 import control, main, results
 
@@ -58,7 +63,8 @@ def exercise(label, mode, interrupted=False):
         focus = json.loads(z.read('Focus.json'))
         info = json.loads(z.read('analysis.json'))
         names = results.plan(mode, 0)
-        require(run['version'] == '2.1.1' and run['plan'] == names, 'Wrong suite or plan')
+        version = '2.1.1-emulator-1000' if TRIAL else '2.1.1'
+        require(run['version'] == version and run['plan'] == names, 'Wrong suite or plan')
         if interrupted:
             name = names[0]
             require(run['status'] == 'PARTIAL' and list(run['stages']) == [name], 'Fast pass started')
@@ -79,9 +85,11 @@ def exercise(label, mode, interrupted=False):
             samples = doc['report']['samples']
             require(len(samples) == count+1 and samples[0]['action'] == 'FULL' and
                     all(s['action'] == 'STEP' for s in samples[1:]), 'Incorrect selection count')
-            require(all(s['outcome'] == 'FIRST_FRAME' and s.get('tsTargetMs') == results.TS_TARGETS[name]
+            target = (1000 if TRIAL else 600) if name == 'TS fast' else 3000
+            require(all(s['outcome'] == 'FIRST_FRAME' and s.get('tsTargetMs') == target
                         and results.METRICS.keys() <= s.keys() for s in samples), 'Missing per-tune timings')
             require(info[name] == results.analyze(row, doc), 'Saved analysis does not match the capture')
+            print('EMULATOR ONLY', name, target, 'ms', row['status'], info[name]['health'], flush=True)
         delta = results.comparison(run, info)
         require(('time-saved-ms.json' in z.namelist()) == bool(delta), 'Incorrect comparison gating')
         if delta:
@@ -89,6 +97,8 @@ def exercise(label, mode, interrupted=False):
 
 
 if __name__ == '__main__':
-    exercise('check', results.CHECK)
-    exercise('compare', 'Compare TS')
-    exercise('interruption', 'Compare TS', interrupted=True)
+    prefix = 'trial-1000-' if TRIAL else ''
+    exercise(prefix + 'check', results.CHECK)
+    exercise(prefix + 'compare', 'Compare TS')
+    if not TRIAL:
+        exercise('interruption', 'Compare TS', interrupted=True)

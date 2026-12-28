@@ -70,7 +70,11 @@ jobs:
   android11:
     needs: match
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        startup: [600, 1000]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -79,10 +83,26 @@ jobs:
         with:
           name: Couchside-Benchmark-Suite-2.1.1-original-signature
           path: kit
-      - name: Run the diagnostic, five switches, both 20-switch passes and an actual interruption
+      - uses: actions/setup-java@v6
+        if: matrix.startup == 1000
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.startup == 1000
+        with:
+          cache-read-only: true
+      - name: Build the one-second candidate in a temporary copy before boot
+        if: matrix.startup == 1000
         working-directory: kit
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 -B ../.github/shield/trial.py
+      - name: Verify the diagnostic and both 20-switch passes on Android 11
+        working-directory: kit
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          TARGET_MS: ${{ matrix.startup }}
         run: |
           if ! command -v setfacl >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y acl; fi
           sudo setfacl -m u:"$(id -un)":rw /dev/kvm
@@ -112,11 +132,15 @@ jobs:
           adb -s emulator-5554 shell settings put system user_rotation 1
           adb -s emulator-5554 shell wm dismiss-keyguard
           sleep 5
-          python3 -B ../.github/shield/rehearse.py
+          if [ "$TARGET_MS" = 1000 ]; then
+            python3 -B ../.github/shield/rehearse.py --trial-1000
+          else
+            python3 -B ../.github/shield/rehearse.py
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: EMULATOR-ONLY-shield-2.1.1-evidence
+          name: EMULATOR-ONLY-shield-2.1.1-${{ matrix.startup }}-evidence
           path: emulator-evidence/EMULATOR-ONLY-*.zip
           if-no-files-found: warn
           retention-days: 14
