@@ -112,4 +112,28 @@ class LoadRulesTests {
         }
         assertEquals(BufferProfile.BALANCED.targetBufferBytes, balanced.targetBytes)
     }
+
+    @Test
+    fun `fast live TS is explicit and changes only balanced startup`() {
+        val rules = LoadRules(balanced)
+        assertEquals(3000, rules.startupMs())
+        rules.fastLiveTs = true
+        assertFalse(rules.starts(0.599, 0))
+        assertTrue(rules.starts(0.600, 0))
+        assertFalse(rules.starts(5.999, 0, afterStall = true))
+        assertTrue(rules.starts(6.0, 0, afterStall = true))
+        assertFalse(rules.starts(0.9, 0, speed = 2f))
+        assertTrue(rules.loads(14.99))
+        assertFalse(rules.loads(30.0))
+        rules.fillsUp = true
+        assertFalse(rules.starts(0.6, 0))
+        rules.fillsUp = false
+        for (limits in listOf(BufferLimits.SMALL, BufferLimits.of(BufferProfile.LOW_LATENCY), BufferLimits.of(BufferProfile.STEADY))) {
+            rules.limits = limits
+            assertEquals(limits.startMs, rules.startupMs())
+        }
+        rules.limits = balanced
+        rules.fastLiveTs = false
+        assertFalse(rules.starts(2.999, 0))
+    }
 }

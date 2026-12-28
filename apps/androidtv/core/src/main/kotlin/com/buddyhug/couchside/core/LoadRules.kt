@@ -51,6 +51,15 @@ class LoadRules(limits: BufferLimits) {
     @Volatile
     var fillsUp: Boolean = false
 
+    /** Only a fresh, explicit live TS tune can opt in. Never shorten recovery. */
+    @Volatile
+    var fastLiveTs = false
+
+    fun startupMs(): Int {
+        val profile = limits
+        return if (fastLiveTs && !fillsUp && profile == BALANCED) TS_START_MS else profile.startMs
+    }
+
     /** When the first of the video came in, or null before it has. */
     @Volatile
     private var arrivingSinceMs: Long? = null
@@ -97,7 +106,7 @@ class LoadRules(limits: BufferLimits) {
     fun mayStart(bufferedUs: Long, bytes: Int, speed: Float, afterStall: Boolean, liveOffsetUs: Long?, nowMs: Long): Boolean {
         val limits = limits
         val ahead = if (speed == 1f) bufferedUs else (bufferedUs / speed.toDouble()).toLong()
-        var needUs = (if (afterStall) limits.afterStallMs else limits.startMs) * 1_000L
+        var needUs = (if (afterStall) limits.afterStallMs else startupMs()) * 1_000L
         if (liveOffsetUs != null) needUs = minOf(needUs, liveOffsetUs / 2)
         return needUs <= 0 || ahead >= needUs || bytes >= limits.targetBytes || (!afterStall && mayStartQuickly(ahead, nowMs))
     }
@@ -109,6 +118,9 @@ class LoadRules(limits: BufferLimits) {
     }
 
     companion object {
+        private val BALANCED = BufferLimits.of(BufferProfile.BALANCED)
+        const val TS_START_MS = 600
+
         /** What a quick start waits for. */
         const val QUICK_START_US = 1_000_000L
 

@@ -46,6 +46,10 @@ data class TuneSample(
     val elapsedMs: Long,
     val outcome: TraceEvent,
     val attempts: Int,
+    // Optional Suite 2.1 data. A missing measurement is never a zero-duration wait.
+    val tsTargetMs: Int? = null,
+    val motionMs: Long? = null,
+    val spinnerMs: Long? = null,
 )
 
 @Serializable
@@ -98,7 +102,7 @@ class PlaybackTrace(private val clock: () -> Long) {
     private val origin = clock()
     private val counts = LongArray(TraceEvent.entries.size)
     private val events = ArrayDeque<PlaybackEvent>()
-    private val samples = ArrayDeque<TuneSample>()
+    private val samples = LinkedHashMap<Long, TuneSample>()
     private var evictedEvents = 0L
     private var evictedSamples = 0L
     private var pending = 0L
@@ -110,7 +114,7 @@ class PlaybackTrace(private val clock: () -> Long) {
 
     fun snapshot() = PlaybackReport(
         clock() - origin, TraceEvent.entries.associateWith { counts[it.ordinal] },
-        pending, stallMs, dropped, evictedEvents, evictedSamples, samples.toList(), events.toList(),
+        pending, stallMs, dropped, evictedEvents, evictedSamples, samples.values.toList(), events.toList(),
     )
 
     /** A superseded command that never made it through the hop or account gate. */
@@ -147,6 +151,37 @@ class PlaybackTrace(private val clock: () -> Long) {
         private var output = false
         private var stalled: Long? = null
         private var released = false
+        private var tsTargetMs: Int? = null
+        private var spinnerStart: Long? = null
+        private var spinnerTotal = 0L
+
+        // Copy instead of mutating an earlier snapshot that the writer may be encoding.
+        private inline fun amend(change: (TuneSample) -> TuneSample) {
+            val row = samples[selection] ?: return
+            if (row.attempts == attempts && row.outcome == TraceEvent.FIRST_FRAME) {
+                samples[selection] = change(row)
+            }
+        }
+
+        fun spinner(token: Long, shown: Boolean) {
+            if (!current(token) || samples[selection]?.motionMs != null && spinnerStart == null) return
+            if (shown) {
+                if (spinnerStart == null) spinnerStart = clock()
+            } else {
+                val from = spinnerStart ?: return
+                spinnerStart = null
+                spinnerTotal += clock() - from
+                amend { it.copy(spinnerMs = spinnerTotal) }
+            }
+        }
+
+        fun needsMotion(token: Long): Boolean = current(token) && output && ready != null &&
+            samples[selection]?.let { it.outcome == TraceEvent.FIRST_FRAME && it.motionMs == null && it.attempts == attempts } == true
+
+        fun moving(token: Long) {
+            if (!needsMotion(token)) return
+            amend { it.copy(motionMs = clock() - start, spinnerMs = spinnerTotal.takeIf { spinnerStart == null }) }
+        }
 
         internal fun event(type: TraceEvent, value: Long? = null, buffered: Long? = null) {
             add(PlaybackEvent(type, clock() - origin, id, selection, attempt, media, stream, profile, value, buffered))
@@ -160,6 +195,9 @@ class PlaybackTrace(private val clock: () -> Long) {
             selection = ++selectionSeq
             action = kind
             start = atMs.coerceIn(origin, clock())
+            tsTargetMs = null
+            spinnerStart = null
+            spinnerTotal = 0
             prepared = null
             ready = null
             stream = StreamKind.UNKNOWN
@@ -172,11 +210,12 @@ class PlaybackTrace(private val clock: () -> Long) {
         }
 
         /** One selection can try more than one actual MediaItem. */
-        fun open(container: StreamKind): Long {
+        fun open(container: StreamKind, startBufferMs: Int? = null): Long {
             if (released || selection == 0L) return 0
             attempt = ++attemptSeq
             stream = container
             ready = null
+            tsTargetMs = startBufferMs.takeIf { container == StreamKind.TS }
             if (++attempts > 1) event(TraceEvent.FALLBACK)
             event(TraceEvent.OPEN)
             return attempt
@@ -202,6 +241,8 @@ class PlaybackTrace(private val clock: () -> Long) {
             if (!current(token)) return
             if (ready == null) {
                 ready = clock() - start
+                // First frame often precedes READY, especially for progressive TS.
+                amend { it.copy(readyMs = ready) }
                 event(TraceEvent.READY, ready, buffered)
             }
             endStall(true)
@@ -219,11 +260,11 @@ class PlaybackTrace(private val clock: () -> Long) {
             waiting = false
             pending--
             if (samples.size == 1024) {
-                samples.removeFirst()
+                samples.remove(samples.keys.first())
                 evictedSamples++
             }
-            samples.addLast(TuneSample(selection, retryOf, id, media, action, stream, profile,
-                start - origin, prepared, ready, elapsed, outcome, attempts))
+            samples[selection] = TuneSample(selection, retryOf, id, media, action, stream, profile,
+                start - origin, prepared, ready, elapsed, outcome, attempts, tsTargetMs)
             event(outcome, elapsed, buffered)
         }
 

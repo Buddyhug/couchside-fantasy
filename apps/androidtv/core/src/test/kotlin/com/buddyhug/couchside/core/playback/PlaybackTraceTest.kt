@@ -189,4 +189,54 @@ class PlaybackTraceTest {
             it.parameterTypes.any { type -> type == String::class.java || Throwable::class.java.isAssignableFrom(type) }
         })
     }
+
+    @Test
+    fun `late readiness and motion stay with their tune even when the event ring rolls over`() {
+        repeat(250) {
+            live.select(StartKind.STEP)
+            val token = live.open(StreamKind.TS, 600)
+            time += 150
+            live.spinner(token, true)
+            time += 220
+            live.output(token, false, 300)
+            val before = trace.snapshot()
+            assertFalse(live.needsMotion(token))
+            time += 350
+            live.ready(token, 681)
+            live.spinner(token, false)
+            assertTrue(live.needsMotion(token))
+            time += 90
+            live.moving(token)
+            assertFalse(live.needsMotion(token))
+            assertNull(before.samples.last().readyMs)
+            assertNull(before.samples.last().motionMs)
+        }
+        val report = trace.snapshot()
+        assertEquals(250, report.samples.size)
+        assertEquals(120, report.events.size)
+        assertTrue(report.samples.all { it.elapsedMs == 370L && it.readyMs == 720L &&
+            it.spinnerMs == 570L && it.motionMs == 810L && it.tsTargetMs == 600 })
+    }
+
+    @Test
+    fun `stale callbacks cannot mark a later selection moving`() {
+        live.select(StartKind.STEP)
+        val stale = live.open(StreamKind.TS, 3000)
+        live.output(stale, false, 10)
+        live.select(StartKind.STEP)
+        val now = live.open(StreamKind.HLS)
+        live.ready(stale, 5000)
+        live.ready(now, 1200)
+        live.output(now, false, 1000)
+        live.spinner(stale, true)
+        time += 100
+        live.moving(stale)
+        assertNull(trace.snapshot().samples.last().motionMs)
+        live.moving(now)
+        val rows = trace.snapshot().samples
+        assertNull(rows.first().readyMs)
+        assertNull(rows.first().motionMs)
+        assertEquals(0L, rows.last().spinnerMs)
+        assertNull(rows.last().tsTargetMs)
+    }
 }
