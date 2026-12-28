@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -398,8 +399,14 @@ private fun isSlow(): Boolean {
 
 /** A turning arc, for while something loads. */
 @Composable
-fun Spinner(modifier: Modifier = Modifier.size(28.dp)) {
-    if (isSlow()) TurningArc(modifier) else Spacer(modifier)
+fun Spinner(modifier: Modifier = Modifier.size(28.dp), onVisibility: ((Boolean) -> Unit)? = null) {
+    if (isSlow()) {
+        if (onVisibility != null) DisposableEffect(onVisibility) {
+            onVisibility(true)
+            onDispose { onVisibility(false) }
+        }
+        TurningArc(modifier)
+    } else Spacer(modifier)
 }
 
 @Composable
