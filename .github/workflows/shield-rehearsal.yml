@@ -1,0 +1,122 @@
+name: Rehearse the matched Shield 2.1.1 kit
+
+# Release check only. Ordinary pushes and pull requests do not need the historical APK.
+on:
+  push:
+    branches: [couchside-2.0]
+    paths:
+      - '.github/workflows/shield-rehearsal.yml'
+      - '.github/shield/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  match:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Retrieve the original signed artifact and verify the published file manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18016025222/zip" > original.zip
+          python3 -B .github/shield/matched_kit.py original.zip kit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2.1.1-original-signature
+          path: kit/
+          retention-days: 30
+          if-no-files-found: error
+
+  windows:
+    needs: match
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2.1.1-original-signature
+          path: USB & TV
+      - name: Verify the actual batch launchers without dispatching to a device
+        working-directory: USB & TV
+        shell: pwsh
+        run: |
+          python -B ..\.github\shield\matched_kit.py .
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          @'
+          import subprocess
+          from pathlib import Path
+          for name, answer, text in [
+              ('Check Shield.cmd', 'CANCEL', 'Check Shield / About one minute'),
+              ('Compare TS.cmd', 'CANCEL', '20 reference + 20 faster'),
+              ('Run Couchside 2.cmd', 'Q', 'Choose 1-8 or Q')]:
+              proc = subprocess.run(['cmd.exe','/d','/c','call',name], input=(answer+'\r\nx\r\n').encode(),
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+              output = proc.stdout.decode('utf-8', errors='replace')
+              print(output)
+              assert proc.returncode == 0 and text in output and not Path('Results').exists()
+          '@ | python -B -
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  android11:
+    needs: match
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2.1.1-original-signature
+          path: kit
+      - name: Run the diagnostic, five switches, both 20-switch passes and an actual interruption
+        working-directory: kit
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          if ! command -v setfacl >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y acl; fi
+          sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image="system-images;android-30;google_apis;x86_64"
+          sdkmanager --install "emulator" "$image" > "$RUNNER_TEMP/sdk.log"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n suite -k "$image" -p "$ANDROID_AVD_HOME/suite.avd" --force
+          test -s "$ANDROID_AVD_HOME/suite.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/suite.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/suite.ini"
+          emulator -list-avds | grep -x suite
+          adb start-server
+          emulator @suite -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > "$RUNNER_TEMP/avd.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..120}; do
+            kill -0 "$pid" || { tail -25 "$RUNNER_TEMP/avd.log"; exit 1; }
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          adb -s emulator-5554 shell wm size 1080x1920
+          adb -s emulator-5554 shell wm density 320
+          adb -s emulator-5554 shell settings put system accelerometer_rotation 0
+          adb -s emulator-5554 shell settings put system user_rotation 1
+          adb -s emulator-5554 shell wm dismiss-keyguard
+          sleep 5
+          python3 -B ../.github/shield/rehearse.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: EMULATOR-ONLY-shield-2.1.1-evidence
+          path: emulator-evidence/EMULATOR-ONLY-*.zip
+          if-no-files-found: warn
+          retention-days: 14

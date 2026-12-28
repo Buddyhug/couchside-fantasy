@@ -18,6 +18,8 @@ The owner is David (GitHub `Buddyhug`). He has no Mac.
 
 ## Benchmark Suite 2.1.1 on `couchside-2.0`
 
+[Matched kit rehearsal](../.github/workflows/shield-rehearsal.yml) checks the 78 released files against a pinned manifest. Use its original-signature kit for the existing Shield install. The workflow only triggers on changes to its own files or manual dispatch and requires original Actions artifact 18016025222 while available. To reconstruct from a retained original after expiration, use the release checkout with `python3 -B .github/shield/matched_kit.py /path/to/Couchside-Benchmark-Suite-2.1.zip new-kit-folder`. The helper refuses changed inputs. Emulator-only archives cover the startup check, full 20 + 20 test and deliberate foreground loss. Keep them separate from physical Shield evidence.
+
 The 2.0 Shield Full collection completed across resumed stages. All 500 healthy switches rendered. In the final 24 TS switches with both events, READY followed first frame by 2.866 to 3.025 seconds. Guide UI jank, warmup drops and prolonged outage recovery still need investigation.
 
 Four Shield Compare TS attempts stopped during reference startup with zero switches, no capture and no fast pass. The old host issued a scoped end command during cleanup, so a disappearing activity alone does not establish a crash. Suite 2.1.1 changes the Windows runner only. Preserve the installed Suite 2.1 APK, profile and test clips from dc44b96 when packaging for that Shield. A new CI build may have a different signature. Never overwrite the installed app.
