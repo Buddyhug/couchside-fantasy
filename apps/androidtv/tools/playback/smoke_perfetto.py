@@ -47,7 +47,11 @@ if __name__ == '__main__':
         print('Recovered preclosed TS recording. Normal Guide stop confirmed.')
         assert len(run['stages']['TS']['commands']) == 5
         assert run['stages']['Guide']['checks']['pageMoves'] == 24
+        assert len(run['guideIntervals']) == 6
+        assert run['guideIntervals'][0]['label'] == 'Open and moves 1-6'
         for name in ('TS', 'Guide'):
+            assert info[name]['limitBytes'] == 128 * 1024 * 1024
+            assert info[name]['missingSpanMs'] <= 1500
             assert info[name]['status'] == 'CAPTURED' and info[name]['mainThreadRuns'] > 0
             print(name, 'compact scheduling bundles', info[name]['compactBundles'])
             assert info[name]['savedLocally'] and info[name]['deviceBytes'] == info[name]['bytes']

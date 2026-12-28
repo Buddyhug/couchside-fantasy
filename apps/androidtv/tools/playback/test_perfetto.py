@@ -64,6 +64,53 @@ class TraceFormat(unittest.TestCase):
         with self.assertRaises(ValueError):
             trace_data.inspect(field(1, field(1, field(4, switches + packed(7, 1000)))), 71)
 
+    def test_r2_shield_trace_limit_and_coverage_shortfalls(self):
+        # Numeric observations only. No user traces, device names or PIDs.
+        for size, span, window, gap in [(33538353, 27843, 36333, 8490),
+                                        (33548548, 28957, 48210, 19253)]:
+            row = dict(deviceBytes=size, limitBytes=32 * tracing.MIB, schedSpanMs=span,
+                       hostWindowMs=window, lostEventBundles=0)
+            self.assertIn('file size limit', tracing.coverage_issue(row))
+            self.assertEqual(row['missingSpanMs'], gap)
+            row['limitBytes'] = trace_data.MAX_BYTES
+            self.assertNotIn('limit', tracing.coverage_issue(row))
+            self.assertLess(size * 90000 / span, trace_data.MAX_BYTES)
+            row.update(schedSpanMs=window, deviceBytes=round(size * window / span))
+            self.assertIsNone(tracing.coverage_issue(row))
+
+    def test_mapped_trace_exceeds_r2_limit_and_releases_file_on_parser_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'private.trace'
+            with path.open('wb') as f:
+                # TracePacket with a large unknown field, then real scheduling messages.
+                length = 33 * tracing.MIB
+                prefix = number((99 << 3) | 2) + number(length)
+                f.write(number(10) + number(length + len(prefix)) + prefix)
+                f.seek(length, 1)
+                f.write(capture())
+            self.assertEqual(trace_data.inspect_file(path, 71)['bytes'], path.stat().st_size)
+            with self.assertRaises(ValueError):
+                trace_data.inspect_file(path, 72)
+            path.write_bytes(capture()[:-1])
+            with self.assertRaises(ValueError):
+                trace_data.inspect_file(path, 71)
+            path.unlink()
+
+    def test_guide_intervals_do_not_overcount_and_reject_resets(self):
+        rows = [dict(stage=stage, atMs=i * 1000, ui_frames=rendered, ui_janky_frames=jank, decoderFrames=i*20)
+                for i, (stage, rendered, jank) in enumerate(zip(
+                    ['Guide'] + ['Guide paging'] * 4 + ['Search', 'Guide'],
+                    [547, 563, 575, 582, 588, 763, 788], [170, 183, 192, 198, 203, 219, 221], strict=True))]
+        intervals = tracing.guide_intervals(rows)
+        self.assertEqual([i['ui_janky_frames'] for i in intervals], [13, 9, 6, 5, 16, 2])
+        self.assertEqual(sum(i['ui_frames'] for i in intervals), 241)
+        self.assertEqual(sum(i['ui_janky_frames'] for i in intervals), 51)
+        self.assertEqual(sum(i['decoderFrames'] for i in intervals), 120)
+        self.assertFalse(tracing.guide_intervals(rows[:-1]))
+        rows[-1].update(ui_frames=0, ui_janky_frames=0, decoderFrames=None)
+        self.assertNotIn('ui_frames', tracing.guide_intervals(rows)[-1])
+        self.assertNotIn('decoderFrames', tracing.guide_intervals(rows)[-1])
+
     def test_consent_precedes_adb(self):
         with patch('builtins.input', return_value='RUN'), patch.object(tracing.Lab, 'windows') as adb:
             self.assertEqual(tracing.main(), 0)
@@ -80,6 +127,7 @@ class Host(Model):
         self.next_raw = None
         self.codes = []
         self.sizes = []
+        self.disk = '/dev/block/fake 5212401 2000000 3212401 38% /data'
 
     def guard(self):
         if self.error == 'focus':
@@ -91,6 +139,8 @@ class Host(Model):
             raise Stop('USB interrupted')
         if args[-1] == '>/dev/null 2>&1; echo $?':
             return self.codes.pop(0) if self.codes else '0'
+        if args == ('df', '-k', '/data'):
+            return self.disk
         if args[0] == 'stat':
             return str(self.sizes.pop(0) if self.sizes else len(self.raw))
         return 'perfetto' if args[0] == 'command -v perfetto' else ''
@@ -113,7 +163,9 @@ class DiagnosticTest(unittest.TestCase):
         self.lab = SimulatedLab()
         self.device = Host(self.lab)
         clock = Clock()
-        for ctx in [patch('time.sleep', clock.sleep), patch('time.monotonic', clock.monotonic),
+        self.pc = SimpleNamespace(free=512 * tracing.MIB)
+        for ctx in [patch('bench2.tracing.shutil.disk_usage', return_value=self.pc),
+                    patch('time.sleep', clock.sleep), patch('time.monotonic', clock.monotonic),
                     patch('builtins.print'), patch('suite.feeds.check_cards'),
                     patch('fixture.guide_catalog', return_value=()), patch('bench2.tracing.awake', nullcontext),
                     patch('suite.feeds.serve', return_value=nullcontext(self.lab))]:
@@ -150,7 +202,7 @@ class DiagnosticTest(unittest.TestCase):
             key = start.split('--detach=')[1]
             self.assertRegex(key, r'^couchside-[0-9a-f]{24}$')
             self.assertIn('duration_ms: 90000', start)
-            self.assertIn('max_file_size_bytes: 33554432', start)
+            self.assertIn('max_file_size_bytes: 134217728', start)
             self.assertNotIn('logcat', start)
             self.assertIn('compact_sched { enabled: true }', start)
             self.assertIn(('perfetto', '--attach=' + key, '--stop'), [args[:3] for args in self.device.calls])
@@ -170,7 +222,7 @@ class DiagnosticTest(unittest.TestCase):
     def test_no_trace_when_focus_guard_fails(self):
         self.device.error = 'focus'
         self.assertEqual(self.collect().run['status'], 'PARTIAL')
-        self.assertEqual(self.device.calls, [('command -v perfetto',)])
+        self.assertEqual(self.device.calls, [('command -v perfetto',), ('df', '-k', '/data')])
 
     def test_usb_disconnect_retains_prior_selection_checkpoint(self):
         self.device.fail = ('ts', 3)
@@ -276,6 +328,23 @@ class DiagnosticTest(unittest.TestCase):
         self.assertEqual(archive.run['perfetto']['TS']['status'], 'PARTIAL')
         self.assertEqual(archive.run['perfetto']['Guide']['status'], 'CAPTURED')
         self.assertEqual(archive.run['stages']['Guide']['checks']['pageMoves'], 24)
+
+    def test_low_space_or_unavailable_measurement_never_starts_player(self):
+        self.pc.free = 287 * tracing.MIB
+        self.assertIn('PC storage', self.collect().run['issue'])
+        self.pc.free = 288 * tracing.MIB
+        self.device.disk = '/dev/dm-x 800000 700000 100000 88% /data'
+        self.assertIn('Shield storage', self.collect().run['issue'])
+        self.device.disk = 'unrecognized'
+        self.assertIn('verify available', self.collect().run['issue'])
+        self.assertFalse(self.device.modes)
+
+    def test_guide_only_accounts_for_one_local_trace(self):
+        self.pc.free = 160 * tracing.MIB
+        run = self.collect(guide_only=True).run
+        self.assertEqual(run['status'], 'COLLECTED')
+        self.assertEqual(run['perfetto']['Guide']['limitBytes'], 134217728)
+        self.assertEqual(len(run['guideIntervals']), 6)
 
     def test_unsupported_system(self):
         self.device.sdk = '28'

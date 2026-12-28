@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import secrets
 import shlex
+import shutil
 import sys
 import time
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -38,6 +39,60 @@ file_write_period_ms: 2000
 """ + f"duration_ms: {SECONDS*1000}\nmax_file_size_bytes: {trace_data.MAX_BYTES}\n"
 
 
+MIB = 1024 * 1024
+
+
+def check_storage(device, root, stages):
+    """Keep space for every PC copy and one temporary recording at a time on the TV."""
+    if shutil.disk_usage(root).free < stages * trace_data.MAX_BYTES + 32 * MIB:
+        raise Stop('Insufficient PC storage for the private traces. Allow 288 MiB for TRACE or 160 MiB for GUIDE.')
+    # Android 11 toybox reports available space in KiB before the Use% column.
+    # Keep raw mount details and capacity readings out of shared results.
+    usage = device.shell('df', '-k', '/data', timeout=8)
+    for line in reversed(usage.splitlines()):
+        parts = line.split()
+        if (len(parts) >= 5 and parts[-1] == '/data' and parts[-2].endswith('%')
+                and parts[-3].isdecimal()):
+            if int(parts[-3]) * 1024 < trace_data.MAX_BYTES + 64 * MIB:
+                raise Stop('Insufficient Shield storage for a private trace. Allow 192 MiB of available space.')
+            return
+    raise Stop('Could not verify available Shield storage. No tracing started.')
+
+
+def guide_intervals(samples):
+    """Use the existing samples only. Separate each six-move block from Search and Return."""
+    intervals = []
+    labels = ('Open and moves 1-6', 'Moves 7-12', 'Moves 13-18', 'Moves 19-24', 'Search', 'Return')
+    expected = ['Guide'] + ['Guide paging'] * 4 + ['Search', 'Guide']
+    if [s['stage'] for s in samples] != expected:
+        return intervals
+    for label, start, end in zip(labels, samples[:-1], samples[1:], strict=True):
+        item = dict(label=label, fromMs=start['atMs'], toMs=end['atMs'])
+        for key in ('ui_frames', 'ui_janky_frames', 'decoderFrames'):
+            a, b = start.get(key), end.get(key)
+            if type(a) is int and type(b) is int and b >= a:
+                item[key] = b - a
+        if item.get('ui_janky_frames', 0) > item.get('ui_frames', 0):
+            item.pop('ui_janky_frames', None)
+        intervals.append(item)
+    return intervals
+
+
+def coverage_issue(info):
+    """Diagnose short sessions without treating an early exit as proof of USB loss."""
+    gap = info['hostWindowMs'] - info['schedSpanMs']
+    info['missingSpanMs'] = max(0, gap)
+    if gap > 1500:
+        if info['deviceBytes'] >= .99 * info['limitBytes']:
+            return 'Scheduling coverage ended near the trace file size limit.'
+        return 'Scheduling data did not cover the full capture window.'
+    if info['lostEventBundles']:
+        return 'Android reported lost scheduling events.'
+    if info['hostWindowMs'] >= SECONDS * 1000:
+        return 'Trace reached its time limit.'
+    return None
+
+
 class Trace:
     def __init__(self, device, folder, name, info):
         self.device, self.info = device, info
@@ -50,7 +105,7 @@ class Trace:
     def start(self, phase):
         self.device.guard()
         self.pid = int(self.device.foreground.pid)
-        self.info['status'] = 'STARTING'
+        self.info.update(status='STARTING', limitBytes=trace_data.MAX_BYTES)
         self.attempted = True
         # The device shell sees only fixed config and a generated hex suffix.
         # --detach passes the file to traced, which enforces both hard limits
@@ -121,16 +176,13 @@ class Trace:
         tmp.replace(self.path)
         info['savedLocally'] = True
         try:
-            info.update(trace_data.inspect(self.path.read_bytes(), self.pid))
+            info.update(trace_data.inspect_file(self.path, self.pid))
         except (ValueError, TypeError):
             info['issue'] = 'Could not verify scheduling data for the suite main thread.'
             return
-        if info['schedSpanMs'] + 1500 < info['hostWindowMs']:
-            info['issue'] = 'Scheduling data did not cover the full capture window.'
-        elif info['lostEventBundles']:
-            info['issue'] = 'Android reported lost scheduling events.'
-        elif info['hostWindowMs'] >= SECONDS * 1000:
-            info['issue'] = 'Trace reached its time limit.'
+        issue = coverage_issue(info)
+        if issue:
+            info['issue'] = issue
         else:
             info['status'] = 'CAPTURED'
 
@@ -208,7 +260,7 @@ class Diagnostic:
         self.private.mkdir(parents=True)
         self.docs = {}
         stages = ['Guide'] if guide_only else ['TS', 'Guide']
-        self.run = dict(version=results.VERSION, mode='Perfetto diagnostic R2', hours=0,
+        self.run = dict(version=results.VERSION, mode='Perfetto diagnostic R3', hours=0,
                         plan=[results.FOCUS, *stages], sdk=int(device.sdk), status='PARTIAL',
                         apkSha256=device.build['apk'], source=device.build['source'], last='Setup', stages={},
                         perfetto={name: dict(status='NOT RUN') for name in stages})
@@ -219,17 +271,32 @@ class Diagnostic:
         text = results.summary(r, analyses).replace(
             'Each stage uses a fresh playback session. Resume restarts the interrupted stage.',
             'Diagnostic only. Tracing adds overhead. Run Trace Shield.cmd again for a fresh test.')
+        if 'Guide' in analyses:
+            intervals = guide_intervals(r['stages']['Guide']['samples'])
+            if intervals:
+                r['guideIntervals'] = intervals
+                text += '\nGUIDE INTERVALS   /   Janky UI frames per interval and decoder progress\n'
+                for entry in intervals:
+                    ui = (f"{entry['ui_janky_frames']}/{entry['ui_frames']}"
+                          if 'ui_janky_frames' in entry and 'ui_frames' in entry else 'unavailable')
+                    text += (f"{entry['label']}    UI {ui}    "
+                             f"Decoded frames {entry.get('decoderFrames', 'unavailable')}\n")
+                text += 'These intervals partition the Guide total. Do not add them to the total.\n'
         text += '\nPERFETTO   /   Private system traces excluded from this ZIP\n'
         for name, info in r['perfetto'].items():
             text += name + '    ' + info['status'] + '\n'
             if 'stopState' in info:
                 text += (f"Stop {info['stopState']}    Exit codes {info['stopCodes']}    "
                          f"Session checks {info.get('sessionChecks', [])}    "
-                         f"Device bytes {info.get('deviceBytes', 'unknown')}    "
+                         f"Device bytes {info.get('deviceBytes', 'unknown')} of {info['limitBytes']}    "
                          f"Host window {info.get('hostWindowMs', 'unknown')} ms\n")
             if 'mainThreadRuns' in info:
                 text += (f"Scheduling span {info['schedSpanMs']} ms    Suite main thread runs {info['mainThreadRuns']}"
-                         f"    Lost event bundles {info['lostEventBundles']}\n")
+                         f"    Lost event bundles {info['lostEventBundles']}\n"
+                         f"Compact bundles {info['compactBundles']}    "
+                         f"Span shortfall {info['missingSpanMs']} ms\n")
+                if 'wakeSamples' not in info:
+                    text += 'Main thread wake delay unavailable. No reliable sample.\n'
             if 'wakeSamples' in info:
                 text += (f"Main thread wake to run    {info['wakeSamples']} samples    "
                          f"p95 {info['wakeToRunP95Ms']} ms    max {info['wakeToRunMaxMs']} ms\n")
@@ -262,6 +329,7 @@ def run(device, root, guide_only=False):
     try:
         if device.sdk != '30' or not device.shell('command -v perfetto', optional=True):
             raise Stop('Trace Shield requires Android 11 with Perfetto available. Ordinary benchmarks remain available.')
+        check_storage(device, root, len(record['perfetto']))
         with awake(), feeds.serve(root / 'cards') as lab, device.tunnel():
             for i, name in enumerate(record['plan'], 1):
                 print(f"\n[{i}/{len(record['plan'])}] {name}   Verifying player...", flush=True)
@@ -291,11 +359,12 @@ def run(device, root, guide_only=False):
 
 
 def main():
-    print(f"""Couchside Labs IPTV / Perfetto R2 for Suite {results.VERSION} / About 2-3 minutes
+    print(f"""Couchside Labs IPTV / Perfetto R3 for Suite {results.VERSION} / About 2-3 minutes
 One USB Shield TV Pro on Android 11. Close other tests. Leave the remote idle.
 Verifies or installs the isolated suite and checks focus before tracing.
 TRACE   Five fast TS switches, then Guide paging, search and live return.
 GUIDE   Just Guide paging, search and return with live playback.
+Private trace limit 128 MiB each. The runner checks PC and Shield storage.
 System traces can contain other apps' names. Keep Private Traces local.
 No automatic uploads or system keys. Ctrl+C stops and saves partial results.""")
     try:

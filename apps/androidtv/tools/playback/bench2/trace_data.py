@@ -6,8 +6,22 @@ ftrace_event_bundle,sched}.proto. Accept both regular and compact scheduling.
 """
 from itertools import accumulate
 from math import ceil
+import mmap
 
-MAX_BYTES = 32 * 1024 * 1024
+# Shield R2 produced ~1.15 MiB/s without compact scheduling. At that rate
+# even the full 90-second safety window fits inside this bounded file.
+MAX_BYTES = 128 * 1024 * 1024
+
+
+def inspect_file(path, pid):
+    """Map the PC file read-only instead of copying the entire trace onto the heap."""
+    with path.open('rb') as raw, mmap.mmap(raw.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        try:
+            return inspect(data, pid)
+        except (ValueError, TypeError):
+            # Drop the parser traceback and any outstanding views before unmapping.
+            pass
+    raise ValueError('Invalid scheduler trace')
 
 
 def varint(data, pos):
