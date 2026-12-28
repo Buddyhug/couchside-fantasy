@@ -38,7 +38,7 @@ jobs:
         run: python3 -B apps/androidtv/tools/playback/bench2/package.py --trace kit
       - uses: actions/upload-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2.1.1-Perfetto
+          name: Couchside-Benchmark-Suite-2.1.1-Perfetto-R2
           path: kit/
           retention-days: 30
           if-no-files-found: error
@@ -78,7 +78,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2.1.1-Perfetto
+          name: Couchside-Benchmark-Suite-2.1.1-Perfetto-R2
           path: Trace USB & TV
       - name: Verify the packaged Windows trace launcher and consent gate
         working-directory: Trace USB & TV
@@ -90,7 +90,7 @@ jobs:
           p = subprocess.run(['cmd.exe', '/d', '/c', 'call', 'Trace Shield.cmd'], input=b'CANCEL\r\nx\r\n',
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
           print(p.stdout.decode(errors='replace'))
-          assert p.returncode == 0 and b'Type TRACE' in p.stdout
+          assert p.returncode == 0 and b'Type TRACE or GUIDE' in p.stdout
           assert not Path('Results').exists() and not Path('Private Traces').exists()
           '@ | python -B -
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -109,7 +109,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: ${{ matrix.startup == 'perfetto' && 'Couchside-Benchmark-Suite-2.1.1-Perfetto' || 'Couchside-Benchmark-Suite-2.1.1-original-signature' }}
+          name: ${{ matrix.startup == 'perfetto' && 'Couchside-Benchmark-Suite-2.1.1-Perfetto-R2' || 'Couchside-Benchmark-Suite-2.1.1-original-signature' }}
           path: kit
       - uses: actions/setup-java@v6
         if: matrix.startup == 1000

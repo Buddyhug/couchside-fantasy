@@ -26,7 +26,7 @@ data_sources { config {
     ftrace_events: "power/cpu_frequency"
     atrace_categories: "gfx"
     atrace_categories: "view"
-    compact_sched { enabled: false }
+    compact_sched { enabled: true }
   }
 } }
 data_sources { config {
@@ -69,8 +69,73 @@ class Trace:
         self.info['status'] = 'RECORDING'
         print('  Perfetto confirmed. Recording the test actions...', flush=True)
 
+    def _exit(self, *args):
+        # ADB normally folds all nonzero command exits into Stop. Capture just
+        # Perfetto's numeric return code, never command output or the session key.
+        try:
+            result = self.device.shell('perfetto', *args, '>/dev/null 2>&1; echo $?', timeout=15)
+        except (Stop, OSError):
+            return None
+        return int(result) if result.isdecimal() and len(result) <= 3 else None
+
+    def _stop(self):
+        info = self.info
+        info['stopCodes'] = []
+        for attempt in range(2):
+            code = self._exit('--attach=' + self.key, '--stop')
+            info['stopCodes'].append(code)
+            if code == 0:
+                return 'retried' if attempt else 'confirmed'
+            # Android 11 returns 0 for an attachable key, 2 for no matching
+            # session. Retry once only if this exact session is still live.
+            state = self._exit('--is_detached=' + self.key)
+            info.setdefault('sessionChecks', []).append(state)
+            if state == 2:
+                return 'unavailable'
+            if state != 0:
+                break
+        return 'unknown'
+
+    def _size(self):
+        text = self.device.shell('stat', '-c', '%s', self.remote, timeout=6)
+        if not text.isdecimal() or len(text) > 12:
+            raise Stop('Trace size unavailable.')
+        return int(text)
+
+    def _collect(self, tmp):
+        info = self.info
+        size = info['deviceBytes'] = self._size()
+        if size > trace_data.MAX_BYTES or size == 0:
+            raise Stop('Trace empty or outside the size limit.')
+        if info['stopState'] == 'unavailable':
+            # A session can close on its own, including at a file limit.
+            # Wait beyond a write period before trusting the device file.
+            print('  Session no longer available. Checking for a completed trace...', flush=True)
+            time.sleep(2.25)
+            if self._size() != size:
+                raise Stop('The device trace is still changing.')
+        print('  Saving and checking the private trace on this PC...', flush=True)
+        self.device.call('pull', self.remote, str(tmp), timeout=60)
+        if tmp.stat().st_size != size or self._size() != size:
+            raise Stop('Trace transfer incomplete or file changed.')
+        tmp.replace(self.path)
+        info['savedLocally'] = True
+        try:
+            info.update(trace_data.inspect(self.path.read_bytes(), self.pid))
+        except (ValueError, TypeError):
+            info['issue'] = 'Could not verify scheduling data for the suite main thread.'
+            return
+        if info['schedSpanMs'] + 1500 < info['hostWindowMs']:
+            info['issue'] = 'Scheduling data did not cover the full capture window.'
+        elif info['lostEventBundles']:
+            info['issue'] = 'Android reported lost scheduling events.'
+        elif info['hostWindowMs'] >= SECONDS * 1000:
+            info['issue'] = 'Trace reached its time limit.'
+        else:
+            info['status'] = 'CAPTURED'
+
     def finish(self):
-        """Finalize this key only. Never mask an earlier focus or playback error."""
+        """Stop only our session. Keep a recovery copy if transfer is uncertain."""
         if not self.attempted:
             return
         info = self.info
@@ -80,45 +145,36 @@ class Trace:
             info['hostWindowMs'] = round(1000 * (time.monotonic() - self.started))
         tmp = self.path.with_suffix('.part')
         try:
-            try:
-                self.device.shell('perfetto', '--attach=' + self.key, '--stop', timeout=15)
-            except Stop:
-                info['issue'] = 'Trace stop unconfirmed. USB may have disconnected or a trace limit was reached.'
+            info['stopState'] = self._stop()
+            if info['stopState'] == 'unknown':
+                info['issue'] = 'Trace stop unconfirmed. Do not retry until the session expires.'
                 return
             if not confirmed:
                 info['issue'] = 'Perfetto startup was interrupted or unconfirmed.'
                 return
-            size = self.device.shell('stat', '-c', '%s', self.remote, timeout=6)
-            if not size.isdecimal() or not 0 < int(size) <= trace_data.MAX_BYTES:
-                info['issue'] = 'Trace file empty or outside the size limit.'
-                return
-            print('  Saving and checking the private trace on this PC...', flush=True)
-            self.device.call('pull', self.remote, str(tmp), timeout=60)
-            if tmp.stat().st_size != int(size):
-                info['issue'] = 'Trace transfer incomplete.'
-                return
-            tmp.replace(self.path)
-            info.update(trace_data.inspect(self.path.read_bytes(), self.pid))
-            if info['schedSpanMs'] + 1500 < info['hostWindowMs']:
-                info['issue'] = 'Scheduling data did not cover the full capture window.'
-            elif info['lostEventBundles']:
-                info['issue'] = 'Android reported lost scheduling events.'
-            elif info['hostWindowMs'] >= SECONDS * 1000:
-                info['issue'] = 'Trace reached its time limit.'
-            else:
-                info['status'] = 'CAPTURED'
-        except (ValueError, TypeError):
-            info['issue'] = 'Could not verify scheduling data for the suite main thread.'
-        except (Stop, OSError):
-            info['issue'] = 'Trace transfer failed. Check the USB cable and available disk space.'
+            self._collect(tmp)
+        except Stop as reason:
+            info['issue'] = str(reason)
+        except OSError:
+            info['issue'] = 'Trace transfer failed. Check available disk space.'
         finally:
-            try:
-                self.device.shell('rm', '-f', self.remote, timeout=6)
-            except (Stop, OSError):
+            # Never unlink an unconfirmed recording or the only copy of
+            # a measured trace if the PC could not retrieve it.
+            remove = info.get('savedLocally') or (
+                not confirmed and info.get('stopState') in ('confirmed', 'retried'))
+            if remove:
+                try:
+                    self.device.shell('rm', '-f', self.remote, timeout=6)
+                except (Stop, OSError):
+                    remove = False
+            if not remove:
                 info['cleanupPending'] = True
-                print('  USB cleanup unconfirmed. The trace expires in at most 90 seconds.')
-                print('  A private trace file may remain on the TV at', self.remote)
-            tmp.unlink(missing_ok=True)
+                print('  A private file may remain on the Shield. Keep this path local.')
+                print(' ', self.remote)
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                print('  Check Private Traces for an incomplete local transfer.')
 
 
 class TracePhase(Phase):
@@ -136,23 +192,26 @@ class TracePhase(Phase):
         finally:
             self.trace.finish()
             self.archive.save()
-        if info['status'] != 'CAPTURED' or info.get('cleanupPending'):
+        if info.get('cleanupPending') or not info.get('savedLocally'):
             raise Stop(info.get('issue', 'Trace cleanup could not be verified.'))
+        if info['status'] != 'CAPTURED':
+            print('  Playback saved. Trace incomplete. Remaining stages can still run.', flush=True)
 
 
 class Diagnostic:
     """Dedicated allowlist for sharing. Never scan the trace folder or touch Resume."""
-    def __init__(self, root, device):
+    def __init__(self, root, device, guide_only=False):
         name = 'Couchside-Trace-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f')
         self.path = root / 'Results' / (name + '.zip')
         self.path.parent.mkdir(exist_ok=True)
         self.private = root / 'Private Traces' / name
         self.private.mkdir(parents=True)
         self.docs = {}
-        self.run = dict(version=results.VERSION, mode='Perfetto diagnostic', hours=0,
-                        plan=[results.FOCUS, 'TS', 'Guide'], sdk=int(device.sdk), status='PARTIAL',
+        stages = ['Guide'] if guide_only else ['TS', 'Guide']
+        self.run = dict(version=results.VERSION, mode='Perfetto diagnostic R2', hours=0,
+                        plan=[results.FOCUS, *stages], sdk=int(device.sdk), status='PARTIAL',
                         apkSha256=device.build['apk'], source=device.build['source'], last='Setup', stages={},
-                        perfetto={name: dict(status='NOT RUN') for name in ('TS', 'Guide')})
+                        perfetto={name: dict(status='NOT RUN') for name in stages})
 
     def save(self):
         r = self.run
@@ -163,6 +222,11 @@ class Diagnostic:
         text += '\nPERFETTO   /   Private system traces excluded from this ZIP\n'
         for name, info in r['perfetto'].items():
             text += name + '    ' + info['status'] + '\n'
+            if 'stopState' in info:
+                text += (f"Stop {info['stopState']}    Exit codes {info['stopCodes']}    "
+                         f"Session checks {info.get('sessionChecks', [])}    "
+                         f"Device bytes {info.get('deviceBytes', 'unknown')}    "
+                         f"Host window {info.get('hostWindowMs', 'unknown')} ms\n")
             if 'mainThreadRuns' in info:
                 text += (f"Scheduling span {info['schedSpanMs']} ms    Suite main thread runs {info['mainThreadRuns']}"
                          f"    Lost event bundles {info['lostEventBundles']}\n")
@@ -188,10 +252,10 @@ class Diagnostic:
         return text
 
 
-def run(device, root):
+def run(device, root, guide_only=False):
     feeds.check_cards(root)
     device.prepare(root)
-    archive = Diagnostic(root, device)
+    archive = Diagnostic(root, device, guide_only)
     record = archive.run
     print('Results /', archive.path.name, flush=True)
     archive.save()
@@ -200,13 +264,20 @@ def run(device, root):
             raise Stop('Trace Shield requires Android 11 with Perfetto available. Ordinary benchmarks remain available.')
         with awake(), feeds.serve(root / 'cards') as lab, device.tunnel():
             for i, name in enumerate(record['plan'], 1):
-                print(f'\n[{i}/3] {name}   Verifying player...', flush=True)
+                print(f"\n[{i}/{len(record['plan'])}] {name}   Verifying player...", flush=True)
                 cls = Phase if name == results.FOCUS else TracePhase
                 phase = cls(device, lab, archive, name)
                 phase.execute()
                 if name == results.FOCUS and phase.row['status'] != 'COLLECTED':
-                    raise Stop('Startup needs review. Both recordings skipped.')
-            record['status'] = 'REVIEW' if any(r['status'] != 'COLLECTED' for r in record['stages'].values()) else 'COLLECTED'
+                    raise Stop('Startup needs review. Tracing skipped.')
+            traces = record['perfetto'].values()
+            if any(t['status'] != 'CAPTURED' for t in traces):
+                record['issue'] = 'Playback stages completed. At least one system trace was incomplete.'
+            elif (any(r['status'] != 'COLLECTED' for r in record['stages'].values())
+                  or any(t['stopState'] != 'confirmed' for t in traces)):
+                record['status'] = 'REVIEW'
+            else:
+                record['status'] = 'COLLECTED'
     except (KeyboardInterrupt, EOFError):
         record['issue'] = 'Stopped by operator. Earlier checkpoints retained.'
     except Stop as reason:
@@ -220,16 +291,18 @@ def run(device, root):
 
 
 def main():
-    print(f"""Couchside Labs IPTV / Perfetto for Suite {results.VERSION} / About 2-3 minutes
+    print(f"""Couchside Labs IPTV / Perfetto R2 for Suite {results.VERSION} / About 2-3 minutes
 One USB Shield TV Pro on Android 11. Close other tests. Leave the remote idle.
-Verifies or installs the isolated suite. Checks focus, then traces five fast
-TS switches and Guide paging, search and return during playback.
+Verifies or installs the isolated suite and checks focus before tracing.
+TRACE   Five fast TS switches, then Guide paging, search and live return.
+GUIDE   Just Guide paging, search and return with live playback.
 System traces can contain other apps' names. Keep Private Traces local.
 No automatic uploads or system keys. Ctrl+C stops and saves partial results.""")
     try:
-        if input('Type TRACE to continue > ').strip().upper() != 'TRACE':
+        choice = input('Type TRACE or GUIDE to continue > ').strip().upper()
+        if choice not in ('TRACE', 'GUIDE'):
             return 0
-        archive = run(Lab.windows(), ROOT)
+        archive = run(Lab.windows(), ROOT, guide_only=choice == 'GUIDE')
         if sys.platform == 'win32':
             try:
                 os.startfile(str(archive.path.parent))

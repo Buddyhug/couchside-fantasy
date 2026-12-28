@@ -49,6 +49,21 @@ class TraceFormat(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trace_data.inspect(data, 71)
 
+    def test_compact_scheduler_delta_clocks_and_mixed_bundles(self):
+        def packed(key, *values):
+            return field(key, b''.join(number(n) for n in values))
+        switches = packed(1, 200, 5000000, 1000000) + packed(3, 12, 71, 3)
+        wakes = packed(7, 200, 2000000) + packed(8, 25, 71)
+        packet = field(1, field(1, field(4, switches + wakes)))
+        info = trace_data.inspect(packet, 71)
+        self.assertEqual(info['mainThreadRuns'], 1)
+        self.assertEqual(info['compactBundles'], 1)
+        self.assertEqual(info['wakeToRunMaxMs'], 3)
+        self.assertEqual(info['schedSpanMs'], 6)
+        self.assertEqual(trace_data.inspect(packet + capture(), 71)['mainThreadRuns'], 4)
+        with self.assertRaises(ValueError):
+            trace_data.inspect(field(1, field(1, field(4, switches + packed(7, 1000)))), 71)
+
     def test_consent_precedes_adb(self):
         with patch('builtins.input', return_value='RUN'), patch.object(tracing.Lab, 'windows') as adb:
             self.assertEqual(tracing.main(), 0)
@@ -62,6 +77,9 @@ class Host(Model):
         self.calls = []
         self.error = None
         self.raw = capture()
+        self.next_raw = None
+        self.codes = []
+        self.sizes = []
 
     def guard(self):
         if self.error == 'focus':
@@ -71,8 +89,10 @@ class Host(Model):
         self.calls.append(args)
         if self.error and self.error in ' '.join(args):
             raise Stop('USB interrupted')
+        if args[-1] == '>/dev/null 2>&1; echo $?':
+            return self.codes.pop(0) if self.codes else '0'
         if args[0] == 'stat':
-            return str(len(self.raw))
+            return str(self.sizes.pop(0) if self.sizes else len(self.raw))
         return 'perfetto' if args[0] == 'command -v perfetto' else ''
 
     def call(self, verb, source, dest, **kwargs):
@@ -80,6 +100,9 @@ class Host(Model):
         if self.error == verb:
             raise Stop('USB interrupted')
         Path(dest).write_bytes(self.raw)
+        if self.next_raw:
+            self.raw, self.next_raw = self.next_raw, None
+            self.sizes = [Path(dest).stat().st_size]
 
 
 class DiagnosticTest(unittest.TestCase):
@@ -97,8 +120,8 @@ class DiagnosticTest(unittest.TestCase):
             ctx.start()
             self.addCleanup(ctx.stop)
 
-    def collect(self):
-        archive = tracing.run(self.device, self.root)
+    def collect(self, guide_only=False):
+        archive = tracing.run(self.device, self.root, guide_only)
         self.assertFalse(self.device.keys)
         with ZipFile(archive.path) as z:
             self.assertIsNone(z.testzip())
@@ -129,7 +152,8 @@ class DiagnosticTest(unittest.TestCase):
             self.assertIn('duration_ms: 90000', start)
             self.assertIn('max_file_size_bytes: 33554432', start)
             self.assertNotIn('logcat', start)
-            self.assertIn(('perfetto', '--attach=' + key, '--stop'), self.device.calls)
+            self.assertIn('compact_sched { enabled: true }', start)
+            self.assertIn(('perfetto', '--attach=' + key, '--stop'), [args[:3] for args in self.device.calls])
             self.assertIn(('rm', '-f', '/data/misc/perfetto-traces/' + key + '.perfetto-trace'), self.device.calls)
         for stage in ['TS', 'Guide']:
             self.assertEqual((archive.private / (stage + '.perfetto-trace')).read_bytes(), self.device.raw)
@@ -150,13 +174,14 @@ class DiagnosticTest(unittest.TestCase):
 
     def test_usb_disconnect_retains_prior_selection_checkpoint(self):
         self.device.fail = ('ts', 3)
-        self.device.error = '--attach='
+        self.device.codes = ['1', '1']
         archive = self.collect()
         self.assertEqual(archive.run['status'], 'PARTIAL')
         self.assertEqual(archive.run['issue'], 'Interrupted USB')
         self.assertEqual(archive.run['perfetto']['TS']['status'], 'PARTIAL')
         self.assertEqual(len(archive.docs['TS']['report']['samples']), 3)
-        self.assertEqual(self.device.calls[-1][0], 'rm')
+        self.assertTrue(archive.run['perfetto']['TS']['cleanupPending'])
+        self.assertNotIn('rm', [args[0] for args in self.device.calls])
 
     def test_ctrl_c_stops_scoped_session(self):
         with patch.object(tracing.TracePhase, 'switches', side_effect=KeyboardInterrupt):
@@ -171,7 +196,8 @@ class DiagnosticTest(unittest.TestCase):
         archive = self.collect()
         self.assertEqual(archive.run['status'], 'PARTIAL')
         self.assertEqual(archive.run['stages']['TS']['status'], 'COLLECTED')
-        self.assertEqual(self.device.calls[-1][0], 'rm')
+        self.assertNotIn('rm', [args[0] for args in self.device.calls])
+        self.assertTrue(archive.run['perfetto']['TS']['cleanupPending'])
         self.assertFalse(list(archive.private.iterdir()))
 
     def test_bad_trace_does_not_count_as_success(self):
@@ -180,7 +206,76 @@ class DiagnosticTest(unittest.TestCase):
             time.sleep(.01)
             archive = self.collect()
             self.assertEqual(archive.run['status'], 'PARTIAL')
-            self.assertNotIn('Guide', archive.run['stages'])
+            self.assertEqual('Guide' in archive.run['stages'], bool(raw))
+
+    def test_early_close_salvages_trace_and_keeps_guide(self):
+        self.device.codes = ['2', '2', '0']
+        archive = self.collect()
+        ts = archive.run['perfetto']['TS']
+        self.assertEqual(archive.run['status'], 'REVIEW')
+        self.assertEqual(ts['stopState'], 'unavailable')
+        self.assertEqual(ts['stopCodes'], [2])
+        self.assertEqual(ts['sessionChecks'], [2])
+        self.assertEqual(ts['deviceBytes'], len(self.device.raw))
+        self.assertEqual(ts['status'], 'CAPTURED')
+        self.assertEqual(archive.run['perfetto']['Guide']['status'], 'CAPTURED')
+        self.assertEqual((archive.private / 'TS.perfetto-trace').read_bytes(), self.device.raw)
+        ops = [args[0] for args in self.device.calls]
+        self.assertLess(ops.index('pull'), ops.index('rm'))
+
+    def test_active_session_retries_once_using_same_key(self):
+        self.device.codes = ['1', '0', '0', '0']
+        run = self.collect().run
+        self.assertEqual(run['status'], 'REVIEW')
+        self.assertEqual(run['perfetto']['TS']['stopCodes'], [1, 0])
+        self.assertEqual(run['perfetto']['TS']['stopState'], 'retried')
+        stops = [a for a in self.device.calls if '--stop' in a]
+        self.assertEqual(len(stops), 3)
+        self.assertEqual(stops[0], stops[1])
+        self.assertNotEqual(stops[0], stops[2])
+
+    def test_unknown_session_or_lost_adb_does_not_pull_or_unlink(self):
+        for codes in [['1', '0', '1', '0'], ['1', '1'], ['unknown', 'unknown']]:
+            self.device.calls.clear()
+            self.device.codes = codes
+            run = self.collect().run
+            self.assertEqual(run['status'], 'PARTIAL')
+            self.assertTrue(run['perfetto']['TS']['cleanupPending'])
+            self.assertFalse(any(a[0] in ('pull', 'rm') for a in self.device.calls))
+            self.assertNotIn('Guide', run['stages'])
+
+    def test_changing_file_is_never_removed(self):
+        self.device.codes = ['2', '2']
+        self.device.sizes = [1024, 2048]
+        run = self.collect().run
+        self.assertIn('changing', run['issue'])
+        self.assertFalse(any(a[0] in ('pull', 'rm') for a in self.device.calls))
+        self.assertEqual(run['status'], 'PARTIAL')
+
+    def test_guide_option_gates_on_focus_and_never_switches(self):
+        archive = self.collect(guide_only=True)
+        self.assertEqual(archive.run['status'], 'COLLECTED')
+        self.assertEqual(self.device.modes, ['tsref', 'guide'])
+        self.assertEqual(list(archive.run['perfetto']), ['Guide'])
+        self.assertEqual(archive.run['stages']['Guide']['checks']['pageMoves'], 24)
+        self.assertEqual(len(list(archive.private.iterdir())), 1)
+
+    def test_remote_copy_retained_if_transfer_wrong_length(self):
+        self.device.sizes = [len(self.device.raw) + 1]
+        archive = self.collect()
+        self.assertEqual(archive.run['status'], 'PARTIAL')
+        self.assertNotIn('rm', [args[0] for args in self.device.calls])
+        self.assertFalse(list(archive.private.iterdir()))
+
+    def test_closed_short_trace_does_not_prevent_next_independent_stage(self):
+        self.device.codes = ['2', '2', '0']
+        self.device.raw = capture(span=10)
+        self.device.next_raw = capture(span=45)
+        archive = self.collect()
+        self.assertEqual(archive.run['status'], 'PARTIAL')
+        self.assertEqual(archive.run['perfetto']['TS']['status'], 'PARTIAL')
+        self.assertEqual(archive.run['perfetto']['Guide']['status'], 'CAPTURED')
+        self.assertEqual(archive.run['stages']['Guide']['checks']['pageMoves'], 24)
 
     def test_unsupported_system(self):
         self.device.sdk = '28'

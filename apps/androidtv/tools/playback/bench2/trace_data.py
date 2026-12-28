@@ -2,8 +2,9 @@
 
 No dependencies, text decoding or packet dumps. Only aggregate numbers leave
 this module. Reference: perfetto/protos/perfetto/trace/ftrace/{ftrace_event,
-ftrace_event_bundle,sched}.proto. The capture explicitly disables compact_sched.
+ftrace_event_bundle,sched}.proto. Accept both regular and compact scheduling.
 """
+from itertools import accumulate
 from math import ceil
 
 MAX_BYTES = 32 * 1024 * 1024
@@ -45,12 +46,57 @@ def fields(data):
         yield field, value
 
 
+def packed(data):
+    """Read packed varints lazily, accepting an unpacked field as well."""
+    if isinstance(data, int):
+        yield data
+        return
+    pos = 0
+    while pos < len(data):
+        value, pos = varint(data, pos)
+        yield value
+
+
+def compact_events(message):
+    """CompactSched keeps separate delta clocks per bundle and per event type."""
+    columns = {1: [], 3: [], 7: [], 8: []}
+    for tag, value in fields(message):
+        if tag in columns:
+            columns[tag].append(value)
+
+    def values(tag):
+        for chunk in columns[tag]:
+            yield from packed(chunk)
+
+    for clock, target, kind in ((1, 3, 'run'), (7, 8, 'wake')):
+        for stamp, tid in zip(accumulate(values(clock)), values(target), strict=True):
+            if stamp >= 1 << 64:
+                raise ValueError('Invalid compact clock')
+            yield stamp, tid, kind
+
+
+def scheduling(number, event):
+    if number == 4:
+        yield from compact_events(event)
+    elif number == 2:
+        row = dict(fields(event))
+        if 4 in row or 20 in row:
+            stamp = row.get(1)
+            if not isinstance(stamp, int):
+                raise ValueError('Missing ftrace clock')
+            if 4 in row:
+                yield stamp, dict(fields(row[4])).get(6), 'run'
+            else:
+                yield stamp, dict(fields(row[20])).get(2), 'wake'
+
+
 def inspect(data, pid):
     """Require actual sched_switch events for the verified suite main thread."""
     if not 0 < len(data) <= MAX_BYTES or pid <= 0:
         raise ValueError('Invalid trace size or target')
     first, last, switches, lost = 1 << 64, 0, 0, 0
     events = []
+    compact = 0
     for tag, packet in fields(memoryview(data)):
         if tag != 1:
             raise ValueError('Expected Trace.packet')
@@ -60,21 +106,14 @@ def inspect(data, pid):
             for number, event in fields(bundle):
                 if number == 3 and event:
                     lost += 1
-                if number != 2:
-                    continue
-                row = dict(fields(event))
-                if 4 not in row and 20 not in row:
-                    continue
-                stamp = row.get(1)
-                if not isinstance(stamp, int):
-                    raise ValueError('Missing ftrace clock')
-                if 4 in row:  # sched_switch.next_pid
-                    switches += 1
-                    first, last = min(stamp, first), max(stamp, last)
-                    if dict(fields(row[4])).get(6) == pid:
-                        events.append((stamp, 'run'))
-                elif dict(fields(row[20])).get(2) == pid:  # sched_waking.pid
-                    events.append((stamp, 'wake'))
+                if number == 4:
+                    compact += 1
+                for stamp, tid, kind in scheduling(number, event):
+                    if kind == 'run':
+                        switches += 1
+                        first, last = min(stamp, first), max(stamp, last)
+                    if tid == pid:
+                        events.append((stamp, kind))
     if not switches or not any(action == 'run' for _, action in events):
         raise ValueError('Missing suite scheduling events')
     # Per-CPU packets arrive out of order. Match a wake only to the next run.
@@ -90,7 +129,7 @@ def inspect(data, pid):
                 waits.append(stamp - pending)
                 pending = None
     info = dict(bytes=len(data), schedSpanMs=round((last-first)/1e6), schedSwitches=switches,
-                mainThreadRuns=runs, lostEventBundles=lost)
+                mainThreadRuns=runs, lostEventBundles=lost, compactBundles=compact)
     if waits and not lost:
         waits.sort()
         info.update(wakeSamples=len(waits), wakeToRunP95Ms=round(waits[ceil(.95*len(waits))-1]/1e6, 3),
