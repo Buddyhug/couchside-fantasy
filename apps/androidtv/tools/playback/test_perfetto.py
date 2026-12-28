@@ -127,6 +127,7 @@ class Host(Model):
         self.next_raw = None
         self.codes = []
         self.sizes = []
+        self.statfs = ''
         self.disk = '/dev/block/fake 5212401 2000000 3212401 38% /data'
 
     def guard(self):
@@ -139,7 +140,9 @@ class Host(Model):
             raise Stop('USB interrupted')
         if args[-1] == '>/dev/null 2>&1; echo $?':
             return self.codes.pop(0) if self.codes else '0'
-        if args == ('df', '-k', '/data'):
+        if args == ('stat', '-f', '-c', '%a:%s', tracing.TRACE_FOLDER):
+            return self.statfs
+        if args == ('df', '-k', tracing.TRACE_FOLDER):
             return self.disk
         if args[0] == 'stat':
             return str(self.sizes.pop(0) if self.sizes else len(self.raw))
@@ -222,7 +225,9 @@ class DiagnosticTest(unittest.TestCase):
     def test_no_trace_when_focus_guard_fails(self):
         self.device.error = 'focus'
         self.assertEqual(self.collect().run['status'], 'PARTIAL')
-        self.assertEqual(self.device.calls, [('command -v perfetto',), ('df', '-k', '/data')])
+        self.assertEqual(self.device.calls, [('command -v perfetto',),
+                                             ('stat', '-f', '-c', '%a:%s', tracing.TRACE_FOLDER),
+                                             ('df', '-k', tracing.TRACE_FOLDER)])
 
     def test_usb_disconnect_retains_prior_selection_checkpoint(self):
         self.device.fail = ('ts', 3)
@@ -328,6 +333,16 @@ class DiagnosticTest(unittest.TestCase):
         self.assertEqual(archive.run['perfetto']['TS']['status'], 'PARTIAL')
         self.assertEqual(archive.run['perfetto']['Guide']['status'], 'CAPTURED')
         self.assertEqual(archive.run['stages']['Guide']['checks']['pageMoves'], 24)
+
+    def test_file_system_blocks_and_android_alternate_mount(self):
+        self.device.statfs = '65536:4096'
+        self.assertEqual(tracing.trace_free_bytes(self.device), 256 * tracing.MIB)
+        self.device.statfs = '0:4096'
+        self.assertEqual(tracing.trace_free_bytes(self.device), 0)
+        self.device.statfs = '123:0'
+        self.device.disk = 'Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-8 1200000 900000 300000 75% /data/user/0'
+        self.assertEqual(tracing.trace_free_bytes(self.device), 300000 * 1024)
+        self.assertEqual(self.collect().run['status'], 'COLLECTED')
 
     def test_low_space_or_unavailable_measurement_never_starts_player(self):
         self.pc.free = 287 * tracing.MIB

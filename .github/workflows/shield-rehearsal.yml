@@ -92,6 +92,15 @@ jobs:
           print(p.stdout.decode(errors='replace'))
           assert p.returncode == 0 and b'Type TRACE or GUIDE' in p.stdout and b'Perfetto R3' in p.stdout
           assert not Path('Results').exists() and not Path('Private Traces').exists()
+          # Run the Windows interpreter against representative Android filesystem replies.
+          check = '''from bench2.tracing import trace_free_bytes
+          from unittest.mock import Mock
+          device = Mock()
+          device.shell.side_effect = ['65536:4096', '', '/dev/dm-1 900000 500000 400000 56% /data/user/0']
+          assert trace_free_bytes(device) == 268435456
+          assert trace_free_bytes(device) == 409600000
+          '''
+          subprocess.run([r'runtime\python.exe', '-B', '-c', check], check=True, timeout=20)
           '@ | python -B -
           if ($LASTEXITCODE -ne 0) { exit 1 }
 

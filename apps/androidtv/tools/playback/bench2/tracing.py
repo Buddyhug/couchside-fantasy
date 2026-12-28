@@ -40,23 +40,32 @@ file_write_period_ms: 2000
 
 
 MIB = 1024 * 1024
+TRACE_FOLDER = '/data/misc/perfetto-traces'
+
+
+def trace_free_bytes(device):
+    # Ask for the available blocks and fragment size directly. Android can
+    # expose the same filesystem at several mount paths.
+    stat = device.shell('stat', '-f', '-c', '%a:%s', TRACE_FOLDER, optional=True, timeout=8)
+    parts = stat.split(':')
+    if len(parts) == 2 and all(v.isdecimal() and len(v) <= 20 for v in parts) and int(parts[1]):
+        return int(parts[0]) * int(parts[1])
+    # A single target, in KiB. Ignore the mount label returned by toybox.
+    usage = device.shell('df', '-k', TRACE_FOLDER, timeout=8)
+    for line in reversed(usage.splitlines()):
+        parts = line.split()
+        if (len(parts) >= 5 and parts[-2].endswith('%')
+                and all(v.isdecimal() for v in parts[-5:-2])):
+            return int(parts[-3]) * 1024
+    raise Stop('Could not verify available Shield storage. No tracing started.')
 
 
 def check_storage(device, root, stages):
     """Keep space for every PC copy and one temporary recording at a time on the TV."""
     if shutil.disk_usage(root).free < stages * trace_data.MAX_BYTES + 32 * MIB:
         raise Stop('Insufficient PC storage for the private traces. Allow 288 MiB for TRACE or 160 MiB for GUIDE.')
-    # Android 11 toybox reports available space in KiB before the Use% column.
-    # Keep raw mount details and capacity readings out of shared results.
-    usage = device.shell('df', '-k', '/data', timeout=8)
-    for line in reversed(usage.splitlines()):
-        parts = line.split()
-        if (len(parts) >= 5 and parts[-1] == '/data' and parts[-2].endswith('%')
-                and parts[-3].isdecimal()):
-            if int(parts[-3]) * 1024 < trace_data.MAX_BYTES + 64 * MIB:
-                raise Stop('Insufficient Shield storage for a private trace. Allow 192 MiB of available space.')
-            return
-    raise Stop('Could not verify available Shield storage. No tracing started.')
+    if trace_free_bytes(device) < trace_data.MAX_BYTES + 64 * MIB:
+        raise Stop('Insufficient Shield storage for a private trace. Allow 192 MiB of available space.')
 
 
 def guide_intervals(samples):
@@ -97,7 +106,7 @@ class Trace:
     def __init__(self, device, folder, name, info):
         self.device, self.info = device, info
         self.key = 'couchside-' + secrets.token_hex(12)
-        self.remote = '/data/misc/perfetto-traces/' + self.key + '.perfetto-trace'
+        self.remote = TRACE_FOLDER + '/' + self.key + '.perfetto-trace'
         self.path = folder / (name + '.perfetto-trace')
         self.attempted = False
         self.started = None
