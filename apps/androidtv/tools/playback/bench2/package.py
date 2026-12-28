@@ -31,6 +31,7 @@ def build(out, revision, python_zip):
     (out / 'cards.json').write_text(json.dumps({p.name: digest(p) for p in cards.iterdir()}), encoding='ascii')
     feeds.check_cards(out)
     launchers(out)
+    add_tracing(out)
     for module in ('device', 'feeds', 'report', 'runner', '__init__'):
         if not (out / 'suite' / (module + '.py')).is_file():
             raise ValueError('Missing runner dependency')
@@ -44,5 +45,23 @@ def launchers(out):
                                       .replace(chr(96), '').replace('\n', '\r\n').encode('utf-8-sig'))
 
 
+def trace_files():
+    """Overlay on a verified 2.1.1 kit without replacing its signed player."""
+    src = ROOT / 'bench2'
+    for module in ('tracing.py', 'trace_data.py'):
+        yield 'bench2/' + module, (src / module).read_bytes()
+    cmd = 'Trace Shield.cmd'
+    yield cmd, (src / cmd).read_text(encoding='ascii').replace('\n', '\r\n').encode('ascii')
+    yield 'TRACE.txt', (src / 'TRACE.md').read_text(encoding='utf-8').replace('\n', '\r\n').encode('utf-8-sig')
+
+
+def add_tracing(out):
+    for name, data in trace_files():
+        (out / name).write_bytes(data)
+
+
 if __name__ == '__main__':
-    build(Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]))
+    if sys.argv[1] == '--trace':
+        add_tracing(Path(sys.argv[2]).resolve())
+    else:
+        build(Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]))

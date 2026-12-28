@@ -34,6 +34,15 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      - name: Add the opt-in trace runner to the matched player
+        run: python3 -B apps/androidtv/tools/playback/bench2/package.py --trace kit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2.1.1-Perfetto
+          path: kit/
+          retention-days: 30
+          if-no-files-found: error
+
   windows:
     needs: match
     runs-on: windows-latest
@@ -67,13 +76,32 @@ jobs:
           '@ | python -B -
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: Couchside-Benchmark-Suite-2.1.1-Perfetto
+          path: Trace USB & TV
+      - name: Verify the packaged Windows trace launcher and consent gate
+        working-directory: Trace USB & TV
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import subprocess
+          p = subprocess.run(['cmd.exe', '/d', '/c', 'call', 'Trace Shield.cmd'], input=b'CANCEL\r\nx\r\n',
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+          print(p.stdout.decode(errors='replace'))
+          assert p.returncode == 0 and b'Type TRACE' in p.stdout
+          assert not Path('Results').exists() and not Path('Private Traces').exists()
+          '@ | python -B -
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
   android11:
     needs: match
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        startup: [600, 1000]
+        startup: [600, 1000, perfetto]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -81,7 +109,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: Couchside-Benchmark-Suite-2.1.1-original-signature
+          name: ${{ matrix.startup == 'perfetto' && 'Couchside-Benchmark-Suite-2.1.1-Perfetto' || 'Couchside-Benchmark-Suite-2.1.1-original-signature' }}
           path: kit
       - uses: actions/setup-java@v6
         if: matrix.startup == 1000
@@ -98,7 +126,7 @@ jobs:
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: python3 -B ../.github/shield/trial.py
-      - name: Verify the diagnostic and both 20-switch passes on Android 11
+      - name: Exercise the selected diagnostic on Android 11
         working-directory: kit
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -132,13 +160,15 @@ jobs:
           adb -s emulator-5554 shell settings put system user_rotation 1
           adb -s emulator-5554 shell wm dismiss-keyguard
           sleep 5
-          if [ "$TARGET_MS" = 1000 ]; then
+          if [ "$TARGET_MS" = perfetto ]; then
+            python3 -B ../apps/androidtv/tools/playback/smoke_perfetto.py
+          elif [ "$TARGET_MS" = 1000 ]; then
             python3 -B ../.github/shield/rehearse.py --trial-1000
           else
             python3 -B ../.github/shield/rehearse.py
           fi
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.startup != 'perfetto'
         with:
           name: EMULATOR-ONLY-shield-2.1.1-${{ matrix.startup }}-evidence
           path: emulator-evidence/EMULATOR-ONLY-*.zip
