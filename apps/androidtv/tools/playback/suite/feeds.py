@@ -39,6 +39,7 @@ class Server(fixture.Lab):
         super().__init__(folder, port)
         self.RequestHandlerClass = Handler
         self.recent = deque(maxlen=1024)
+        self.counts.update(tsAborted10053=0, tsAborted10053Under3s=0)
         self.fault = ''
         self.opening_fault = ''
         self.closing = threading.Event()
@@ -130,7 +131,22 @@ class Handler(fixture.Handler):
                 due = start + 16 * pos / len(data)
                 if lab.closing.wait(max(0, due - time.monotonic())) or lab.flag('outage'):
                     break
-                self.wfile.write(data[pos:pos + block])
+                try:
+                    self.wfile.write(data[pos:pos + block])
+                except ConnectionAbortedError as exc:
+                    # Only mid-response 10053s on the two 16-second switch cards.
+                    # First writes, other paths and unexpected socket failures stay visible.
+                    if pos == 0 or key not in ('c', 'd') or getattr(exc, 'winerror', None) != 10053:
+                        raise
+                    with lab.lock:
+                        lab.counts['tsAborted10053'] += 1
+                        if time.monotonic() - start < 3:
+                            lab.counts['tsAborted10053Under3s'] += 1
+                        first = lab.counts['tsAborted10053'] == 1
+                    if first:
+                        print('  Windows closed a TS response mid-stream (10053). Counting repeats in Results.'
+                              ' The player and media checks are still running.', flush=True)
+                    return
                 if pos == 0:
                     lab.mark(key, 'media')
                 lab.mark(key, 'chunk')

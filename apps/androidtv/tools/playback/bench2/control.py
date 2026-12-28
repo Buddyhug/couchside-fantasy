@@ -11,7 +11,7 @@ import zlib
 from suite.device import Shield, Stop
 import verify
 
-PACKAGE = 'com.buddyhug.couchside.suite'
+PACKAGE = 'com.buddyhug.couchside.suite21'
 ACTIVITY = PACKAGE + '/com.buddyhug.couchside.SuiteActivity'
 RECEIVER = PACKAGE + '/com.buddyhug.couchside.SuiteControl'
 ERROR = {
@@ -140,7 +140,7 @@ class Lab(Shield):
         self.shell('am', 'start', '-W', '-n', ACTIVITY, '--es', 'ticket', self.ticket, '--es', 'mode', mode)
         deadline = time.monotonic() + (100 if mode == 'guide' else 45)
         time.sleep(1)
-        target = 22 if mode == 'ts' else 20
+        target = 22 if mode in ('ts', 'tsref') else 20
         while time.monotonic() < deadline:
             status = self.command('state')
             if status == target:

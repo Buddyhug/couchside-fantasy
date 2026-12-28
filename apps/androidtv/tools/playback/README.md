@@ -2,7 +2,7 @@
 
 The first comparison point is Couchside `70868cb`. Use exactly the same configuration on the instrumented build. Keep Balanced, the same decoder preference and the same display mode. Turning recording on must never change buffering or fallback decisions. The recorder is Android-only and adapts SundayRoom’s `PlaybackTimeline` and `PlaybackHealth` concepts from `498898e`.
 
-## Benchmark Suite 2.0
+## Benchmark Suite 2.1
 
 Use the [isolated suite](bench2/README.md) for automatic playlist setup, recording verification, checkpoint collection and stage retries. The GitHub Actions artifact bundles the matched APK, install profile, Windows runtime, test cards and runner. It leaves the installed player alone.
 

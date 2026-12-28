@@ -68,11 +68,19 @@ def verify(data):
     check(all(retained[k] <= counts[k] for k in EVENT))
     groups = {}
     for row in samples:
-        fields(row, 'selection retryOf player startMs prepareMs readyMs elapsedMs attempts',
+        fields(row, 'selection retryOf player startMs prepareMs readyMs elapsedMs attempts tsTargetMs motionMs spinnerMs',
                dict(common, action=ACTION, outcome=OUTCOME),
                ('selection', 'player', 'startMs', 'elapsedMs', 'attempts'))
         check(0 < row['selection'] <= counts['SELECT'])
         check(row['startMs'] + row['elapsedMs'] <= report['durationMs'])
+        if 'tsTargetMs' in row:
+            check(row['stream'] == 'TS' and row['tsTargetMs'] in {600, 3000})
+        for key in ('readyMs', 'motionMs', 'spinnerMs'):
+            if key in row:
+                check(row['startMs'] + row[key] <= report['durationMs'])
+        if 'motionMs' in row:
+            check(row['outcome'] == 'FIRST_FRAME' and 'readyMs' in row)
+            check(max(row['readyMs'], row['elapsedMs']) <= row['motionMs'])
         if 'retryOf' in row:
             check(row['action'] == 'RETRY' and 0 < row['retryOf'] < row['selection'])
         if row['outcome'] in {'FIRST_FRAME', 'AUDIO_ONLY'}:

@@ -13,15 +13,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def choose():
-    options = {'1': 'Quick', '2': 'Full', '3': 'Endurance', '4': 'Resume', '5': 'Individual'}
+    options = {'1': 'Quick', '2': 'Full', '3': 'Endurance', '4': 'Resume', '5': 'Individual', '6': 'Compare TS'}
     print("""
- COUCHSIDE LABS IPTV    /    BENCHMARK SUITE 2.0    /    SHIELD TV PRO
+ COUCHSIDE LABS IPTV    /    BENCHMARK SUITE 2.1    /    SHIELD TV PRO
 
   1   Quick        40 HLS steps, automatic player timings       ~5 min
   2   Full         Control, 250 HLS + 250 TS, Recovery, Guide   ~1 hour
   3   Endurance    2 to 24 hours, first two hours steady
   4   Resume       Continue the last partial run from a stage boundary
   5   Individual   Select any single test, including USB Remote
+  6   Compare TS   20 original + 20 faster TS switches          ~5 min
   Q   Exit
 
 Save other work on the TV first. Connect one Shield TV Pro over USB.
@@ -30,7 +31,7 @@ The first run installs a separate test app. No accounts or playlists required.
 Only the optional Remote test sends system-wide D-pad keys. Ctrl+C stops.
 """)
     while True:
-        key = input('Choose 1-5 or Q > ').strip().lower()
+        key = input('Choose 1-6 or Q > ').strip().lower()
         if key == 'q':
             return None, 0
         if key in options:
@@ -89,14 +90,23 @@ def run(device, root, mode, hours):
 
 def main():
     try:
-        mode, hours = choose()
+        if sys.argv[1:] == ['--compare-ts']:
+            print('Suite 2.1 / Compare TS / 20 reference + 20 faster switches. About 5 minutes.')
+            print('Use one USB Shield TV Pro. A separate test app will open. Leave the remote idle.')
+            print('Local test channels only. Ctrl+C saves partial results. No automatic uploads.')
+            mode, hours = 'Compare TS', 0
+        else:
+            mode, hours = choose()
         if not mode:
             return 0
         if input('Type RUN to install if needed and start the suite > ').strip().upper() != 'RUN':
             return 0
         path = run(Lab.windows(), ROOT, mode, hours)
         if sys.platform == 'win32':
-            os.startfile(str(path.parent))
+            try:
+                os.startfile(str(path.parent))
+            except OSError:
+                print('Open Results manually. The result ZIP has been saved.')
         return 0
     except (KeyboardInterrupt, EOFError):
         print('Stopped. Keep any completed checkpoints.')

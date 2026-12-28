@@ -79,7 +79,9 @@ The APK is `app\build\outputs\apk\release\app-release.apk`. Install that one on 
 gh run view --log-failed
 ```
 
-## Benchmark Suite 2.0
+## Benchmark Suite 2.1
+
+Android Labs only. Fresh full-screen Balanced live .ts selections use a 600 ms startup target. Recovery after a stall stays at 6 s. HLS, unrecognized URLs, fallback, other profiles, VOD, tiles, regular Couchside and Apple platforms retain their existing policies. Validate on hardware before any broader rollout. Select Compare TS in the kit for the reference and candidate on identical cards.
 
 The Android-only `suite` build tests the optimized standalone player with local fixtures through USB. Its package, source library and diagnostics are isolated from Labs IPTV and regular Couchside. It has no launcher icon. Use the [matching Windows runner](tools/playback/bench2/README.md). Never install a CI build over the existing Labs app.
 

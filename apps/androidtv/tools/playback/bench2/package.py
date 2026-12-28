@@ -30,8 +30,8 @@ def build(out, revision, python_zip):
     fixture.generate(cards)
     (out / 'cards.json').write_text(json.dumps({p.name: digest(p) for p in cards.iterdir()}), encoding='ascii')
     feeds.check_cards(out)
-    cmd = out / 'Run Couchside 2.cmd'
-    cmd.write_bytes(cmd.read_text(encoding='ascii').replace('\n', '\r\n').encode('ascii'))
+    for cmd in (out / 'Run Couchside 2.cmd', out / 'Compare TS.cmd'):
+        cmd.write_bytes(cmd.read_text(encoding='ascii').replace('\n', '\r\n').encode('ascii'))
     (out / 'READ ME.txt').write_bytes((ROOT / 'bench2/README.md').read_text(encoding='utf-8')
                                       .replace(chr(96), '').replace('\n', '\r\n').encode('utf-8-sig'))
     for module in ('device', 'feeds', 'report', 'runner', '__init__'):

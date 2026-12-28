@@ -41,11 +41,12 @@ def test():
     feeds.check_cards(root)
     with feeds.serve(root / 'cards') as lab, device.tunnel():
         failures = []
-        for name in ('Control', 'Quick', 'TS', 'Guide', 'Recovery'):
+        ab = results.Archive(root, device, 'Compare TS')
+        for name in ('Control', 'Quick', *results.AB, 'TS', 'Guide', 'Recovery'):
             print('Verifying emulator path', name, flush=True)
-            archive = results.Archive(root, device, name)
+            archive = ab if name in results.AB else results.Archive(root, device, name)
             phase = engine.Phase(device, lab, archive, name)
-            if name in ('Control', 'Quick', 'TS'):
+            if name in ('Control', 'Quick', *results.TS_TARGETS):
                 phase.row['expected'] = 2
             try:
                 phase.execute()
@@ -53,6 +54,14 @@ def test():
                     samples = archive.docs[name]['report']['samples']
                     if sum(s['outcome'] == 'FIRST_FRAME' for s in samples) < (1 if name == 'Guide' else 3):
                         raise ValueError('Missing video frame callbacks.')
+                    if name in (*results.TS_TARGETS, 'Quick'):
+                        info = results.analyze(phase.row, archive.docs[name])
+                        if 'startup' not in info:
+                            raise ValueError('Missing per-tune startup data.')
+                        if name in results.AB:
+                            print('TS functional probe', name, info['startup'], flush=True)
+                            if not info['spinnerCount']:
+                                raise ValueError('Expected a spinner on the paced TS card.')
                     if name == 'Recovery':
                         evidence = results.analyze(phase.row, archive.docs[name])
                         returns = [s for s in evidence['interventions'] if s['stage'] == 'restore']
@@ -64,6 +73,8 @@ def test():
                 print('Recent commands', [(c['target'], c.get('mediaSent')) for c in phase.row['commands'][-3:]])
                 if name in archive.docs:
                     data = archive.docs[name]['report']
+                    print('Startup fields', [{k:s.get(k) for k in ('elapsedMs', 'readyMs', 'motionMs', 'spinnerMs',
+                                                                               'tsTargetMs')} for s in data['samples'][-3:]])
                     print('Capture flags', data['pending'], [(s['action'], s['profile'], s['stream'], s['outcome'])
                                                             for s in data['samples'][-4:]])
                 failures.append(name)

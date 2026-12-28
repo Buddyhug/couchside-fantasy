@@ -38,9 +38,9 @@ class Model:
     def start(self, mode):
         self.modes.append(mode)
         self.t0 = time.monotonic()
-        self.lab.target = {'guide': 'guide', 'ts': 'c'}.get(mode, 'a')
-        self.state = 22 if mode == 'ts' else 20
-        self.steps = [('FULL', 'TS' if mode == 'ts' else 'HLS', 'FIRST_FRAME')]
+        self.lab.target = {'guide': 'guide', 'ts': 'c', 'tsref': 'c'}.get(mode, 'a')
+        self.state = 22 if mode in ('ts', 'tsref') else 20
+        self.steps = [('FULL', 'TS' if mode in ('ts', 'tsref') else 'HLS', 'FIRST_FRAME')]
         self.times = [0]
 
     def sample(self):
@@ -84,6 +84,11 @@ class Model:
         doc = recording(self.steps, round((time.monotonic()-self.t0)*1000))
         for sample, ms in zip(doc['report']['samples'], self.times):
             sample['startMs'] = ms
+            if sample['stream'] == 'TS':
+                sample['tsTargetMs'] = 3000 if self.modes[-1] == 'tsref' else 600
+            if sample['outcome'] == 'FIRST_FRAME':
+                ready = sample.get('tsTargetMs', 250)
+                sample.update(readyMs=ready, motionMs=ready+90, spinnerMs=ready-150)
         return doc
 
     def finish(self):
@@ -111,6 +116,7 @@ class Suite2Test(unittest.TestCase):
             self.assertIsNone(z.testzip())
             self.assertNotIn(self.device.serial, z.read('run.json').decode())
             self.files = z.namelist()
+            self.selection_csv = z.read('Selections.csv').decode()
             self.summary = z.read('Summary.txt').decode()
             self.analysis = json.loads(z.read('analysis.json'))
             return json.loads(z.read('run.json'))
@@ -129,6 +135,45 @@ class Suite2Test(unittest.TestCase):
         self.assertEqual(run['stages']['Guide']['checks']['pageMoves'], 24)
         self.assertIn('programsFound=True', self.summary)
         self.assertFalse(self.lab.opening_fault)
+
+    def test_comparison_uses_separate_players_and_measures_every_tune(self):
+        run = self.collect('Compare TS')
+        self.assertEqual(run['status'], 'COLLECTED', self.summary)
+        self.assertEqual(self.device.modes, ['tsref', 'ts'])
+        self.assertFalse(self.device.keys)
+        self.assertEqual(len(self.selection_csv.splitlines()), 43)
+        self.assertIn('time-saved-ms.json', self.files)
+        self.assertIn('Confirmed motion    median +2400', self.summary)
+        self.assertEqual(self.analysis['TS fast']['underOneSecond'], 20)
+        self.assertEqual(self.analysis['TS reference']['underOneSecond'], 0)
+        self.assertEqual(self.analysis['TS fast']['spinnerCount'], 20)
+
+    def test_comparison_resumes_after_interruption_without_mixing_passes(self):
+        self.device.fail = ('ts', 3)
+        self.assertEqual(self.collect('Compare TS')['status'], 'PARTIAL')
+        self.assertNotIn('time-saved-ms.json', self.files)
+        self.device.fail = None
+        resumed = self.collect('Resume')
+        self.assertEqual(resumed['resumedStages'], ['TS reference'])
+        self.assertEqual(resumed['status'], 'COLLECTED', self.summary)
+        self.assertEqual(self.device.modes, ['tsref', 'ts', 'ts'])
+
+    def test_comparison_withholds_difference_on_missing_motion_or_drops(self):
+        save = self.device.save
+
+        def damaged():
+            doc = save()
+            if len(self.device.steps) > 1:
+                if self.device.modes[-1] == 'ts':
+                    doc['report']['samples'][-1].pop('motionMs')
+                else:
+                    doc['report']['droppedFrames'] = 1
+            return doc
+        self.device.save = damaged
+        self.assertEqual(self.collect('Compare TS')['status'], 'REVIEW', self.summary)
+        self.assertNotIn('time-saved-ms.json', self.files)
+        self.assertIn('Incomplete switch or motion data', self.summary)
+        self.assertIn('Check video frame drops', self.summary)
 
     def test_quick_and_explicit_remote_remain_separate(self):
         self.assertEqual(self.collect('Quick')['status'], 'COLLECTED')

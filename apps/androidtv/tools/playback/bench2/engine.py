@@ -5,7 +5,7 @@ import fixture
 from suite import feeds
 from suite.device import Stop
 from suite.runner import FAULTS
-from .results import analyze, new_stage
+from .results import analyze, new_stage, TS_TARGETS
 
 DWELL = 6
 
@@ -23,14 +23,21 @@ class Phase:
         archive.run['stages'][name] = self.row
         archive.run['last'] = name
         self.started = None
-        self.current = 'guide' if name == 'Guide' else 'c' if name == 'TS' else 'a'
+        self.current = 'guide' if name == 'Guide' else 'c' if name in TS_TARGETS else 'a'
         self.measured = name != 'Control'
+        self.windows_start = lab.counts_copy() if name in TS_TARGETS or name == 'Recovery' else None
 
     def elapsed(self):
         return 0 if self.started is None else round((time.monotonic() - self.started) * 1000)
 
     def checkpoint(self, export=True):
         self.row['recordedMs'] = self.elapsed()
+        if self.windows_start is not None:
+            latest = self.lab.counts_copy()
+            for counter in ('tsAborted10053', 'tsAborted10053Under3s'):
+                self.row['checks'][counter] = latest.get(counter, 0) - self.windows_start.get(counter, 0)
+            if self.row['checks']['tsAborted10053Under3s']:
+                self.note('A Windows TS response ended within three seconds. Inspect timing and playback.')
         if self.measured and export:
             doc = self.device.save()
             data = doc['report']
@@ -69,7 +76,9 @@ class Phase:
         self.checkpoint(False)
         if self.name == 'Guide':
             self.lab.catalog = fixture.guide_catalog(self.lab.server_port)
-        mode = {'Control': 'control', 'Guide': 'guide', 'TS': 'ts'}.get(self.name, 'live')
+        mode = {'Control': 'control', 'Guide': 'guide'}.get(self.name, 'live')
+        if self.name in TS_TARGETS:
+            mode = 'tsref' if self.name == 'TS reference' else 'ts'
         start = time.monotonic()
         self.device.start(mode)
         self.started = time.monotonic()
@@ -92,7 +101,7 @@ class Phase:
             for _ in range(4):
                 self.checkpoint()
                 data = self.archive.docs[self.name]['report']
-                if not data['pending'] and data['samples']:
+                if not data['pending'] and data['samples'] and 'motionMs' in data['samples'][0]:
                     break
                 time.sleep(1)
             fmt = 'TS' if key == 'c' else 'HLS'
@@ -101,7 +110,12 @@ class Phase:
                     or sample.get('media') != 'LIVE' or sample.get('profile') != 'BALANCED'
                     or sample.get('outcome') != 'FIRST_FRAME' or sample.get('stream') != fmt):
                 raise Stop('Initial Balanced video frame missing or mismatched. Warmup report retained.')
-            self.row['checks']['startupFrameMs'] = sample['elapsedMs']
+            if self.name in TS_TARGETS and sample.get('tsTargetMs') != TS_TARGETS[self.name]:
+                raise Stop('The TS startup target did not match the scheduled pass.')
+            if not {'motionMs', 'readyMs', 'spinnerMs'} <= sample.keys():
+                raise Stop('Missing startup readiness, motion or spinner timing. Kept the warmup report.')
+            self.row['checks'].update(startupFrameMs=sample['elapsedMs'], startupReadyMs=sample['readyMs'],
+                                      startupMotionMs=sample['motionMs'], startupSpinnerMs=sample['spinnerMs'])
         self.sample()
         self.row['phase'] = 'Measuring'
         self.checkpoint(False)
@@ -147,7 +161,7 @@ class Phase:
 
     def switches(self):
         count = self.row['expected']
-        pair = 'cd' if self.name == 'TS' else 'ab'
+        pair = 'cd' if self.name in TS_TARGETS else 'ab'
         for i in range(1, count + 1):
             self.row['phase'] = f'Switch {i} of {count}'
             self.switch(pair[i % 2], 'healthy' if self.measured else 'control')
@@ -161,6 +175,8 @@ class Phase:
                     steps = [s for s in data['samples'] if s['action'] == 'STEP']
                     if len(steps) != i or data['pending'] or data['evictedSamples']:
                         raise Stop('Player selection count differs from the schedule. No further keys sent.')
+                    if self.name in TS_TARGETS and any(s.get('tsTargetMs') != TS_TARGETS[self.name] for s in steps):
+                        raise Stop('Unexpected TS startup target during switching. Comparison stopped.')
 
     def recovery(self):
         self.row['phase'] = 'Format transitions'
