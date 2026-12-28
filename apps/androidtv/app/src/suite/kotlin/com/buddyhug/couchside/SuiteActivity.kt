@@ -38,7 +38,7 @@ private const val LOADING = 10
 private var active = WeakReference<SuiteActivity>(null)
 private val writer = Executors.newSingleThreadExecutor()
 
-/** Exists only in .suite. DUMP gates both components. No user-provided addresses, paths or key codes. */
+/** Exists only in .suite21. DUMP gates both components. No user-provided addresses, paths or key codes. */
 class SuiteActivity : ComponentActivity() {
     private val scope = MainScope()
     private val app get() = application as CouchsideApplication
@@ -58,7 +58,7 @@ class SuiteActivity : ComponentActivity() {
         val mode = intent.getStringExtra("mode")
         ticket = intent.getStringExtra("ticket").orEmpty()
         if (savedInstanceState != null || !ticket.matches(Regex("[0-9a-f]{24}")) ||
-            mode !in setOf("guide", "control", "live", "ts") || active.get() != null
+            mode !in setOf("guide", "control", "live", "ts", "tsref") || active.get() != null
         ) {
             finish()
             return
@@ -66,9 +66,10 @@ class SuiteActivity : ComponentActivity() {
         active = WeakReference(this)
         guide = mode == "guide"
         recording = mode != "control"
+        PlaybackCapture.referenceTs = mode == "tsref"
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(TextView(this).apply {
-            text = "Couchside Labs   /   Benchmark Suite 2.0\nPreparing local channels…"
+            text = "Couchside Labs   /   Benchmark Suite 2.1\nPreparing local channels…"
             gravity = android.view.Gravity.CENTER
             textSize = 24f
         })
@@ -78,7 +79,7 @@ class SuiteActivity : ComponentActivity() {
         }
         scope.launch {
             try {
-                prepare(mode == "ts")
+                prepare(mode == "ts" || mode == "tsref")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -209,6 +210,7 @@ class SuiteActivity : ComponentActivity() {
         if (active.get() === this) {
             active.clear()
             PlaybackCapture.enable(false)
+            PlaybackCapture.referenceTs = false
         }
         super.onDestroy()
     }

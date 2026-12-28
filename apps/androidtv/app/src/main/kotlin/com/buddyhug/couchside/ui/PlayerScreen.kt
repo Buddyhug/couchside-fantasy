@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.ui
 
+import com.buddyhug.couchside.BuildConfig
 import com.buddyhug.couchside.BuildConfig.IPTV_ONLY
 import com.buddyhug.couchside.core.playback.StartKind
 import com.buddyhug.couchside.playback.PlaybackCapture
@@ -2035,7 +2036,10 @@ private fun LivePicture(
     )
     Box(picture) {
         when (val state = playback.state) {
-            LivePlayback.State.Loading -> Spinner(Modifier.align(Alignment.Center).size(48.dp))
+            LivePlayback.State.Loading -> Spinner(
+                Modifier.align(Alignment.Center).size(48.dp),
+                if (BuildConfig.BUILD_TYPE == "suite") remember(playback) { playback::spinner } else null,
+            )
             is LivePlayback.State.Failed -> FailedPanel(channel, state.message, Modifier.align(Alignment.Center))
             LivePlayback.State.Playing -> Unit
         }

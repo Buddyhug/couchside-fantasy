@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:node="remove" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
-    <application android:label="Couchside Labs Bench" tools:replace="android:label">
+    <application android:label="Couchside Labs Bench 2.1" tools:replace="android:label">
         <!-- No launcher or deep links. Only shell/system can start the fixed local fixture. -->
         <activity android:name=".MainActivity" tools:node="remove" />
         <activity android:name=".SuiteActivity" android:permission="android.permission.DUMP"

@@ -42,9 +42,16 @@ internal class StreamLoadControl(limits: BufferLimits) : LoadControl {
         }
 
     /** A stream is about to open, or jumped to another place. [fillsUp] is false for a raw live one (see [LoadRules.fillsUp]). */
-    fun opening(fillsUp: Boolean = rules.fillsUp) {
+    fun opening(fillsUp: Boolean = rules.fillsUp, fastTs: Boolean = false) {
+        rules.fastLiveTs = fastTs
         rules.fillsUp = fillsUp
         rules.restart()
+    }
+
+    fun startupMs() = rules.startupMs()
+
+    fun endStartup() {
+        rules.fastLiveTs = false
     }
 
     override fun onPrepared(playerId: PlayerId) = rules.reset()

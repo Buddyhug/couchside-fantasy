@@ -1,5 +1,6 @@
 package com.buddyhug.couchside.playback
 
+import com.buddyhug.couchside.BuildConfig
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -236,6 +237,8 @@ class LivePlayback(
 
     fun attached() = probe.attached()
 
+    internal fun spinner(shown: Boolean) = probe.spinner(shown)
+
     private val output = OutputConfirmation()
     private var tuneHold: Job? = null
 
@@ -453,6 +456,7 @@ class LivePlayback(
                         vod.ready(player.isCurrentMediaItemSeekable)
                         resumeUnavailable = !vod.canPersist
                     }
+                    loadControl.endStartup()
                     // READY is a recovery milestone. Only actual output can teach a format.
                     hasPlayedCurrentStream = true
                     refreshMeasuredDelay()
@@ -573,11 +577,13 @@ class LivePlayback(
     private val analytics = object : AnalyticsListener {
         override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
             probe.state(eventTime, state, player.playWhenReady)
+            if (BuildConfig.BUILD_TYPE == "suite" && state == Player.STATE_READY) probe.observeMotion(player, main)
         }
 
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
             acknowledge(eventTime, renderTimeMs, audioOnly = false)
             probe.frame(eventTime, renderTimeMs)
+            if (BuildConfig.BUILD_TYPE == "suite") probe.observeMotion(player, main)
         }
 
         override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
@@ -750,7 +756,8 @@ class LivePlayback(
         hasPlayedCurrentStream = false
         suspendProgress()
         budget = RecoveryBudget()
-        load(url, forceHls = false)
+        val fresh = action == StartKind.FULL || action == StartKind.STEP
+        load(url, forceHls = false, freshTune = fresh)
     }
 
     /**
@@ -857,6 +864,7 @@ class LivePlayback(
         started = true
         if (state is State.Failed) return
         if (url != null && player.playbackState == Player.STATE_IDLE) {
+            loadControl.endStartup()
             probe.resuming()
             state = State.Loading
             if (isVod) {
@@ -943,19 +951,23 @@ class LivePlayback(
         )
     }
 
-    private fun load(targetUrl: String, forceHls: Boolean) {
+    private fun load(targetUrl: String, forceHls: Boolean, freshTune: Boolean = false) {
         signal.reset()
         state = State.Loading
         timeShift = TimeShift()
         measuredDelaySec = null
         val uri = targetUrl.toUri()
         val isHls = forceHls || inferIsHls(uri)
-        loadControl.opening(fillsUp = isHls)
+        // Progressive URLs can also be files or opaque endpoints. Only accelerate known TS.
+        val fastTs = BuildConfig.IPTV_ONLY && !isVod && freshTune && !isHls &&
+            probe.kind == MediaKind.LIVE && uri.lastPathSegment?.endsWith(".ts", ignoreCase = true) == true &&
+            (BuildConfig.BUILD_TYPE != "suite" || !PlaybackCapture.referenceTs)
+        loadControl.opening(fillsUp = isHls, fastTs = fastTs)
         diagnostics = StreamDiagnostics(container = if (isHls) "HLS" else "MPEG-TS")
         val item = MediaItem.Builder()
             .setUri(uri)
             .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
-            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.TS, output.open(usedFallbackUrl)) }
+            .apply { probe.opening(this, if (isHls) StreamKind.HLS else StreamKind.TS, output.open(usedFallbackUrl), loadControl.startupMs()) }
             .setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
                     .setMinPlaybackSpeed(1.0f)
@@ -978,6 +990,7 @@ class LivePlayback(
     /** Opens the stream again after it dropped, unless it has dropped five times in two minutes. */
     private fun reconnect(): Boolean {
         if (!started || released || url == null || !budget.reconnect(SystemClock.elapsedRealtime())) return false
+        loadControl.endStartup()
         probe.reconnect()
         Log.i(TAG, "Reconnecting")
         state = State.Loading

@@ -1,6 +1,9 @@
 package com.buddyhug.couchside.playback
 
+import android.os.Handler
 import android.os.SystemClock
+import com.buddyhug.couchside.BuildConfig
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -18,6 +21,8 @@ import com.buddyhug.couchside.core.playback.StreamKind
 
 /** Opt-in, process-local. The player and Compose call this only on the main thread. */
 internal object PlaybackCapture {
+    // Only the isolated suite can select the original TS threshold for a control pass.
+    var referenceTs = false
     private var run: PlaybackTrace? = null
     private val players = mutableMapOf<PlaybackProbe, PlaybackTrace.Player>()
     val enabled get() = run != null
@@ -59,6 +64,7 @@ internal class PlaybackProbe(val kind: MediaKind, private val limits: () -> Buff
     }
 
     fun reset() {
+        observing = 0
         token = 0
         itemId = null
         seeking = false
@@ -78,12 +84,12 @@ internal class PlaybackProbe(val kind: MediaKind, private val limits: () -> Buff
         trace.select(action, selectedAt)
     }
 
-    fun opening(item: MediaItem.Builder, format: StreamKind, id: String) {
+    fun opening(item: MediaItem.Builder, format: StreamKind, id: String, startMs: Int? = null) {
         item.setMediaId(id)
         container = format
         val trace = recording ?: return
         openedAt = SystemClock.elapsedRealtime()
-        token = trace.open(format)
+        token = trace.open(format, if (BuildConfig.BUILD_TYPE == "suite") startMs else null)
         itemId = id
     }
 
@@ -126,6 +132,48 @@ internal class PlaybackProbe(val kind: MediaKind, private val limits: () -> Buff
             Player.STATE_BUFFERING -> if (playWhenReady && !seeking) trace.buffering(token)
             Player.STATE_ENDED -> trace.endStall(false)
         }
+    }
+
+    fun spinner(shown: Boolean) {
+        recording?.spinner(token, shown)
+    }
+
+    private var observing = 0L
+
+    /** Suite only. Confirm motion after first frame AND ready, even when their order reverses.
+     * A rendered still or an advancing audio clock alone cannot satisfy the measurement.
+     */
+    fun observeMotion(player: ExoPlayer, handler: Handler) {
+        val trace = recording ?: return
+        val attempt = token
+        if (observing == attempt || !trace.needsMotion(attempt)) return
+        observing = attempt
+        val deadline = SystemClock.elapsedRealtime() + 4_000
+        handler.post(object : Runnable {
+            private var base = -1
+            private var position = 0L
+
+            override fun run() {
+                if (attempt != token || !trace.needsMotion(attempt) || SystemClock.elapsedRealtime() > deadline) return
+                if (player.currentMediaItem?.mediaId != itemId) return
+                val decoder = player.videoDecoderCounters
+                if (player.isPlaying && decoder != null) {
+                    decoder.ensureUpdated()
+                    val frames = decoder.renderedOutputBufferCount
+                    val now = player.currentPosition
+                    if (base < 0 || frames < base || now < position) {
+                        base = frames
+                        position = now
+                    } else if (frames - base >= 2 && now - position >= 40) {
+                        trace.moving(attempt)
+                        return
+                    }
+                } else {
+                    base = -1
+                }
+                handler.postDelayed(this, 30L)
+            }
+        })
     }
 
     fun seek(buffering: Boolean) {
