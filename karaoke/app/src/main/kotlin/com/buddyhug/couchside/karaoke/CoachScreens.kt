@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.tv.material3.LocalTextStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -53,7 +54,10 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,7 +115,7 @@ internal fun CoachScreen(model: KaraokeModel, navigator: Navigator) {
                 Spacer(Modifier.height(6.dp))
                 Text("Picked for you: ${today.joinToString { it.label.lowercase() }}", color = Palette.mute, fontSize = 13.sp)
                 Text("Or just one exercise", Modifier.padding(top = 16.dp, bottom = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                DrillKind.entries.filter { it != DrillKind.SLIDE }.chunked(3).forEach { row ->
+                DrillKind.exercises.filter { it != DrillKind.SLIDE }.chunked(3).forEach { row ->
                     Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { kind ->
                             ActionButton(kind.label, modifier = Modifier.remembersFocus(focus, kind.name), onClick = {
@@ -314,7 +318,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
                 moment = Moment.RANGE_FOUND
                 delay(4_500)
             }
-            if (plan.isEmpty()) plan = Drill.session(screen.kinds, model.coach)
+            if (plan.isEmpty()) plan = screen.line?.drills() ?: Drill.session(screen.kinds, model.coach)
             var misses = 0
             while (at < plan.size) {
                 val drill = plan[at]
@@ -421,7 +425,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
         val inRange = moment == Moment.RANGE_LOW || moment == Moment.RANGE_HIGH || moment == Moment.RANGE_FOUND
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(if (inRange) "Your range" else if (moment == Moment.MIC) "Singing coach" else drill?.kind?.label ?: "", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(if (inRange) "Your range" else if (moment == Moment.MIC) "Singing coach" else drill?.title ?: "", fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when {
                         inRange -> "So every exercise fits your voice. Never strain."
@@ -452,6 +456,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
                 // By ear alone: the dot stays away until it's over.
                 blind = drill?.kind == DrillKind.BLIND && !inRange,
                 ends = drill?.ends.takeIf { !inRange },
+                words = drill?.line?.pieces.takeIf { !inRange },
                 Modifier.weight(1f).fillMaxWidth(),
             )
         }
@@ -550,8 +555,12 @@ private fun CoachLaneView(
     blind: Boolean,
     /** What the top and the bottom are, where they aren't high and low notes. */
     ends: Pair<String, String>?,
+    /** The piece of a song's words on each note. */
+    words: List<String>?,
     modifier: Modifier,
 ) {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Palette.cream))
     Box(modifier.background(Color(0x26000000), RoundedCornerShape(18.dp))) {
         if (ends != null) {
             Text(ends.first, Modifier.align(Alignment.TopEnd).padding(12.dp), color = Palette.mute, fontSize = 14.sp)
@@ -561,6 +570,12 @@ private fun CoachLaneView(
         Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
             notes.forEach { band(lane, it, Color(0x33FFFFFF)) }
             notes.forEach { drawLine(Color(0x80FFFFFF), Offset(lane.x(it.startMs, size), lane.y(it.midi.toFloat(), size)), Offset(lane.x(it.endMs, size), lane.y(it.toMidi.toFloat(), size)), 2.dp.toPx()) }
+            words?.forEachIndexed { i, word ->
+                val note = notes.getOrNull(i)?.takeIf { word.isNotBlank() } ?: return@forEachIndexed
+                val laid = measurer.measure(word, style)
+                val x = (lane.x(note.startMs, size) + lane.x(note.endMs, size) - laid.size.width) / 2
+                drawText(laid, topLeft = Offset(x.coerceIn(0f, (size.width - laid.size.width).coerceAtLeast(0f)), lane.y(note.midi - lane.band / 100f, size) + 3.dp.toPx()))
+            }
             // Their own sound, to be brighter or warmer than.
             if (ends != null) drawLine(Color(0x40FFFFFF), Offset(0f, lane.y(0f, size)), Offset(size.width, lane.y(0f, size)), 1.dp.toPx())
             if (sung == null) return@Canvas

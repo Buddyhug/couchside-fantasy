@@ -172,7 +172,7 @@ class CoachToneTests {
             seen += today
             on = on.after(today.flatMap { takes(it, went[it] ?: 80) }, at = day, session = true)
         }
-        assertEquals(DrillKind.entries.toSet(), seen)
+        assertEquals(DrillKind.exercises.toSet(), seen)
         // The three colors are on one note.
         val colors = Drill.session(listOf(DrillKind.BRIGHT), CoachProgress(), Random(1))
         assertEquals(ToneAsk.entries, colors.map { it.ask })
