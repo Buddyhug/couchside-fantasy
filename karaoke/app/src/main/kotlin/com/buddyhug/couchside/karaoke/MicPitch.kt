@@ -13,7 +13,9 @@ import android.os.Handler
 import android.os.Looper
 import com.buddyhug.couchside.core.karaoke.HitFinder
 import com.buddyhug.couchside.core.karaoke.PitchDetector
+import com.buddyhug.couchside.core.karaoke.VoiceMeter
 import com.buddyhug.couchside.core.karaoke.VoiceMix
+import com.buddyhug.couchside.core.karaoke.VoiceSound
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
@@ -82,6 +84,12 @@ object MicPitch {
     /** With [voice], what the mic hears also plays in the TV's speakers, mixed as it says. */
     fun pitches(context: Context, voice: (() -> VoiceMix)? = null): Flow<Double?> = listen(usbMic(context), channels = 1, voice).map { it.pitches[0] }
 
+    /** The singing coach's ears: pitch, loudness and brightness, as often as [pitches]. */
+    fun sounds(context: Context): Flow<VoiceSound> {
+        val meter = VoiceMeter(RATE)
+        return frames(usbMic(context), 1, RATE, null).map { meter.read(it.frames[0]) }.flowOn(Dispatchers.Default)
+    }
+
     /**
      * Two singers' pitches, each with its mic's number (0 or 1). Two mics on one USB adapter, as SingStar's
      * are, come as the left and right of one sound; two USB mics are opened one each, which not every TV
@@ -135,7 +143,13 @@ object MicPitch {
     private fun listen(mic: AudioDeviceInfo?, channels: Int, voice: (() -> VoiceMix)?): Flow<Heard> {
         val rate = if (voice != null) MicVoice.RATE else RATE
         val detector = PitchDetector(rate)
-        return flow {
+        return frames(mic, channels, rate, voice)
+            .map { sound -> Heard(sound.frames.map { f -> detector.pitchHz(f)?.let(PitchDetector::midiOf) }, sound.alike) }
+            .flowOn(Dispatchers.Default)
+    }
+
+    private fun frames(mic: AudioDeviceInfo?, channels: Int, rate: Int, voice: (() -> VoiceMix)?): Flow<Sound> =
+        flow {
             val frames = List(channels) { FloatArray(WINDOW) }
             var fresh = 0
             var alike = channels == 2
@@ -158,9 +172,6 @@ object MicPitch {
             .flowOn(Dispatchers.IO)
             // Finding the pitch takes a few ms, in which the voice would stutter, so that's done apart. If it falls behind, the oldest goes.
             .buffer(4, BufferOverflow.DROP_OLDEST)
-            .map { sound -> Heard(sound.frames.map { f -> detector.pitchHz(f)?.let(PitchDetector::midiOf) }, sound.alike) }
-            .flowOn(Dispatchers.Default)
-    }
 
     /** Plays [mic] in the TV's speakers until cancelled, without listening for its pitch. */
     internal suspend fun voice(mic: AudioDeviceInfo, mix: () -> VoiceMix) = withContext(Dispatchers.IO) {

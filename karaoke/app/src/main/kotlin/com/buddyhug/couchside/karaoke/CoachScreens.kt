@@ -69,8 +69,10 @@ import com.buddyhug.couchside.core.karaoke.CoachTake
 import com.buddyhug.couchside.core.karaoke.Drill
 import com.buddyhug.couchside.core.karaoke.DrillKind
 import com.buddyhug.couchside.core.karaoke.RangeFinder
+import com.buddyhug.couchside.core.karaoke.ToneAsk
 import com.buddyhug.couchside.core.karaoke.VoiceDot
 import com.buddyhug.couchside.core.karaoke.VoiceRange
+import com.buddyhug.couchside.core.karaoke.VoiceSound
 import com.buddyhug.couchside.ui.ActionButton
 import com.buddyhug.couchside.ui.ActionMenu
 import com.buddyhug.couchside.ui.MenuAction
@@ -98,16 +100,17 @@ internal fun CoachScreen(model: KaraokeModel, navigator: Navigator) {
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "The coach plays a note, then it's your turn. Your dot shows how high or low you are, and there's no hurry: it waits for you to start.",
+                    "The coach plays a note, then it's your turn. There's no hurry: it waits for you to start. Stop if anything hurts.",
                     color = Palette.mute, fontSize = 15.sp, lineHeight = 22.sp,
                 )
                 Spacer(Modifier.height(18.dp))
+                val today = remember(progress) { Drill.picked(progress) }
                 ActionButton("Start a session · about 5 minutes", primary = true, modifier = Modifier.remembersFocus(focus, START), onClick = {
-                    navigator.push(Screen.CoachPractice(DrillKind.entries, session = true, findRange = progress.range == null))
+                    navigator.push(Screen.CoachPractice(today, session = true, findRange = progress.range == null))
                 })
-                Spacer(Modifier.height(22.dp))
-                Text("Or just one exercise", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
+                Text("Picked for you: ${today.joinToString { it.label.lowercase() }}", color = Palette.mute, fontSize = 13.sp)
+                Text("Or just one exercise", Modifier.padding(top = 16.dp, bottom = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 DrillKind.entries.filter { it != DrillKind.SLIDE }.chunked(3).forEach { row ->
                     Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { kind ->
@@ -127,9 +130,14 @@ internal fun CoachScreen(model: KaraokeModel, navigator: Navigator) {
                         navigator.push(Screen.CoachPractice(emptyList(), session = false, findRange = true))
                     })
                 }
+                if (progress.longestMs > 0) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Longest note", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("${CoachTake.seconds(progress.longestMs)} seconds", fontSize = 15.sp, color = Palette.mute)
+                }
                 if (progress.sessions.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    Text("Usually off by", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Off by, on single notes", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     val day = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
                     progress.sessions.takeLast(5).reversed().forEach {
                         Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
@@ -184,7 +192,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
     var trouble by remember { mutableStateOf<String?>(null) }
     var onScreen by remember { mutableStateOf(false) }
     // What the mic heard last, for whichever moment is listening.
-    val listener = remember { arrayOfNulls<(Long, Double?) -> Unit>(1) }
+    val listener = remember { arrayOfNulls<(Long, VoiceSound) -> Unit>(1) }
 
     var micAllowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var micNote by remember { mutableStateOf<String?>(null) }
@@ -215,7 +223,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
         if (!micAllowed || !onScreen || usbMics == null || moment == Moment.END) return@LaunchedEffect
         micNote = if (usbMics.isNullOrEmpty()) "No USB mic found. Plug one in for the coach to hear you." else null
         try {
-            MicPitch.pitches(context).collect { listener[0]?.invoke(SystemClock.elapsedRealtime(), it) }
+            MicPitch.sounds(context).collect { listener[0]?.invoke(SystemClock.elapsedRealtime(), it) }
         } catch (e: MicUnavailable) {
             micNote = e.message
         }
@@ -232,9 +240,14 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
 
     /** On to the next try, with this one counted. */
     fun next() {
-        take?.let { takes = takes + it }
+        val last = take
+        last?.let { takes = takes + it }
         take = null
-        at++
+        // Without their own sound there's nothing to compare the other colors with: once more, or leave it.
+        if (last?.tone?.ask == ToneAsk.NORMAL && last.fault != null) {
+            if (takes.count { it.tone?.ask == ToneAsk.NORMAL } < 2) return
+            while (at < plan.size && plan[at].kind == last.kind) at++
+        } else at++
     }
 
     LaunchedEffect(paused) {
@@ -255,7 +268,8 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
             begun = false
             var from = 0L
             var last: Pair<Long, Float>? = null
-            listener[0] = { now, midi ->
+            listener[0] = { now, sound ->
+                val midi = sound.midi
                 finder.hear(midi)
                 if (midi != null) {
                     if (from == 0L) from = now
@@ -277,7 +291,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
         try {
             if (moment == Moment.MIC) {
                 var heard = 0
-                listener[0] = { _, midi -> heard = if (midi == null) 0 else heard + 1 }
+                listener[0] = { _, sound -> heard = if (sound.midi == null) 0 else heard + 1 }
                 pictures { heard < MIC_WORKS }
                 listener[0] = null
                 begun = true
@@ -318,8 +332,8 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
                     sound?.play()
                     val from = SystemClock.elapsedRealtime()
                     pictures { now ->
-                        clock.longValue = (now - from - late).coerceIn(0, drill.lengthMs)
-                        now - from < drill.lengthMs + late
+                        clock.longValue = (now - from - late).coerceIn(0, drill.playedMs)
+                        now - from < drill.playedMs + late
                     }
                 } finally {
                     sound?.release()
@@ -327,7 +341,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
                 clock.longValue = 0
                 delay(HUSH_MS)
 
-                val listening = CoachEar(drill)
+                val listening = CoachEar(drill, takes.lastOrNull { it.fault == null && it.tone?.ask == ToneAsk.NORMAL }?.tone)
                 ear = listening
                 moment = Moment.SING
                 listener[0] = listening::hear
@@ -400,7 +414,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
             .focusable(enabled = moment != Moment.END),
     ) {
         if (moment == Moment.END) {
-            CoachEnd(screen, model.coach, summary, found, onClose)
+            CoachEnd(screen, model.coach, summary, found, whole = at >= plan.size, onClose)
             return@Column
         }
         val drill = plan.getOrNull(at)
@@ -412,7 +426,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
                     when {
                         inRange -> "So every exercise fits your voice. Never strain."
                         moment == Moment.MIC -> "First, a quick check of the mic."
-                        else -> drill?.kind?.about ?: ""
+                        else -> drill?.about ?: ""
                     },
                     color = Palette.mute, fontSize = 15.sp,
                 )
@@ -430,13 +444,14 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
             }
             CoachLaneView(
                 shape,
-                if (inRange) emptyList() else drill?.notes.orEmpty(),
+                if (inRange) emptyList() else drill?.shown.orEmpty(),
                 dot,
                 clock,
                 sung = remember(take) { ear?.trail.orEmpty().takeIf { take != null } },
                 hears = moment == Moment.SING || inRange,
                 // By ear alone: the dot stays away until it's over.
                 blind = drill?.kind == DrillKind.BLIND && !inRange,
+                ends = drill?.ends.takeIf { !inRange },
                 Modifier.weight(1f).fillMaxWidth(),
             )
         }
@@ -458,7 +473,7 @@ internal fun CoachPracticeScreen(screen: Screen.CoachPractice, model: KaraokeMod
             color = if (moment == Moment.SAID && said?.fault == null) SUNG else Palette.text,
         )
         Text(
-            micNote ?: (said?.takeIf { moment == Moment.SAID }?.let { it.fault?.advice ?: "On the note ${it.onNote}% of the time" }) ?: "OK to pause",
+            micNote ?: (said?.takeIf { moment == Moment.SAID }?.let { it.fault?.advice ?: it.detail }) ?: "OK to pause",
             Modifier.fillMaxWidth().padding(top = 2.dp),
             fontSize = 16.sp, textAlign = TextAlign.Center,
             color = if (micNote != null) Palette.gold else if (said != null) Palette.mute else Palette.dim,
@@ -470,7 +485,7 @@ private val PAUSES = setOf(Key.DirectionCenter, Key.Enter, Key.MediaPlayPause, K
 
 /** What the coach says when it's over. */
 @Composable
-private fun CoachEnd(screen: Screen.CoachPractice, progress: CoachProgress, summary: CoachSummary?, found: VoiceRange?, onClose: () -> Unit) {
+private fun CoachEnd(screen: Screen.CoachPractice, progress: CoachProgress, summary: CoachSummary?, found: VoiceRange?, whole: Boolean, onClose: () -> Unit) {
     val button = remember { FocusRequester() }
     LaunchedEffect(Unit) { button.requestFocus() }
     ScreenTitle(if (screen.session) "Well done" else "Done", "Singing coach")
@@ -482,14 +497,15 @@ private fun CoachEnd(screen: Screen.CoachPractice, progress: CoachProgress, summ
                 fontSize = 18.sp, lineHeight = 26.sp,
             )
         } else {
-            CoachPoint("Went well", "${summary.best.label}: on the note ${summary.bestOnNote}% of the time.", SUNG)
+            CoachPoint("Went well", summary.well, SUNG)
             summary.work?.let { CoachPoint("Work on", "${it.said} ${it.advice}", Palette.gold) }
-            val before = progress.sessions.dropLast(1).lastOrNull()?.takeIf { screen.session }
-            CoachPoint(
-                "Overall",
-                "On the note ${summary.onNote}% of the time, and usually ${summary.off} cents off. One piano key is 100." + (before?.let { " Last session: ${it.off}." } ?: ""),
+            // On single notes, which every session has.
+            val sessions = progress.sessions.takeLast(2).takeIf { screen.session && whole && it.size == 2 }
+            summary.pitch?.let { pitch -> CoachPoint(
+                "Your pitch",
+                "On the note ${pitch.onNote}% of the time, and usually ${pitch.off} cents off. One piano key is 100." + (sessions?.let { (before, now) -> " On single notes: ${now.off} cents off, and ${before.off} the session before." } ?: ""),
                 VOICE,
-            )
+            ) }
         }
         Spacer(Modifier.height(4.dp))
         ActionButton("Done", onClick = onClose, primary = true, modifier = Modifier.focusRequester(button))
@@ -512,9 +528,11 @@ private class CoachLane(val from: Long, val to: Long, val low: Float, val high: 
 
     companion object {
         fun of(drill: Drill): CoachLane {
-            val middle = (drill.lowest + drill.highest) / 2f
+            // Where it isn't about notes, how they began or their own sound is 0, and stays in the picture.
+            val marks = drill.shown.flatMap { listOf(it.midi, it.toMidi) } + if (drill.ends != null) listOf(0) else emptyList()
+            val middle = (marks.min() + marks.max()) / 2f
             // Close enough up to see a quarter of a semitone.
-            val half = maxOf(4.5f, (drill.highest - drill.lowest) / 2f + 2.5f)
+            val half = maxOf(4.5f, (marks.max() - marks.min()) / 2f + 2.5f)
             return CoachLane(-250, drill.lengthMs + 250, middle - half, middle + half, drill.band)
         }
     }
@@ -530,13 +548,21 @@ private fun CoachLaneView(
     sung: List<Pair<Long, Float>>?,
     hears: Boolean,
     blind: Boolean,
+    /** What the top and the bottom are, where they aren't high and low notes. */
+    ends: Pair<String, String>?,
     modifier: Modifier,
 ) {
     Box(modifier.background(Color(0x26000000), RoundedCornerShape(18.dp))) {
+        if (ends != null) {
+            Text(ends.first, Modifier.align(Alignment.TopEnd).padding(12.dp), color = Palette.mute, fontSize = 14.sp)
+            Text(ends.second, Modifier.align(Alignment.BottomEnd).padding(12.dp), color = Palette.mute, fontSize = 14.sp)
+        }
         // Drawn once for each try.
         Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
             notes.forEach { band(lane, it, Color(0x33FFFFFF)) }
             notes.forEach { drawLine(Color(0x80FFFFFF), Offset(lane.x(it.startMs, size), lane.y(it.midi.toFloat(), size)), Offset(lane.x(it.endMs, size), lane.y(it.toMidi.toFloat(), size)), 2.dp.toPx()) }
+            // Their own sound, to be brighter or warmer than.
+            if (ends != null) drawLine(Color(0x40FFFFFF), Offset(0f, lane.y(0f, size)), Offset(size.width, lane.y(0f, size)), 1.dp.toPx())
             if (sung == null) return@Canvas
             var before: Pair<Long, Float>? = null
             sung.forEach { now ->

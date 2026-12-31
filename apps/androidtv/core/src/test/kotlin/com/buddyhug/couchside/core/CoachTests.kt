@@ -13,6 +13,7 @@ import com.buddyhug.couchside.core.karaoke.DrillKind
 import com.buddyhug.couchside.core.karaoke.PitchDetector
 import com.buddyhug.couchside.core.karaoke.RangeFinder
 import com.buddyhug.couchside.core.karaoke.VoiceRange
+import com.buddyhug.couchside.core.karaoke.VoiceSound
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -34,7 +35,7 @@ class CoachTests {
         val ear = CoachEar(drill)
         var ms = 0L
         while (ms <= drill.lengthMs + 100 && !ear.done(5_000 + ms)) {
-            ear.hear(5_000 + ms, voice(ms))
+            ear.hear(5_000 + ms, VoiceSound(voice(ms)))
             ms += hop
         }
         return ear.take()
@@ -85,10 +86,10 @@ class CoachTests {
     @Test
     fun `starts with the singer, not with a cough, and ends when they stop`() {
         val ear = CoachEar(hold)
-        ear.hear(1_000, 57.0)
-        ear.hear(1_023, null)
+        ear.hear(1_000, VoiceSound(57.0))
+        ear.hear(1_023, VoiceSound(null))
         assertNull(ear.at(1_100))
-        for (i in 0..20) ear.hear(3_000 + i * hop, 57.0)
+        for (i in 0..20) ear.hear(3_000 + i * hop, VoiceSound(57.0))
         assertEquals(500, ear.at(3_500))
         assertFalse(ear.done(3_600))
         assertTrue(ear.done(5_100))
@@ -142,7 +143,8 @@ class CoachTests {
         assertEquals(1, after.level(DrillKind.MATCH))
         assertEquals(0, after.level(DrillKind.HOLD))
         assertEquals(0, after.level(DrillKind.SLIDE))
-        assertEquals(30, after.sessions.single().off)
+        // Sessions are compared by their single notes, which are in all of them.
+        assertEquals(10, after.sessions.single().off)
         val said = CoachSummary.of(all)!!
         assertEquals(DrillKind.MATCH, said.best)
         assertEquals(CoachFault.SINK, said.work)
