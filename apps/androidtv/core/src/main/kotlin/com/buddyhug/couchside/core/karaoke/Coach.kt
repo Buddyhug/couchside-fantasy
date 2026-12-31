@@ -82,10 +82,22 @@ enum class DrillKind(val label: String, val about: String, val tries: Int, val t
     SWELL("Swell", "Start soft, grow louder, then go back to soft, on one note.", 3, tone = true),
     VIBRATO("Vibrato", "Hold the note and let it wave gently, as you heard it.", 3, tone = true),
     BRIGHT("Bright and warm", "The same note and the same \"ah\" three times, each with another color.", 3, tone = true),
+
+    /** A line of a song ([SongLine]), offered after singing it. */
+    LINE("Your hardest line", "Listen, then sing the line.", 5),
+    ;
+
+    companion object {
+        /** Those that are the coach's own, to pick from. */
+        val exercises: List<DrillKind> = entries - LINE
+    }
 }
 
+/** The words of a song's line: whole, and the piece on each note. */
+data class DrillLine(val text: String, val pieces: List<String>, val slow: Boolean)
+
 /** One try at an exercise: the coach plays [notes], then the singer sings them. */
-data class Drill(val kind: DrillKind, val level: Int, val notes: List<CoachNote>, val ask: ToneAsk? = null) {
+data class Drill(val kind: DrillKind, val level: Int, val notes: List<CoachNote>, val ask: ToneAsk? = null, val line: DrillLine? = null) {
     val lengthMs: Long get() = notes.last().endMs
 
     /** How much of it the coach plays: nobody needs to hear a long note to its end. */
@@ -113,12 +125,14 @@ data class Drill(val kind: DrillKind, val level: Int, val notes: List<CoachNote>
         else -> null
     }
 
+    val title: String get() = if (line == null) kind.label else "${kind.label}, ${if (line.slow) "slowly" else "as fast as in the song"}"
+
     /** What to do, for a try of an exercise that asks for another thing each time. */
     val about: String get() = when (ask) {
         ToneAsk.NORMAL -> "Sing \"ah\" the way you always do."
         ToneAsk.BRIGHTER -> "The same \"ah\", brighter. Smile a little and send it forward."
         ToneAsk.WARMER -> "The same \"ah\", warmer. Drop your jaw and make room at the back, like a yawn."
-        null -> kind.about
+        null -> line?.text ?: kind.about
     }
 
     val lowest: Int get() = notes.minOf { minOf(it.midi, it.toMidi) }
@@ -142,6 +156,7 @@ data class Drill(val kind: DrillKind, val level: Int, val notes: List<CoachNote>
         fun of(kind: DrillKind, range: VoiceRange, level: Int, random: Random = Random): Drill {
             fun line(each: Long, tones: List<Int>, root: Int) = tones.mapIndexed { i, it -> CoachNote(i * each, each, root + it) }
             return Drill(kind, level, when (kind) {
+                DrillKind.LINE -> error("A line comes from its song")
                 DrillKind.SLIDE -> {
                     val wide = minOf(range.span, 12)
                     val root = root(range, wide, level, random)
@@ -188,7 +203,7 @@ data class Drill(val kind: DrillKind, val level: Int, val notes: List<CoachNote>
                 val last = progress.last[kind.name] ?: return -1_000
                 return last.went - 15 * progress.sessions.count { it.at > last.at }
             }
-            val open = DrillKind.entries.filter { it != DrillKind.SLIDE && it != DrillKind.MATCH }.sortedBy(::need)
+            val open = DrillKind.exercises.filter { it != DrillKind.SLIDE && it != DrillKind.MATCH }.sortedBy(::need)
             val chosen = open.filter { !it.tone }.take(2) + open.filter { it.tone }.take(2)
             return listOf(DrillKind.SLIDE, DrillKind.MATCH) + chosen.sorted()
         }
@@ -207,6 +222,7 @@ enum class CoachFault(val said: String, val advice: String) {
     SCOOP("You slid up into the note.", "Hear the note before you open your mouth, and start right on it."),
     SHAKY("Close, but it wobbled.", "Stand tall and sing on a steady stream of air."),
     LOST("That one got away.", "Listen once more and hum it first."),
+    LOOSE("Some of its notes got away.", "Hear each step in your head before you sing it."),
     FADED("It faded away.", "Save some air for the end: start a little softer and keep the same push all through."),
     UNEVEN("The loudness went up and down.", "Let the air out slowly and evenly, as if cooling soup."),
     NO_SWELL("It stayed about as loud.", "Start softer than you think, and let the middle bloom."),
@@ -251,6 +267,7 @@ data class CoachTake(
         get() = fault?.said ?: when {
             kind == DrillKind.SLIDE -> "Nice and smooth."
             kind == DrillKind.LONG -> "Steady all the way."
+            kind == DrillKind.LINE -> "That's the tune!"
             kind == DrillKind.SWELL -> "Soft, loud, soft, and still the same note."
             kind == DrillKind.VIBRATO -> "That's a lovely even wave."
             kind == DrillKind.BRIGHT -> when (tone?.ask) {
@@ -350,6 +367,11 @@ class CoachEar(
 
     private fun target(ms: Long) = drill.notes[drill.noteAt(ms)].at(ms)
 
+    /** The note sung at [ms]. In a song's line, whichever fits best of those right around then. */
+    private fun noteFor(ms: Long, midi: Double): Int =
+        if (drill.kind != DrillKind.LINE) drill.noteAt(ms)
+        else listOf(ms, ms - SLACK_MS, ms + SLACK_MS).map(drill::noteAt).minBy { abs(midi - drill.notes[it].at(ms)) }
+
     private fun octave(): Int = (-median(heard.map { it.midi - target(it.ms) }) / 12).roundToInt() * 12
 
     fun take(): CoachTake {
@@ -359,7 +381,10 @@ class CoachEar(
         val shift = octave()
         // How far off each moment was, once a wave in the voice is evened out: vibrato around the note is on the note.
         class Off(val ms: Long, val note: Int, val cents: Double, val lasted: Long)
-        val raw = heard.map { Off(it.ms, drill.noteAt(it.ms), (it.midi + shift - target(it.ms)) * 100, 0) }
+        val raw = heard.map {
+            val note = noteFor(it.ms, it.midi + shift)
+            Off(it.ms, note, (it.midi + shift - drill.notes[note].at(it.ms)) * 100, 0)
+        }
         val evened = raw.mapIndexed { i, it ->
             var sum = 0.0
             var n = 0
@@ -376,8 +401,10 @@ class CoachEar(
             Off(it.ms, it.note, sum / n, if (i == 0) 0 else (it.ms - raw[i - 1].ms).coerceAtMost(60))
         }
         // Getting to a note takes a moment, which isn't held against them.
-        val settled = evened.filter { it.ms - drill.notes[it.note].startMs >= SETTLE_MS }
-        val asked = drill.notes.sumOf { (it.durMs - SETTLE_MS).coerceAtLeast(1) }
+        // A song's notes are too short for that: there, being a little early or late is forgiven instead.
+        val settle = if (drill.kind == DrillKind.LINE) 0 else SETTLE_MS
+        val settled = evened.filter { drill.kind == DrillKind.LINE || it.ms - drill.notes[it.note].startMs >= settle }
+        val asked = drill.notes.sumOf { (it.durMs - settle).coerceAtLeast(1) }
         val sung = settled.sumOf { it.lasted }
         if (settled.size < 4 || sung < asked / 5) return lost.copy(fault = if (evened.sumOf { it.lasted } < 400) CoachFault.NOT_HEARD else CoachFault.SHORT)
         val onNote = (100.0 * settled.filter { abs(it.cents) <= drill.band }.sumOf { it.lasted } / asked).roundToInt().coerceIn(0, 100)
@@ -402,6 +429,7 @@ class CoachEar(
             drift > SAG -> CoachFault.RISE
             lean < -leans -> CoachFault.LOW
             lean > leans -> CoachFault.HIGH
+            drill.kind == DrillKind.LINE -> CoachFault.LOOSE.takeIf { onNote < 60 }
             start - lean < -SCOOP -> CoachFault.SCOOP
             held && wander(settled.map { it.cents }) > WOBBLE -> CoachFault.SHAKY
             onNote < 50 -> CoachFault.SHAKY
@@ -421,6 +449,9 @@ class CoachEar(
 
         /** Half a wave of vibrato, or a bit more, each way. */
         const val EVEN_MS = 95L
+
+        /** This early or late on a song's note is on time: there's no music to sing it to. */
+        const val SLACK_MS = 150L
         const val SAG = 40.0
         const val SCOOP = 90.0
         const val WOBBLE = 30.0
@@ -465,7 +496,7 @@ data class CoachProgress(
 
     /** After [takes]: an exercise done well gets harder, one that went badly easier. A whole [session] is kept to compare with. */
     fun after(takes: List<CoachTake>, at: Long, session: Boolean): CoachProgress {
-        val sung = takes.filter { it.kind != DrillKind.SLIDE && it.fault != CoachFault.NOT_HEARD }.groupBy { it.kind }
+        val sung = takes.filter { it.kind != DrillKind.SLIDE && it.kind != DrillKind.LINE && it.fault != CoachFault.NOT_HEARD }.groupBy { it.kind }
         val went = sung.mapValues { (kind, its) -> if (kind.tone) 100 * its.count { it.fault == null } / its.size else its.map { it.onNote }.average().roundToInt() }
         // Of the tone exercises, only the long note has levels.
         val next = levels + went.filter { (kind, _) -> sung.getValue(kind).size >= 2 && (!kind.tone || kind == DrillKind.LONG) }.map { (kind, on) ->
@@ -522,6 +553,7 @@ data class CoachSummary(
             val good = its.count { it.fault == null }
             return "${kind.label}: " + when {
                 kind == DrillKind.LONG -> "you held a note for ${CoachTake.seconds(CoachProgress.longest(its))} seconds."
+                kind == DrillKind.LINE && its.last().onNote > its.first().onNote + 5 -> "you went from ${its.first().onNote}% on its notes to ${its.last().onNote}%."
                 !kind.tone -> "on the note ${its.map { it.onNote }.average().roundToInt()}% of the time."
                 good == 0 -> "you gave it a go, and it takes practice."
                 else -> "$good of ${its.size} went well."

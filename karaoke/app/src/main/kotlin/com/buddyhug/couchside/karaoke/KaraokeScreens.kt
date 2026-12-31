@@ -42,6 +42,10 @@ import com.buddyhug.couchside.core.karaoke.NoteLine
 import com.buddyhug.couchside.core.karaoke.SmoothClock
 import com.buddyhug.couchside.core.karaoke.SungNote
 import com.buddyhug.couchside.core.karaoke.SingScorer
+import com.buddyhug.couchside.core.karaoke.SongEar
+import com.buddyhug.couchside.core.karaoke.SongHelp
+import com.buddyhug.couchside.core.karaoke.SongLine
+import com.buddyhug.couchside.core.karaoke.SongTip
 import com.buddyhug.couchside.core.karaoke.KaraokeVideo
 import com.buddyhug.couchside.core.karaoke.KaraokeVocals
 import com.buddyhug.couchside.core.karaoke.VocalMix
@@ -116,7 +120,9 @@ import androidx.media3.common.util.UnstableApi
 import com.buddyhug.couchside.core.fantasy.BridgeHttpException
 import com.buddyhug.couchside.core.karaoke.KaraokeLyrics
 import com.buddyhug.couchside.core.karaoke.KaraokeSongList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -374,7 +380,7 @@ internal fun KaraokeSongsScreen(screen: Screen.KaraokeSongs, bridge: KaraokeBrid
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel, bridge: KaraokeBridge, http: OkHttpClient, onClose: () -> Unit) {
+internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel, bridge: KaraokeBridge, http: OkHttpClient, onPractise: (SongLine) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val demo = screen.demo
     val watching = demo == Demo.WATCH
@@ -476,6 +482,10 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel
     // What each singer sings, and their score: one of each, or two for a duet.
     val parts = remember(singing, partner) { singing?.let { notes -> singers.indices.map { notes.part(it) } }.orEmpty() }
     val judges = remember(parts, take) { parts.map { SingScorer(it) } }
+    // Listens along for the coach's tip at the end. Two singers get none: the card is about who won.
+    val ear = remember(parts, take) { parts.singleOrNull()?.takeUnless { watching }?.let(::SongEar) }
+    var help by remember { mutableStateOf<SongHelp?>(null) }
+    var practise by remember { mutableStateOf<SongLine?>(null) }
 
     val player = remember(media, vocals) {
         val split = vocals ?: return@remember null
@@ -567,6 +577,7 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel
     fun hear(who: Int, at: Long, midi: Double?) {
         val judge = judges[who]
         judge.hear(at, midi)
+        ear?.hear(at, midi)
         scores[who].intValue = judge.score
         val shown = judge.shownPitch
         val trail = trails[who]
@@ -637,15 +648,17 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel
                 val got = scores[i].intValue
                 got > 0 && demo == null && model.addKaraokeScore(KaraokeScore(singers[i], screen.title, screen.artist, got, System.currentTimeMillis(), duet = partner != null))
             }.toSet()
+            help = withContext(Dispatchers.Default) { ear?.help() }
             showResults = true
-            withTimeoutOrNull(20_000) { while (showResults) delay(100) }
+            // A tip takes longer to read.
+            withTimeoutOrNull(if (help == null) 20_000 else 40_000) { while (showResults) delay(100) }
         }
         // The demo isn't anybody's turn.
         if (demo == null) try {
             bridge.karaoke(KaraokeAsk.NEXT)
         } catch (_: BridgeHttpException) {
         }
-        onClose()
+        practise?.let(onPractise) ?: onClose()
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // The menu is its own window: when it closes, the remote is the stage's again.
@@ -686,6 +699,8 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel
             .focusRequester(focus)
             .onKeyEvent { event ->
                 if (!showResults && mixer.takes(event)) return@onKeyEvent true
+                // The card's own buttons have the remote.
+                if (showResults && help?.hardest != null) return@onKeyEvent false
                 // Left and Right turn the original singer down and up, and keep going while held.
                 if (vocals?.ready == true && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight)) {
                     if (event.type == KeyEventType.KeyDown) {
@@ -914,8 +929,36 @@ internal fun KaraokeStageScreen(screen: Screen.KaraokeStage, model: KaraokeModel
                     Text(if (one == other) "A tie!" else "${singers[if (one > other) 0 else 1]} wins", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                 }
-                Text(if (demo != null) "OK to go back · demo scores aren't kept" else "OK for the next singer", fontSize = 14.sp, color = Palette.dim)
+                help?.let { SongTipCard(it) }
+                val line = help?.hardest
+                if (line == null) {
+                    Text(if (demo != null) "OK to go back · demo scores aren't kept" else "OK for the next singer", fontSize = 14.sp, color = Palette.dim)
+                } else {
+                    val button = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { button.requestFocus() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ActionButton(if (demo != null) "Go back" else "Next singer", onClick = { showResults = false }, primary = true, modifier = Modifier.focusRequester(button))
+                        ActionButton("Practice this line", onClick = {
+                            practise = line
+                            showResults = false
+                        })
+                    }
+                }
             }
+        }
+    }
+}
+
+/** The coach's tip after a song, and the line it would practice. */
+@Composable
+private fun SongTipCard(help: SongHelp) {
+    Column(Modifier.widthIn(max = 560.dp).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(help.tip.said, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (help.tip == SongTip.GOOD) SUNG else Palette.gold, textAlign = TextAlign.Center)
+        Text(help.tip.advice, fontSize = 15.sp, lineHeight = 21.sp, color = Palette.mute, textAlign = TextAlign.Center)
+        help.hardest?.line?.text?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(10.dp))
+            Text("Your hardest line", fontSize = 13.sp, color = Palette.dim)
+            Text("\u201C$it\u201D", fontSize = 18.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

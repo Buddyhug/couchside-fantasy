@@ -113,7 +113,7 @@ class CoachTests {
 
     @Test
     fun `every exercise stays inside the voice`() {
-        for (range in listOf(VoiceRange(45, 50), VoiceRange(44, 66), VoiceRange(55, 79))) for (level in 0..Drill.TOP_LEVEL) for (kind in DrillKind.entries) {
+        for (range in listOf(VoiceRange(45, 50), VoiceRange(44, 66), VoiceRange(55, 79))) for (level in 0..Drill.TOP_LEVEL) for (kind in DrillKind.exercises) {
             repeat(40) {
                 val drill = Drill.of(kind, range, level, Random(it))
                 assertTrue(drill.lowest >= range.low && drill.highest <= range.high, "$kind at $level in $range: $drill")

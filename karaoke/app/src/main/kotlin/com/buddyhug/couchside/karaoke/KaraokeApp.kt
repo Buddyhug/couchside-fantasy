@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.buddyhug.couchside.core.karaoke.DrillKind
+import com.buddyhug.couchside.core.karaoke.SongLine
 import com.buddyhug.couchside.core.karaoke.KaraokeEntry
 import com.buddyhug.couchside.ui.ActionButton
 import com.buddyhug.couchside.ui.ActionMenu
@@ -109,6 +110,8 @@ sealed interface Screen {
         val session: Boolean,
         /** Looks for the singer's range first. */
         val findRange: Boolean,
+        /** A song's line to practice, instead of exercises. */
+        val line: SongLine? = null,
     ) : Screen
 
     /** A karaoke video in YouTube's own player, with the singer and a party score beside it. */
@@ -249,7 +252,17 @@ private fun ScreenContent(screen: Screen, model: KaraokeModel, bridge: KaraokeBr
         )
         is Screen.EnterText -> TextEntryScreen(screen.entry, onClose = { navigator.pop() })
         is Screen.KaraokeSongs -> KaraokeSongsScreen(screen, bridge, model.profiles.active.name, navigator)
-        is Screen.KaraokeStage -> KaraokeStageScreen(screen, model, bridge, http, onClose = { navigator.pop() })
+        is Screen.KaraokeStage -> KaraokeStageScreen(
+            screen,
+            model,
+            bridge,
+            http,
+            onPractise = {
+                navigator.pop()
+                navigator.push(Screen.CoachPractice(listOf(DrillKind.LINE), session = false, findRange = false, line = it))
+            },
+            onClose = { navigator.pop() },
+        )
         is Screen.KaraokePartner -> KaraokePartnerScreen(screen, navigator)
         Screen.KaraokeScores -> KaraokeScoresScreen(model)
         Screen.KaraokeDelay -> KaraokeDelayScreen(model)
