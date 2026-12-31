@@ -62,7 +62,7 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
         SettingsSection("Pages") {
             for (page in profile.pages) {
                 val shown = model.tabShown(page.tabName)
-                row("page:${page.slot}", page.title, if (page.isKaraoke) "Song queue, guests add songs from their phones" else "Finds: " + page.words.take(5).joinToString(", "), if (shown) "Shown" else "Hidden") {
+                row("page:${page.slot}", page.title, if (page.isKaraoke) "Opens Couchside Karaoke" else "Finds: " + page.words.take(5).joinToString(", "), if (shown) "Shown" else "Hidden") {
                     model.setTabHidden(page.tabName, shown)
                 }
                 if (!page.isKaraoke) row("words:${page.slot}", "Words for ${page.title}", "Categories whose names hold any of these, separated by commas") {
@@ -101,7 +101,7 @@ internal fun TabsEditorScreen(model: AppModel, navigator: Navigator) {
                     }
                 }
                 if (profile.pages.none { it.isKaraoke }) {
-                    row("add:karaoke", "Add Karaoke Page", "A song queue guests fill from their phones, with turns for each singer") {
+                    row("add:karaoke", "Add Karaoke Page", "A way to Couchside Karaoke from the top bar") {
                         model.addKaraokePage()
                         note = "Karaoke added. It shows next to Fantasy in the top bar."
                     }

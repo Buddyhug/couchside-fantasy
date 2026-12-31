@@ -161,35 +161,7 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
                 HomeTab.CUSTOM_1, HomeTab.CUSTOM_2, HomeTab.CUSTOM_3 ->
                     model.pageFor(tab.name)?.let {
                         if (it.isKaraoke) {
-                            KaraokeTab(
-                                it,
-                                fantasy,
-                                focus,
-                                HomeTab.KEYS,
-                                tab.key,
-                                onAddSong = { navigator.push(Screen.KaraokeSongs()) },
-                                onFind = { entry ->
-                                    navigator.push(Screen.KaraokeSongs(replaces = entry.id, finderFor = entry.singerName, query = entry.song.search))
-                                },
-                                onSing = { entry, how, others ->
-                                    val song = entry.song
-                                    val sing = { partner: String? ->
-                                        val casual = how == KaraokeHow.LYRICS
-                                        navigator.push(
-                                            if (song.source == "youtube") Screen.KaraokeVideo(song.ref ?: "", song.title, song.artist, entry.singerName, partner, casual)
-                                            else Screen.KaraokeStage(song.ref ?: "", song.title, song.artist, entry.singerName, partner, casual),
-                                        )
-                                    }
-                                    if (how == KaraokeHow.DUET) {
-                                        val names = (model.profiles.profiles.map { it.name } + others).distinctBy { it.lowercase() }
-                                        navigator.push(Screen.KaraokePartner(entry.singerName, names.filterNot { it.equals(entry.singerName, ignoreCase = true) }) { sing(it) })
-                                    } else {
-                                        sing(null)
-                                    }
-                                },
-                                onScores = { navigator.push(Screen.KaraokeScores) },
-                                onDelay = { navigator.push(Screen.KaraokeDelay) },
-                            )
+                            KaraokePage(focus, HomeTab.KEYS, tab.key)
                         } else {
                             CustomPageTab(it, model, navigator, focus, HomeTab.KEYS, tab.key)
                         }
@@ -228,7 +200,14 @@ fun HomeScreen(model: AppModel, fantasy: FantasyModel, navigator: Navigator, htt
             fantasy,
             focus,
             onSearch = { openSearch(navigator, model) },
-            onTab = { if (it == HomeTab.GUIDE) openTopGuide(fromBar = true) else tab = it },
+            onTab = {
+                when {
+                    it == HomeTab.GUIDE -> openTopGuide(fromBar = true)
+                    // Sliding onto Karaoke shows its page; OK there opens the app.
+                    it == tab && model.pageFor(it.name)?.isKaraoke == true -> openKaraoke(context)
+                    else -> tab = it
+                }
+            },
             onProfile = { navigator.push(Screen.Profiles) },
             requesters = barRequesters,
             modifier = Modifier.align(Alignment.TopCenter),
